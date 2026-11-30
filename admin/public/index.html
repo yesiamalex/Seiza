@@ -42,6 +42,12 @@
   .chart div { flex: 1; background: linear-gradient(180deg, var(--lantern), rgba(242, 184, 75, 0.35)); border-radius: 2px 2px 0 0; min-height: 1px; position: relative; }
   .axis { display: flex; justify-content: space-between; color: var(--faint); font-size: 11px; margin-top: 4px; }
   canvas { width: auto; max-width: 100%; height: auto; background: #070a1d; border-radius: 4px; display: block; image-rendering: pixelated; margin: 0 auto; }
+  .map-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 8px; }
+  .map-tools output { min-width: 4ch; color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; text-align: center; }
+  #where { min-width: 0; }
+  .map-viewport { width: 100%; min-width: 0; max-width: 100%; max-height: min(65vh, 640px); overflow: auto; border-radius: 4px; background: #070a1d; touch-action: pan-x pan-y; scrollbar-color: var(--faint) var(--deep); }
+  #map { max-width: none; margin: 0; cursor: grab; }
+  #map.dragging { cursor: grabbing; }
   .layers { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
   .layers button[aria-pressed="true"] { background: var(--lantern); color: var(--night); border-color: var(--lantern); }
   .tag { display: inline-block; padding: 0 8px; border-radius: 999px; font-size: 12px; border: 1px solid currentColor; }
@@ -92,7 +98,16 @@
   <section id="where"><h2>Where, and what people did there</h2><p>Pick one world. Each square is 2 m of floor; brighter is more time. Built-in maps include the shared rooms and Mt. Makiling; Seisugbo also shows its lane, covered court, and exhibit rows. North is toward −Z. Other worlds show measured coordinates without an invented floor plan.</p>
     <p class="note" id="map-note"></p>
     <div class="layers" id="layers"></div>
-    <canvas id="map" width="600" height="400" aria-label="Overhead floor plan with a visitor heatmap"></canvas>
+    <div class="map-tools" aria-label="Map controls">
+      <button type="button" id="map-zoom-out" aria-label="Zoom out">−</button>
+      <button type="button" id="map-zoom-in" aria-label="Zoom in">+</button>
+      <button type="button" id="map-zoom-reset">Fit map</button>
+      <output id="map-zoom-level" aria-live="polite">100%</output>
+      <span class="note">Scroll to zoom · drag or swipe to pan · hover for cell details</span>
+    </div>
+    <div id="map-viewport" class="map-viewport" aria-label="Scrollable overhead floor plan">
+      <canvas id="map" width="600" height="400" aria-label="Overhead floor plan with a visitor heatmap"></canvas>
+    </div>
     <h2 style="margin-top:16px">The most-used places</h2>
     <table><thead><tr><th>Place (m)</th><th>Reads as</th><th class="n">Hours</th><th class="n">Talking</th><th class="n">Sitting</th><th class="n">Together</th><th class="n">Moving</th></tr></thead><tbody id="zones"></tbody></table>
   </section>
@@ -390,11 +405,89 @@
   // --- where ------------------------------------------------------------------------
   const LAYERS = [["present", "Time spent", 0], ["talking", "Talking", 1], ["seated", "Sitting", 2], ["together", "Together", 3], ["moving", "Moving", 4]];
   let layer = 0;
+  let mapZoom = 1;
+  let mapAtFit = true;
+  let mapWorld = "";
+  let mapGrid = null;
+  let mapZones = {};
+  const mapCanvas = $("map");
+  const mapViewport = $("map-viewport");
+  function fitMapScale() {
+    const maxHeight = Number.parseFloat(getComputedStyle(mapViewport).maxHeight) || 640;
+    const width = mapViewport.getBoundingClientRect().width;
+    return Math.min(1, maxHeight * 0.96 / (width * mapCanvas.height / mapCanvas.width));
+  }
+  function sizeMap(anchorX = mapViewport.clientWidth / 2, anchorY = mapViewport.clientHeight / 2) {
+    if (!mapCanvas.width) return;
+    const oldWidth = Number.parseFloat(mapCanvas.style.width) || mapViewport.clientWidth;
+    const oldHeight = oldWidth * mapCanvas.height / mapCanvas.width;
+    const xRatio = (mapViewport.scrollLeft + anchorX) / oldWidth;
+    const yRatio = (mapViewport.scrollTop + anchorY) / oldHeight;
+    const width = Math.max(1, mapViewport.getBoundingClientRect().width * mapZoom);
+    mapCanvas.style.width = `${width}px`;
+    mapViewport.scrollLeft = xRatio * width - anchorX;
+    mapViewport.scrollTop = yRatio * (width * mapCanvas.height / mapCanvas.width) - anchorY;
+    const percent = Math.round((mapZoom / fitMapScale()) * 100);
+    $("map-zoom-level").value = `${percent}%`;
+    $("map-zoom-level").textContent = `${percent}%`;
+  }
+  function changeMapZoom(next, anchorX, anchorY) {
+    const fit = fitMapScale();
+    mapZoom = Math.max(fit, Math.min(fit * 5, next));
+    mapAtFit = Math.abs(mapZoom - fit) < 0.001;
+    sizeMap(anchorX, anchorY);
+  }
+  $("map-zoom-out").onclick = () => changeMapZoom(mapZoom / 1.25);
+  $("map-zoom-in").onclick = () => changeMapZoom(mapZoom * 1.25);
+  $("map-zoom-reset").onclick = () => changeMapZoom(fitMapScale());
+  mapCanvas.addEventListener("wheel", (event) => {
+    event.preventDefault();
+    const rect = mapViewport.getBoundingClientRect();
+    changeMapZoom(mapZoom * (event.deltaY < 0 ? 1.15 : 1 / 1.15), event.clientX - rect.left, event.clientY - rect.top);
+  }, { passive: false });
+  let drag = null;
+  mapCanvas.onpointerdown = (event) => {
+    if (event.pointerType !== "mouse" || event.button !== 0) return;
+    drag = { x: event.clientX, y: event.clientY, left: mapViewport.scrollLeft, top: mapViewport.scrollTop };
+    mapCanvas.classList.add("dragging");
+    mapCanvas.setPointerCapture(event.pointerId);
+  };
+  mapCanvas.onpointermove = (event) => {
+    if (drag) {
+      mapViewport.scrollLeft = drag.left - (event.clientX - drag.x);
+      mapViewport.scrollTop = drag.top - (event.clientY - drag.y);
+      return;
+    }
+    if (!mapGrid) return;
+    const rect = mapCanvas.getBoundingClientRect();
+    const px = (event.clientX - rect.left) * mapCanvas.width / rect.width;
+    const py = (event.clientY - rect.top) * mapCanvas.height / rect.height;
+    const x = Math.floor(px / mapGrid.s) + mapGrid.minX;
+    const z = Math.floor(py / mapGrid.s) + mapGrid.minZ;
+    const cell = mapZones[`${x},${z}`];
+    mapCanvas.title = cell
+      ? `${x * 2}, ${z * 2} m · ${(cell[0] / 3600).toFixed(2)} h · talking ${pct(cell[1], cell[0])} · sitting ${pct(cell[2], cell[0])} · together ${pct(cell[3], cell[0])} · moving ${pct(cell[4], cell[0])}`
+      : `${x * 2}, ${z * 2} m`;
+  };
+  const endMapDrag = (event) => {
+    if (!drag) return;
+    drag = null;
+    mapCanvas.classList.remove("dragging");
+    if (mapCanvas.hasPointerCapture(event.pointerId)) mapCanvas.releasePointerCapture(event.pointerId);
+  };
+  mapCanvas.onpointerup = endMapDrag;
+  mapCanvas.onpointercancel = endMapDrag;
+  window.addEventListener("resize", () => {
+    if (mapAtFit && mapCanvas.width) mapZoom = fitMapScale();
+    sizeMap();
+  });
   function renderWhere(list) {
     const one = $("world").value;
     const section = $("where");
     section.style.display = one ? "" : "none";
     if (!one) return;
+    const resetZoom = mapWorld !== one;
+    mapWorld = one;
     const hasPlan = BASE_MAP_WORLDS.has(one);
     $("map-note").textContent = hasPlan
       ? one === "seisugbo"
@@ -408,6 +501,7 @@
       const t = (zones[`${x},${zz}`] ??= [0, 0, 0, 0, 0]);
       z.forEach((v, i) => (t[i] += v));
     }
+    mapZones = zones;
     const box = $("layers");
     box.replaceChildren();
     for (const [, label, i] of LAYERS) { const b = el("button", label); b.type = "button"; b.setAttribute("aria-pressed", String(i === layer)); b.onclick = () => { layer = i; renderWhere(list); }; box.append(b); }
@@ -418,9 +512,12 @@
     if (!entries.length && !hasPlan) {
       canvas.width = 600;
       canvas.height = 400;
+      mapGrid = null;
+      if (resetZoom) { mapAtFit = true; mapZoom = fitMapScale(); }
       const emptyCtx = canvas.getContext("2d");
       emptyCtx.fillStyle = "#070a1d";
       emptyCtx.fillRect(0, 0, canvas.width, canvas.height);
+      sizeMap();
       const zonesBody = $("zones");
       zonesBody.replaceChildren();
       const tr = el("tr");
@@ -438,6 +535,9 @@
     const s = Math.max(1, Math.floor(Math.min(900 / w, 520 / h)));
     canvas.width = w * s;
     canvas.height = h * s;
+    mapGrid = { minX, minZ, s };
+    if (resetZoom) { mapAtFit = true; mapZoom = fitMapScale(); }
+    sizeMap();
     const point = (x, z) => [(x / 2 - minX) * s, (z / 2 - minZ) * s];
     if (hasPlan) {
       ctx.fillStyle = "#0b142d";
