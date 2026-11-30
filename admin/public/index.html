@@ -14,7 +14,8 @@
   .flag { font-size: 20px; line-height: 1; margin-right: 8px; vertical-align: -3px; }
   .share { display: block; height: 8px; border-radius: 4px; background: linear-gradient(90deg, var(--sky), var(--lantern)); min-width: 2px; }
   header { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; padding: 12px 20px; background: rgba(11, 16, 41, 0.92); border-bottom: 1px solid var(--line); backdrop-filter: blur(8px); }
-  header h1 { margin: 0 auto 0 0; font: 700 18px/1 Georgia, serif; letter-spacing: 0.01em; }
+  header h1 { display: flex; align-items: center; gap: 8px; margin: 0 auto 0 0; font: 700 18px/1 Georgia, serif; letter-spacing: 0.01em; }
+  header h1 img { width: 24px; height: 24px; }
   header h1 span { color: var(--lantern); }
   select, button { font: inherit; color: var(--ink); background: var(--deep); border: 1px solid var(--line); border-radius: 4px; padding: 6px 10px; }
   button { cursor: pointer; }
@@ -33,13 +34,14 @@
   .bar i { display: block; height: 10px; border-radius: 5px; background: linear-gradient(90deg, var(--lantern), var(--dawn)); min-width: 2px; }
   .bar em { font-style: normal; color: var(--muted); text-align: right; font-variant-numeric: tabular-nums; }
   table { width: 100%; border-collapse: collapse; font-size: 14px; }
-  th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); }
+  th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: middle; }
   th { color: var(--faint); font-weight: 600; font-size: 12px; }
+  th.n { text-align: right; }
   td.n { text-align: right; font-variant-numeric: tabular-nums; }
   .chart { display: flex; align-items: flex-end; gap: 3px; height: 120px; }
   .chart div { flex: 1; background: linear-gradient(180deg, var(--lantern), rgba(242, 184, 75, 0.35)); border-radius: 2px 2px 0 0; min-height: 1px; position: relative; }
   .axis { display: flex; justify-content: space-between; color: var(--faint); font-size: 11px; margin-top: 4px; }
-  canvas { width: 100%; height: auto; background: #070a1d; border-radius: 4px; display: block; image-rendering: pixelated; }
+  canvas { width: auto; max-width: 100%; height: auto; background: #070a1d; border-radius: 4px; display: block; image-rendering: pixelated; margin: 0 auto; }
   .layers { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
   .layers button[aria-pressed="true"] { background: var(--lantern); color: var(--night); border-color: var(--lantern); }
   .tag { display: inline-block; padding: 0 8px; border-radius: 999px; font-size: 12px; border: 1px solid currentColor; }
@@ -56,12 +58,14 @@
   .chart.stacked div i { display: block; width: 100%; }
   .legend { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12px; color: var(--muted); margin-top: 8px; }
   .legend i { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+  .asset-link { color: var(--sky); text-decoration: underline; text-underline-offset: 2px; }
+  .asset-link:hover { color: var(--lantern); }
   footer { width: min(1180px, 100% - 32px); margin: 0 auto 40px; color: var(--faint); font-size: 13px; }
 </style>
 </head>
 <body>
 <header>
-  <h1>Seiza <span>research</span></h1>
+  <h1><img src="/favicon.svg" alt=""> Seiza <span>research</span></h1>
   <label>World <select id="world"><option value="">All worlds</option></select></label>
   <label>Days <select id="range"><option value="7">Last 7</option><option value="30" selected>Last 30</option><option value="90">Last 90</option><option value="365">Last year</option><option value="1095">Last 3 years</option></select></label>
   <label>Country <select id="country"><option value="">All countries</option></select></label>
@@ -85,9 +89,10 @@
     <section><h2>When</h2><p>Time spent in the worlds by hour of the day, Manila time.</p><div class="chart" id="hours"></div><div class="axis"><span>00</span><span>06</span><span>12</span><span>18</span><span>23</span></div></section>
     <section><h2>By day</h2><p>Visitors each day, by world.</p><div class="chart stacked" id="daily"></div><div class="axis" id="daily-axis"></div><div class="legend" id="daily-legend"></div></section>
   </div>
-  <section id="where"><h2>Where, and what people did there</h2><p>Pick one world. Each square is 2 m of floor; brighter is more time. The layers show which share of that time people were talking (mic on), sitting, near someone (within 3 m), or moving, the closest counts come to why a place is used.</p>
+  <section id="where"><h2>Where, and what people did there</h2><p>Pick one world. Each square is 2 m of floor; brighter is more time. Built-in maps include the shared rooms and Mt. Makiling; Seisugbo also shows its lane, covered court, and exhibit rows. North is toward −Z. Other worlds show measured coordinates without an invented floor plan.</p>
+    <p class="note" id="map-note"></p>
     <div class="layers" id="layers"></div>
-    <canvas id="map" width="600" height="400"></canvas>
+    <canvas id="map" width="600" height="400" aria-label="Overhead floor plan with a visitor heatmap"></canvas>
     <h2 style="margin-top:16px">The most-used places</h2>
     <table><thead><tr><th>Place (m)</th><th>Reads as</th><th class="n">Hours</th><th class="n">Talking</th><th class="n">Sitting</th><th class="n">Together</th><th class="n">Moving</th></tr></thead><tbody id="zones"></tbody></table>
   </section>
@@ -114,6 +119,22 @@
   const nice = (k) => { const w = k.slice(k.indexOf(".") + 1).replace(/-/g, " "); return w.charAt(0).toUpperCase() + w.slice(1); };
   const PALETTE = ["#f2b84b", "#8fd3ff", "#ff8f6b", "#9be07a", "#c79bff", "#ffd6e7", "#7ae0d2", "#e8c37a", "#6f9bff", "#ff6b8a"];
   const COMMS = ["mic", "camera", "screen", "chat", "together"];
+  const BASE_MAP_WORLDS = new Set(["default", "seizora", "seizorai", "seilaya", "seisugbo", "tulay", "seishore"]);
+  const PIECE_TITLES = {
+    a1: "Setting out", a2: "A lola's welcome", a3: "Looking out", a4: "The guide",
+    a5: "Connection", a6: "Exploration", a7: "Laugh", a8: "Full", a9: "Dialogue",
+    a10: "Waves", a11: "Values", a12: "Kahayag sa Kahapon", a13: "Island", a14: "Reality",
+    a15: "Welcome", a16: "Spring at home", a17: "My Encyclopedia", a18: "Night breeze, must try!",
+    a19: "My Encyclopedia", a20: "I miss winter", a21: "Places I love", a22: "Cebu students like cafés!!",
+    a24: "Little joys", b1: "Our board", b2: "Faces", b3: "Sari-sari store",
+    b4: "Under the trees", b5: "Flowers by the market", b6: "A meal together",
+    c1: "The city we walked", c2: "Bulad", c3: "Bulad", c4: "Bulad",
+    c5: "Bulad, up close", c6: "Group C is here!!", c7: "Complement", c8: "Us",
+    c9: "Colours", c10: "Mix", c11: "The city in a circle", c12: "Amoy",
+    c13: "Figures", c14: "My Encyclopedia", d1: "Create", d2: "Diversity",
+    d3: "Crossing", d4: "Movement in the corridor", d5: "Energy",
+    d6: "Movement in the gallery", d7: "Memory",
+  };
   let data = null;
 
   /** Fewer visitors than this from a country, and what they did isn't broken down (so no one can be picked out). */
@@ -310,9 +331,26 @@
     const exhibits = $("exhibits");
     exhibits.replaceChildren();
     const own = {};
-    for (const d of list) for (const [k, [people, times]] of Object.entries(d.did)) if (k.startsWith("world.")) { const key = d.world.name + "|" + k.slice(6); const t = (own[key] ??= [0, 0]); t[0] += people; t[1] += times; }
+    for (const d of list) for (const [k, [people, times]] of Object.entries(d.did)) if (k.startsWith("world.")) { const key = d.world.id + "|" + k.slice(6); const t = (own[key] ??= [0, 0]); t[0] += people; t[1] += times; }
     const ownRows = Object.entries(own).sort((a, b) => b[1][1] - a[1][1]).slice(0, 60);
-    for (const [key, [people, times]] of ownRows) { const [w, what] = key.split("|"); const tr = el("tr"); tr.append(el("td", w), el("td", what.split(".").join(" · ").replace(/-/g, " ")), el("td", String(people), "n"), el("td", String(times), "n")); exhibits.append(tr); }
+    for (const [key, [people, times]] of ownRows) {
+      const [worldId, what] = key.split("|");
+      const world = data.worlds.find((w) => w.id === worldId);
+      const tr = el("tr");
+      const item = el("td");
+      const pieceId = worldId === "seisugbo" && what.startsWith("piece.") ? what.slice(6) : "";
+      const pieceTitle = PIECE_TITLES[pieceId];
+      if (pieceTitle && world?.url) {
+        const link = el("a", `${pieceTitle} (${pieceId.toUpperCase()})`, "asset-link");
+        link.href = new URL(`/worlds/seisugbo/media/view/${encodeURIComponent(pieceId)}.webp`, world.url).href;
+        link.target = "_blank";
+        link.rel = "noopener noreferrer";
+        link.title = `Open ${pieceTitle} from ${world.name}`;
+        item.append(link);
+      } else item.textContent = what.split(".").join(" · ").replace(/-/g, " ");
+      tr.append(el("td", world?.name ?? worldId), item, el("td", String(people), "n"), el("td", String(times), "n"));
+      exhibits.append(tr);
+    }
     if (!ownRows.length) { const tr = el("tr"); tr.append(el("td", "Nothing yet.", "note")); exhibits.append(tr); }
 
     // When, and by day.
@@ -357,6 +395,12 @@
     const section = $("where");
     section.style.display = one ? "" : "none";
     if (!one) return;
+    const hasPlan = BASE_MAP_WORLDS.has(one);
+    $("map-note").textContent = hasPlan
+      ? one === "seisugbo"
+        ? "Built-in floor plan · coordinates in metres · north is −Z · colored court rows are exhibit groups A–D."
+        : "Built-in floor plan · coordinates in metres · north is −Z."
+      : "This world has no built-in floor plan here; the heatmap uses measured coordinates only.";
     const zones = {};
     for (const d of list) for (const [key, z] of Object.entries(d.zones)) {
       // Storeys merge on the map: x and z only.
@@ -371,24 +415,147 @@
     const canvas = $("map");
     const ctx = canvas.getContext("2d");
     ctx.clearRect(0, 0, canvas.width, canvas.height);
-    if (!entries.length) return;
+    if (!entries.length && !hasPlan) {
+      canvas.width = 600;
+      canvas.height = 400;
+      const emptyCtx = canvas.getContext("2d");
+      emptyCtx.fillStyle = "#070a1d";
+      emptyCtx.fillRect(0, 0, canvas.width, canvas.height);
+      const zonesBody = $("zones");
+      zonesBody.replaceChildren();
+      const tr = el("tr");
+      tr.append(el("td", "No recorded locations yet.", "note"));
+      zonesBody.append(tr);
+      return;
+    }
     const cells = entries.map(([k, z]) => { const [x, zz] = k.split(",").map(Number); return { x, z: zz, v: z }; });
-    const minX = Math.min(...cells.map((c) => c.x)), maxX = Math.max(...cells.map((c) => c.x));
-    const minZ = Math.min(...cells.map((c) => c.z)), maxZ = Math.max(...cells.map((c) => c.z));
+    let minX = cells.length ? Math.min(...cells.map((c) => c.x)) : -12;
+    let maxX = cells.length ? Math.max(...cells.map((c) => c.x)) : 12;
+    let minZ = cells.length ? Math.min(...cells.map((c) => c.z)) : -12;
+    let maxZ = cells.length ? Math.max(...cells.map((c) => c.z)) : 36;
+    if (hasPlan) { minX = Math.min(minX, -43); maxX = Math.max(maxX, 13); minZ = Math.min(minZ, -12); maxZ = Math.max(maxZ, 95); }
     const w = maxX - minX + 1, h = maxZ - minZ + 1;
     const s = Math.max(1, Math.floor(Math.min(900 / w, 520 / h)));
     canvas.width = w * s;
     canvas.height = h * s;
+    const point = (x, z) => [(x / 2 - minX) * s, (z / 2 - minZ) * s];
+    if (hasPlan) {
+      ctx.fillStyle = "#0b142d";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      const mapRect = (x1, z1, x2, z2, color) => {
+        const [left, top] = point(x1, z1);
+        const [right, bottom] = point(x2, z2);
+        ctx.fillStyle = color;
+        ctx.fillRect(left, top, right - left, bottom - top);
+        ctx.strokeStyle = "rgba(243,239,230,0.38)";
+        ctx.lineWidth = Math.max(1, s * 0.12);
+        ctx.strokeRect(left, top, right - left, bottom - top);
+      };
+      const [mountainX, mountainZ] = point(-30, 134);
+      ctx.beginPath();
+      ctx.arc(mountainX, mountainZ, 55 * s / 2, 0, Math.PI * 2);
+      ctx.fillStyle = "#273748";
+      ctx.fill();
+      ctx.strokeStyle = "rgba(143,211,255,0.5)";
+      ctx.lineWidth = Math.max(1, s * 0.18);
+      ctx.stroke();
+      for (const radius of [18, 34, 48]) {
+        ctx.beginPath();
+        ctx.arc(mountainX, mountainZ, radius * s / 2, 0, Math.PI * 2);
+        ctx.strokeStyle = "rgba(143,211,255,0.2)";
+        ctx.stroke();
+      }
+      const [trailX, trailZ] = point(-30, 81);
+      ctx.beginPath();
+      ctx.moveTo(trailX, trailZ);
+      ctx.lineTo(mountainX, mountainZ);
+      ctx.strokeStyle = "rgba(242,184,75,0.8)";
+      ctx.lineWidth = Math.max(2, s * 0.45);
+      ctx.stroke();
+      ctx.fillStyle = "rgba(243,239,230,0.9)";
+      ctx.font = `${Math.max(9, s * 0.9)}px sans-serif`;
+      ctx.textAlign = "center";
+      ctx.fillText("Mt. Makiling", mountainX, mountainZ - 24 * s / 2);
+      ctx.beginPath();
+      ctx.arc(mountainX, mountainZ, Math.max(3, s * 0.65), 0, Math.PI * 2);
+      ctx.fillStyle = "#f2b84b";
+      ctx.fill();
+      ctx.fillText("Summit", mountainX + 18, mountainZ + 3);
+      const room = (name, x1, z1, x2, z2, color) => {
+        const [left, top] = point(x1, z1);
+        const [right, bottom] = point(x2, z2);
+        mapRect(x1, z1, x2, z2, color);
+        ctx.fillStyle = "rgba(243,239,230,0.82)";
+        ctx.font = `${Math.max(9, s * 0.9)}px sans-serif`;
+        ctx.textAlign = "center";
+        ctx.fillText(name, (left + right) / 2, (top + bottom) / 2);
+      };
+      room("Classroom", -9, -24, 9, -10, "#263557");
+      room("Hall", -12, -4, 12, 16, "#293d59");
+      room("Garden", -10, 16, 10, 38, "#203d45");
+      room("Meadow", -24, 38, 24, 72, "#1c3a3b");
+      room("Corridor", -2.6, -10, 2.6, -4, "#314058");
+      if (one === "seisugbo") {
+        mapRect(-7.2, 58, 20.6, 62, "#665b4c");
+        mapRect(-1.4, 40.8, 1.4, 58, "#665b4c");
+        mapRect(6, 42, 20, 53, "#3b4b60");
+        ctx.fillStyle = "rgba(243,239,230,0.9)";
+        ctx.font = `${Math.max(8, s * 0.8)}px sans-serif`;
+        ctx.textAlign = "center";
+        const [laneX, laneZ] = point(7, 64);
+        ctx.fillText("Seisugbo lane", laneX, laneZ);
+        const [courtX, courtZ] = point(13, 47.5);
+        ctx.fillText("Covered court", courtX, courtZ - 3);
+        for (const [label, z, color] of [
+          ["A", 51, "#d9573b"], ["B", 48.6, "#2f8fb0"], ["C", 46.2, "#c8407e"], ["D", 43.8, "#e0a020"],
+        ]) {
+          const [x1, y] = point(8, z);
+          const [x2] = point(18.4, z);
+          ctx.beginPath();
+          ctx.moveTo(x1, y);
+          ctx.lineTo(x2, y);
+          ctx.strokeStyle = color;
+          ctx.lineWidth = Math.max(2, s * 0.45);
+          ctx.stroke();
+          ctx.fillStyle = color;
+          ctx.textAlign = "left";
+          ctx.fillText(label, x1 - 7, y + 3);
+        }
+        const [posterX, posterZ] = point(19.6, 47.5);
+        ctx.fillStyle = "#f3efe6";
+        ctx.fillRect(posterX - 1, posterZ - 3, 3, 6);
+      }
+      const [pondX, pondZ] = point(0, 27);
+      ctx.beginPath();
+      ctx.arc(pondX, pondZ, 2.9 * s / 2, 0, Math.PI * 2);
+      ctx.fillStyle = "#245b70";
+      ctx.fill();
+      ctx.strokeStyle = "rgba(143,211,255,0.65)";
+      ctx.stroke();
+    } else ctx.fillRect(0, 0, canvas.width, canvas.height);
     const top = Math.max(...cells.map((c) => c.v[0]));
     for (const c of cells) {
       const amount = layer === 0 ? Math.sqrt(c.v[0] / top) : c.v[0] ? c.v[layer] / c.v[0] : 0;
       const light = layer === 0 ? amount : amount * Math.min(1, Math.sqrt(c.v[0] / top) * 2);
-      ctx.fillStyle = layer === 0 ? `rgba(242,184,75,${0.12 + 0.88 * light})` : `rgba(143,211,255,${0.08 + 0.92 * light})`;
-      ctx.fillRect((c.x - minX) * s, (c.z - minZ) * s, s, s);
+      ctx.fillStyle = layer === 0 ? `rgba(242,184,75,${0.08 + 0.52 * light})` : `rgba(143,211,255,${0.06 + 0.56 * light})`;
+      const [x, z] = point(c.x * 2, c.z * 2);
+      ctx.fillRect(x, z, s, s);
+    }
+    if (hasPlan) {
+      ctx.fillStyle = "rgba(243,239,230,0.9)";
+      ctx.font = "12px sans-serif";
+      ctx.textAlign = "right";
+      ctx.fillText("N ↑ (−Z)", canvas.width - 8, 16);
     }
     // The ten most-used places, and what they read as.
     const zonesBody = $("zones");
     zonesBody.replaceChildren();
+    if (!cells.length) {
+      const tr = el("tr");
+      tr.append(el("td", "No recorded locations yet.", "note"));
+      zonesBody.append(tr);
+      return;
+    }
     for (const c of cells.sort((a, b) => b.v[0] - a.v[0]).slice(0, 10)) {
       const [p, talk, sit, near, move] = c.v;
       const share = (v) => (p ? v / p : 0);
