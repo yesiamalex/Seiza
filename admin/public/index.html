@@ -41,12 +41,11 @@
   .chart { display: flex; align-items: flex-end; gap: 3px; height: 120px; }
   .chart div { flex: 1; background: linear-gradient(180deg, var(--lantern), rgba(242, 184, 75, 0.35)); border-radius: 2px 2px 0 0; min-height: 1px; position: relative; }
   .axis { display: flex; justify-content: space-between; color: var(--faint); font-size: 11px; margin-top: 4px; }
-  canvas { width: auto; max-width: 100%; height: auto; background: #070a1d; border-radius: 4px; display: block; image-rendering: pixelated; margin: 0 auto; }
   .map-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 8px; }
   .map-tools output { min-width: 4ch; color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; text-align: center; }
   #where { min-width: 0; }
   .map-viewport { width: 100%; min-width: 0; max-width: 100%; max-height: min(65vh, 640px); overflow: auto; border-radius: 4px; background: #070a1d; touch-action: pan-x pan-y; scrollbar-color: var(--faint) var(--deep); }
-  #map { max-width: none; margin: 0; cursor: grab; }
+  #map { max-width: none; display: block; margin: 0; cursor: grab; }
   #map.dragging { cursor: grabbing; }
   .layers { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
   .layers button[aria-pressed="true"] { background: var(--lantern); color: var(--night); border-color: var(--lantern); }
@@ -95,7 +94,7 @@
     <section><h2>When</h2><p>Time spent in the worlds by hour of the day, Manila time.</p><div class="chart" id="hours"></div><div class="axis"><span>00</span><span>06</span><span>12</span><span>18</span><span>23</span></div></section>
     <section><h2>By day</h2><p>Visitors each day, by world.</p><div class="chart stacked" id="daily"></div><div class="axis" id="daily-axis"></div><div class="legend" id="daily-legend"></div></section>
   </div>
-  <section id="where"><h2>Where, and what people did there</h2><p>Pick one world. Each square is 2 m of floor; brighter is more time. Built-in maps include the shared rooms and Mt. Makiling; Seisugbo also shows its lane, covered court, and exhibit rows. North is toward −Z. Other worlds show measured coordinates without an invented floor plan.</p>
+  <section id="where"><h2>Where, and what people did there</h2><p>Heat is overlaid on a vector floor plan. Each square is an exact 2 m × 2 m stats cell; brighter means more sampled person-time in the selected range. Positions are sampled about every 10 seconds, so this shows aggregated cells, not individual paths. Built-in maps include the shared rooms and Mt. Makiling; Seisugbo also shows its lane, covered court, and exhibit rows. North is toward −Z.</p>
     <p class="note" id="map-note"></p>
     <div class="layers" id="layers"></div>
     <div class="map-tools" aria-label="Map controls">
@@ -106,7 +105,7 @@
       <span class="note">Scroll to zoom · drag or swipe to pan · hover for cell details</span>
     </div>
     <div id="map-viewport" class="map-viewport" aria-label="Scrollable overhead floor plan">
-      <canvas id="map" width="600" height="400" aria-label="Overhead floor plan with a visitor heatmap"></canvas>
+      <svg id="map" role="img" aria-label="Vector overhead floor plan with a visitor heatmap" xmlns="http://www.w3.org/2000/svg"></svg>
     </div>
     <h2 style="margin-top:16px">The most-used places</h2>
     <table><thead><tr><th>Place (m)</th><th>Reads as</th><th class="n">Hours</th><th class="n">Talking</th><th class="n">Sitting</th><th class="n">Together</th><th class="n">Moving</th></tr></thead><tbody id="zones"></tbody></table>
@@ -408,25 +407,27 @@
   let mapZoom = 1;
   let mapAtFit = true;
   let mapWorld = "";
-  let mapGrid = null;
-  let mapZones = {};
-  const mapCanvas = $("map");
+  let mapBounds = null;
+  const mapSvg = $("map");
   const mapViewport = $("map-viewport");
   function fitMapScale() {
     const maxHeight = Number.parseFloat(getComputedStyle(mapViewport).maxHeight) || 640;
     const width = mapViewport.getBoundingClientRect().width;
-    return Math.min(1, maxHeight * 0.96 / (width * mapCanvas.height / mapCanvas.width));
+    const aspect = Number(mapSvg.getAttribute("height")) / Number(mapSvg.getAttribute("width"));
+    return Math.min(1, maxHeight * 0.96 / (width * aspect));
   }
   function sizeMap(anchorX = mapViewport.clientWidth / 2, anchorY = mapViewport.clientHeight / 2) {
-    if (!mapCanvas.width) return;
-    const oldWidth = Number.parseFloat(mapCanvas.style.width) || mapViewport.clientWidth;
-    const oldHeight = oldWidth * mapCanvas.height / mapCanvas.width;
+    if (!mapBounds) return;
+    const aspect = mapBounds.height / mapBounds.width;
+    const oldWidth = Number.parseFloat(mapSvg.style.width) || mapViewport.clientWidth;
+    const oldHeight = oldWidth * aspect;
     const xRatio = (mapViewport.scrollLeft + anchorX) / oldWidth;
     const yRatio = (mapViewport.scrollTop + anchorY) / oldHeight;
     const width = Math.max(1, mapViewport.getBoundingClientRect().width * mapZoom);
-    mapCanvas.style.width = `${width}px`;
+    mapSvg.style.width = `${width}px`;
+    mapSvg.style.height = `${width * aspect}px`;
     mapViewport.scrollLeft = xRatio * width - anchorX;
-    mapViewport.scrollTop = yRatio * (width * mapCanvas.height / mapCanvas.width) - anchorY;
+    mapViewport.scrollTop = yRatio * (width * aspect) - anchorY;
     const percent = Math.round((mapZoom / fitMapScale()) * 100);
     $("map-zoom-level").value = `${percent}%`;
     $("map-zoom-level").textContent = `${percent}%`;
@@ -440,45 +441,34 @@
   $("map-zoom-out").onclick = () => changeMapZoom(mapZoom / 1.25);
   $("map-zoom-in").onclick = () => changeMapZoom(mapZoom * 1.25);
   $("map-zoom-reset").onclick = () => changeMapZoom(fitMapScale());
-  mapCanvas.addEventListener("wheel", (event) => {
+  mapSvg.addEventListener("wheel", (event) => {
     event.preventDefault();
     const rect = mapViewport.getBoundingClientRect();
     changeMapZoom(mapZoom * (event.deltaY < 0 ? 1.15 : 1 / 1.15), event.clientX - rect.left, event.clientY - rect.top);
   }, { passive: false });
   let drag = null;
-  mapCanvas.onpointerdown = (event) => {
+  mapSvg.onpointerdown = (event) => {
     if (event.pointerType !== "mouse" || event.button !== 0) return;
     drag = { x: event.clientX, y: event.clientY, left: mapViewport.scrollLeft, top: mapViewport.scrollTop };
-    mapCanvas.classList.add("dragging");
-    mapCanvas.setPointerCapture(event.pointerId);
+    mapSvg.classList.add("dragging");
+    mapSvg.setPointerCapture(event.pointerId);
   };
-  mapCanvas.onpointermove = (event) => {
+  mapSvg.onpointermove = (event) => {
     if (drag) {
       mapViewport.scrollLeft = drag.left - (event.clientX - drag.x);
       mapViewport.scrollTop = drag.top - (event.clientY - drag.y);
-      return;
     }
-    if (!mapGrid) return;
-    const rect = mapCanvas.getBoundingClientRect();
-    const px = (event.clientX - rect.left) * mapCanvas.width / rect.width;
-    const py = (event.clientY - rect.top) * mapCanvas.height / rect.height;
-    const x = Math.floor(px / mapGrid.s) + mapGrid.minX;
-    const z = Math.floor(py / mapGrid.s) + mapGrid.minZ;
-    const cell = mapZones[`${x},${z}`];
-    mapCanvas.title = cell
-      ? `${x * 2}, ${z * 2} m · ${(cell[0] / 3600).toFixed(2)} h · talking ${pct(cell[1], cell[0])} · sitting ${pct(cell[2], cell[0])} · together ${pct(cell[3], cell[0])} · moving ${pct(cell[4], cell[0])}`
-      : `${x * 2}, ${z * 2} m`;
   };
   const endMapDrag = (event) => {
     if (!drag) return;
     drag = null;
-    mapCanvas.classList.remove("dragging");
-    if (mapCanvas.hasPointerCapture(event.pointerId)) mapCanvas.releasePointerCapture(event.pointerId);
+    mapSvg.classList.remove("dragging");
+    if (mapSvg.hasPointerCapture(event.pointerId)) mapSvg.releasePointerCapture(event.pointerId);
   };
-  mapCanvas.onpointerup = endMapDrag;
-  mapCanvas.onpointercancel = endMapDrag;
+  mapSvg.onpointerup = endMapDrag;
+  mapSvg.onpointercancel = endMapDrag;
   window.addEventListener("resize", () => {
-    if (mapAtFit && mapCanvas.width) mapZoom = fitMapScale();
+    if (mapAtFit && mapBounds) mapZoom = fitMapScale();
     sizeMap();
   });
   function renderWhere(list) {
@@ -501,22 +491,22 @@
       const t = (zones[`${x},${zz}`] ??= [0, 0, 0, 0, 0]);
       z.forEach((v, i) => (t[i] += v));
     }
-    mapZones = zones;
     const box = $("layers");
     box.replaceChildren();
     for (const [, label, i] of LAYERS) { const b = el("button", label); b.type = "button"; b.setAttribute("aria-pressed", String(i === layer)); b.onclick = () => { layer = i; renderWhere(list); }; box.append(b); }
     const entries = Object.entries(zones);
-    const canvas = $("map");
-    const ctx = canvas.getContext("2d");
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    mapSvg.replaceChildren();
     if (!entries.length && !hasPlan) {
-      canvas.width = 600;
-      canvas.height = 400;
-      mapGrid = null;
+      mapBounds = { width: 600, height: 400 };
+      mapSvg.setAttribute("viewBox", "0 0 600 400");
+      mapSvg.setAttribute("width", "600");
+      mapSvg.setAttribute("height", "400");
+      const empty = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+      empty.setAttribute("width", "600");
+      empty.setAttribute("height", "400");
+      empty.setAttribute("fill", "#070a1d");
+      mapSvg.append(empty);
       if (resetZoom) { mapAtFit = true; mapZoom = fitMapScale(); }
-      const emptyCtx = canvas.getContext("2d");
-      emptyCtx.fillStyle = "#070a1d";
-      emptyCtx.fillRect(0, 0, canvas.width, canvas.height);
       sizeMap();
       const zonesBody = $("zones");
       zonesBody.replaceChildren();
@@ -533,62 +523,47 @@
     if (hasPlan) { minX = Math.min(minX, -43); maxX = Math.max(maxX, 13); minZ = Math.min(minZ, -12); maxZ = Math.max(maxZ, 95); }
     const w = maxX - minX + 1, h = maxZ - minZ + 1;
     const s = Math.max(1, Math.floor(Math.min(900 / w, 520 / h)));
-    canvas.width = w * s;
-    canvas.height = h * s;
-    mapGrid = { minX, minZ, s };
+    const mapWidth = w * s, mapHeight = h * s;
+    mapBounds = { width: mapWidth, height: mapHeight };
+    mapSvg.setAttribute("viewBox", `0 0 ${mapWidth} ${mapHeight}`);
+    mapSvg.setAttribute("width", String(mapWidth));
+    mapSvg.setAttribute("height", String(mapHeight));
     if (resetZoom) { mapAtFit = true; mapZoom = fitMapScale(); }
     sizeMap();
     const point = (x, z) => [(x / 2 - minX) * s, (z / 2 - minZ) * s];
+    const svg = (name, attrs, parent = mapSvg) => {
+      const node = document.createElementNS("http://www.w3.org/2000/svg", name);
+      for (const [key, value] of Object.entries(attrs)) node.setAttribute(key, String(value));
+      parent.append(node);
+      return node;
+    };
+    svg("rect", { width: mapWidth, height: mapHeight, fill: "#0b142d" });
+    const label = (text, x, y, attrs = {}) => {
+      const node = svg("text", { x, y, fill: "#f3efe6", "font-family": "sans-serif", "font-size": Math.max(9, s * 0.9), "text-anchor": "middle", ...attrs });
+      node.textContent = text;
+      return node;
+    };
     if (hasPlan) {
-      ctx.fillStyle = "#0b142d";
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
       const mapRect = (x1, z1, x2, z2, color) => {
         const [left, top] = point(x1, z1);
         const [right, bottom] = point(x2, z2);
-        ctx.fillStyle = color;
-        ctx.fillRect(left, top, right - left, bottom - top);
-        ctx.strokeStyle = "rgba(243,239,230,0.38)";
-        ctx.lineWidth = Math.max(1, s * 0.12);
-        ctx.strokeRect(left, top, right - left, bottom - top);
+        svg("rect", { x: left, y: top, width: right - left, height: bottom - top, fill: color, stroke: "rgba(243,239,230,0.38)", "stroke-width": Math.max(1, s * 0.12) });
       };
       const [mountainX, mountainZ] = point(-30, 134);
-      ctx.beginPath();
-      ctx.arc(mountainX, mountainZ, 55 * s / 2, 0, Math.PI * 2);
-      ctx.fillStyle = "#273748";
-      ctx.fill();
-      ctx.strokeStyle = "rgba(143,211,255,0.5)";
-      ctx.lineWidth = Math.max(1, s * 0.18);
-      ctx.stroke();
+      svg("circle", { cx: mountainX, cy: mountainZ, r: 55 * s / 2, fill: "#273748", stroke: "rgba(143,211,255,0.5)", "stroke-width": Math.max(1, s * 0.18) });
       for (const radius of [18, 34, 48]) {
-        ctx.beginPath();
-        ctx.arc(mountainX, mountainZ, radius * s / 2, 0, Math.PI * 2);
-        ctx.strokeStyle = "rgba(143,211,255,0.2)";
-        ctx.stroke();
+        svg("circle", { cx: mountainX, cy: mountainZ, r: radius * s / 2, fill: "none", stroke: "rgba(143,211,255,0.2)", "stroke-width": Math.max(1, s * 0.12) });
       }
       const [trailX, trailZ] = point(-30, 81);
-      ctx.beginPath();
-      ctx.moveTo(trailX, trailZ);
-      ctx.lineTo(mountainX, mountainZ);
-      ctx.strokeStyle = "rgba(242,184,75,0.8)";
-      ctx.lineWidth = Math.max(2, s * 0.45);
-      ctx.stroke();
-      ctx.fillStyle = "rgba(243,239,230,0.9)";
-      ctx.font = `${Math.max(9, s * 0.9)}px sans-serif`;
-      ctx.textAlign = "center";
-      ctx.fillText("Mt. Makiling", mountainX, mountainZ - 24 * s / 2);
-      ctx.beginPath();
-      ctx.arc(mountainX, mountainZ, Math.max(3, s * 0.65), 0, Math.PI * 2);
-      ctx.fillStyle = "#f2b84b";
-      ctx.fill();
-      ctx.fillText("Summit", mountainX + 18, mountainZ + 3);
+      svg("line", { x1: trailX, y1: trailZ, x2: mountainX, y2: mountainZ, stroke: "#f2b84b", "stroke-opacity": 0.8, "stroke-width": Math.max(2, s * 0.45) });
+      label("Mt. Makiling", mountainX, mountainZ - 24 * s / 2);
+      svg("circle", { cx: mountainX, cy: mountainZ, r: Math.max(3, s * 0.65), fill: "#f2b84b" });
+      label("Summit", mountainX + 18, mountainZ + 3, { "text-anchor": "start" });
       const room = (name, x1, z1, x2, z2, color) => {
         const [left, top] = point(x1, z1);
         const [right, bottom] = point(x2, z2);
         mapRect(x1, z1, x2, z2, color);
-        ctx.fillStyle = "rgba(243,239,230,0.82)";
-        ctx.font = `${Math.max(9, s * 0.9)}px sans-serif`;
-        ctx.textAlign = "center";
-        ctx.fillText(name, (left + right) / 2, (top + bottom) / 2);
+        label(name, (left + right) / 2, (top + bottom) / 2);
       };
       room("Classroom", -9, -24, 9, -10, "#263557");
       room("Hall", -12, -4, 12, 16, "#293d59");
@@ -599,53 +574,35 @@
         mapRect(-7.2, 58, 20.6, 62, "#665b4c");
         mapRect(-1.4, 40.8, 1.4, 58, "#665b4c");
         mapRect(6, 42, 20, 53, "#3b4b60");
-        ctx.fillStyle = "rgba(243,239,230,0.9)";
-        ctx.font = `${Math.max(8, s * 0.8)}px sans-serif`;
-        ctx.textAlign = "center";
         const [laneX, laneZ] = point(7, 64);
-        ctx.fillText("Seisugbo lane", laneX, laneZ);
+        label("Seisugbo lane", laneX, laneZ, { "font-size": Math.max(8, s * 0.8) });
         const [courtX, courtZ] = point(13, 47.5);
-        ctx.fillText("Covered court", courtX, courtZ - 3);
-        for (const [label, z, color] of [
+        label("Covered court", courtX, courtZ - 3, { "font-size": Math.max(8, s * 0.8) });
+        for (const [groupLabel, z, color] of [
           ["A", 51, "#d9573b"], ["B", 48.6, "#2f8fb0"], ["C", 46.2, "#c8407e"], ["D", 43.8, "#e0a020"],
         ]) {
           const [x1, y] = point(8, z);
           const [x2] = point(18.4, z);
-          ctx.beginPath();
-          ctx.moveTo(x1, y);
-          ctx.lineTo(x2, y);
-          ctx.strokeStyle = color;
-          ctx.lineWidth = Math.max(2, s * 0.45);
-          ctx.stroke();
-          ctx.fillStyle = color;
-          ctx.textAlign = "left";
-          ctx.fillText(label, x1 - 7, y + 3);
+          svg("line", { x1, y1: y, x2, y2: y, stroke: color, "stroke-width": Math.max(2, s * 0.45) });
+          label(groupLabel, x1 - 7, y + 3, { fill: color, "text-anchor": "end" });
         }
         const [posterX, posterZ] = point(19.6, 47.5);
-        ctx.fillStyle = "#f3efe6";
-        ctx.fillRect(posterX - 1, posterZ - 3, 3, 6);
+        svg("rect", { x: posterX - 1, y: posterZ - 3, width: 3, height: 6, fill: "#f3efe6" });
       }
       const [pondX, pondZ] = point(0, 27);
-      ctx.beginPath();
-      ctx.arc(pondX, pondZ, 2.9 * s / 2, 0, Math.PI * 2);
-      ctx.fillStyle = "#245b70";
-      ctx.fill();
-      ctx.strokeStyle = "rgba(143,211,255,0.65)";
-      ctx.stroke();
-    } else ctx.fillRect(0, 0, canvas.width, canvas.height);
+      svg("circle", { cx: pondX, cy: pondZ, r: 2.9 * s / 2, fill: "#245b70", stroke: "rgba(143,211,255,0.65)", "stroke-width": Math.max(1, s * 0.12) });
+    }
     const top = Math.max(...cells.map((c) => c.v[0]));
     for (const c of cells) {
       const amount = layer === 0 ? Math.sqrt(c.v[0] / top) : c.v[0] ? c.v[layer] / c.v[0] : 0;
       const light = layer === 0 ? amount : amount * Math.min(1, Math.sqrt(c.v[0] / top) * 2);
-      ctx.fillStyle = layer === 0 ? `rgba(242,184,75,${0.08 + 0.52 * light})` : `rgba(143,211,255,${0.06 + 0.56 * light})`;
       const [x, z] = point(c.x * 2, c.z * 2);
-      ctx.fillRect(x, z, s, s);
+      const cell = svg("rect", { x, y: z, width: s, height: s, fill: layer === 0 ? "#f2b84b" : "#8fd3ff", "fill-opacity": layer === 0 ? 0.08 + 0.52 * light : 0.06 + 0.56 * light });
+      const title = svg("title", {}, cell);
+      title.textContent = `Cell x ${c.x * 2} to ${c.x * 2 + 2} m, z ${c.z * 2} to ${c.z * 2 + 2} m · ${(c.v[0] / 3600).toFixed(2)} person-hours · talking ${pct(c.v[1], c.v[0])} · sitting ${pct(c.v[2], c.v[0])} · together ${pct(c.v[3], c.v[0])} · moving ${pct(c.v[4], c.v[0])}`;
     }
     if (hasPlan) {
-      ctx.fillStyle = "rgba(243,239,230,0.9)";
-      ctx.font = "12px sans-serif";
-      ctx.textAlign = "right";
-      ctx.fillText("N ↑ (−Z)", canvas.width - 8, 16);
+      label("N ↑ (−Z)", mapWidth - 8, mapHeight - 8, { "font-size": 12, "text-anchor": "end", "fill-opacity": 0.9 });
     }
     // The ten most-used places, and what they read as.
     const zonesBody = $("zones");
