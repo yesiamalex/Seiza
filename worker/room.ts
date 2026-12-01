@@ -283,6 +283,13 @@ export class SeizaRoom extends DurableObject<Env> {
       this.worldState = (await ctx.storage.get<Record<string, WorldStateValue>>(WORLD_STATE_STORAGE_KEY)) ?? {};
       this.lights = { ...this.lights, ...((await ctx.storage.get<Record<LightZone, boolean>>(LIGHTS_STORAGE_KEY)) ?? {}) };
       this.roomPassword = (await ctx.storage.get<string | null>(ROOM_PASSWORD_STORAGE_KEY)) ?? null;
+      // The world's own settings: editing off there means off here too.
+      try {
+        const res = await env.ASSETS.fetch(new Request(`https://assets.local/worlds/${env.SEIZA_WORLD_ID ?? "default"}/world.json`));
+        if (res.ok) this.editingOff = ((await res.json()) as { editingEnabled?: unknown }).editingEnabled === false;
+      } catch {
+        // No world.json to read: as before, the deployment's secrets decide.
+      }
       // Research counts, only where the deployment has asked for them.
       if ((env.SEIZA_STATS_TOKEN ?? "").length >= 12) {
         this.stats = new RoomStats(ctx.storage);
@@ -635,7 +642,7 @@ export class SeizaRoom extends DurableObject<Env> {
         // basic shape/range validation, since those aren't permission
         // questions — they're "don't let one client wedge the room for
         // everyone."
-        if (this.editingRequiresAuth() && !attachment.isEditor) return;
+        if (!this.mayEdit(attachment)) return;
         if (!this.allow(attachment.connId, "edit", EDIT_RATE)) return;
         if (this.objects.size >= MAX_OBJECTS) return;
         const validated = validateNewObject(message.object);
@@ -648,7 +655,7 @@ export class SeizaRoom extends DurableObject<Env> {
         break;
       }
       case "objectMove": {
-        if (this.editingRequiresAuth() && !attachment.isEditor) return;
+        if (!this.mayEdit(attachment)) return;
         if (!this.allow(attachment.connId, "edit", EDIT_RATE)) return;
         const object = this.objects.get(message.id);
         if (!object) return;
@@ -682,7 +689,7 @@ export class SeizaRoom extends DurableObject<Env> {
           this.stats.did(attachment.connId, `grab.${object.kind}`);
         }
         const anyone = (GRABBABLE_BY_ANYONE as readonly string[]).includes(object.kind);
-        if (!anyone && this.editingRequiresAuth() && !attachment.isEditor) return;
+        if (!anyone && !this.mayEdit(attachment)) return;
         if (!Array.isArray(message.position) || message.position.length !== 3) return;
         if (!message.position.every(isFiniteInBounds)) return;
         if (typeof message.rotationY !== "number" || !Number.isFinite(message.rotationY)) return;
@@ -701,7 +708,7 @@ export class SeizaRoom extends DurableObject<Env> {
         break;
       }
       case "objectRemove": {
-        if (this.editingRequiresAuth() && !attachment.isEditor) return;
+        if (!this.mayEdit(attachment)) return;
         if (!this.allow(attachment.connId, "edit", EDIT_RATE)) return;
         if (!this.objects.delete(message.id)) return;
         this.persistObjects();
@@ -710,7 +717,7 @@ export class SeizaRoom extends DurableObject<Env> {
       }
       case "objectScale": {
         // Resizing is an edit, as moving is.
-        if (this.editingRequiresAuth() && !attachment.isEditor) return;
+        if (!this.mayEdit(attachment)) return;
         if (!this.allow(attachment.connId, "edit", EDIT_RATE)) return;
         const object = this.objects.get(message.id);
         if (!object) return;
@@ -724,7 +731,7 @@ export class SeizaRoom extends DurableObject<Env> {
       case "objectSetModel": {
         // A model's file, swapped for its optimized copy: an edit, checked
         // like a model being placed.
-        if (this.editingRequiresAuth() && !attachment.isEditor) return;
+        if (!this.mayEdit(attachment)) return;
         if (!this.allow(attachment.connId, "edit", EDIT_RATE)) return;
         const object = this.objects.get(message.id);
         if (!object || object.kind !== "model") return;
@@ -739,7 +746,7 @@ export class SeizaRoom extends DurableObject<Env> {
         // A link sends visitors somewhere else, so it's an edit: only
         // editors (or admins) where the deployment has a password, like
         // placing or removing things.
-        if (this.editingRequiresAuth() && !attachment.isEditor) return;
+        if (!this.mayEdit(attachment)) return;
         if (!this.allow(attachment.connId, "edit", EDIT_RATE)) return;
         const object = this.objects.get(message.id);
         if (!object || object.kind !== "image") return;
@@ -820,7 +827,7 @@ export class SeizaRoom extends DurableObject<Env> {
         const media = sanitizeMedia(message.media);
         if (!media) return;
         // The megaphone is a host's: an editor or an admin (anyone, where editing is open).
-        if (media.megaphone && this.editingRequiresAuth() && !attachment.isEditor && !attachment.isAdmin) delete media.megaphone;
+        if (media.megaphone && !this.mayEdit(attachment) && !attachment.isAdmin) delete media.megaphone;
         attachment.lastMediaAt = now;
         attachment.player.media = media;
         this.save(ws, attachment);
@@ -828,7 +835,7 @@ export class SeizaRoom extends DurableObject<Env> {
         break;
       }
       case "setEnvironment": {
-        if (this.editingRequiresAuth() && !attachment.isEditor) return;
+        if (!this.mayEdit(attachment)) return;
         // null clears the override; anything else goes through the same
         // URL sanitizer as placed models, since this makes every client
         // in the room fetch it.
@@ -843,7 +850,7 @@ export class SeizaRoom extends DurableObject<Env> {
         break;
       }
       case "setSkybox": {
-        if (this.editingRequiresAuth() && !attachment.isEditor) return;
+        if (!this.mayEdit(attachment)) return;
         // Same rules as the environment: every client fetches this, so it
         // goes through the asset URL sanitizer. A designer-avatar spec is a
         // valid avatar URL but never an image, so it's refused here.
@@ -876,7 +883,7 @@ export class SeizaRoom extends DurableObject<Env> {
         } else if (typeof key === "string" && key.startsWith("filter.")) {
           // The profanity filters are an admin's to switch, not an editor's.
           if (!attachment.isAdmin || typeof value !== "boolean") return;
-        } else if (this.editingRequiresAuth() && !attachment.isEditor) return;
+        } else if (!this.mayEdit(attachment)) return;
         if (typeof key !== "string" || !WORLD_STATE_LIMITS.keyPattern.test(key)) return;
         const ok =
           typeof value === "boolean" ||
@@ -891,7 +898,7 @@ export class SeizaRoom extends DurableObject<Env> {
         break;
       }
       case "setRoomSky": {
-        if (this.editingRequiresAuth() && !attachment.isEditor) return;
+        if (!this.mayEdit(attachment)) return;
         const next = message.sky === null ? null : sanitizeRoomSky(message.sky, Date.now());
         if (next === undefined) return; // malformed: ignore rather than guess
         this.roomSky = next;
@@ -1189,6 +1196,20 @@ export class SeizaRoom extends DurableObject<Env> {
    *  setEnvironment/setSkybox case checks this alongside isEditor. */
   private editingRequiresAuth(): boolean {
     return !!(this.env.SEIZA_EDITOR_PASSWORD || this.env.SEIZA_ADMIN_KEY);
+  }
+
+  /** This world's own world.json says editing is off ("editingEnabled": false). */
+  private editingOff = false;
+
+  /**
+   * Whether this connection may change the world: never where the world has
+   * editing off (but for an admin), and otherwise only an editor where the
+   * deployment has an editor password or admin key. Checked here, on the
+   * server, for every edit: hiding the editor in the page is only the page.
+   */
+  private mayEdit(attachment: ConnectionAttachment): boolean {
+    if (this.editingOff && !attachment.isAdmin) return false;
+    return !this.editingRequiresAuth() || !!attachment.isEditor;
   }
 
   /** A profanity filter's state: the room's switch, or the world's default. */

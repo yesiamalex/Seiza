@@ -1,4 +1,4 @@
-import { MAX_ADDON_EVENT_CHARS, type AddonMode } from "../multiplayer/types";
+import { ADDON_MODES, MAX_ADDON_EVENT_CHARS, type AddonMode } from "../multiplayer/types";
 
 /**
  * The room modes' own channel: small events (a swing, a hit, a note) that
@@ -23,21 +23,23 @@ export function sendAddonEvent(mode: AddonMode, data: AddonEvent) {
 
 /** Receives a mode's events from everyone else. Returns the unsubscribe. */
 export function onAddonEvent(mode: AddonMode, handler: Handler): () => void {
-  handlers[mode].add(handler);
-  return () => handlers[mode].delete(handler);
+  handlers[mode as AddonMode].add(handler);
+  return () => handlers[mode as AddonMode].delete(handler);
 }
 
 /** The socket's side: hands an event to its mode, if anything listens. */
 export function deliverAddonEvent(from: unknown, mode: unknown, data: unknown) {
-  if (typeof from !== "string" || (mode !== "fantasy" && mode !== "band")) return;
+  // Every room mode's events: rides and pets too (only fighting and band
+  // got through here, so nobody ever saw anyone else's ride or pet).
+  if (typeof from !== "string" || !(ADDON_MODES as readonly unknown[]).includes(mode)) return;
   if (typeof data !== "object" || data === null || Array.isArray(data)) return;
-  if (handlers[mode].size === 0) return;
+  if (handlers[mode as AddonMode].size === 0) return;
   try {
     if (JSON.stringify(data).length > MAX_ADDON_EVENT_CHARS) return;
   } catch {
     return;
   }
-  for (const handler of handlers[mode]) {
+  for (const handler of handlers[mode as AddonMode]) {
     try {
       handler(from, data as AddonEvent);
     } catch (error) {
