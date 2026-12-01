@@ -1092,6 +1092,29 @@ export class SeizaRoom extends DurableObject<Env> {
         this.broadcast({ type: "gatherRequest", position: attachment.player.position }, attachment.connId);
         break;
       }
+      case "adminSeizaAll": {
+        // Everyone else round the admin in a circle, each in their own place
+        // (as many as there are, about 0.75 m apart round it), kneeling and
+        // facing the middle.
+        if (!attachment.isAdmin || !attachment.player) return;
+        const [cx, cy, cz] = attachment.player.position;
+        const others = this.ctx.getWebSockets().filter((w) => {
+          const a = this.att(w);
+          return a?.player && a.connId !== attachment.connId;
+        });
+        const n = others.length;
+        if (!n) return;
+        const radius = Math.max(1.4, (n * 0.75) / (2 * Math.PI));
+        others.forEach((w, i) => {
+          const angle = (i / n) * Math.PI * 2;
+          try {
+            w.send(JSON.stringify({ type: "seizaRequest", position: [cx + Math.sin(angle) * radius, cy, cz + Math.cos(angle) * radius], face: [cx, cz] } satisfies ServerMessage));
+          } catch {
+            // That one is closing.
+          }
+        });
+        break;
+      }
       case "adminBring": {
         // One person brought to the admin, as gathering everyone brings them all.
         if (!attachment.isAdmin || !attachment.player) return;

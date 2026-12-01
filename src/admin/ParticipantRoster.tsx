@@ -19,6 +19,8 @@ interface ParticipantRosterProps {
   onTeleportTo: (targetId: string) => void;
   /** Brings this person to you (as "gather everyone", for one). */
   onBring?: (targetId: string) => void;
+  /** Kneels everyone else round you in a circle, facing you. */
+  onSeizaAll?: () => void;
   onGatherAll: () => void;
 }
 
@@ -65,6 +67,7 @@ export function ParticipantRoster({
   onTeleportTo,
   onBring,
   onGatherAll,
+  onSeizaAll,
 }: ParticipantRosterProps) {
   useLang();
   const [open, setOpen] = useState(false);
@@ -173,14 +176,26 @@ export function ParticipantRoster({
             </div>
 
             {isAdmin && (
-              <button
-                type="button"
-                onClick={onGatherAll}
-                style={{ ...pillButtonStyle, justifyContent: "center", gap: 6, display: "flex" }}
-                title={L("Teleport everyone else in the room to your current position", "部屋のほかの全員を自分の位置へ移動させる")}
-              >
-                <GatherIcon size={14} /> {L("Gather everyone here", "全員をここに集める")}
-              </button>
+              <div style={{ display: "flex", gap: 6 }}>
+                <button
+                  type="button"
+                  onClick={onGatherAll}
+                  style={{ ...pillButtonStyle, flex: 1, justifyContent: "center", gap: 6, display: "flex" }}
+                  title={L("Teleport everyone else in the room to your current position", "部屋のほかの全員を自分の位置へ移動させる")}
+                >
+                  <GatherIcon size={14} /> {L("Gather everyone", "全員を集める")}
+                </button>
+                {onSeizaAll && (
+                  <button
+                    type="button"
+                    onClick={onSeizaAll}
+                    style={{ ...pillButtonStyle, flex: 1, justifyContent: "center", gap: 6, display: "flex" }}
+                    title={L("Bring everyone else round you in a circle, kneeling in seiza and facing you", "ほかの全員を自分のまわりに輪になって正座させる")}
+                  >
+                    {L("Seiza everyone", "正座で集合")}
+                  </button>
+                )}
+              </div>
             )}
 
             <div style={{ display: "flex", flexDirection: "column", gap: 4, maxHeight: 280, overflowY: "auto" }}>

@@ -262,6 +262,9 @@ export type ClientMessage =
   // The same for one person: brings `targetId` to this admin (the server
   // sends just them a gatherRequest with this connection's position).
   | { type: "adminBring"; targetId: string }
+  // Gathers everyone else round this admin in a circle, kneeling in seiza
+  // and facing them (the server works out each one's place).
+  | { type: "adminSeizaAll" }
   // Sets or clears (password: null) a password required to join this
   // room at all — see ADMIN.md's "room entry password" section for why
   // this is deliberately a *third*, separate secret from the editor
@@ -382,6 +385,8 @@ export type ServerMessage =
   // avatar directly, consistent with every player always being the sole
   // authority over their own position.
   | { type: "gatherRequest"; position: [number, number, number] }
+  // In response to adminSeizaAll: where this visitor kneels, and the point they face.
+  | { type: "seizaRequest"; position: [number, number, number]; face: [number, number] }
   | { type: "voiceSignal"; from: string; data: unknown }
   // Your request went out (its id lets you withdraw it).
   | { type: "togetherSent"; id: string; to: string; gesture: TogetherGesture }

@@ -119,6 +119,8 @@ export interface MultiplayerState {
   adminGatherAll: () => void;
   /** Brings one person to you (admin only; the server checks). */
   adminBring: (targetId: string) => void;
+  /** Kneels everyone else round you in a circle (admin only; the server checks). */
+  adminSeizaAll: () => void;
   /** Whether this room currently requires an entry password — visible
    *  even to a non-admin so a "this room is locked" indicator can show
    *  without exposing the password itself. */
@@ -180,6 +182,8 @@ export interface RoomSocketCallbacks {
    *  avatar there — see App.tsx's teleportToPlayer for the same motion
    *  triggered locally by an admin picking one specific person instead. */
   onGatherRequest?: (position: [number, number, number]) => void;
+  /** An admin's "seiza everyone here": kneel at `position`, facing `face`. */
+  onSeizaRequest?: (position: [number, number, number], face: [number, number]) => void;
 }
 
 export function useRoomSocket(
@@ -317,6 +321,7 @@ export function useRoomSocket(
   );
   const adminGatherAll = useCallback(() => send({ type: "adminGatherAll" }), [send]);
   const adminBring = useCallback((targetId: string) => send({ type: "adminBring", targetId }), [send]);
+  const adminSeizaAll = useCallback(() => send({ type: "adminSeizaAll" }), [send]);
   const adminSetRoomPassword = useCallback(
     (password: string | null) => send({ type: "adminSetRoomPassword", password }),
     [send]
@@ -565,6 +570,9 @@ export function useRoomSocket(
           case "gatherRequest":
             callbacksRef.current?.onGatherRequest?.(msg.position);
             break;
+          case "seizaRequest":
+            callbacksRef.current?.onSeizaRequest?.(msg.position, msg.face);
+            break;
           case "voiceSignal":
             onVoiceSignalRef.current?.(msg.from, msg.data);
             break;
@@ -651,6 +659,7 @@ export function useRoomSocket(
     adminSetMute,
     adminGatherAll,
     adminBring,
+    adminSeizaAll,
     roomPasswordSet,
     passwordRequired,
     joinWithPassword,

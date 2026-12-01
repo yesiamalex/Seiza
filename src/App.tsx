@@ -333,7 +333,18 @@ export default function App() {
   const lieGesture = useMemo(() => findGesture(gestures, LIE_GESTURE_NAME), [gestures]);
   // The kneeling pose the app is named for, offered as its own button on
   // touch (requestGesture already toggles it, so one handler does both).
+  const seizaHereRef = useRef<(position: [number, number, number], face: [number, number]) => void>(() => {});
   const seizaGesture = useMemo(() => findGesture(gestures, SEIZA_GESTURE_NAME), [gestures]);
+  // An admin's "seiza everyone here": to your place in the circle, facing
+  // the middle, kneeling (off any seat first).
+  seizaHereRef.current = (position, face) => {
+    requestWarp(new THREE.Vector3(position[0], position[1], position[2]));
+    faceYawRef.current = Math.atan2(position[0] - face[0], position[2] - face[1]);
+    if (!seizaGesture) return;
+    seatRef.current = null;
+    setSeat(null);
+    applyPosture(seizaGesture);
+  };
   const crouchGesture = useMemo(() => findGesture(gestures, CROUCH_GESTURE_NAME), [gestures]);
   // Crouch is an ordinary held gesture, so the existing machinery already
   // plays it, holds it, releases it and syncs it. All that is left is to
@@ -430,6 +441,7 @@ export default function App() {
     adminSetMute,
     adminGatherAll,
     adminBring,
+    adminSeizaAll,
     roomPasswordSet,
     passwordRequired,
     joinWithPassword,
@@ -453,6 +465,7 @@ export default function App() {
     useMemo(
       () => ({
         onForceMute: (muted: boolean) => forceMuteHandlerRef.current(muted),
+        onSeizaRequest: (position: [number, number, number], face: [number, number]) => seizaHereRef.current(position, face),
         onGatherRequest: (position: [number, number, number]) => {
           // Everyone lands on their own spot in a ring around the admin
           // (picked from their connection id, so it's stable and spread
@@ -1819,6 +1832,7 @@ export default function App() {
             onKick={(targetId) => adminKick(targetId)}
             onTeleportTo={teleportToPlayer}
             onBring={adminBring}
+            onSeizaAll={adminSeizaAll}
             onGatherAll={adminGatherAll}
           />
         )}
