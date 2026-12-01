@@ -15,6 +15,53 @@ const CLEAR_OF_CONTROLS = `calc(100dvh - 64px - ${TOUCH_CONTROLS_CLEARANCE_CSS} 
 import { L, useLang } from "../i18n/lang";
 import { ask, goTo, lead, MAX_QUESTION, openGuide, useGuides, type Message } from "./store";
 
+const TRANSLATION: CSSProperties = { marginTop: 5, paddingTop: 5, borderTop: "1px solid rgba(255,255,255,0.12)", fontSize: "0.86em", opacity: 0.72 };
+
+/**
+ * A guide's newest reply, as if being typed: a moment of "…", then the words
+ * coming in (quicker for English than Japanese, whose characters carry more),
+ * then the translation under it. Read out whole to a screen reader at once,
+ * and shown at once to anyone who asks for less motion.
+ */
+function Typing({ text, translation, onDone }: { text: string; translation?: string; onDone: () => void }) {
+  const still = typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+  const [shown, setShown] = useState(still ? text.length : -1);
+  const done = useRef(onDone);
+  done.current = onDone;
+  useEffect(() => {
+    if (still) {
+      done.current();
+      return;
+    }
+    const japanese = /[぀-ヿ一-鿿]/.test(text);
+    const perSecond = japanese ? 26 : 48;
+    const start = performance.now() + 450;
+    let frame = 0;
+    const tick = () => {
+      const t = performance.now() - start;
+      const n = t < 0 ? -1 : Math.min(text.length, Math.floor((t / 1000) * perSecond));
+      setShown(n);
+      if (n >= text.length) done.current();
+      else frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }, [text, still]);
+  return (
+    <>
+      <span style={{ position: "absolute", width: 1, height: 1, overflow: "hidden", clip: "rect(0 0 0 0)" }}>
+        {text}
+        {translation ? ` ${translation}` : ""}
+      </span>
+      <span aria-hidden="true">
+        {shown < 0 ? <span className="seiza-typing-dots">…</span> : text.slice(0, shown)}
+        {shown >= text.length && translation && <div style={TRANSLATION}>{translation}</div>}
+      </span>
+      <style>{`.seiza-typing-dots{display:inline-block;letter-spacing:2px;animation:seiza-typing 0.9s ease-in-out infinite}@keyframes seiza-typing{50%{opacity:.35}}`}</style>
+    </>
+  );
+}
+
 export interface GuideHudProps {
   /** Opens a card a reply points to, for a world that has them. */
   onOpenCard?: (card: string) => void;
@@ -91,6 +138,11 @@ function Chat({
 }) {
   const [text, setText] = useState("");
   const list = useRef<HTMLDivElement>(null);
+  // The newest reply types itself out once; replies already typed (or here
+  // when the chat opened) stay as they are.
+  const typed = useRef<Set<number> | null>(null);
+  if (!typed.current) typed.current = new Set(messages.filter((m) => m.from === "guide").map((m) => m.id));
+  const newestGuide = [...messages].reverse().find((m) => m.from === "guide")?.id;
   const input = useRef<HTMLInputElement>(null);
   useEffect(() => {
     list.current?.scrollTo({ top: list.current.scrollHeight, behavior: "smooth" });
@@ -138,6 +190,7 @@ function Chat({
         </button>
       </div>
       <div ref={list} style={{ flex: 1, overflowY: "auto", padding: "10px 12px", display: "grid", gap: 8, alignContent: "start" }} aria-live="polite">
+        {/* The newest reply types itself out; the ones before are as they were. */}
         {messages.map((m) => {
           const mine = m.from === "you";
           const r = m.reply;
@@ -151,8 +204,14 @@ function Chat({
                   border: `1px solid ${mine ? "rgba(122,162,255,0.35)" : "rgba(255,200,116,0.3)"}`,
                 }}
               >
-                {m.text}
-                {r?.translation && <div style={{ marginTop: 5, paddingTop: 5, borderTop: "1px solid rgba(255,255,255,0.12)", fontSize: "0.86em", opacity: 0.72 }}>{r.translation}</div>}
+                {!mine && m.id === newestGuide && !typed.current!.has(m.id) ? (
+                  <Typing text={m.text} translation={r?.translation} onDone={() => typed.current!.add(m.id)} />
+                ) : (
+                  <>
+                    {m.text}
+                    {r?.translation && <div style={TRANSLATION}>{r.translation}</div>}
+                  </>
+                )}
               </div>
               {r && ((r.card && onOpenCard) || r.place) && (
                 <div style={{ display: "flex", gap: 6, marginTop: 4, flexWrap: "wrap" }}>
