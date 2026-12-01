@@ -8,6 +8,7 @@
 // (people.ts, knowledge.ts), the shrine and the temple, its sounds
 // (sounds.ts), and where everything is (plan.ts).
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useGraphicsLevel } from "../../../src/scene/graphics";
 import { useFrame } from "@react-three/fiber";
 import { createBrain } from "../../../src/guides/brain";
 import { Guide } from "../../../src/guides/Guide";
@@ -244,6 +245,8 @@ export function Scene({ warp, getSelfPosition, sit, occupiedSeatId, playGesture,
   const fixed = useMemo(allObstacles, []);
   const seats = useMemo(() => [...seishoreSeats(), ...nishiSeats()], []);
   const customers = useMemo(() => allSeats().filter((s) => CUSTOMERS[s.id]), []);
+  // On Medium or Low graphics, two customers rather than five: each is a whole animated figure.
+  const lean = useGraphicsLevel() !== "high";
   const shownPeople = useStagger(people.length, 220, 300);
   const shownCustomers = useStagger(customers.length, 220, 300 + people.length * 220);
   const transitShown = useStagger(1, 1, 300 + (people.length + customers.length) * 220) > 0;
@@ -335,7 +338,7 @@ export function Scene({ warp, getSelfPosition, sit, occupiedSeatId, playGesture,
       <Steam at={kitchenSteam} rise={0.7} size={0.14} opacity={0.3} />
       <Steam at={incense} rise={1.6} size={0.22} color="#d9dcd6" opacity={0.28} rate={0.6} />
       {sit && seats.map((seat) => <SeatPad key={seat.id} seat={seat} onSit={sit} occupied={occupiedSeatId === seat.id} />)}
-      {customers.slice(0, shownCustomers).map((seat) => (
+      {customers.slice(0, lean ? Math.min(2, shownCustomers) : shownCustomers).map((seat) => (
         <Sitter key={seat.id} avatar={CUSTOMERS[seat.id].avatar} position={seat.position} rotationY={seat.rotationY} chatter={CUSTOMERS[seat.id].chatter} near={near(seat.position[0], seat.position[2])} />
       ))}
       {people.slice(0, shownPeople).map((p, i) => (

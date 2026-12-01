@@ -42,6 +42,10 @@ const scratchEye = new THREE.Vector3();
 /** Its outlines, each a second pass over the avatar: an uploaded VRM's MToon
  *  outline materials (its own, per avatar), or a designed avatar's outline
  *  meshes (whose materials are shared between avatars, so the meshes). */
+/** How near an avatar casts its shadow (metres): further, in a headset or on lean graphics. */
+const SHADOW_NEAR = 18;
+const SHADOW_NEAR_TIGHT = 10;
+
 function outlinesOf(vrm: VRM): { visible: boolean }[] {
   const found: { visible: boolean }[] = [];
   vrm.scene.traverse((node) => {
@@ -116,7 +120,15 @@ export function VrmAvatar({ url, position = [0, 0, 0], rotationY = 0, onLoaded, 
   const throttle = useRef({ frame: 0, pending: 0 });
   const root = useRef<THREE.Group>(null);
   const gl = useThree((s) => s.gl);
-  const detail = useRef<{ now: AvatarDetail; checked: number; outlines: { visible: boolean }[]; outlinesShown: boolean; springsOn: boolean }>({ now: FULL, checked: Infinity, outlines: [], outlinesShown: true, springsOn: true });
+  const detail = useRef<{ now: AvatarDetail; checked: number; outlines: { visible: boolean }[]; outlinesShown: boolean; springsOn: boolean; casters: THREE.Object3D[]; castersOn: boolean }>({
+    now: FULL,
+    checked: Infinity,
+    outlines: [],
+    outlinesShown: true,
+    springsOn: true,
+    casters: [],
+    castersOn: true,
+  });
   useEffect(() => {
     if (!lod) return;
     const token = {};
@@ -128,6 +140,12 @@ export function VrmAvatar({ url, position = [0, 0, 0], rotationY = 0, onLoaded, 
   useEffect(() => {
     const d = detail.current;
     d.outlines = vrm ? outlinesOf(vrm) : [];
+    // The meshes that cast its shadow, to stop past SHADOW_NEAR and start again on the way back.
+    d.casters = [];
+    vrm?.scene.traverse((node) => {
+      if ((node as THREE.Mesh).isMesh && node.castShadow) d.casters.push(node);
+    });
+    d.castersOn = true;
     // Culled frame by frame by three.js when it's off screen, with a sphere
     // generous enough that no pose is ever clipped (the loader turns culling
     // off, because a skinned mesh's own bounds are its rest pose). Your own
@@ -185,7 +203,16 @@ export function VrmAvatar({ url, position = [0, 0, 0], rotationY = 0, onLoaded, 
       scratchSphere.center.y += 0.9;
       scratchSphere.radius = BODY_RADIUS;
       view.getWorldPosition(scratchEye);
-      d.now = avatarDetail({ inView: scratchFrustum.intersectsSphere(scratchSphere), distance: scratchSphere.center.distanceTo(scratchEye), crowd: crowd.size, tight: gl.xr.isPresenting || leanCrowd() });
+      const distance = scratchSphere.center.distanceTo(scratchEye);
+      const tight = gl.xr.isPresenting || leanCrowd();
+      d.now = avatarDetail({ inView: scratchFrustum.intersectsSphere(scratchSphere), distance, crowd: crowd.size, tight });
+      // Its shadow only near: far off, a figure's shadow is a few pixels, but
+      // drawing it means skinning the whole body a second time, each frame.
+      const shadows = distance < (tight ? SHADOW_NEAR_TIGHT : SHADOW_NEAR);
+      if (shadows !== d.castersOn) {
+        d.castersOn = shadows;
+        for (const m of d.casters) m.castShadow = shadows;
+      }
       if (d.now.outlines !== d.outlinesShown) {
         d.outlinesShown = d.now.outlines;
         for (const m of d.outlines) m.visible = d.now.outlines;

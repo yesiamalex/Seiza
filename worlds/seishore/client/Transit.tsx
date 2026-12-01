@@ -7,6 +7,7 @@
 // every frame, and anyone standing inside is carried along (layout.ts's
 // platform carry), turning with the bus as it turns.
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useGraphicsLevel } from "../../../src/scene/graphics";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { getWorldFloors, getWorldObstacles, SEAT_HEIGHT, setPlatformCarry, setWorldFloors, setWorldObstacles, type Obstacle, type Seat, type WorldFloor } from "../../../src/scene/layout";
@@ -228,10 +229,13 @@ function SeatSpot({ ride, sit }: { ride: RideSeat; sit?: (seat: Seat) => void })
 
 /** Who's riding along, sat in their seats, and the click targets on the rest. */
 function Riders({ seats, sit }: { seats: RideSeat[]; sit?: (seat: Seat) => void }) {
+  // On Medium or Low graphics, one passenger a vehicle (each is a whole
+  // animated figure); the rest of their seats are free to sit in.
+  const lean = useGraphicsLevel() !== "high";
   return (
     <>
       {seats.map((r) =>
-        r.cabin.rider !== undefined ? (
+        r.cabin.rider !== undefined && (!lean || r.cabin.rider === 0) ? (
           <Sitter key={r.seat.id} avatar={PASSENGERS[r.cabin.rider]} position={[r.cabin.x, r.cabin.y + 0.45 - SEAT_HEIGHT, r.cabin.z]} rotationY={r.cabin.facing + Math.PI} />
         ) : (
           <SeatSpot key={r.seat.id} ride={r} sit={sit} />
