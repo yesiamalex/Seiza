@@ -41,8 +41,9 @@ For the full guide, see [DOCS.md](DOCS.md).
   example to show slides.
 - **Write on the notice boards**, hang pictures, and put up signs. Anyone in
   the room can do this.
-- **Wave, bow, clap, raise your hand, kneel, crouch, or dance.** Your avatar's face
-  changes to match. If you kneel in seiza for a minute, your avatar nods off,
+- **Wave, bow, clap, raise your hand, kneel, crouch, dance, or sit down
+  with a book.** Your avatar's face changes to match, and everyone sees the
+  pose you hold, people who join later too. If you kneel in seiza for a minute, your avatar nods off,
   and then its legs fall asleep. You can turn this off in the Avatar menu for
   meetings.
 - **Ask for a handshake, high five, fist bump, dap, hug, or slow dance.**
@@ -61,7 +62,8 @@ For the full guide, see [DOCS.md](DOCS.md).
 - **Play, when the host switches it on.** Fantasy mode hands out a sword, a
   katana, a naginata, a scythe, a light saber, a bow, or a necromancer's rod
   that raises undead, each with six elemental specials, combos, and a
-  record of knockouts kept on your device. Band mode hands out a drum kit,
+  record of knockouts kept on your device, plus two bare-handed arts of
+  Seiza's own: Uzu, a spinning orb that knocks back, and Nen, which lifts. Band mode hands out a drum kit,
   a taiko, keys you can hold chords on, a kulintang's row of gongs,
   guitars you can strum or pick a melody on, a bass, a shaker, and light
   sticks, and the whole room hears and sees what you play. In a headset,
@@ -220,8 +222,10 @@ thing, after first copying the repository into your GitHub account.
   rooftop solar, running live, and
   [Seishore](worlds/seishore/README.md), a Japanese seaside town after
   Kamakura's Yuigahama, with a konbini, a café and a family restaurant you
-  walk into, a coastal train and a bus you ride, a shrine and a temple, and
-  townspeople who talk in Japanese and English
+  walk into, a coastal train and buses you ride, a shrine and a temple,
+  Nishi-machi's shopping street (a bookshop you can read in, a music shop,
+  a dojo, a lantern alley of stalls), and townspeople who talk in Japanese
+  and English
 - Hosting somewhere other than Cloudflare: [SELF-HOSTING.md](SELF-HOSTING.md)
 - What's protected, and a checklist for deployers: [SECURITY.md](SECURITY.md)
 
@@ -229,8 +233,9 @@ thing, after first copying the repository into your GitHub account.
 
 Anyone who joins can walk, talk, present, and write on boards. You can put
 room editing behind a password. If you set an **admin key**, whoever has it
-gets a participant list and can mute, remove, teleport to, or gather
-everyone. This is designed for a teacher running a class. See
+gets a participant list and can mute, remove, teleport to, or bring
+someone to them, gather everyone, or kneel everyone in seiza in a circle
+round them. This is designed for a teacher running a class. See
 [ADMIN.md](ADMIN.md).
 
 Two limits apply:

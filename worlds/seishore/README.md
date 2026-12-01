@@ -28,6 +28,14 @@ signs are its own; it imitates no real business.
   and ride it too. Both have drivers and passengers, and announce their
   stops in Japanese and English. Every visitor sees them in the same place:
   the timetable runs off the clock, with nothing sent over the network.
+- **Nishi-machi** (`client/nishi.ts`, `client/NishiScene.tsx`), the west
+  quarter past the meadow: Nishi-dōri, a second shopping street through a
+  lit arch, with a bookshop (take a book down and read it; everyone sees
+  you reading), a music shop (try the instruments), a burger shop, a
+  kissaten, a yose café, and a dojo where the sensei spars with you; behind
+  it a yokochō, a lantern alley of stalls, and Nishi Park. A community bus
+  goes round the quarter's ring road, four stops on the way, and a rack by
+  the meadow lends you a bike.
 - **The shrine** by the campsite: click its offering box and you throw a
   coin, ring the bell, bow twice, clap twice, pray, and bow (captions show
   each step); a fortune box (omikuji) beside it. **The temple**, Seikai-ji, by
