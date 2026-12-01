@@ -45,7 +45,7 @@
   .map-tools output { min-width: 4ch; color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; text-align: center; }
   #where { min-width: 0; }
   .map-viewport { width: 100%; min-width: 0; max-width: 100%; max-height: min(65vh, 640px); overflow: auto; border-radius: 4px; background: #070a1d; touch-action: pan-x pan-y; scrollbar-color: var(--faint) var(--deep); }
-  #map { max-width: none; display: block; margin: 0; cursor: grab; }
+  #map { max-width: none; display: block; margin: 0 auto; cursor: grab; }
   #map.dragging { cursor: grabbing; }
   .layers { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
   .layers button[aria-pressed="true"] { background: var(--lantern); color: var(--night); border-color: var(--lantern); }
@@ -94,7 +94,7 @@
     <section><h2>When</h2><p>Time spent in the worlds by hour of the day, Manila time.</p><div class="chart" id="hours"></div><div class="axis"><span>00</span><span>06</span><span>12</span><span>18</span><span>23</span></div></section>
     <section><h2>By day</h2><p>Visitors each day, by world.</p><div class="chart stacked" id="daily"></div><div class="axis" id="daily-axis"></div><div class="legend" id="daily-legend"></div></section>
   </div>
-  <section id="where"><h2>Where, and what people did there</h2><p>Heat is overlaid on a vector floor plan. Each square is an exact 2 m × 2 m stats cell; brighter means more sampled person-time in the selected range. Positions are sampled about every 10 seconds, so this shows aggregated cells, not individual paths. Built-in maps include the shared rooms and Mt. Makiling; Seisugbo also shows its lane, covered court, and exhibit rows. North is toward −Z.</p>
+  <section id="where"><h2>Where, and what people did there</h2><p>The map is the world itself, seen from straight above: rendered from its own 3D scene, with roofs and ceilings cut away at about door height so rooms show their floors, and walls drawn dark. Each square over it is one 2 m × 2 m cell of the counts; hotter means more person-time in the days chosen. Positions are sampled about every 10 seconds, so these are totals, never anyone's path. North is up.</p>
     <p class="note" id="map-note"></p>
     <div class="layers" id="layers"></div>
     <div class="map-tools" aria-label="Map controls">
@@ -105,7 +105,7 @@
       <span class="note">Scroll to zoom · drag or swipe to pan · hover for cell details</span>
     </div>
     <div id="map-viewport" class="map-viewport" aria-label="Scrollable overhead floor plan">
-      <svg id="map" role="img" aria-label="Vector overhead floor plan with a visitor heatmap" xmlns="http://www.w3.org/2000/svg"></svg>
+      <svg id="map" role="img" aria-label="Overhead map of the world with a visitor heatmap" xmlns="http://www.w3.org/2000/svg"></svg>
     </div>
     <h2 style="margin-top:16px">The most-used places</h2>
     <table><thead><tr><th>Place (m)</th><th>Reads as</th><th class="n">Hours</th><th class="n">Talking</th><th class="n">Sitting</th><th class="n">Together</th><th class="n">Moving</th></tr></thead><tbody id="zones"></tbody></table>
@@ -133,7 +133,10 @@
   const nice = (k) => { const w = k.slice(k.indexOf(".") + 1).replace(/-/g, " "); return w.charAt(0).toUpperCase() + w.slice(1); };
   const PALETTE = ["#f2b84b", "#8fd3ff", "#ff8f6b", "#9be07a", "#c79bff", "#ffd6e7", "#7ae0d2", "#e8c37a", "#6f9bff", "#ff6b8a"];
   const COMMS = ["mic", "camera", "screen", "chat", "together"];
-  const BASE_MAP_WORLDS = new Set(["default", "seizora", "seizorai", "seilaya", "seisugbo", "tulay", "seishore"]);
+  /** Each world's overhead map and the ground it covers (maps/maps.json, made by scripts/capture-maps.mjs). */
+  let MAPS = {};
+  fetch("/maps/maps.json").then((r) => (r.ok ? r.json() : {})).then((m) => { MAPS = m; if (data) renderWhere(lastList); }).catch(() => {});
+  let lastList = [];
   let data = null;
 
   /** Fewer visitors than this from a country, and what they did isn't broken down (so no one can be picked out). */
@@ -468,12 +471,12 @@
     if (!one) return;
     const resetZoom = mapWorld !== one;
     mapWorld = one;
-    const hasPlan = BASE_MAP_WORLDS.has(one);
+    lastList = list;
+    const plan = MAPS[one];
+    const hasPlan = !!plan;
     $("map-note").textContent = hasPlan
-      ? one === "seisugbo"
-        ? "Built-in floor plan · coordinates in metres · north is −Z · colored court rows are exhibit groups A–D."
-        : "Built-in floor plan · coordinates in metres · north is −Z."
-      : "This world has no built-in floor plan here; the heatmap uses measured coordinates only.";
+      ? `Rendered from the world at ${plan.ppm} pixels a metre · x ${plan.minX} to ${plan.maxX} m, z ${plan.minZ} to ${plan.maxZ} m · storeys share one map.`
+      : "No overhead map for this world yet; the heat is shown on its own.";
     const zones = {};
     for (const d of list) for (const [key, z] of Object.entries(d.zones)) {
       // Storeys merge on the map: x and z only.
@@ -506,93 +509,46 @@
       return;
     }
     const cells = entries.map(([k, z]) => { const [x, zz] = k.split(",").map(Number); return { x, z: zz, v: z }; });
-    let minX = cells.length ? Math.min(...cells.map((c) => c.x)) : -12;
-    let maxX = cells.length ? Math.max(...cells.map((c) => c.x)) : 12;
-    let minZ = cells.length ? Math.min(...cells.map((c) => c.z)) : -12;
-    let maxZ = cells.length ? Math.max(...cells.map((c) => c.z)) : 36;
-    if (hasPlan) { minX = Math.min(minX, -43); maxX = Math.max(maxX, 13); minZ = Math.min(minZ, -12); maxZ = Math.max(maxZ, 95); }
-    const w = maxX - minX + 1, h = maxZ - minZ + 1;
-    const s = Math.max(1, Math.floor(Math.min(900 / w, 520 / h)));
-    const mapWidth = w * s, mapHeight = h * s;
+    // In metres: the map's ground, and any counted cell past it.
+    let minX = hasPlan ? plan.minX : Infinity, maxX = hasPlan ? plan.maxX : -Infinity;
+    let minZ = hasPlan ? plan.minZ : Infinity, maxZ = hasPlan ? plan.maxZ : -Infinity;
+    for (const c of cells) {
+      minX = Math.min(minX, c.x * 2 - 4); maxX = Math.max(maxX, c.x * 2 + 6);
+      minZ = Math.min(minZ, c.z * 2 - 4); maxZ = Math.max(maxZ, c.z * 2 + 6);
+    }
+    const w = maxX - minX, h = maxZ - minZ;
+    // About 4 px a metre at "fit", so lines and text scale sensibly.
+    const mapWidth = Math.round(w * 4), mapHeight = Math.round(h * 4);
     mapBounds = { width: mapWidth, height: mapHeight };
-    mapSvg.setAttribute("viewBox", `0 0 ${mapWidth} ${mapHeight}`);
+    mapSvg.setAttribute("viewBox", `${minX} ${minZ} ${w} ${h}`);
     mapSvg.setAttribute("width", String(mapWidth));
     mapSvg.setAttribute("height", String(mapHeight));
     if (resetZoom) { mapAtFit = true; mapZoom = fitMapScale(); }
     sizeMap();
-    const point = (x, z) => [(x / 2 - minX) * s, (z / 2 - minZ) * s];
     const svg = (name, attrs, parent = mapSvg) => {
       const node = document.createElementNS("http://www.w3.org/2000/svg", name);
       for (const [key, value] of Object.entries(attrs)) node.setAttribute(key, String(value));
       parent.append(node);
       return node;
     };
-    svg("rect", { width: mapWidth, height: mapHeight, fill: "#0b142d" });
-    const label = (text, x, y, attrs = {}) => {
-      const node = svg("text", { x, y, fill: "#f3efe6", "font-family": "sans-serif", "font-size": Math.max(9, s * 0.9), "text-anchor": "middle", ...attrs });
-      node.textContent = text;
-      return node;
-    };
+    svg("rect", { x: minX, y: minZ, width: w, height: h, fill: "#0b142d" });
     if (hasPlan) {
-      const mapRect = (x1, z1, x2, z2, color) => {
-        const [left, top] = point(x1, z1);
-        const [right, bottom] = point(x2, z2);
-        svg("rect", { x: left, y: top, width: right - left, height: bottom - top, fill: color, stroke: "rgba(243,239,230,0.38)", "stroke-width": Math.max(1, s * 0.12) });
-      };
-      const [mountainX, mountainZ] = point(-30, 134);
-      svg("circle", { cx: mountainX, cy: mountainZ, r: 55 * s / 2, fill: "#273748", stroke: "rgba(143,211,255,0.5)", "stroke-width": Math.max(1, s * 0.18) });
-      for (const radius of [18, 34, 48]) {
-        svg("circle", { cx: mountainX, cy: mountainZ, r: radius * s / 2, fill: "none", stroke: "rgba(143,211,255,0.2)", "stroke-width": Math.max(1, s * 0.12) });
-      }
-      const [trailX, trailZ] = point(-30, 81);
-      svg("line", { x1: trailX, y1: trailZ, x2: mountainX, y2: mountainZ, stroke: "#f2b84b", "stroke-opacity": 0.8, "stroke-width": Math.max(2, s * 0.45) });
-      label("Mt. Makiling", mountainX, mountainZ - 24 * s / 2);
-      svg("circle", { cx: mountainX, cy: mountainZ, r: Math.max(3, s * 0.65), fill: "#f2b84b" });
-      label("Summit", mountainX + 18, mountainZ + 3, { "text-anchor": "start" });
-      const room = (name, x1, z1, x2, z2, color) => {
-        const [left, top] = point(x1, z1);
-        const [right, bottom] = point(x2, z2);
-        mapRect(x1, z1, x2, z2, color);
-        label(name, (left + right) / 2, (top + bottom) / 2);
-      };
-      room("Classroom", -9, -24, 9, -10, "#263557");
-      room("Hall", -12, -4, 12, 16, "#293d59");
-      room("Garden", -10, 16, 10, 38, "#203d45");
-      room("Meadow", -24, 38, 24, 72, "#1c3a3b");
-      room("Corridor", -2.6, -10, 2.6, -4, "#314058");
-      if (one === "seisugbo") {
-        mapRect(-7.2, 58, 20.6, 62, "#665b4c");
-        mapRect(-1.4, 40.8, 1.4, 58, "#665b4c");
-        mapRect(6, 42, 20, 53, "#3b4b60");
-        const [laneX, laneZ] = point(7, 64);
-        label("Seisugbo lane", laneX, laneZ, { "font-size": Math.max(8, s * 0.8) });
-        const [courtX, courtZ] = point(13, 47.5);
-        label("Covered court", courtX, courtZ - 3, { "font-size": Math.max(8, s * 0.8) });
-        for (const [groupLabel, z, color] of [
-          ["A", 51, "#d9573b"], ["B", 48.6, "#2f8fb0"], ["C", 46.2, "#c8407e"], ["D", 43.8, "#e0a020"],
-        ]) {
-          const [x1, y] = point(8, z);
-          const [x2] = point(18.4, z);
-          svg("line", { x1, y1: y, x2, y2: y, stroke: color, "stroke-width": Math.max(2, s * 0.45) });
-          label(groupLabel, x1 - 7, y + 3, { fill: color, "text-anchor": "end" });
-        }
-        const [posterX, posterZ] = point(19.6, 47.5);
-        svg("rect", { x: posterX - 1, y: posterZ - 3, width: 3, height: 6, fill: "#f3efe6" });
-      }
-      const [pondX, pondZ] = point(0, 27);
-      svg("circle", { cx: pondX, cy: pondZ, r: 2.9 * s / 2, fill: "#245b70", stroke: "rgba(143,211,255,0.65)", "stroke-width": Math.max(1, s * 0.12) });
+      svg("image", { href: `/maps/${plan.file}`, x: plan.minX, y: plan.minZ, width: plan.maxX - plan.minX, height: plan.maxZ - plan.minZ, preserveAspectRatio: "none" });
+      // Dimmed a little, so the heat reads over it.
+      svg("rect", { x: minX, y: minZ, width: w, height: h, fill: "#0b142d", "fill-opacity": 0.32 });
     }
-    const top = Math.max(...cells.map((c) => c.v[0]));
+    const top = Math.max(1, ...cells.map((c) => c.v[0]));
+    // Hot colours for time spent, blues for the shares (talking, sitting...).
+    const ramp = (t) => layer === 0
+      ? `hsl(${Math.round(52 - 50 * t)} 100% ${Math.round(62 - 12 * t)}%)`
+      : `hsl(${Math.round(200 + 40 * t)} 100% ${Math.round(70 - 15 * t)}%)`;
     for (const c of cells) {
       const amount = layer === 0 ? Math.sqrt(c.v[0] / top) : c.v[0] ? c.v[layer] / c.v[0] : 0;
       const light = layer === 0 ? amount : amount * Math.min(1, Math.sqrt(c.v[0] / top) * 2);
-      const [x, z] = point(c.x * 2, c.z * 2);
-      const cell = svg("rect", { x, y: z, width: s, height: s, fill: layer === 0 ? "#f2b84b" : "#8fd3ff", "fill-opacity": layer === 0 ? 0.08 + 0.52 * light : 0.06 + 0.56 * light });
+      if (light <= 0.001 && layer !== 0) continue;
+      const cell = svg("rect", { x: c.x * 2, y: c.z * 2, width: 2, height: 2, fill: ramp(amount), "fill-opacity": (0.35 + 0.6 * light).toFixed(2) });
       const title = svg("title", {}, cell);
       title.textContent = `Cell x ${c.x * 2} to ${c.x * 2 + 2} m, z ${c.z * 2} to ${c.z * 2 + 2} m · ${(c.v[0] / 3600).toFixed(2)} person-hours · talking ${pct(c.v[1], c.v[0])} · sitting ${pct(c.v[2], c.v[0])} · together ${pct(c.v[3], c.v[0])} · moving ${pct(c.v[4], c.v[0])}`;
-    }
-    if (hasPlan) {
-      label("N ↑ (−Z)", mapWidth - 8, mapHeight - 8, { "font-size": 12, "text-anchor": "end", "fill-opacity": 0.9 });
     }
     // The ten most-used places, and what they read as.
     const zonesBody = $("zones");

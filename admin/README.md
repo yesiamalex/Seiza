@@ -9,12 +9,18 @@ someone, passing through), which is as near as counts can honestly get to
 why a place is used.
 
 **What is and isn't collected.** Counts only. Each world's room server
-(`worker/stats.ts`) keeps one small summary a day, 30 days of them, then
-drops the oldest. No names, accounts, IP addresses, recordings, chat text,
+(`worker/stats.ts`) keeps one small summary a day, three years of them,
+then drops the oldest. No names, accounts, IP addresses, recordings, chat text,
 or anyone's path through a world; a day being counted holds short random
 per-visit tokens only so each visitor counts once, and a finished day keeps
 the counts alone. Visitors see a notice, once a visit, that the world keeps
 anonymous counts. A world counts nothing until you give it a token (below).
+
+**The maps.** The heatmap sits on each world seen from straight above,
+rendered from the world's own 3D scene with roofs cut away at door height
+(`admin/public/maps/`, listed in `maps.json` with the ground each covers).
+When a world's ground changes, run `node scripts/capture-maps.mjs <world>`
+(it starts Vite and a headless Chrome or Edge) and redeploy this page.
 
 **How it's built.** Each world answers `GET /api/stats` with its days, but
 only to a request carrying its `SEIZA_STATS_TOKEN`; without it the address

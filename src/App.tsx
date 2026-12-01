@@ -84,7 +84,8 @@ import { HUD } from "./ui/HUD";
 import { useExclusiveMenu } from "./ui/exclusiveMenu";
 import { FpsCounter } from "./ui/FpsCounter";
 import { GraphicsToggle } from "./ui/GraphicsToggle";
-import { decodeAvatarSpec } from "./avatar/designer/avatarSpec";
+import { DEFAULT_AVATAR_SPEC, decodeAvatarSpec, encodeAvatarSpec } from "./avatar/designer/avatarSpec";
+import { OVERHEAD, Overhead } from "./admin/Overhead";
 import { takeTraveller } from "./worlds/handoff";
 import { unlockAudio } from "./media/audioContext";
 import { castsShadows, PIXEL_CAP, useGraphicsLevel } from "./scene/graphics";
@@ -217,6 +218,8 @@ export default function App() {
   // only a name, the join screen with it filled in.
   const [traveller] = useState(() => (typeof window === "undefined" ? null : takeTraveller()));
   const [joined, setJoined] = useState<JoinedIdentity | null>(() => {
+    // Development's overhead map capture (admin/Overhead.tsx) goes straight in.
+    if (OVERHEAD) return { displayName: "Map", choice: { kind: "designer", spec: DEFAULT_AVATAR_SPEC }, url: encodeAvatarSpec(DEFAULT_AVATAR_SPEC), localUrl: null, remember: false };
     const spec = traveller?.avatar ? decodeAvatarSpec(traveller.avatar) : null;
     return traveller && spec ? { displayName: traveller.name, choice: { kind: "designer", spec }, url: traveller.avatar!, localUrl: null, remember: false } : null;
   });
@@ -1627,6 +1630,7 @@ export default function App() {
       >
         <XR store={xrStore}>
           <AdaptiveResolution onChange={setResolution} />
+          {OVERHEAD && <Overhead />}
           {!worldShown && <WarmUp worldId={world.id} avatarReady={!!localVrm} onReady={() => setWorldShown(true)} />}
           {/* A room-level environment uploaded through the editor wins
               over the deployment's static world.json sceneUrl. The group

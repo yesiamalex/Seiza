@@ -1,0 +1,82 @@
+{
+  "default": {
+    "file": "default.webp",
+    "minX": -88,
+    "minZ": -46,
+    "maxX": 62,
+    "maxZ": 192,
+    "ppm": 6
+  },
+  "seizora": {
+    "file": "seizora.webp",
+    "minX": -88,
+    "minZ": -46,
+    "maxX": 62,
+    "maxZ": 192,
+    "ppm": 6
+  },
+  "seizorai": {
+    "file": "seizorai.webp",
+    "minX": -88,
+    "minZ": -46,
+    "maxX": 62,
+    "maxZ": 192,
+    "ppm": 6
+  },
+  "seilaya": {
+    "file": "seilaya.webp",
+    "minX": -88,
+    "minZ": -46,
+    "maxX": 62,
+    "maxZ": 192,
+    "ppm": 6
+  },
+  "seisugbo": {
+    "file": "seisugbo.webp",
+    "minX": -88,
+    "minZ": -46,
+    "maxX": 62,
+    "maxZ": 192,
+    "ppm": 6
+  },
+  "tulay": {
+    "file": "tulay.webp",
+    "minX": -88,
+    "minZ": -46,
+    "maxX": 62,
+    "maxZ": 192,
+    "ppm": 6
+  },
+  "seishore": {
+    "file": "seishore.webp",
+    "minX": -88,
+    "minZ": -46,
+    "maxX": 62,
+    "maxZ": 192,
+    "ppm": 6
+  },
+  "seiou": {
+    "file": "seiou.webp",
+    "minX": -130,
+    "minZ": -182,
+    "maxX": 409,
+    "maxZ": 202,
+    "ppm": 4
+  },
+  "seinag": {
+    "file": "seinag.webp",
+    "minX": -130,
+    "minZ": -182,
+    "maxX": 409,
+    "maxZ": 202,
+    "ppm": 4
+  },
+  "iscolab": {
+    "file": "iscolab.webp",
+    "minX": -24,
+    "minZ": -18,
+    "maxX": 72,
+    "maxZ": 28,
+    "ppm": 14
+  }
+}

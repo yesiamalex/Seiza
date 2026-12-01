@@ -238,7 +238,7 @@ export function Outdoors() {
   /** The season blend the treeline's colours were last set for. */
   const shownBlend = useRef("");
   /** The treeline's colours for each season, worked out once each. */
-  const treeColorsBySeason = useRef(new Map<Season | "none", Float32Array>());
+  const treeColorsBySeason = useRef(new Map<string, Float32Array>());
   const groundMaterial = useRef<THREE.MeshBasicMaterial>(null);
   const meadowMaterial = useRef<THREE.MeshBasicMaterial>(null);
   const hillMaterial = useRef<THREE.MeshBasicMaterial>(null);
@@ -279,14 +279,18 @@ export function Outdoors() {
     if (mesh?.instanceColor && blend !== shownBlend.current) {
       shownBlend.current = blend;
       const colorsFor = (season: Season | null) => {
-        const key = season ?? "none";
+        // By how many trees too: a world clearing ground for its road
+        // changes the count, and colours made for the old count don't fit.
+        const key = `${season ?? "none"}|${treeColors.length}`;
         let colors = treeColorsBySeason.current.get(key);
         if (!colors) treeColorsBySeason.current.set(key, (colors = seasonalTreeColors(treeColors, season)));
         return colors;
       };
       const target = mesh.instanceColor.array as Float32Array;
       const end = colorsFor(to);
-      if (mix >= 1) target.set(end);
+      // The mesh not yet given this many trees' colours: next time.
+      if (end.length !== target.length) shownBlend.current = "";
+      else if (mix >= 1) target.set(end);
       else {
         const start = colorsFor(from);
         for (let i = 0; i < target.length; i++) target[i] = start[i] + (end[i] - start[i]) * mix;
