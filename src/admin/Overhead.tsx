@@ -13,7 +13,8 @@ import * as THREE from "three";
  * - the walls, as dark lines: upright surfaces between knee and door height,
  *   drawn from four slightly tilted views so a wall seen edge-on still shows
  *   its thickness;
- * - anything standing far taller than `cut` (a mountain), whole.
+ * - anything standing far taller than `cut` (a mountain), or marked
+ *   `userData.overheadWhole` (a chairlift up it), whole.
  * Sky, stars, clouds and avatars are left out. When the page sets
  * `window.__mapGo`, it draws once at `ppm` pixels a metre (`&ppm=`, 8 by
  * default) and leaves the picture in `window.__map` (a WebP data URL).
@@ -99,7 +100,9 @@ function draw(gl: THREE.WebGLRenderer, scene: THREE.Scene, spec: Spec): string {
     box.getSize(size);
     // The sky's dome and anything floating (clouds, the sun, birds).
     if ((Math.max(size.x, size.z) > 900 && size.y > 40) || box.min.y > 35) return void skipped.push(o);
-    (box.max.y > cut + 14 ? tall : low).push(o);
+    // A mesh can ask to be drawn whole (userData.overheadWhole): something up
+    // a slope, above the cut, that a plan should still show (a chairlift).
+    (box.max.y > cut + 14 || o.userData.overheadWhole ? tall : low).push(o);
   });
   const all = [...low, ...tall, ...skipped];
   const showOnly = (list: THREE.Object3D[]) => {

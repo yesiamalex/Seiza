@@ -80,7 +80,7 @@ async function waitFor(url, tries = 90) {
 }
 
 async function capture(id, { bounds, ppm, at }) {
-  const vite = spawn("npx", ["vite", "--port", String(PORT), "--strictPort"], {
+  const vite = spawn(`npx vite --port ${PORT} --strictPort`, {
     cwd: ROOT,
     env: { ...process.env, VITE_SEIZA_WORLD_ID: id },
     stdio: "ignore",

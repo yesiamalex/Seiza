@@ -24,6 +24,7 @@ export const PLACES = {
   // Out west, over the meadow (the town's paths don't reach it: shown, not led to).
   nishi: { id: "nishi", label: "Nishi-machi, over the meadow to the west", labelJa: "原っぱの向こう、西町", at: [-30, -0.06, 55] as [number, number, number], walk: false },
   yose: { id: "yose", label: "Shōfuku, the rakugo café in Nishi-machi", labelJa: "西町の寄席カフェ「笑福」", at: [-43.9, -0.06, 56.2] as [number, number, number], walk: false },
+  lift: { id: "lift", label: "the chairlift up Mt. Makiling, past the meadow", labelJa: "原っぱの先、マキリン山へのリフト", at: [3.5, 0.06, 74.5] as [number, number, number], walk: false },
   dojo: { id: "dojo", label: "Hoshi dōjō in Nishi-machi", labelJa: "西町の星道場", at: [-53.1, -0.06, 56.2] as [number, number, number], walk: false },
 };
 
@@ -252,6 +253,19 @@ const topics: Topic[] = [
       title: "魚屋「うおや」",
       answer: "うおやは、その朝揚がった魚を氷にのせて店先に並べています。アジ、タイ、イカ、船が獲った日はしらすも。さばいて切ってもくれますよ。",
       asks: ["魚屋", "新鮮な魚", "うおや", "魚を買いたい"],
+    },
+  },
+  {
+    id: "lift",
+    title: "The chairlift",
+    answer:
+      "Past the meadow's north end there's a chairlift up Mt. Makiling, nearly to the summit. The chairs slow right down through the station: click a seat while one creeps past, and the bar comes down over your lap once you're out. Your feet hang over the slope all the way up. Stand up at the top to get off; the summit and its flag are a short walk on. It brings you back down the same way.",
+    asks: ["chairlift", "lift", "ski lift", "cable car", "ropeway", "gondola", "how do i get up the mountain", "mountain", "summit", "makiling"],
+    place: PLACES.lift,
+    ja: {
+      title: "リフト",
+      answer: "原っぱの北の先に、マキリン山の山頂近くまで上がるリフトがありますよ。乗り場ではいすがゆっくりになるので、通りかかったときに席をクリック。出発するとバーが下りてきます。足をぶらぶらさせながら斜面の上を登っていくの。上で立ち上がって降りてね。旗のある山頂はすぐそこ。帰りも同じリフトで下りられます。",
+      asks: ["リフト", "ロープウェイ", "ケーブルカー", "山頂", "山に登る", "マキリン"],
     },
   },
   {

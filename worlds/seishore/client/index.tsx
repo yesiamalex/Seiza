@@ -58,6 +58,8 @@ import { Sitter, Steam } from "./Extras";
 import { showCaption, useCaption } from "./caption";
 import { ShopMenu, ShopsScene, useShop } from "./Shops";
 import { BookReader } from "./BookReader";
+import { Lift } from "./LiftScene";
+import { liftClearings, liftFloors, liftObstacles } from "./lift";
 import { track } from "../../../src/analytics/track";
 
 function Hud() {
@@ -196,8 +198,8 @@ function useStagger(total: number, everyMs: number, startMs = 0) {
   return n;
 }
 
-/** Everything Seishore blocks: the town's, and Nishi-machi's. */
-const allObstacles = () => [...seishoreObstacles(), ...nishiObstacles()];
+/** Everything Seishore blocks: the town's, Nishi-machi's, and the chairlift's. */
+const allObstacles = () => [...seishoreObstacles(), ...nishiObstacles(), ...liftObstacles()];
 const inNishi = (v: THREE.Vector3) => v.x < NISHI.maxX && v.z > NISHI.minZ;
 /** The town's paths; in Nishi-machi people walk straight (its streets are open). */
 const findWay = (from: THREE.Vector3, to: THREE.Vector3) => (inNishi(from) || inNishi(to) ? null : findPath(from, to));
@@ -211,7 +213,7 @@ export function Scene({ warp, getSelfPosition, sit, occupiedSeatId, playGesture,
   // The ground the railway needs, before anything is drawn on it; and Nishi-machi's, out west.
   const [floors] = useState(() => {
     setWorldGrounds([NISHI]);
-    const ground = [...seishoreFloors(floorHeightAt), ...nishiFloors()];
+    const ground = [...seishoreFloors(floorHeightAt), ...nishiFloors(), ...liftFloors()];
     setWorldFloors(ground);
     return ground;
   });
@@ -225,7 +227,7 @@ export function Scene({ warp, getSelfPosition, sit, occupiedSeatId, playGesture,
     // The town's collision now; the bus and train add theirs when they come (Transit).
     setWorldObstacles(allObstacles());
     // No trees on the road, the railway, or the temple's grounds.
-    setTreeClearings([...seishoreClearings(), ...nishiClearings()]);
+    setTreeClearings([...seishoreClearings(), ...nishiClearings(), ...liftClearings()]);
     return () => {
       setWorldObstacles([]);
       setTreeClearings([]);
@@ -332,6 +334,7 @@ export function Scene({ warp, getSelfPosition, sit, occupiedSeatId, playGesture,
     <>
       <Town onVending={buy} onShrine={atShrine} onTemple={atTemple} onOmikuji={drawFortune} />
       {transitShown && <Transit sit={sit} fixed={fixed} floors={floors} />}
+      {transitShown && <Lift sit={sit} />}
       <TownSounds getSelfPosition={getSelfPosition} />
       <ShopsScene />
       <NishiScene worldState={worldState} getSelfPosition={getSelfPosition} players={players} selfId={selfId} playGesture={playGesture} />
