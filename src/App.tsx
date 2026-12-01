@@ -86,6 +86,7 @@ import { FpsCounter } from "./ui/FpsCounter";
 import { GraphicsToggle } from "./ui/GraphicsToggle";
 import { DEFAULT_AVATAR_SPEC, decodeAvatarSpec, encodeAvatarSpec } from "./avatar/designer/avatarSpec";
 import { OVERHEAD, Overhead } from "./admin/Overhead";
+import { guardXrFrames } from "./xr/frameGuard";
 import { takeTraveller } from "./worlds/handoff";
 import { unlockAudio } from "./media/audioContext";
 import { castsShadows, PIXEL_CAP, useGraphicsLevel } from "./scene/graphics";
@@ -1620,7 +1621,12 @@ export default function App() {
         dpr={Math.max(0.75, Math.min(PIXEL_CAP[graphics], Math.max(1, typeof window === "undefined" ? 1 : window.devicePixelRatio)) * resolution)}
         gl={{ powerPreference: "high-performance" }}
         fallback={<CenteredMessage text={L("3D graphics are unavailable in this browser.", "このブラウザでは3Dグラフィックスを使えません。")} />}
-        onCreated={({ gl }) => {
+        onCreated={({ gl, get }) => {
+          // One error in a headset frame would freeze the headset for good (frameGuard.ts).
+          guardXrFrames(gl, () => {
+            const state = get();
+            state.gl.render(state.scene, state.camera);
+          });
           gl.domElement.addEventListener("webglcontextlost", (event) => {
             event.preventDefault();
             setWebglLost(true);

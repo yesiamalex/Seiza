@@ -9,12 +9,16 @@ import { hitTest, layoutHud, type HudButton, type XrHudModel } from "./hudPanel"
 import { gazeMode, LazyYaw, registerGazeTarget } from "./gaze";
 import { GazeCursor } from "./GazeCursor";
 import { getLang, L, useLang } from "../../i18n/lang";
+import { onFrameError } from "../frameGuard";
 
 export type { XrHudModel } from "./hudPanel";
 
 /** Physical width of the panel, in metres: about a wide phone held at a
  *  comfortable distance. */
 const PANEL_WIDTH = 0.3;
+/** The tallest it gets: a long page is drawn a little smaller instead of
+ *  reaching up past your face from your palm. */
+const PANEL_MAX_HEIGHT = 0.34;
 /** How far off the palm the panel floats, toward the face. */
 const PALM_OFFSET = 0.12;
 /** Palm-toward-face, as the cosine between the palm and the line to the
@@ -163,19 +167,24 @@ function XrHudPanel({ model, session }: { model: XrHudModel; session: XRSession 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [signature, tab]);
 
-  const canvas = useMemo(() => document.createElement("canvas"), []);
-  const texture = useMemo(() => {
-    const t = new THREE.CanvasTexture(canvas);
-    t.colorSpace = THREE.SRGBColorSpace;
-    t.anisotropy = 4;
-    return t;
-  }, [canvas]);
+  // A canvas and texture for each size of page. The GPU's copy of a
+  // texture is sized once, at its first upload, so a page of another height
+  // drawn into the same one came out stretched (a shorter page), or didn't
+  // come out at all (a taller one), leaving the last page showing while
+  // presses landed on the new one's buttons.
+  const sizeKey = `${layout.width}x${layout.height}`;
+  const { canvas, texture } = useMemo(() => {
+    const canvas = document.createElement("canvas");
+    canvas.width = layout.width;
+    canvas.height = layout.height;
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    texture.anisotropy = 4;
+    return { canvas, texture };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sizeKey]);
 
   const redraw = () => {
-    if (canvas.width !== layout.width || canvas.height !== layout.height) {
-      canvas.width = layout.width;
-      canvas.height = layout.height;
-    }
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
     layout.draw(ctx, hoverRef.current, pressedRef.current?.id ?? null);
@@ -242,13 +251,24 @@ function XrHudPanel({ model, session }: { model: XrHudModel; session: XRSession 
   const noticeRef = useRef<THREE.Mesh>(null);
   const noticeUntilRef = useRef(0);
   const noticePlacedRef = useRef(false);
-  const notice = useMemo(() => (nearbyName ? makeNoticeTexture(nearbyName, gaze) : null), [nearbyName, gaze, lang]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Something that went wrong in a frame (frameGuard.ts) is said here too,
+  // in view, so it can be reported: in a headset there's no console to see.
+  const [problem, setProblem] = useState<string | null>(null);
+  useEffect(() => onFrameError(setProblem), []);
+  const notice = useMemo(() => (problem ? makeProblemTexture(problem) : nearbyName ? makeNoticeTexture(nearbyName, gaze) : null), [problem, nearbyName, gaze, lang]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => notice?.dispose(), [notice]);
   useEffect(() => {
     if (!nearbyName || openRef.current) return;
     noticeUntilRef.current = elapsedRef.current + NOTICE_SECONDS;
     noticePlacedRef.current = false;
   }, [nearbyName]);
+  useEffect(() => {
+    if (!problem) return;
+    noticeUntilRef.current = elapsedRef.current + NOTICE_SECONDS * 2;
+    noticePlacedRef.current = false;
+    const clear = window.setTimeout(() => setProblem(null), NOTICE_SECONDS * 2000);
+    return () => window.clearTimeout(clear);
+  }, [problem]);
 
   // Gaze targets (gaze.ts): the Menu button, and the menu's own buttons.
   const layoutRef = useRef(layout);
@@ -487,6 +507,7 @@ function XrHudPanel({ model, session }: { model: XrHudModel; session: XRSession 
   };
 
   const aspect = layout.height / layout.width;
+  const panelWidth = Math.min(PANEL_WIDTH, PANEL_MAX_HEIGHT / aspect);
   return (
     <>
       <mesh
@@ -499,7 +520,7 @@ function XrHudPanel({ model, session }: { model: XrHudModel; session: XRSession 
         onPointerDown={open ? onPointerDown : undefined}
         onPointerUp={open ? onPointerUp : undefined}
         onPointerLeave={open ? onPointerLeave : undefined}
-        scale={[PANEL_WIDTH, PANEL_WIDTH * aspect, 1]}
+        scale={[panelWidth, panelWidth * aspect, 1]}
         renderOrder={1000}
         userData={{ navIgnore: true }}
       >
@@ -611,6 +632,33 @@ function makeNoticeTexture(name: string, gaze: boolean): THREE.CanvasTexture {
       "400",
       36
     );
+  }
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  return texture;
+}
+
+/** "Something went wrong", and what, so it can be reported. */
+function makeProblemTexture(message: string): THREE.CanvasTexture {
+  const canvas = document.createElement("canvas");
+  canvas.width = HINT_WIDTH;
+  canvas.height = HINT_HEIGHT;
+  const ctx = canvas.getContext("2d");
+  if (ctx) {
+    ctx.fillStyle = "rgba(18,18,22,0.9)";
+    ctx.beginPath();
+    ctx.roundRect(3, 3, HINT_WIDTH - 6, HINT_HEIGHT - 6, 40);
+    ctx.fill();
+    ctx.strokeStyle = "rgba(255,154,138,0.7)";
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    ctx.fillStyle = "#ffffff";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    const room = HINT_WIDTH - 90;
+    fitText(ctx, L("Something went wrong, but Seiza kept going", "問題が起きましたが、そのまま続けています"), HINT_WIDTH / 2, 72, room, "600", 40);
+    ctx.fillStyle = "rgba(255,255,255,0.6)";
+    fitText(ctx, message.length > 80 ? `${message.slice(0, 79)}…` : message, HINT_WIDTH / 2, 130, room, "400", 28);
   }
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
