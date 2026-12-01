@@ -508,7 +508,7 @@ export default function App() {
     connectAddonBus(connected ? (mode, data) => send({ type: "addon", mode, data }) : null);
     connectDrinks(connected ? (item) => send({ type: "drink", item }) : null);
     // A world's own things done, for the room's research counts, only where it keeps them.
-    connectTrack(connected && worldState["stats.on"] === true ? (key) => send({ type: "track", key }) : null);
+    connectTrack(connected && worldState["stats.on"] === true ? (key, label) => send({ type: "track", key, ...(label ? { label } : {}) }) : null);
     return () => {
       connectAddonBus(null);
       connectDrinks(null);

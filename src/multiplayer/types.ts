@@ -288,7 +288,7 @@ export type ClientMessage =
   | { type: "addon"; mode: AddonMode; data: Record<string, unknown> }
   /** A world's own thing done, for the room's research counts (worker/stats.ts):
    *  "image.court-3", say. Only counted, never relayed or kept with anyone. */
-  | { type: "track"; key: string };
+  | { type: "track"; key: string; label?: string };
 
 export type ServerMessage =
   | {

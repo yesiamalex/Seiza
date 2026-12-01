@@ -134,21 +134,6 @@
   const PALETTE = ["#f2b84b", "#8fd3ff", "#ff8f6b", "#9be07a", "#c79bff", "#ffd6e7", "#7ae0d2", "#e8c37a", "#6f9bff", "#ff6b8a"];
   const COMMS = ["mic", "camera", "screen", "chat", "together"];
   const BASE_MAP_WORLDS = new Set(["default", "seizora", "seizorai", "seilaya", "seisugbo", "tulay", "seishore"]);
-  const PIECE_TITLES = {
-    a1: "Setting out", a2: "A lola's welcome", a3: "Looking out", a4: "The guide",
-    a5: "Connection", a6: "Exploration", a7: "Laugh", a8: "Full", a9: "Dialogue",
-    a10: "Waves", a11: "Values", a12: "Kahayag sa Kahapon", a13: "Island", a14: "Reality",
-    a15: "Welcome", a16: "Spring at home", a17: "My Encyclopedia", a18: "Night breeze, must try!",
-    a19: "My Encyclopedia", a20: "I miss winter", a21: "Places I love", a22: "Cebu students like cafés!!",
-    a24: "Little joys", b1: "Our board", b2: "Faces", b3: "Sari-sari store",
-    b4: "Under the trees", b5: "Flowers by the market", b6: "A meal together",
-    c1: "The city we walked", c2: "Bulad", c3: "Bulad", c4: "Bulad",
-    c5: "Bulad, up close", c6: "Group C is here!!", c7: "Complement", c8: "Us",
-    c9: "Colours", c10: "Mix", c11: "The city in a circle", c12: "Amoy",
-    c13: "Figures", c14: "My Encyclopedia", d1: "Create", d2: "Diversity",
-    d3: "Crossing", d4: "Movement in the corridor", d5: "Energy",
-    d6: "Movement in the gallery", d7: "Memory",
-  };
   let data = null;
 
   /** Fewer visitors than this from a country, and what they did isn't broken down (so no one can be picked out). */
@@ -346,22 +331,27 @@
     exhibits.replaceChildren();
     const own = {};
     for (const d of list) for (const [k, [people, times]] of Object.entries(d.did)) if (k.startsWith("world.")) { const key = d.world.id + "|" + k.slice(6); const t = (own[key] ??= [0, 0]); t[0] += people; t[1] += times; }
+    // What each world calls its things, as it said when they were used (the
+    // newest day's name wins); a thing it never named is shown by its key.
+    const named = {};
+    for (const d of [...list].sort((a, b) => a.day.localeCompare(b.day))) for (const [k, v] of Object.entries(d.labels ?? {})) if (k.startsWith("world.")) named[d.world.id + "|" + k.slice(6)] = v;
     const ownRows = Object.entries(own).sort((a, b) => b[1][1] - a[1][1]).slice(0, 60);
     for (const [key, [people, times]] of ownRows) {
       const [worldId, what] = key.split("|");
       const world = data.worlds.find((w) => w.id === worldId);
       const tr = el("tr");
       const item = el("td");
+      const name = named[key] ?? what.split(".").join(" · ").replace(/-/g, " ");
+      // Seisugbo's pieces open, to see what was looked at.
       const pieceId = worldId === "seisugbo" && what.startsWith("piece.") ? what.slice(6) : "";
-      const pieceTitle = PIECE_TITLES[pieceId];
-      if (pieceTitle && world?.url) {
-        const link = el("a", `${pieceTitle} (${pieceId.toUpperCase()})`, "asset-link");
+      if (pieceId && world?.url) {
+        const link = el("a", named[key] ? `${name} (${pieceId.toUpperCase()})` : name, "asset-link");
         link.href = new URL(`/worlds/seisugbo/media/view/${encodeURIComponent(pieceId)}.webp`, world.url).href;
         link.target = "_blank";
         link.rel = "noopener noreferrer";
-        link.title = `Open ${pieceTitle} from ${world.name}`;
+        link.title = `Open it from ${world.name}`;
         item.append(link);
-      } else item.textContent = what.split(".").join(" · ").replace(/-/g, " ");
+      } else item.textContent = name;
       tr.append(el("td", world?.name ?? worldId), item, el("td", String(people), "n"), el("td", String(times), "n"));
       exhibits.append(tr);
     }

@@ -28,7 +28,7 @@ const listeners = new Set<() => void>();
 
 export function openCard(key: CardKey | null) {
   // Which cards are read, for the room's research counts (counted only).
-  if (key !== null) track(`card.${key}`);
+  if (key !== null) track(`card.${key}`, cardTitle(key));
   open = key;
   for (const l of listeners) l();
 }

@@ -1047,6 +1047,11 @@ export class SeizaRoom extends DurableObject<Env> {
         if (!attachment.player || typeof message.key !== "string" || !/^[a-z0-9][a-z0-9._-]{0,47}$/.test(message.key)) return;
         if (!this.allow(attachment.connId, "track", { perSecond: 2, burst: 8 })) return;
         this.stats?.did(attachment.connId, `world.${message.key}`);
+        // What the world calls it (a piece's title, a card's), for the dashboard: plain text, short.
+        if (typeof message.label === "string") {
+          const label = message.label.replace(/[\u0000-\u001f\u007f<>]/g, "").trim().slice(0, 60);
+          if (label) this.stats?.label(`world.${message.key}`, label);
+        }
         break;
       }
       case "addon": {

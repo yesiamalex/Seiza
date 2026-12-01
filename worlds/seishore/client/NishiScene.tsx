@@ -1038,7 +1038,7 @@ export function NishiScene({
 
   // Trying an instrument: a strum, a chord, a beat, and (band mode on) it's yours.
   const tryInstrument = (instrument: Instrument) => {
-    track(`try.${instrument}`);
+    track(`try.${instrument}`, `Tried the ${instrument} (music shop)`);
     if (instrument === "kit") [KIT.kick, KIT.hat, KIT.snare, KIT.hat].forEach((n, i) => window.setTimeout(() => playNote("kit", n), i * 230));
     else if (instrument === "keys") {
       const stop = [60, 64, 67].map((n) => holdNote("keys", n));
@@ -1063,7 +1063,7 @@ export function NishiScene({
   // A book off the shelf, opened on the screen to read (BookReader.tsx).
   const pickBook = () => {
     const book = BOOKS[Math.floor(Math.random() * BOOKS.length)];
-    track(`book.${book.en}`);
+    track(`book.${book.en}`, `Read "${book.en}"`);
     openBook(book);
   };
 
@@ -1071,7 +1071,7 @@ export function NishiScene({
   const [out, setOut] = useState<Record<number, number>>({});
   const riding = useRef<number | null>(null);
   const takeBike = (i: number) => {
-    track("bike");
+    track("bike", "Borrowed a bike");
     if (!modeOn("exer")) {
       showCaption("レンタサイクル", "Free bikes: an editor can turn ride mode on to ride one", 4);
       return;
@@ -1425,12 +1425,12 @@ function DojoPractice({ fantasyOn, getSelfPosition }: { fantasyOn: boolean; getS
     state.current.started = performance.now() / 1000;
     state.current.next = state.current.started + 2;
     setBout(true);
-    track("dojo.bout");
+    track("dojo.bout", "Sparred with the sensei");
     showCaption("よし、かかってきなさい", "Very well: come at me. Three clean hits, and guard against mine.", 4);
   };
   const end = (won: boolean) => {
     setBout(false);
-    if (won) track("dojo.won");
+    if (won) track("dojo.won", "Won a bout with the sensei");
     showCaption(won ? "見事!一本!" : "今日はここまで", won ? "Well struck! The bout is yours." : "That's enough for today. Come again.", 4);
   };
   const senseiHit = () => {

@@ -7,6 +7,7 @@
  * the same store, so they never disagree.
  */
 import { useSyncExternalStore } from "react";
+import { track } from "../analytics/track";
 import type { Brain, Place, Reply } from "./brain";
 import { getLang, onLangChange } from "../i18n/lang";
 
@@ -81,6 +82,11 @@ export function ask(guideId: string, question: string) {
   const q = question.trim().slice(0, MAX_QUESTION);
   if (!guide || !q) return;
   const reply = guide.brain.answer(q, getLang());
+  // For the research counts: what people asked about, as the topic the guide
+  // answered with (or that it had no answer). Never the question itself,
+  // which stays on this device.
+  if (reply.via === "topic" && reply.topic) track(`asked.${reply.topic}`, `Asked about: ${reply.topic}`);
+  else if (reply.via === "fallback") track("asked.unanswered", "Asked something the guide couldn't answer");
   say(guideId, [
     { id: nextId++, from: "you", text: q },
     { id: nextId++, from: "guide", text: reply.text, reply },

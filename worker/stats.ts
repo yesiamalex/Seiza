@@ -60,6 +60,8 @@ export interface DayStats {
   countries?: Record<string, [people: number, joins: number, seconds: number]>;
   /** What each country's visitors did: [distinct people, times], by country, by kind. */
   byCountry?: Record<string, Record<string, [number, number]>>;
+  /** What a world calls each of its own things ("world.piece.a4" → its title), as it said. */
+  labels?: Record<string, string>;
 }
 
 interface Saved {
@@ -177,6 +179,13 @@ export class RoomStats {
       c[0] = set?.size ?? c[0];
       c[1]++;
     }
+  }
+
+  /** A world's name for one of its own things (the first it gives, a day). */
+  label(kind: string, text: string) {
+    const labels = (this.today.labels ??= {});
+    if (labels[kind] || Object.keys(labels).length >= MAX_KINDS) return;
+    labels[kind] = text;
   }
 
   /** A mic, a camera, or a screen turned on counts once per turning on. */

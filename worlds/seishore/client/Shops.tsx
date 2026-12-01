@@ -44,8 +44,8 @@ export function purchase(id: ShopId, ware: Ware): boolean {
   openShop(null);
   const shop = SHOPS[id];
   // For the research counts: what was bought where, and how it was paid.
-  track(`buy.${id}.${ware.id}`);
-  if (id !== "vending") track(`pay.${getPayBy()}`);
+  track(`buy.${id}.${ware.id}`, `${SHOPS[id].en}: ${ware.en}`);
+  if (id !== "vending") track(`pay.${getPayBy()}`, getPayBy() === "card" ? "Paid by card" : "Paid in cash");
   // Paying: by card, a touch on the reader; in cash, the coins on the tray. One wallet either way.
   if (id !== "vending") {
     const card = getPayBy() === "card";
@@ -534,7 +534,7 @@ export function ShopsScene() {
     if (consume("cup")) showCaption("ドリンクバー — おかわり自由", "Drink bar: help yourself");
   };
   const atATM = () => {
-    track("atm");
+    track("atm", "ATM: took out cash");
     const before = getWallet();
     const after = withdraw(before);
     if (after.yen === before.yen) {

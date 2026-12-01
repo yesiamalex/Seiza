@@ -268,7 +268,7 @@ export function Scene({ warp, getSelfPosition, sit, occupiedSeatId, playGesture,
     faceToward(face[0], face[1]);
   };
   const atShrine = () => {
-    track("pray.shrine");
+    track("pray.shrine", "Prayed at the shrine");
     timers.current.forEach((t) => window.clearTimeout(t));
     goPray(PRAY_AT, [SHRINE.x, SHRINE.hokoraZ]);
     coin();
@@ -299,7 +299,7 @@ export function Scene({ warp, getSelfPosition, sit, occupiedSeatId, playGesture,
     });
   };
   const atTemple = () => {
-    track("pray.temple");
+    track("pray.temple", "Prayed at the temple");
     timers.current.forEach((t) => window.clearTimeout(t));
     goPray(TEMPLE_PRAY, [TEMPLE.hallX, TEMPLE.z]);
     coin();
@@ -314,7 +314,7 @@ export function Scene({ warp, getSelfPosition, sit, occupiedSeatId, playGesture,
     });
   };
   const drawFortune = () => {
-    track("omikuji");
+    track("omikuji", "Drew an omikuji fortune");
     const [x, , z] = getSelfPosition();
     omikujiShake(Math.hypot(x - OMIKUJI_AT[0], z - OMIKUJI_AT[1]));
     const f = FORTUNES[Math.floor(Math.random() * FORTUNES.length)];
