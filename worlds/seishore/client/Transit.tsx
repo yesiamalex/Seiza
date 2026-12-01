@@ -893,7 +893,7 @@ export function Transit({ sit, fixed, floors }: { sit?: (seat: Seat) => void; fi
       if (t.stop && toTrain < 40) {
         const st = STATIONS.find((x) => x.id === t.stop)!;
         trainDoors(toTrain, true);
-        const v = 1 - toTrain / 45;
+        const v = (1 - toTrain / 45) ** 2;
         speak(`${st.nameJa}、${st.nameJa}です。お降りの際は、足元にご注意ください。`, "ja-JP", { volume: v, rate: 1.05 });
         speak(`${st.name}. ${st.name}. Please mind your step.`, "en-US", { volume: v });
       }
@@ -904,8 +904,8 @@ export function Transit({ sit, fixed, floors }: { sit?: (seat: Seat) => void; fi
       s.trainClosing = true;
       if (toTrain < 40) {
         trainDoors(toTrain, false);
-        speak("ドアが閉まります。ご注意ください。", "ja-JP", { volume: 1 - toTrain / 45, rate: 1.1 });
-        speak("The doors are closing. Please stand clear.", "en-US", { volume: 1 - toTrain / 45 });
+        speak("ドアが閉まります。ご注意ください。", "ja-JP", { volume: (1 - toTrain / 45) ** 2, rate: 1.1 });
+        speak("The doors are closing. Please stand clear.", "en-US", { volume: (1 - toTrain / 45) ** 2 });
       }
     }
     for (const ride of live.rideBuses) {
@@ -915,8 +915,8 @@ export function Transit({ sit, fixed, floors }: { sit?: (seat: Seat) => void; fi
         s.busClosing.add(ride.line.id);
         const d = Math.hypot(ear.x - ride.pose.x, ear.z - ride.pose.z);
         if (d < 30) {
-          speak("発車します。ご注意ください。", "ja-JP", { volume: 1 - d / 35, rate: 1.08 });
-          speak("The bus is leaving. Please hold on.", "en-US", { volume: 1 - d / 35 });
+          speak("発車します。ご注意ください。", "ja-JP", { volume: (1 - d / 35) ** 2, rate: 1.08 });
+          speak("The bus is leaving. Please hold on.", "en-US", { volume: (1 - d / 35) ** 2 });
         }
       }
       if (stop === (s.busStops.get(ride.line.id) ?? null)) continue;
@@ -925,7 +925,7 @@ export function Transit({ sit, fixed, floors }: { sit?: (seat: Seat) => void; fi
       const name = stop ? ride.line.stopName(stop) : null;
       if (name && d < 40) {
         busDoors(d);
-        const v = 1 - d / 45;
+        const v = (1 - d / 45) ** 2;
         speak(`お待たせいたしました。${name[0]}です。お降りの際は、足元にご注意ください。`, "ja-JP", { volume: v, rate: 1.05 });
         speak(`${name[1]}. Thank you for waiting. Please mind your step.`, "en-US", { volume: v });
       }

@@ -15,7 +15,11 @@ let waiting = 0;
 function voiceFor(lang: string): SpeechSynthesisVoice | null {
   const voices = synth?.getVoices() ?? [];
   const base = lang.slice(0, 2);
-  return voices.find((v) => v.lang === lang) ?? voices.find((v) => v.lang.startsWith(base)) ?? null;
+  // The device's own voices first: they keep to the volume asked for (fading
+  // with distance), where some browsers' online voices speak at full volume
+  // whatever is asked.
+  const ok = (v: SpeechSynthesisVoice) => v.lang === lang || v.lang.startsWith(base);
+  return voices.find((v) => v.localService && v.lang === lang) ?? voices.find((v) => v.localService && ok(v)) ?? voices.find(ok) ?? null;
 }
 // Some browsers only list their voices after a moment.
 synth?.getVoices();

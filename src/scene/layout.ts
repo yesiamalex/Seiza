@@ -1025,14 +1025,18 @@ export function standUpSpot(position: [number, number, number], rotationY: numbe
     norm(-fx + fz, -fz - fx),
     [fx, fz], // in front, as a last resort
   ];
+  // Only somewhere in the same room as the seat: a spot behind a chair with
+  // its back to a window is clear, but it's out in the street, past the wall.
+  const zone = soundZoneAt(position[0], position[2]);
   for (const distance of [0.85, 1.2, 1.6]) {
     for (const [dx, dz] of directions) {
       const x = position[0] + dx * distance;
       const z = position[2] + dz * distance;
-      if (!isBlocked(x, z)) return [x, position[1], z];
+      if (!isBlocked(x, z) && soundZoneAt(x, z) === zone) return [x, position[1], z];
     }
   }
-  return [position[0] - fx * 0.85, position[1], position[2] - fz * 0.85];
+  // Nowhere clear: up where the seat is, rather than through a wall.
+  return [position[0], position[1], position[2]];
 }
 
 // --- floor height -----------------------------------------------------------

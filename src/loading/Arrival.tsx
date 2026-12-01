@@ -600,6 +600,8 @@ export function Arrival({
     const breathLength = BREATH_IN + BREATH_OUT;
     let extraLines = 0;
     let bow = 0;
+    /** How far the bow was applied last frame (to take it off again). */
+    let bowed = 0;
     let lastClack = 0;
     let announced = false;
     let chimed = false;
@@ -755,13 +757,23 @@ export function Arrival({
           a.vrm.scene.position.y = SEAT.y * (1 - up);
           a.vrm.scene.position.z = SEAT.z + (KNEEL[1] - SEAT.z) * up + (WALL_Z - 1.2 - KNEEL[1]) * out;
         }
+        // A little bow, when you tap yourself: last frame's taken off before
+        // the clip poses the body, this frame's put on after. The held seat
+        // doesn't rewrite a bone that hasn't changed, so a bow added on top
+        // of the last one piled up, and the head went on turning by itself.
+        const spine = a.vrm.humanoid.getNormalizedBoneNode("spine");
+        const neck = a.vrm.humanoid.getNormalizedBoneNode("neck");
+        if (bowed) {
+          spine?.rotateX(-0.35 * bowed);
+          neck?.rotateX(-0.25 * bowed);
+          bowed = 0;
+        }
         a.mixer.update(dt);
-        // A little bow, when you tap yourself.
         if (bow > 0) {
           bow = Math.max(0, bow - dt * 0.9);
-          const k = Math.sin(Math.PI * (1 - bow));
-          a.vrm.humanoid.getNormalizedBoneNode("spine")?.rotateX(0.35 * k);
-          a.vrm.humanoid.getNormalizedBoneNode("neck")?.rotateX(0.25 * k);
+          bowed = Math.sin(Math.PI * (1 - bow));
+          spine?.rotateX(0.35 * bowed);
+          neck?.rotateX(0.25 * bowed);
         }
         a.vrm.update(dt);
       }
