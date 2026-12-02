@@ -1,21 +1,39 @@
 // The card that opens over the world when you click an exhibit or a board:
 // an illustration, a short explanation, and something to try.
-import { useEffect, useState } from "react";
-import { showWorldOverlay } from "../../../src/worlds/WorldExtension";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { panelStyle, pillButtonStyle } from "../../../src/ui/styles";
 import { L, useLang } from "../../../src/i18n/lang";
 import { INFO, type InfoKey, type LiveContext, type Trend } from "../sim/info";
 import { REFERENCES } from "../sim/references";
 import { dayTotals, live, rotorRpm, SAMPLE_MINUTES } from "./live";
 
-export function openInfo(key: InfoKey) {
-  showWorldOverlay(<InfoCard infoKey={key} />);
+// Which card is open. Seizora's HUD (ilaw/Hud.tsx) holds the world's one
+// overlay slot for Ilaw-san's chat too, so cards go through this small store
+// and InfoCardHost shows them, rather than taking the slot themselves.
+let openKey: InfoKey | null = null;
+const listeners = new Set<() => void>();
+
+export function openInfo(key: InfoKey | null) {
+  openKey = key;
+  for (const listener of listeners) listener();
+}
+
+/** Renders the open card, if any (mounted by ilaw/Hud.tsx). */
+export function InfoCardHost() {
+  const key = useSyncExternalStore(
+    (listener) => {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    () => openKey
+  );
+  return key ? <InfoCard infoKey={key} /> : null;
 }
 
 function InfoCard({ infoKey }: { infoKey: InfoKey }) {
   useLang();
   const card = INFO[infoKey];
-  const close = () => showWorldOverlay(null);
+  const close = () => openInfo(null);
   // A card with live parts redraws them once a second while it's open, and
   // never while it's closed.
   const [, tick] = useState(0);
