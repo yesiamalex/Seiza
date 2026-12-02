@@ -324,7 +324,8 @@ export default {
       return handleTurnCredentials(request, env);
     }
 
-    const assetMatch = url.pathname.match(/^\/api\/assets\/([a-f0-9-]+\.(?:glb|gltf|webp|png|jpg|gif))$/);
+    // A world's own (`moon-<uuid>.glb`), or one from before assets had a world (`<uuid>.glb`).
+    const assetMatch = url.pathname.match(/^\/api\/assets\/((?:[a-z0-9]+-)?[a-f0-9-]+\.(?:glb|gltf|webp|png|jpg|gif))$/);
     if (assetMatch && request.method === "GET") {
       return handleGetAsset(request, assetMatch[1], env);
     }
@@ -552,6 +553,20 @@ async function handleAssetUpload(request: Request, env: Env): Promise<Response> 
  * content with an explicit Delete button; avatars are ephemeral per-visitor
  * uploads. Different lifecycles, so: different retention.
  */
+/**
+ * Every world shares one store (the AVATARS namespace, so an uploaded
+ * avatar works in all of them), so a world's assets carry its id at the
+ * front of their keys, and each world lists its own with one prefix query:
+ * no metadata to read, nothing to filter. Ids are lowercase letters and
+ * digits (worlds/*\/wrangler.jsonc); anything else falls back to "default".
+ */
+export function assetPrefix(worldId: string | undefined): string {
+  const id = (worldId ?? "default").toLowerCase();
+  return `${/^[a-z0-9]{1,32}$/.test(id) ? id : "default"}-`;
+}
+/** A key from before assets had a world: a bare uuid. */
+const LEGACY_ASSET = /^[a-f0-9]{8}-[a-f0-9-]+\./;
+
 async function storeAsset(
   request: Request,
   env: Env,
@@ -560,7 +575,7 @@ async function storeAsset(
   contentType: string,
   name: string
 ): Promise<Response> {
-  const key = `${crypto.randomUUID()}.${extension}`;
+  const key = `${assetPrefix(env.SEIZA_WORLD_ID)}${crypto.randomUUID()}.${extension}`;
   await env.AVATARS.put(key, buffer, {
     metadata: { contentType, name } satisfies StoredAssetMetadata,
   });
@@ -594,9 +609,14 @@ async function handleAssetList(request: Request, env: Env): Promise<Response> {
     const cached = await caches.default.match(request);
     if (cached) return cached;
   }
-  const listed = await env.AVATARS.list({ limit: 100 });
+  // This world's own, by prefix. The main deployment also lists the ones
+  // from before assets had a world (nobody knows whose they were); they
+  // still load anywhere they're placed.
+  const prefix = assetPrefix(env.SEIZA_WORLD_ID);
+  const main = prefix === "default-";
+  const listed = await env.AVATARS.list(main ? { limit: 1000 } : { prefix, limit: 1000 });
   const assets = listed.keys
-    .filter((entry) => assetKind(entry.name) !== null)
+    .filter((entry) => assetKind(entry.name) !== null && (!main || entry.name.startsWith(prefix) || LEGACY_ASSET.test(entry.name)))
     .map((entry) => ({
       id: entry.name,
       url: `/api/assets/${entry.name}`,
