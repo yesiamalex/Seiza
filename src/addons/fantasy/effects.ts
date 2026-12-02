@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { buildArrow, ELEMENT_COLORS, ELEMENTS, type Element } from "./weapons";
+import { auraTexture, glareTexture, haloTexture, shockTexture, sigilTexture, swirlTexture } from "./glow";
 
 /**
  * Fantasy mode's effects, all pooled and built once: a trail behind each
@@ -263,11 +264,68 @@ function buildWhirl() {
   return merged;
 }
 
+/** A textured, glowing material: tinted per burst, drawn additively (glow.ts). */
+const glowing = (map: THREE.Texture | null, extra: THREE.MeshBasicMaterialParameters = {}) => additive("#ffffff", { map, side: THREE.DoubleSide, ...extra });
+
+/** An open column whose streaks fade out at its top and its foot (vertex colours). */
+function buildAura() {
+  const g = new THREE.CylinderGeometry(1, 1, 1, 32, 8, true).translate(0, 0.5, 0);
+  const position = g.getAttribute("position");
+  const colors = new Float32Array(position.count * 3);
+  for (let i = 0; i < position.count; i++) {
+    const y = position.getY(i);
+    const v = Math.sin(Math.PI * y) * (1 - 0.4 * y);
+    colors[i * 3] = colors[i * 3 + 1] = colors[i * 3 + 2] = v;
+  }
+  g.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+  // Round it twice, so the streaks are finer.
+  const uv = g.getAttribute("uv");
+  for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) * 2);
+  return g;
+}
+
+/** A crescent blade: an outer arc and an inner one off-centre, thick in its middle, to points at its ends. */
+function buildCrescent() {
+  const shape = new THREE.Shape();
+  const steps = 24;
+  for (let i = 0; i <= steps; i++) {
+    const a = -Math.PI * 0.42 + (i / steps) * Math.PI * 0.84;
+    if (i) shape.lineTo(Math.cos(a), Math.sin(a));
+    else shape.moveTo(Math.cos(a), Math.sin(a));
+  }
+  for (let i = steps; i >= 0; i--) {
+    const a = -Math.PI * 0.42 + (i / steps) * Math.PI * 0.84;
+    shape.lineTo(0.2 + Math.cos(a) * 0.78, Math.sin(a) * 0.86);
+  }
+  return new THREE.ShapeGeometry(shape, 1);
+}
+
+/** How many glowing motes a burst has: embers, snow, sparks, soul-lights. */
+const GLOW_MOTES = 28;
+const moteMatrix = new THREE.Matrix4();
+const moteAt = new THREE.Vector3();
+const moteS = new THREE.Vector3();
+
+const faceQ = new THREE.Quaternion();
+/** Turns a flat card to face the camera, spun `spin` about its own middle. */
+function face(mesh: THREE.Object3D, camera: THREE.Camera, spin = 0) {
+  mesh.quaternion.copy(camera.getWorldQuaternion(faceQ));
+  if (spin) mesh.rotateZ(spin);
+}
+
 /** How long each element's burst lasts: Havoc's feathers and Glacio's
  *  mist linger. */
 const BURST_SECONDS: Record<Element, number> = { spectro: 1.1, havoc: 1.6, aero: 1.3, electro: 1.1, fusion: 1.2, glacio: 1.5, uzu: 1.0, nen: 2.8 };
 const GATHER_SECONDS = 0.42;
 const HAVOC_DARK = new THREE.Color("#3a0e2c");
+const WHITE = new THREE.Color("#ffffff");
+/** Motes that aren't just the element's colour: embers, snow, sinking dark-red sparks. */
+const MOTE_COLORS: Partial<Record<Element, THREE.Color>> = {
+  fusion: new THREE.Color("#ffb347"),
+  glacio: new THREE.Color("#eefaff"),
+  havoc: new THREE.Color("#a0182e"),
+  spectro: new THREE.Color("#ffe9a0"),
+};
 
 /**
  * One special's burst, the same everywhere it's seen. Gathering first,
@@ -283,13 +341,24 @@ const HAVOC_DARK = new THREE.Color("#3a0e2c");
  * - Fusion: tongues of flame flickering up from a column of fire.
  * - Glacio: crystals breaking up out of the ground, and a cold mist
  *   sublimating off them as they sink (snowflakes are FantasyEffects').
- * - Uzu: a bright sphere wrapped in a spiral spinning round it, beads
- *   flung out from it in a wheeling disc.
+ * - Uzu: a sphere of spiralling wind round a white-hot core, rings
+ *   orbiting it and motes drawn into it, bursting into a spinning disc.
  * - Nen: a faint column of the mind's hold round the spot, and soft orbs
  *   rising slowly up it while it lasts.
  *
  * Each also lights the place round it for a moment (`light`, read by
  * FantasyLayer for a real pooled light).
+ *
+ * And over all of it, the glow (glow.ts, `adorn`): a circle of power
+ * turning on the ground, soft-edged shockwaves, a glare with a star of
+ * streaks where it's brightest, a soft halo. Uzu's sphere is two spiral
+ * cards turning against each other round a white-hot core, with rings
+ * orbiting it, that bursts into a spinning spiral disc; Nen's hold, and
+ * Fusion's heat, a column of streaks rising round the spot. And each its
+ * own: Spectro's second circle coming down from the sky, Havoc's dark
+ * slashes sweeping round, Aero's blades flung out, Electro's storm
+ * overhead, and motes that move as each element does (embers rising, snow
+ * drifting down, sparks jumping, soul-lights spiralling up, Uzu's pulled in).
  */
 class Burst {
   readonly group = new THREE.Group();
@@ -301,6 +370,17 @@ class Burst {
   private whirl: THREE.Mesh;
   private shards: THREE.InstancedMesh;
   private bolts: THREE.Mesh[] = [];
+  private sigil: THREE.Mesh;
+  private glare: THREE.Mesh;
+  private halo: THREE.Mesh;
+  private swirlA: THREE.Mesh;
+  private swirlB: THREE.Mesh;
+  private swirlDisc: THREE.Mesh;
+  private aura: THREE.Mesh;
+  private orbits: THREE.Mesh[] = [];
+  private skySigil: THREE.Mesh;
+  private crescents: THREE.Mesh[] = [];
+  private motes: THREE.InstancedMesh;
   private start = -1e9;
   private element: Element = "spectro";
   private nextBolt = 0;
@@ -310,16 +390,37 @@ class Burst {
   readonly color = new THREE.Color();
 
   constructor() {
-    this.ring = new THREE.Mesh(new THREE.RingGeometry(0.85, 1, 48).rotateX(-Math.PI / 2), additive("#ffffff", { side: THREE.DoubleSide }));
-    this.ring2 = new THREE.Mesh(new THREE.RingGeometry(0.93, 1, 48).rotateX(-Math.PI / 2), additive("#ffffff", { side: THREE.DoubleSide }));
+    // Shockwaves: soft rings bright at their edge (a flat ring had a hard edge each side).
+    this.ring = new THREE.Mesh(new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), glowing(shockTexture()));
+    this.ring2 = new THREE.Mesh(new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), glowing(shockTexture()));
+    this.sigil = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), glowing(sigilTexture()));
+    this.glare = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), glowing(glareTexture()));
+    this.halo = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), glowing(haloTexture()));
+    this.swirlA = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), glowing(swirlTexture()));
+    this.swirlB = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), glowing(swirlTexture()));
+    this.swirlDisc = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), glowing(swirlTexture()));
+    this.aura = new THREE.Mesh(buildAura(), glowing(auraTexture(), { vertexColors: true }));
+    for (let k = 0; k < 3; k++) this.orbits.push(new THREE.Mesh(new THREE.TorusGeometry(1, 0.035, 6, 64), additive("#ffffff")));
+    // Spectro's second circle, coming down out of the sky (facing down).
+    this.skySigil = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(Math.PI / 2), glowing(sigilTexture()));
+    // Havoc's slashes and Aero's wind blades: one shape, its own material each (Havoc's is dark).
+    const crescent = buildCrescent();
+    for (let k = 0; k < 4; k++) this.crescents.push(new THREE.Mesh(crescent, additive("#ffffff", { side: THREE.DoubleSide })));
+    this.motes = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), glowing(haloTexture()), GLOW_MOTES);
+    for (const m of [this.skySigil, this.motes, ...this.crescents]) m.frustumCulled = false;
+    for (const m of [this.sigil, this.glare, this.halo, this.swirlA, this.swirlB, this.swirlDisc, this.aura, ...this.orbits]) m.frustumCulled = false;
+    // The glare and halo draw last, over the rest of the burst.
+    this.glare.renderOrder = 3;
+    this.halo.renderOrder = 2;
     this.flash = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 10), additive("#ffffff"));
-    this.pillar = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1, 24, 1, true).translate(0, 0.5, 0), additive("#ffffff", { side: THREE.DoubleSide }));
+    // A column of rising streaks, faded at its foot and its top, not a solid tube.
+    this.pillar = new THREE.Mesh(buildAura(), glowing(auraTexture(), { vertexColors: true }));
     // Havoc's dark is dark, so it can't be added light: drawn over the scene.
     this.dark = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 12), new THREE.MeshBasicMaterial({ color: HAVOC_DARK, transparent: true, depthWrite: false, side: THREE.DoubleSide }));
     this.whirl = new THREE.Mesh(buildWhirl(), additive("#ffffff", { side: THREE.DoubleSide }));
     this.shards = new THREE.InstancedMesh(piecesFor("fusion"), additive("#ffffff", { side: THREE.DoubleSide }), SHARDS);
     this.shards.frustumCulled = false;
-    this.group.add(this.ring, this.ring2, this.flash, this.pillar, this.dark, this.whirl, this.shards);
+    this.group.add(this.ring, this.ring2, this.flash, this.pillar, this.dark, this.whirl, this.shards, this.sigil, this.aura, this.swirlDisc, ...this.orbits, this.swirlA, this.swirlB, this.halo, this.glare, this.skySigil, this.motes, ...this.crescents);
     for (let b = 0; b < 3; b++) {
       const geometry = new THREE.BufferGeometry();
       geometry.setAttribute("position", new THREE.BufferAttribute(new Float32Array(BOLT_POINTS * 2 * 3), 3).setUsage(THREE.DynamicDrawUsage));
@@ -347,7 +448,23 @@ class Burst {
     this.gathering = gathering;
     this.group.position.copy(at);
     this.color.set(ELEMENT_COLORS[element]);
-    for (const mesh of [this.ring, this.ring2, this.flash, this.pillar, this.whirl, ...this.bolts]) (mesh.material as THREE.MeshBasicMaterial).color.copy(this.color);
+    for (const mesh of [this.ring, this.ring2, this.flash, this.pillar, this.whirl, this.sigil, this.aura, this.swirlDisc, ...this.bolts]) (mesh.material as THREE.MeshBasicMaterial).color.copy(this.color);
+    // What's brightest runs toward white at its heart.
+    const hot = this.color.clone().lerp(WHITE, 0.45);
+    for (const mesh of [this.glare, this.swirlA, this.swirlB, ...this.orbits]) (mesh.material as THREE.MeshBasicMaterial).color.copy(hot);
+    (this.halo.material as THREE.MeshBasicMaterial).color.copy(hot);
+    (this.skySigil.material as THREE.MeshBasicMaterial).color.copy(hot);
+    (this.motes.material as THREE.MeshBasicMaterial).color.copy(MOTE_COLORS[element] ?? hot);
+    // Havoc's slashes are dark, drawn over the scene; Aero's blades are light.
+    for (const c of this.crescents) {
+      const m = c.material as THREE.MeshBasicMaterial;
+      const dark = element === "havoc";
+      if ((m.blending === THREE.NormalBlending) !== dark) {
+        m.blending = dark ? THREE.NormalBlending : THREE.AdditiveBlending;
+        m.needsUpdate = true;
+      }
+      m.color.copy(dark ? HAVOC_DARK : hot);
+    }
     // Havoc's feathers are dark too; the rest of the pieces glow.
     const pieces = this.shards.material as THREE.MeshBasicMaterial;
     const dark = element === "havoc";
@@ -416,6 +533,7 @@ class Burst {
         opacity(this.shards, 0.7 * k);
       }
       this.light = 0.35 * k;
+      this.adorn(time, age, camera, k);
       return;
     }
     const life = BURST_SECONDS[e];
@@ -445,7 +563,8 @@ class Burst {
       // The sphere itself, pulsing as it spins, then bursting.
       this.flash.scale.setScalar((0.42 + 0.05 * Math.sin(time * 40)) * (age < 0.5 ? 1 : 1 + (age - 0.5) * 3));
       this.flash.position.y = 1.0;
-      opacity(this.flash, age < 0.5 ? 0.85 : 0.85 - (age - 0.5) * 1.8);
+      // Faint: the spiral cards and the halo are the sphere now; this is its body.
+      opacity(this.flash, age < 0.5 ? 0.3 : 0.3 - (age - 0.5) * 0.6);
     } else if (e === "nen") {
       this.flash.scale.setScalar(0.3 + Math.min(1, age / 0.3) * 0.5);
       this.flash.position.y = 1.2;
@@ -459,7 +578,8 @@ class Burst {
     // ---- the column: Spectro's tall shaft of light, Electro's, Fusion's
     // fire, and Havoc's plunging down from above onto the spot; Aero and
     // Glacio have their own instead ----------------------------------------
-    const column = e === "spectro" || e === "electro" || e === "fusion" || e === "havoc";
+    // (Fusion has its heat aura instead: adorn.)
+    const column = e === "spectro" || e === "electro" || e === "havoc";
     show(this.pillar, column || e === "nen");
     if (e === "nen") {
       // The hold: a faint column round them while it lasts, breathing.
@@ -474,9 +594,9 @@ class Burst {
     } else if (column) {
       this.pillar.position.y = 0;
       const rise = Math.min(1, age / 0.25);
-      const wide = e === "fusion" ? 0.8 : e === "spectro" ? 0.28 : 0.45;
-      this.pillar.scale.set(wide + age * 0.6, 0.5 + rise * (e === "fusion" ? 3.5 : 8), wide + age * 0.6);
-      opacity(this.pillar, (e === "spectro" ? 0.55 : 0.4) * (1 - age / 0.8));
+      const wide = e === "spectro" ? 0.32 : 0.45;
+      this.pillar.scale.set(wide + age * 0.6, 0.5 + rise * 8, wide + age * 0.6);
+      opacity(this.pillar, (e === "spectro" ? 0.8 : 0.6) * (1 - age / 0.8));
     }
 
     // ---- Havoc: a dark dome welling up and fading --------------------------
@@ -505,8 +625,9 @@ class Burst {
     }
 
     // ---- the pieces -----------------------------------------------------------
-    show(this.shards, e !== "aero");
-    if (e !== "aero") {
+    // Aero has its wind; Uzu its glowing motes (adorn) in place of beads.
+    show(this.shards, e !== "aero" && e !== "uzu");
+    if (e !== "aero" && e !== "uzu") {
       const up = age < 0.18 ? age / 0.18 : Math.max(0, 1 - (age - 0.18) / 0.7);
       let fade = 0.85 * up;
       for (let i = 0; i < SHARDS; i++) {
@@ -547,14 +668,6 @@ class Burst {
             pieceMatrix(i, shardAt.set(Math.cos(a) * ring * 0.9, 0, Math.sin(a) * ring * 0.9), shardQ.setFromEuler(shardE.set(Math.sin(a) * lean, 0, -Math.cos(a) * lean)), shardS.set(1, Math.max(0.001, tall * up), 1));
             break;
           }
-          case "uzu": {
-            // Beads flung out from the sphere in a wheeling, tilted disc.
-            const turn = a + age * 14;
-            const r = 0.25 + age * (1.6 + (i % 3) * 0.4);
-            pieceMatrix(i, shardAt.set(Math.cos(turn) * r, 1.0 + Math.sin(turn) * r * 0.25, Math.sin(turn) * r), shardQ.identity(), shardS.setScalar(0.8 + 0.4 * Math.abs(Math.sin(time * 20 + i))));
-            fade = 0.9 * (1 - age / life);
-            break;
-          }
           case "nen": {
             // Soft orbs rising slowly round the one held, drifting round.
             const climb = ((age * 0.6 + i / SHARDS) % 1) * 2.4;
@@ -591,6 +704,226 @@ class Burst {
     const fade = Math.max(0, 1 - age / 0.7);
     this.light =
       e === "electro" ? fade * (0.55 + 0.45 * Math.sin(time * 60)) : e === "fusion" ? fade * (0.8 + 0.2 * Math.sin(time * 17)) : e === "havoc" ? 0.45 * fade : e === "nen" ? 0.35 * Math.max(0, 1 - age) : fade * fade;
+    this.adorn(time, age, camera, null);
+  }
+
+  /**
+   * The glow over the shapes (glow.ts), in the wind-up (`gather`, 0 to 1)
+   * or the release (`gather` null): the circle of power, the glare and
+   * halo, Uzu's spiralling sphere, the auras.
+   */
+  private adorn(time: number, age: number, camera: THREE.Camera, gather: number | null) {
+    const e = this.element;
+    const life = BURST_SECONDS[e];
+    const opacity = (mesh: THREE.Object3D, value: number) => ((mesh as THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>).material.opacity = Math.max(0, Math.min(1, value)));
+    const releasing = gather === null;
+    const k = gather ?? 1;
+    const t = releasing ? Math.min(1, age / life) : 0;
+    const uzu = e === "uzu";
+    const nen = e === "nen";
+    // Electro's light stutters; the rest breathe.
+    const flicker = e === "electro" ? 0.55 + 0.45 * Math.abs(Math.sin(time * 73) * Math.sin(time * 41)) : 1;
+
+    // ---- the circle of power on the ground, turning -------------------------
+    this.sigil.visible = true;
+    this.sigil.position.y = 0.04;
+    this.sigil.rotation.y = time * (nen ? 0.35 : 0.9 + (releasing ? 0 : 2 * k)) * (e === "havoc" ? -1 : 1);
+    this.sigil.scale.setScalar(releasing ? 2.5 + 0.5 * Math.min(1, age / 0.4) : 1.2 + 1.2 * k);
+    opacity(this.sigil, releasing ? (nen ? 0.5 : 0.75) * Math.min(1, age / 0.08 + 0.6) * (1 - t) : 0.65 * k);
+
+    // ---- where it's brightest: Uzu's sphere, Nen's held one, the flash -------
+    const heart = uzu ? (releasing ? 1.0 : 0.75) : nen ? 1.2 : e === "spectro" ? 1.3 : releasing ? 0.9 : 1.0;
+    const gl = this.glare;
+    const ha = this.halo;
+    gl.visible = ha.visible = true;
+    gl.position.y = ha.position.y = heart;
+    face(gl, camera, uzu ? time * 0.6 : 0);
+    face(ha, camera);
+    if (!releasing) {
+      gl.scale.setScalar((0.5 + 1.3 * k) * (uzu ? 1.2 : 1));
+      opacity(gl, 0.7 * k * flicker);
+      ha.scale.setScalar(0.3 + 0.7 * k);
+      opacity(ha, 0.6 * k);
+    } else if (uzu) {
+      // Held, blazing and pulsing as it spins; then it bursts, flaring wide.
+      const held = age < 0.5;
+      const pulse = 1 + 0.08 * Math.sin(time * 38);
+      gl.scale.setScalar(held ? 2.2 * pulse : 2.2 + (age - 0.5) * 9);
+      opacity(gl, held ? 0.4 : 0.8 - (age - 0.5) * 1.6);
+      ha.scale.setScalar(held ? 0.32 * pulse : 0.32 + (age - 0.5) * 4);
+      opacity(ha, held ? 0.55 : 0.55 - (age - 0.5) * 1.1);
+    } else if (nen) {
+      gl.scale.setScalar(1.4 + 0.15 * Math.sin(time * 3));
+      opacity(gl, 0.4 * Math.min(1, age / 0.3) * (1 - t));
+      ha.scale.setScalar(0.9 + 0.1 * Math.sin(time * 4));
+      opacity(ha, 0.35 * (1 - t));
+    } else {
+      // A flare at the release, fading as the rest plays out.
+      const flare = Math.exp(-age * 7);
+      gl.scale.setScalar((e === "fusion" ? 3.2 : e === "spectro" ? 4.2 : e === "havoc" ? 1.8 : 3) * (0.55 + 0.8 * flare));
+      opacity(gl, (e === "havoc" ? 0.45 : 0.95) * (0.35 + 0.65 * flare) * (1 - t) * flicker);
+      ha.scale.setScalar(1.8 * (1 - 0.4 * t));
+      opacity(ha, 0.45 * (1 - t) * (1 - t) * flicker);
+    }
+
+    // ---- Uzu: the spiralling sphere, its orbits, the disc it bursts into -----
+    for (const m of [this.swirlA, this.swirlB, ...this.orbits]) m.visible = uzu && (!releasing || age < 0.75);
+    this.swirlDisc.visible = uzu && releasing && age >= 0.45;
+    if (uzu) {
+      const held = !releasing || age < 0.5;
+      const grow = releasing ? (held ? 1 : 1 + (age - 0.5) * 5) : 0.25 + 0.75 * k;
+      const fadeOut = held ? 1 : Math.max(0, 1 - (age - 0.5) * 4);
+      const r = 0.48 * grow;
+      this.swirlA.position.y = this.swirlB.position.y = heart;
+      face(this.swirlA, camera, -time * 16);
+      face(this.swirlB, camera, time * 11 + 1);
+      this.swirlA.scale.setScalar(r * 2.3);
+      this.swirlB.scale.setScalar(r * 1.7);
+      opacity(this.swirlA, 0.95 * k * fadeOut);
+      opacity(this.swirlB, 0.75 * k * fadeOut);
+      this.orbits.forEach((o, i) => {
+        o.position.y = heart;
+        o.rotation.set(time * (7 + i * 3) + i * 1.3, time * (11 - i * 2), i * 1.1);
+        o.scale.setScalar(r * (1.05 + i * 0.12));
+        opacity(o, (0.7 - i * 0.12) * k * fadeOut);
+      });
+      if (this.swirlDisc.visible) {
+        const open = (age - 0.45) / 0.55;
+        this.swirlDisc.position.y = 0.95;
+        this.swirlDisc.rotation.set(0.12, -time * 14, 0.08);
+        this.swirlDisc.scale.setScalar(1 + open * 7);
+        opacity(this.swirlDisc, 0.85 * Math.min(1, open * 5) * (1 - open));
+      }
+    }
+
+    // ---- Nen's hold, Fusion's heat: streaks rising round the spot ------------
+    const aura = nen || (e === "fusion" && releasing);
+    this.aura.visible = aura;
+    if (aura) {
+      const map = (this.aura.material as THREE.MeshBasicMaterial).map;
+      if (map) map.offset.y = -time * (nen ? 0.45 : 1.1);
+      const wide = nen ? 0.72 + 0.04 * Math.sin(time * 3) : 0.95;
+      this.aura.scale.set(wide, (nen ? 2.9 : 2.2) * (releasing ? Math.min(1, age / 0.3) : k), wide);
+      this.aura.rotation.y = time * (nen ? 0.25 : -0.6);
+      opacity(this.aura, (nen ? 0.55 : 0.4) * (releasing ? Math.min(1, age / 0.25) * (1 - t) : 0.6 * k) * (0.85 + 0.15 * Math.sin(time * 5)));
+    }
+
+    // ---- Spectro: a second circle coming down out of the sky, onto them ------
+    this.skySigil.visible = e === "spectro" && releasing;
+    if (this.skySigil.visible) {
+      const fall = 1 - Math.pow(1 - Math.min(1, age / 0.55), 3);
+      this.skySigil.position.y = 7 - 4.6 * fall;
+      this.skySigil.rotation.y = -time * 1.4;
+      this.skySigil.scale.setScalar(3.2 - 1.2 * fall);
+      opacity(this.skySigil, 0.8 * Math.min(1, age / 0.1) * (1 - t));
+    }
+
+    // ---- Havoc's slashes sweeping round them; Aero's blades flung out -------
+    const blades = releasing && (e === "havoc" || e === "aero");
+    this.crescents.forEach((c, i) => {
+      c.visible = blades && (e === "aero" || i < 2);
+      if (!c.visible) return;
+      if (e === "havoc") {
+        // Two great dark arcs, a sweep each, one high, one low, crossing.
+        const sweep = Math.min(1, age / 0.35);
+        const along = 1 - Math.pow(1 - sweep, 3);
+        c.position.set(0, i ? 0.7 : 1.4, 0);
+        c.rotation.set(-Math.PI / 2 + (i ? 0.35 : -0.35), 0, (i ? -1 : 1) * (along * Math.PI * 1.6) + i * Math.PI);
+        c.scale.setScalar(1.2 + along * 0.9);
+        opacity(c, 0.85 * Math.min(1, age / 0.05) * (1 - Math.min(1, age / 0.9)));
+      } else {
+        // Wind blades, upright, thrown out four ways, spinning as they go.
+        const a = (i / 4) * Math.PI * 2 + 0.4;
+        const out = 0.5 + age * 5.5;
+        c.position.set(Math.cos(a) * out, 1 + 0.25 * Math.sin(age * 6 + i), Math.sin(a) * out);
+        c.rotation.set(0, -a + Math.PI / 2, age * 14 + i);
+        c.scale.setScalar(0.55 + age * 0.5);
+        opacity(c, 0.8 * (1 - Math.min(1, age / 0.8)));
+      }
+    });
+
+    // ---- the motes: each element's own drift ---------------------------------
+    this.motes.visible = true;
+    camera.getWorldQuaternion(faceQ);
+    let moteFade = releasing ? (1 - t) * Math.min(1, age / 0.1) : 0.8 * k;
+    for (let i = 0; i < GLOW_MOTES; i++) {
+      const seed = i * 12.9898;
+      const r0 = 0.5 + ((Math.sin(seed) + 1) / 2) * 1.0;
+      const a0 = (i / GLOW_MOTES) * Math.PI * 2 + Math.sin(seed * 3) * 0.5;
+      const phase = (age * 0.7 + i / GLOW_MOTES) % 1;
+      let size = 0.09 + 0.05 * Math.sin(seed * 7);
+      switch (e) {
+        case "fusion": {
+          // Embers: up out of the fire, wiggling, shrinking as they cool.
+          const y = phase * 3.2;
+          moteAt.set(Math.cos(a0) * r0 * 0.7 + 0.12 * Math.sin(time * 6 + i), y, Math.sin(a0) * r0 * 0.7 + 0.12 * Math.cos(time * 5 + i));
+          size *= 1.2 - phase;
+          break;
+        }
+        case "glacio": {
+          // Snow: drifting down and out through the mist, swaying.
+          const y = 2.6 - phase * 2.6;
+          const r = r0 * (0.6 + phase * 0.9);
+          moteAt.set(Math.cos(a0 + time * 0.3) * r + 0.1 * Math.sin(time * 2 + i), y, Math.sin(a0 + time * 0.3) * r);
+          size *= 0.8;
+          break;
+        }
+        case "spectro": {
+          // Motes of light rising slowly up the shaft.
+          moteAt.set(Math.cos(a0) * r0 * 0.4, 0.2 + phase * 4.5, Math.sin(a0) * r0 * 0.4);
+          size *= 0.9 + 0.4 * Math.sin(time * 9 + i);
+          break;
+        }
+        case "electro": {
+          // Sparks jumping about a ring, never still.
+          const jump = Math.floor(time * 18 + i * 3.1);
+          const ja = a0 + Math.sin(jump * 2.7) * 0.6;
+          moteAt.set(Math.cos(ja) * (0.8 + age * 1.2), 0.3 + ((Math.sin(jump * 1.3 + i) + 1) / 2) * 1.8, Math.sin(ja) * (0.8 + age * 1.2));
+          size *= 0.6 + Math.abs(Math.sin(time * 40 + i));
+          break;
+        }
+        case "havoc": {
+          // Dark-red embers sinking out of the dark.
+          moteAt.set(Math.cos(a0) * r0 * (0.8 + phase * 0.6), 2.4 - phase * 2.3, Math.sin(a0) * r0 * (0.8 + phase * 0.6));
+          break;
+        }
+        case "aero": {
+          // Caught in the whirlwind: spiralling up and out.
+          const turn = a0 + time * 5;
+          const r = 0.4 + phase * 1.8;
+          moteAt.set(Math.cos(turn) * r, phase * 3, Math.sin(turn) * r);
+          size *= 0.7;
+          break;
+        }
+        case "uzu": {
+          // Held, drawn in to the sphere in a spiral; burst, flung out.
+          const turn = a0 + time * 9;
+          const r = releasing && age >= 0.5 ? 0.3 + (age - 0.5) * 7 * (0.6 + r0 * 0.4) : 1.6 * (1 - phase) * r0;
+          moteAt.set(Math.cos(turn) * r, heart + Math.sin(turn * 0.5) * r * 0.25, Math.sin(turn) * r);
+          size *= 0.8;
+          break;
+        }
+        default: {
+          // Nen: soul-lights spiralling slowly up the aura.
+          const turn = a0 + time * 0.9;
+          moteAt.set(Math.cos(turn) * 0.75, phase * 2.8, Math.sin(turn) * 0.75);
+          size *= 1.3 * (0.8 + 0.2 * Math.sin(time * 4 + i));
+        }
+      }
+      moteMatrix.compose(moteAt, faceQ, moteS.setScalar(Math.max(0.001, size)));
+      this.motes.setMatrixAt(i, moteMatrix);
+    }
+    this.motes.instanceMatrix.needsUpdate = true;
+    if (e === "havoc") moteFade *= 0.9;
+    opacity(this.motes, moteFade);
+
+    // ---- Electro: the storm overhead the bolts come down from ----------------
+    if (e === "electro" && releasing && age < 0.6) {
+      // (The glare doubles as it, raised, while the bolts fall.)
+      gl.position.y = 6.5;
+      gl.scale.setScalar(3.5);
+      opacity(gl, 0.6 * flicker * (1 - age / 0.6));
+    }
   }
 
   dispose() {
