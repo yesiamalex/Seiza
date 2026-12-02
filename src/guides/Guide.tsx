@@ -155,7 +155,9 @@ interface Walk {
 
 export function Guide({ id, name, avatarUrl, stops, speed = 1, pathsOnPatrol = false, getSelfPosition, findPath, faceAt, role = "guide", chatter, speak: aloud = false, pitch = 1, onPlace, mayStep }: GuideProps) {
   const bubble = useRef<THREE.Sprite>(null);
-  const bubbleMaterial = useMemo(() => new THREE.SpriteMaterial({ depthWrite: false, transparent: true, opacity: 0 }), []);
+  // Drawn over everything: they only show within a few metres, and the
+  // townsperson's own head (or a shelf behind them) shouldn't hide them.
+  const bubbleMaterial = useMemo(() => new THREE.SpriteMaterial({ depthWrite: false, depthTest: false, transparent: true, opacity: 0 }), []);
   const chat = useRef({ next: 3 + Math.random() * 6, shown: -1, line: -1 });
   useEffect(
     () => () => {
@@ -172,8 +174,19 @@ export function Guide({ id, name, avatarUrl, stops, speed = 1, pathsOnPatrol = f
   const talking = open === id;
   const myLead = leading?.guide === id ? leading.place : null;
   const [vrm, setVrm] = useState<VRM | null>(null);
+  // How far their name, tag, and bubble go up to clear their head: a tall
+  // townsperson's head reached into text set for an average one.
+  const [lift, setLift] = useState(0);
+  useEffect(() => {
+    const head = vrm?.humanoid?.getNormalizedBoneNode("head");
+    const body = root.current;
+    if (!head || !body) return;
+    body.updateMatrixWorld(true);
+    const top = head.getWorldPosition(new THREE.Vector3()).y - body.getWorldPosition(new THREE.Vector3()).y + 0.24;
+    setLift(Math.max(0, top - 1.88));
+  }, [vrm]);
   const lang = useLang();
-  const tagMaterial = useMemo(() => new THREE.SpriteMaterial({ map: tagTexture(), depthWrite: false, transparent: true }), [lang]); // eslint-disable-line react-hooks/exhaustive-deps
+  const tagMaterial = useMemo(() => new THREE.SpriteMaterial({ map: tagTexture(), depthWrite: false, depthTest: false, transparent: true }), [lang]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(
     () => () => {
       tagMaterial.map?.dispose();
@@ -399,9 +412,9 @@ export function Guide({ id, name, avatarUrl, stops, speed = 1, pathsOnPatrol = f
         onGestureEnd={() => setMove((m) => ({ ...m, gesture: null }))}
         expression={talking ? mood : null}
       />
-      <NameTag name={`${name} · ${role}`} position={[0, 0, 0]} speaking={false} />
-      {chatter?.length ? <sprite ref={bubble} material={bubbleMaterial} position={[0, 2.42, 0]} scale={[1.25, 0.32, 1]} visible={false} raycast={noRaycast} userData={{ navIgnore: true }} /> : null}
-      <sprite ref={tag} material={tagMaterial} position={[0, 2.25, 0]} scale={[0.7, 0.15, 1]} raycast={noRaycast} userData={{ navIgnore: true }} />
+      <NameTag name={`${name} · ${role}`} position={[0, lift, 0]} speaking={false} />
+      {chatter?.length ? <sprite ref={bubble} material={bubbleMaterial} position={[0, 2.42 + lift, 0]} scale={[1.25, 0.32, 1]} visible={false} renderOrder={20} raycast={noRaycast} userData={{ navIgnore: true }} /> : null}
+      <sprite ref={tag} material={tagMaterial} position={[0, 2.25 + lift, 0]} scale={[0.7, 0.15, 1]} renderOrder={20} raycast={noRaycast} userData={{ navIgnore: true }} />
       {presenting && talking && <GuideXr guideId={id} />}
     </group>
   );
