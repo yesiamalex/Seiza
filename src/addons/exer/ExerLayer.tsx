@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { hudPointer } from "../../xr/hud/hudPointer";
 import { boardTurn, Combo, getSkateView, loadBest, manualIsHeld, publishSkate, saveBest, SKATE_TRICK_SECONDS, SKATE_TRICKS, takeAsked, type SkateTrick } from "./skeitza";
 import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
@@ -112,7 +113,7 @@ export function ExerLayer({ selfId, players, getSelfPosition, selfSeated }: { se
   selfRef.current = getSelfPosition;
   const seatedRef = useRef(selfSeated);
   seatedRef.current = selfSeated;
-  const local = useRef({ last: null as [number, number, number] | null, heading: new THREE.Vector3(0, 0, -1), aWas: false, sentGradientAt: 0, storeAt: 0, speed: 0, gradient: 0, distance: 0, climb: 0, vehicle: null as Vehicle | null, braking: false, bWas: false, vrSpeed: 0 });
+  const local = useRef({ last: null as [number, number, number] | null, heading: new THREE.Vector3(0, 0, -1), aWas: false, sentGradientAt: 0, storeAt: 0, speed: 0, gradient: 0, distance: 0, climb: 0, vehicle: null as Vehicle | null, braking: false, bWas: false, vrSpeed: 0, triggerWas: false, triggerOnMenu: false });
 
   useEffect(() => sendAddonEvent("exer", { k: "hi" }), []);
   // The first moped used to stall a frame: its paint, and its headlight (a
@@ -295,6 +296,11 @@ export function ExerLayer({ selfId, players, getSelfPosition, selfSeated }: { se
         if (s.handedness === "left") brake = s.gamepad.buttons[0]?.value ?? 0;
         if (s.handedness !== "right") continue;
         trigger = s.gamepad.buttons[0]?.value ?? 0;
+        // A pull on the menu presses its button, not the throttle, to its release.
+        if (trigger > 0.5 && !l.triggerWas && hudPointer.over) l.triggerOnMenu = true;
+        if (trigger <= 0.5) l.triggerOnMenu = false;
+        l.triggerWas = trigger > 0.5;
+        if (l.triggerOnMenu || hudPointer.over) trigger = 0;
         a = !!s.gamepad.buttons[A_BUTTON]?.pressed;
         b = !!s.gamepad.buttons[B_BUTTON]?.pressed;
       }

@@ -8,6 +8,7 @@ import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import type { VRM } from "@pixiv/three-vrm";
 import { getAddonAvatar, LOCAL_AVATAR } from "../../../src/addons/avatars";
+import { MIRROR_LAYER } from "../../../src/scene/Mirror";
 import { insideDome } from "./moon";
 
 /** Mira's avatar, handed over when it loads (Guide's onAvatar). */
@@ -19,6 +20,61 @@ export function setHelmetWearer(id: string, vrm: VRM | null) {
 
 /** Head-bone metres: a bubble a little above and in front of the head's root. */
 const BUBBLE = { r: 0.2, y: 0.1, z: 0.02 };
+
+/**
+ * The head's real size, hair and all, in head-bone metres: every vertex
+ * that moves with the head (its bone, or a hair bone under it), in the
+ * model's rest pose. A fixed bubble let big anime hair poke through it.
+ * Long hair hanging below the jaw, and stray strands, are left out.
+ */
+function fitHead(vrm: VRM, head: THREE.Object3D, metres: number): { centre: THREE.Vector3; radius: THREE.Vector3 } | null {
+  const under = new Set<THREE.Object3D>();
+  head.traverse((o) => under.add(o));
+  const points: THREE.Vector3[] = [];
+  const v = new THREE.Vector3();
+  const toHead = new THREE.Matrix4();
+  vrm.scene.traverse((o) => {
+    const mesh = o as THREE.SkinnedMesh;
+    if (!mesh.isSkinnedMesh) return;
+    const bones = mesh.skeleton.bones;
+    const headIndex = bones.indexOf(head as THREE.Bone);
+    if (headIndex < 0) return;
+    const ofHead = bones.map((bone) => under.has(bone));
+    const position = mesh.geometry.getAttribute("position");
+    const index = mesh.geometry.getAttribute("skinIndex");
+    const weight = mesh.geometry.getAttribute("skinWeight");
+    if (!position || !index || !weight) return;
+    toHead.multiplyMatrices(mesh.skeleton.boneInverses[headIndex], mesh.bindMatrix);
+    // Every few vertices is plenty for a size, and cheap on a big model.
+    const step = position.count > 40000 ? 3 : 1;
+    for (let i = 0; i < position.count; i += step) {
+      let best = 0;
+      let bestWeight = -1;
+      for (let k = 0; k < 4; k++) {
+        const w = weight.getComponent(i, k);
+        if (w > bestWeight) {
+          bestWeight = w;
+          best = index.getComponent(i, k);
+        }
+      }
+      if (!ofHead[best]) continue;
+      v.fromBufferAttribute(position, i).applyMatrix4(toHead).multiplyScalar(metres);
+      // The head and the hair round it, not a ponytail down the back.
+      if (v.y < -0.06 || v.y > 0.45 || Math.hypot(v.x, v.z) > 0.36) continue;
+      points.push(v.clone());
+    }
+  });
+  if (points.length < 50) return null;
+  const box = new THREE.Box3().setFromPoints(points);
+  const centre = box.getCenter(new THREE.Vector3());
+  // How far out it goes each way, past the odd strand (the 97th percentile).
+  const reach = (axis: "x" | "y" | "z") => {
+    const d = points.map((p) => Math.abs(p[axis] - centre[axis])).sort((a, b) => a - b);
+    return d[Math.floor(d.length * 0.97)] + 0.03;
+  };
+  const clamp = (x: number) => Math.max(0.16, Math.min(0.32, x));
+  return { centre, radius: new THREE.Vector3(clamp(reach("x")), clamp(reach("y")), clamp(reach("z"))) };
+}
 
 function buildHelmet(materials: ReturnType<typeof helmetMaterials>) {
   const helmet = new THREE.Group();
@@ -34,10 +90,15 @@ function buildHelmet(materials: ReturnType<typeof helmetMaterials>) {
   lamp.position.set(0.2, BUBBLE.y + 0.02, BUBBLE.z);
   const visorRim = new THREE.Mesh(new THREE.TorusGeometry(BUBBLE.r * 0.98, 0.008, 6, 32, Math.PI), materials.collar);
   visorRim.position.set(0, BUBBLE.y, BUBBLE.z);
+  bubble.name = "bubble";
+  lamp.name = "lamp";
+  visorRim.name = "rim";
   for (const part of [bubble, collar, lamp, visorRim]) {
     part.userData.navIgnore = true;
     part.raycast = () => {};
     part.castShadow = part !== bubble;
+    // In mirrors from the first frame, not from the mirror's next sweep.
+    part.layers.enable(MIRROR_LAYER);
     helmet.add(part);
   }
   return helmet;
@@ -88,16 +149,33 @@ export function Helmets({ ids }: { ids: string[] }) {
         const head = vrm.humanoid?.getRawBoneNode("head");
         if (!head) continue;
         const helmet = buildHelmet(materials);
+        // Sized to this head and its hair.
+        head.parent?.getWorldScale(scale);
+        vrm.scene.getWorldScale(sceneScale);
+        const fit = scale.x > 1e-6 ? fitHead(vrm, head, scale.x / sceneScale.x) : null;
+        if (fit) {
+          const { centre, radius } = fit;
+          const bubble = helmet.getObjectByName("bubble")!;
+          bubble.position.copy(centre);
+          bubble.scale.set(radius.x / BUBBLE.r, radius.y / BUBBLE.r, radius.z / BUBBLE.r);
+          const rim = helmet.getObjectByName("rim")!;
+          rim.position.copy(centre);
+          rim.scale.copy(bubble.scale);
+          helmet.getObjectByName("lamp")!.position.set(centre.x + radius.x, centre.y + 0.02, centre.z);
+        }
         head.add(helmet);
         w = { helmet, head };
         worn.set(vrm, w);
       }
-      // Head-sized whatever the model's own scale: undo the bones' (an
-      // armature in centimetres), but not the self-view's shrinking of your
-      // own head in first person, so your helmet goes with it.
-      w.head.getWorldScale(scale);
+      // Head-sized whatever the model's own scale: undo the armature's (one
+      // in centimetres), measured at the neck. Not at the head: in first
+      // person your head is shrunk for your own view and put back for a
+      // mirror's, so its scale flips between the two within a frame, and a
+      // helmet sized from it flickered in mirrors. The head's own scale
+      // still reaches the helmet as its parent, so it hides with your head.
+      (w.head.parent ?? vrm.scene).getWorldScale(scale);
       vrm.scene.getWorldScale(sceneScale);
-      if (scale.x > sceneScale.x * 0.05) w.helmet.scale.set(sceneScale.x / scale.x, sceneScale.y / scale.y, sceneScale.z / scale.z);
+      if (scale.x > 1e-6) w.helmet.scale.set(sceneScale.x / scale.x, sceneScale.y / scale.y, sceneScale.z / scale.z);
       // In a dome, it's off.
       vrm.scene.getWorldPosition(at);
       w.helmet.visible = !insideDome(at.x, at.z);

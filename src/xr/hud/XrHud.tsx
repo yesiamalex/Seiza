@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { hudPointer } from "./hudPointer";
 import { useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
 import { buzz } from "../controls";
 import { playTick } from "../sounds";
@@ -75,6 +76,13 @@ const flatForward = new THREE.Vector3();
  * through `model` (see XrHudModel), so this module knows nothing about
  * rooms, media or gestures beyond what it is handed.
  */
+/** A mesh's own raycast, its hits counted as nearest of all. */
+function raycastFirst(this: THREE.Mesh, raycaster: THREE.Raycaster, intersects: THREE.Intersection[]) {
+  const before = intersects.length;
+  THREE.Mesh.prototype.raycast.call(this, raycaster, intersects);
+  for (let i = before; i < intersects.length; i++) intersects[i].distance = 1e-3;
+}
+
 export function XrHud({ model }: { model: XrHudModel }) {
   const session = useXR((state) => state.session);
   return session ? <XrHudPanel model={model} session={session} /> : null;
@@ -320,7 +328,10 @@ function XrHudPanel({ model, session }: { model: XrHudModel; session: XRSession 
     if (pressed?.hold) pressed.onRelease?.();
   };
   useEffect(() => {
-    if (!open) releasePressed();
+    if (!open) {
+      releasePressed();
+      hudPointer.over = false;
+    }
   }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useFrame((_, rawDelta) => {
@@ -455,6 +466,7 @@ function XrHudPanel({ model, session }: { model: XrHudModel; session: XRSession 
 
   const onPointerMove = (event: ThreeEvent<PointerEvent>) => {
     event.stopPropagation();
+    hudPointer.over = true;
     const point = toCanvas(event);
     const hit = point ? hitTest(layout, point.x, point.y) : null;
     const id = hit && !hit.disabled ? hit.id : null;
@@ -468,6 +480,7 @@ function XrHudPanel({ model, session }: { model: XrHudModel; session: XRSession 
 
   const onPointerDown = (event: ThreeEvent<PointerEvent>) => {
     event.stopPropagation();
+    hudPointer.over = true;
     const point = toCanvas(event);
     const hit = point ? hitTest(layout, point.x, point.y) : null;
     if (!hit || hit.disabled) return;
@@ -499,6 +512,7 @@ function XrHudPanel({ model, session }: { model: XrHudModel; session: XRSession 
   };
 
   const onPointerLeave = () => {
+    hudPointer.over = false;
     releasePressed();
     if (hoverRef.current !== null) {
       hoverRef.current = null;
@@ -520,6 +534,10 @@ function XrHudPanel({ model, session }: { model: XrHudModel; session: XRSession 
         onPointerDown={open ? onPointerDown : undefined}
         onPointerUp={open ? onPointerUp : undefined}
         onPointerLeave={open ? onPointerLeave : undefined}
+        // Drawn over everything, so it's hit before everything too: a ray
+        // through the menu to the floor or a ride behind it pressed those
+        // instead of the button you could see.
+        raycast={raycastFirst}
         scale={[panelWidth, panelWidth * aspect, 1]}
         renderOrder={1000}
         userData={{ navIgnore: true }}

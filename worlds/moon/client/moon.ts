@@ -208,9 +208,11 @@ export function moonObstacles(): Obstacle[] {
   return list;
 }
 
-/** The habitat's bunks (round its wall, the angle from its door), the lower one of each a bed to lie in. */
+/** The habitat's bunks (round its wall, the angle from its door): both berths of each a bed to lie in. */
 export const BUNKS = [Math.PI * 1.7, Math.PI * 1.9];
 export const BUNK_TOP = 0.505;
+/** How much higher the upper berth's mattress is (Base: frames at 0.3 and 1.25). */
+export const BUNK_RISE = 0.95;
 /** Along a bunk (its feet end), and where its pillow is. */
 export function bunk(a: number) {
   const [x, z] = domePoint(DOMES[0], a, DOMES[0].r - 1.3);
@@ -233,7 +235,9 @@ export function moonSeats(): Seat[] {
     // Feet toward the bunk's far end: an avatar at yaw y faces (−sin y, −cos y).
     const yaw = Math.atan2(-b.along[0], -b.along[1]);
     const hips: [number, number] = [b.pillow[0] + b.along[0] * LIE_HIPS_FROM_PILLOW, b.pillow[1] + b.along[1] * LIE_HIPS_FROM_PILLOW];
-    seats.push(bedSeat(`moon-bunk-${i}`, hips, BUNK_TOP, yaw, "Bunk", domePoint(DOMES[0], a, DOMES[0].r - 2.5)));
+    const exit = domePoint(DOMES[0], a, DOMES[0].r - 2.5);
+    seats.push(bedSeat(`moon-bunk-${i}`, hips, BUNK_TOP, yaw, "Bunk", exit));
+    seats.push(bedSeat(`moon-bunk-up-${i}`, hips, BUNK_TOP + BUNK_RISE, yaw, "Upper bunk", exit));
   });
   return seats;
 }

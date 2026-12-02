@@ -1,3 +1,4 @@
+import { ShadowFocus } from "./ShadowFocus";
 import { Component, Suspense, memo, useEffect, useMemo, useRef, type ReactNode } from "react";
 import type { LightZone } from "../multiplayer/types";
 import { useGLTF } from "@react-three/drei";
@@ -279,6 +280,7 @@ export const Scene = memo(function Scene({
   return (
     <>
       <OnDemandShadows refreshKey={shadowRefreshKey} />
+      <ShadowFocus />
       <ViewDistance far={viewDistance} />
       {space ? null : skyboxUrl ? (
         <SceneLoadBoundary fallback={<SunsetSky sunPosition={SUN} dynamic={moving} radius={skyRadius} vibrance={vibrance} />}>

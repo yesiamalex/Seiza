@@ -1,4 +1,4 @@
-import { useEffect, useRef, type MutableRefObject, type ReactNode, useState } from "react";
+import { useEffect, useRef, type MutableRefObject, type ReactNode, useState, useCallback } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { useXR, useXRControllerLocomotion, XROrigin } from "@react-three/xr";
 import * as THREE from "three";
@@ -636,8 +636,40 @@ export function PlayerRig({
   useFrame(() => {
     if (drive.swim !== swimScale) setSwimScale(drive.swim);
   });
-  // In a seat you drive from (a rover), the stick drives it: no walking off with it.
-  useXRControllerLocomotion(xrOriginRef, rooted || sitAnchor?.drives || controls.moving === "teleport" ? false : { speed: MOVE_SPEED * 0.6 * rideScale * swimScale }, turningOptions(controls.turning));
+  // In a seat you drive from, the stick drives it: no walking off with it.
+  // The library's own mover turns smooth turning the wrong way (its sign is
+  // flipped against its snap turn: right on the stick turned you left), and
+  // turns the playspace about its centre, which swings you round the room
+  // when you're standing away from it. So it hands us the stick, and we
+  // move and turn: smooth turning the right way, both about your head.
+  const smoothTurningRef = useRef(controls.turning === "smooth");
+  smoothTurningRef.current = controls.turning === "smooth";
+  const turnHead = useRef(new THREE.Vector3()).current;
+  const turnQuaternion = useRef(new THREE.Quaternion()).current;
+  const locomote = useCallback(
+    (velocity: THREE.Vector3, turn: number, delta: number) => {
+      const origin = xrOriginRef.current;
+      if (!origin) return;
+      origin.position.x += velocity.x * delta;
+      origin.position.z += velocity.z * delta;
+      if (!turn) return;
+      const yaw = smoothTurningRef.current ? -turn : turn;
+      if (!readXrHead(gl, turnHead, turnQuaternion)) {
+        origin.rotation.y += yaw;
+        return;
+      }
+      // rotation.y = h maps (x, z) to (x cos h + z sin h, −x sin h + z cos h).
+      const dx = origin.position.x - turnHead.x;
+      const dz = origin.position.z - turnHead.z;
+      const c = Math.cos(yaw);
+      const sn = Math.sin(yaw);
+      origin.position.x = turnHead.x + dx * c + dz * sn;
+      origin.position.z = turnHead.z - dx * sn + dz * c;
+      origin.rotation.y += yaw;
+    },
+    [gl, turnHead, turnQuaternion]
+  );
+  useXRControllerLocomotion(locomote, rooted || sitAnchor?.drives || controls.moving === "teleport" ? false : { speed: MOVE_SPEED * 0.6 * rideScale * swimScale }, turningOptions(controls.turning));
 
   // Scratch vectors for the XR branch, reused rather than allocated 72
   // times a second (90Hz headsets are the ones that can least afford it).

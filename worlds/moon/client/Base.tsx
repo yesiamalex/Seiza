@@ -243,8 +243,11 @@ function buildBase() {
     skirt.rotateX(Math.PI / 2);
     skirt.translate(dome.x, 0.1, dome.z);
     b.raw(skirt, STEEL);
-    // An orange safety band round the dome's foot, outside.
-    const band = new THREE.TorusGeometry(dome.r + 0.02, 0.07, 6, 64);
+    // An orange safety band round the dome's foot, outside, stopping either
+    // side of the doorway rather than running across it. (A torus's angle θ,
+    // laid flat, points along (cos θ, sin θ) in x and z; the door is at π/2 − door.)
+    const band = new THREE.TorusGeometry(dome.r + 0.02, 0.07, 6, 64, Math.PI * 2 - DOOR_ANGLE * 2);
+    band.rotateZ(Math.PI / 2 - dome.door + DOOR_ANGLE);
     band.rotateX(Math.PI / 2);
     band.translate(dome.x, 0.55, dome.z);
     if (dome.id === "habitat") b.raw(band, ORANGE);
@@ -369,7 +372,7 @@ function buildBase() {
     b.box([0.48, 1.9, 0.45], [x, 0.95, z], k % 2 ? "#5f7fb0" : "#4f6f9f", [0, a, 0]);
     b.box([0.3, 0.06, 0.01], [x - Math.sin(a) * 0.23, 1.6, z - Math.cos(a) * 0.23], "#c9cdd2", [0, a, 0]);
   });
-  // Bunks, one over the other, blankets on, a pillow at the head; the lower one a bed to lie in.
+  // Bunks, one over the other, blankets on, a pillow at the head; both beds to lie in.
   for (const a of BUNKS) {
     const bk = bunk(a);
     for (const y of [0.3, 1.25]) {
@@ -379,6 +382,13 @@ function buildBase() {
       b.box([0.88, 0.04, 0.9], [bk.x + bk.along[0] * 0.45, y + 0.22, bk.z + bk.along[1] * 0.45], "#e07a3f", [0, a + Math.PI / 2, 0]);
     }
     for (const end of [-1, 1]) b.bar([bk.x + bk.along[0] * end * 0.95, 0, bk.z + bk.along[1] * end * 0.95], [bk.x + bk.along[0] * end * 0.95, 1.55, bk.z + bk.along[1] * end * 0.95], 0.03, STEEL);
+    // Up to the top berth: a ladder at the foot on the room side, and a rail so nobody rolls out.
+    const room: [number, number] = [-Math.sin(a), -Math.cos(a)];
+    const at = (along: number, out: number, y: number): [number, number, number] => [bk.x + bk.along[0] * along + room[0] * out, y, bk.z + bk.along[1] * along + room[1] * out];
+    for (const side of [0.62, 0.9]) b.bar(at(side, 0.47, 0), at(side, 0.47, 1.62), 0.02, STEEL);
+    for (const y of [0.42, 0.72, 1.02, 1.32]) b.bar(at(0.62, 0.47, y), at(0.9, 0.47, y), 0.015, STEEL);
+    b.bar(at(-0.9, 0.44, 1.68), at(0.4, 0.44, 1.68), 0.02, STEEL);
+    for (const along of [-0.9, 0.4]) b.bar(at(along, 0.44, 1.38), at(along, 0.44, 1.68), 0.018, STEEL);
   }
   // The greenhouse: raised beds of crops grown as Seinag's permagarden grows
   // them (leaves as faceted clusters, not cones): pechay and lettuce
