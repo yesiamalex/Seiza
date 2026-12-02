@@ -27,6 +27,9 @@
   "keep_vars": true,
   "vars": {
     "SEIZA_WORLD_ID": "seisugbo",
-    "SEIZA_MAX_OCCUPANTS": "40"
+    "SEIZA_MAX_OCCUPANTS": "40",
+    // The uploads from before each world kept its own were all Seisugbo's:
+    // it lists them (worker/index.ts, handleAssetList).
+    "SEIZA_LEGACY_ASSETS": "on"
   }
 }

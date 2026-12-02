@@ -55,6 +55,8 @@ export interface Env {
   SEIZA_STATS_TOKEN?: string;
   /** The world this deployment serves; its room is named after it. */
   SEIZA_WORLD_ID?: string;
+  /** "on": this world also lists the uploads from before assets had a world (see handleAssetList). */
+  SEIZA_LEGACY_ASSETS?: string;
   /** Optional. This deployment's own address, like
    *  https://seizora.seiza.org, once it has one. Visitors who open the old
    *  *.workers.dev address are sent there (a 301), so old links keep
@@ -609,14 +611,16 @@ async function handleAssetList(request: Request, env: Env): Promise<Response> {
     const cached = await caches.default.match(request);
     if (cached) return cached;
   }
-  // This world's own, by prefix. The main deployment also lists the ones
-  // from before assets had a world (nobody knows whose they were); they
-  // still load anywhere they're placed.
+  // This world's own, by prefix. The uploads from before assets had a
+  // world are listed by the one world whose they are (SEIZA_LEGACY_ASSETS,
+  // set in its wrangler.jsonc: Seisugbo's), and still load anywhere
+  // they're placed. Renaming them instead would break every placed object
+  // that points at them.
   const prefix = assetPrefix(env.SEIZA_WORLD_ID);
-  const main = prefix === "default-";
-  const listed = await env.AVATARS.list(main ? { limit: 1000 } : { prefix, limit: 1000 });
+  const legacy = env.SEIZA_LEGACY_ASSETS === "on";
+  const listed = await env.AVATARS.list(legacy ? { limit: 1000 } : { prefix, limit: 1000 });
   const assets = listed.keys
-    .filter((entry) => assetKind(entry.name) !== null && (!main || entry.name.startsWith(prefix) || LEGACY_ASSET.test(entry.name)))
+    .filter((entry) => assetKind(entry.name) !== null && (entry.name.startsWith(prefix) || (legacy && LEGACY_ASSET.test(entry.name))))
     .map((entry) => ({
       id: entry.name,
       url: `/api/assets/${entry.name}`,
