@@ -15,6 +15,10 @@ import { L, useLang } from "../i18n/lang";
 
 const PX = 900;
 const W = 0.9; // metres
+/** The tallest it gets: a long answer is drawn smaller rather than filling your view. */
+const MAX_H = 0.75;
+/** Never nearer your eyes than this: closer, a panel this size is hard to read and crowds you. */
+const MIN_DISTANCE = 1.1;
 const FONT = "system-ui, -apple-system, 'Segoe UI', sans-serif";
 
 interface Button {
@@ -37,12 +41,11 @@ export function GuideXr({ guideId }: { guideId: string }) {
   const camera = useThree((s) => s.camera);
   const mesh = useRef<THREE.Mesh>(null);
   const canvas = useMemo(() => document.createElement("canvas"), []);
-  const texture = useMemo(() => {
-    const t = new THREE.CanvasTexture(canvas);
-    t.colorSpace = THREE.SRGBColorSpace;
-    return t;
-  }, [canvas]);
-  useEffect(() => () => texture.dispose(), [texture]);
+  // A new texture for each answer: the GPU's copy of a texture keeps the
+  // size it was first sent at, so an answer of another length drawn into
+  // the same one came out stretched or not at all.
+  const [texture, setTexture] = useState<THREE.CanvasTexture | null>(null);
+  useEffect(() => () => texture?.dispose(), [texture]);
   const layout = useRef<{ height: number; buttons: Button[] }>({ height: 300, buttons: [] });
   const [height, setHeight] = useState(0.3);
 
@@ -103,22 +106,39 @@ export function GuideXr({ guideId }: { guideId: string }) {
     const measured = draw(true);
     canvas.height = measured.height;
     layout.current = draw(false);
-    texture.needsUpdate = true;
+    const next = new THREE.CanvasTexture(canvas);
+    next.colorSpace = THREE.SRGBColorSpace;
+    setTexture(next);
     setHeight((W * measured.height) / PX);
-  }, [messages, name, guideId, canvas, texture, lang]);
+  }, [messages, name, guideId, canvas, lang]);
 
-  // Beside the guide, toward you, at eye height, turned to face you.
-  const world = useMemo(() => new THREE.Vector3(), []);
+  // Beside the guide and a little toward you, a touch below your eyes,
+  // turned to face you, and never nearer than MIN_DISTANCE: it used to be
+  // placed from the guide alone, so standing close to them put it in your face.
+  const v = useMemo(() => ({ guide: new THREE.Vector3(), head: new THREE.Vector3(), to: new THREE.Vector3(), side: new THREE.Vector3(), at: new THREE.Vector3() }), []);
   useFrame(() => {
     const m = mesh.current;
     const parent = m?.parent;
     if (!m || !parent) return;
-    parent.getWorldPosition(world);
-    const to = camera.getWorldPosition(new THREE.Vector3()).sub(world).setY(0).normalize();
-    const side = new THREE.Vector3(to.z, 0, -to.x);
-    m.position.copy(to.multiplyScalar(0.45).addScaledVector(side, 0.55));
-    m.position.y = 1.3; // about eye height: the guide's group sits at their feet
-    m.lookAt(camera.getWorldPosition(new THREE.Vector3()));
+    parent.getWorldPosition(v.guide);
+    camera.getWorldPosition(v.head);
+    v.to.copy(v.head).sub(v.guide).setY(0);
+    const apart = v.to.length();
+    if (apart < 1e-3) v.to.set(0, 0, 1);
+    v.to.normalize();
+    v.side.set(v.to.z, 0, -v.to.x);
+    v.at.copy(v.guide).addScaledVector(v.side, 0.7).addScaledVector(v.to, Math.min(0.45, apart * 0.3));
+    v.at.y = v.head.y - 0.12;
+    const dx = v.at.x - v.head.x;
+    const dz = v.at.z - v.head.z;
+    const flat = Math.hypot(dx, dz);
+    if (flat < MIN_DISTANCE) {
+      const k = flat > 1e-3 ? MIN_DISTANCE / flat : 0;
+      v.at.x = v.head.x + (flat > 1e-3 ? dx * k : -v.to.x * MIN_DISTANCE);
+      v.at.z = v.head.z + (flat > 1e-3 ? dz * k : -v.to.z * MIN_DISTANCE);
+    }
+    m.position.copy(parent.worldToLocal(v.at));
+    m.lookAt(v.head);
   });
 
   const at = (uv: THREE.Vector2) => {
@@ -135,10 +155,11 @@ export function GuideXr({ guideId }: { guideId: string }) {
   const pressed = useRef<Button | null>(null);
   const hit = (e: ThreeEvent<PointerEvent>) => (e.uv ? at(e.uv) : null);
 
+  const shrink = Math.min(1, MAX_H / Math.max(height, 1e-3));
   return (
     <mesh
       ref={mesh}
-      scale={[W, height, 1]}
+      scale={[W * shrink, height * shrink, 1]}
       renderOrder={20}
       onPointerDown={(e) => {
         e.stopPropagation();
