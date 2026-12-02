@@ -15,7 +15,9 @@ import { encodeAvatarSpec, DEFAULT_AVATAR_SPEC } from "../../../src/avatar/desig
 import { showWorldOverlay, type WorldSceneProps } from "../../../src/worlds/WorldExtension";
 import { MoonScene } from "./MoonScene";
 import { Helmets, setHelmetWearer } from "./Helmets";
-import { Rover } from "./Rover";
+import { Rover, RoverPad } from "./Rover";
+import { useMediaQuery } from "../../../src/ui/useMediaQuery";
+import { addonSeats } from "../../../src/addons/avatars";
 import { MIRA, moonKnowledge } from "./knowledge";
 import { DOMES, MoonGround, moonObstacles, moonSeats } from "./moon";
 
@@ -42,7 +44,14 @@ const MIRA_STOPS = [
 
 function Hud() {
   useLang();
-  return <GuideHud tagline={L("Tonight we Seiza Moon! · talks in English and Japanese", "今夜は月でセイザ!· 日本語と英語で話せます")} />;
+  // A touch screen has no keys to drive with: the rover's own pad, while you're at the wheel.
+  const touch = useMediaQuery("(pointer: coarse)");
+  return (
+    <>
+      <GuideHud tagline={L("Tonight we Seiza Moon! · talks in English and Japanese", "今夜は月でセイザ!· 日本語と英語で話せます")} />
+      <RoverPad touch={touch} getOut={() => addonSeats.stand()} />
+    </>
+  );
 }
 
 export function Scene({ warp, getSelfPosition, sit, occupiedSeatId, players, selfId }: WorldSceneProps) {

@@ -5,12 +5,13 @@
 // driver's seat (the driver's own position and facing, which the room
 // already shares), so nothing more is sent. Left alone for a while, it
 // drives itself back to where it's parked.
-import { useEffect, useMemo, useRef, useState } from "react";
-import { useFrame } from "@react-three/fiber";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import type { PlayerState } from "../../../src/multiplayer/types";
 import { SEAT_HEIGHT, type Seat } from "../../../src/scene/layout";
 import { track } from "../../../src/analytics/track";
+import { L, useLang } from "../../../src/i18n/lang";
 import { Builder, noRaycast, paint } from "../../seisugbo/client/kit";
 import { heightAt, moonObstacles, rover, ROVER_HOME, ROVER_OBSTACLE, WALK_R } from "./moon";
 
@@ -27,6 +28,22 @@ const SEATS = [
 ];
 const SEAT_LZ = 0.2;
 const SEAT_Y = 0.55;
+/** What drives it, from any of the three: the keys, the buttons on a phone (RoverPad), a headset's left stick (read each frame). */
+export const roverPad = { up: false, down: false, left: false, right: false };
+/** Whether you're driving, for the phone's buttons to show. */
+let drivingNow = false;
+const drivingListeners = new Set<() => void>();
+export const isDriving = () => drivingNow;
+export function onDrivingChange(listener: () => void) {
+  drivingListeners.add(listener);
+  return () => drivingListeners.delete(listener);
+}
+function setDriving(on: boolean) {
+  if (on === drivingNow) return;
+  drivingNow = on;
+  for (const l of drivingListeners) l();
+}
+
 /** Wheels, in its own frame. */
 const WHEELS: [number, number][] = [-1, 1].flatMap((side) => [-1.1, 0, 1.1].map((lz): [number, number] => [side * 1.0, lz]));
 const WHEEL_R = 0.36;
@@ -88,6 +105,7 @@ function buildWheel() {
 }
 
 export function Rover({ sit, occupiedSeatId, players, selfId }: { sit?: (seat: Seat) => void; occupiedSeatId: string | null; players: Record<string, PlayerState>; selfId: string | null }) {
+  const gl = useThree((s) => s.gl);
   const group = useRef<THREE.Group>(null);
   const wheels = useRef<(THREE.Mesh | null)[]>([]);
   const geometry = useMemo(buildRover, []);
@@ -111,6 +129,8 @@ export function Rover({ sit, occupiedSeatId, players, selfId }: { sit?: (seat: S
   const driving = occupiedSeatId === SEATS[0].id;
   useEffect(() => {
     if (driving) track("rover.drive", "Drove the rover on the Moon");
+    setDriving(driving);
+    return () => setDriving(false);
   }, [driving]);
 
   // Keys, while you drive.
@@ -172,11 +192,22 @@ export function Rover({ sit, occupiedSeatId, players, selfId }: { sit?: (seat: S
     let driven = false;
     if (driving) {
       driven = true;
-      const throttle = (k.up ? 1 : 0) - (k.down ? 1 : 0);
-      const want = throttle > 0 ? FAST : throttle < 0 ? -BACK : 0;
+      // A headset's left stick: forward and back, left and right.
+      let stickY = 0;
+      let stickX = 0;
+      const session = gl.xr.getSession();
+      if (session) for (const source of session.inputSources) {
+        if (source.handedness !== "left" || !source.gamepad) continue;
+        const axes = source.gamepad.axes;
+        stickX = axes[2] ?? axes[0] ?? 0;
+        stickY = axes[3] ?? axes[1] ?? 0;
+      }
+      const dead = (v: number) => (Math.abs(v) < 0.2 ? 0 : v);
+      const throttle = Math.max(-1, Math.min(1, (k.up || roverPad.up ? 1 : 0) - (k.down || roverPad.down ? 1 : 0) - dead(stickY)));
+      const want = throttle > 0 ? FAST * throttle : throttle < 0 ? BACK * throttle : 0;
       const rate = Math.sign(want - rover.speed) === Math.sign(rover.speed) || want === 0 ? (want === 0 ? BRAKE : ACCEL) : BRAKE;
       rover.speed += Math.max(-rate * dt, Math.min(rate * dt, want - rover.speed));
-      const steer = (k.left ? 1 : 0) - (k.right ? 1 : 0);
+      const steer = Math.max(-1, Math.min(1, (k.left || roverPad.left ? 1 : 0) - (k.right || roverPad.right ? 1 : 0) - dead(stickX)));
       rover.heading += steer * TURN * Math.max(-1, Math.min(1, rover.speed / 2)) * dt;
       const nx = rover.x + Math.sin(rover.heading) * rover.speed * dt;
       const nz = rover.z + Math.cos(rover.heading) * rover.speed * dt;
@@ -291,5 +322,41 @@ export function Rover({ sit, occupiedSeatId, players, selfId }: { sit?: (seat: S
           </group>
         ))}
     </group>
+  );
+}
+
+/** On a touch screen, while you drive: hold the arrows to drive and steer, and a button to get out. */
+export function RoverPad({ touch, getOut }: { touch: boolean; getOut: () => void }) {
+  const driving = useSyncExternalStore(onDrivingChange, isDriving, isDriving);
+  useLang();
+  // Let go of everything when the pad goes away, so the rover doesn't keep rolling.
+  useEffect(() => {
+    if (!driving) roverPad.up = roverPad.down = roverPad.left = roverPad.right = false;
+  }, [driving]);
+  if (!driving || !touch) return null;
+  const hold = (key: keyof typeof roverPad) => ({
+    onPointerDown: (e: React.PointerEvent) => {
+      e.preventDefault();
+      roverPad[key] = true;
+    },
+    onPointerUp: () => (roverPad[key] = false),
+    onPointerLeave: () => (roverPad[key] = false),
+    onPointerCancel: () => (roverPad[key] = false),
+  });
+  const pad: React.CSSProperties = { width: 62, height: 62, borderRadius: 14, border: "1px solid rgba(255,255,255,0.25)", background: "rgba(16,18,24,0.72)", color: "#fff", fontSize: 26, touchAction: "none", userSelect: "none" };
+  return (
+    <div style={{ position: "fixed", left: 0, right: 0, bottom: "calc(env(safe-area-inset-bottom) + 96px)", display: "flex", justifyContent: "space-between", alignItems: "flex-end", padding: "0 16px", pointerEvents: "none", zIndex: 30 }}>
+      <div style={{ display: "flex", gap: 10, pointerEvents: "auto" }}>
+        <button type="button" aria-label="Steer left" style={pad} {...hold("left")}>◀</button>
+        <button type="button" aria-label="Steer right" style={pad} {...hold("right")}>▶</button>
+      </div>
+      <button type="button" onClick={getOut} style={{ ...pad, width: "auto", height: 44, padding: "0 16px", fontSize: 15, pointerEvents: "auto" }}>
+        {L("Get out", "降りる")}
+      </button>
+      <div style={{ display: "grid", gap: 10, pointerEvents: "auto" }}>
+        <button type="button" aria-label="Drive forward" style={pad} {...hold("up")}>▲</button>
+        <button type="button" aria-label="Reverse" style={pad} {...hold("down")}>▼</button>
+      </div>
+    </div>
   );
 }

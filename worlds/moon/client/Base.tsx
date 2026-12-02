@@ -14,7 +14,8 @@ import * as THREE from "three";
 import { Builder, canvasTexture, FONT, noRaycast, paint } from "../../seisugbo/client/kit";
 import { playDoorSlide } from "../../../src/audio/sfx";
 import seizaMark from "../../../public/favicon.svg?raw";
-import { AIRLOCK, AIRLOCK_DOORS, ANTENNA, BUNKS, bunk, DECK, DOMES, GALLEY_ANGLE, HAB_CONSOLES, HUT, HUT_CHAIR, HUT_CONSOLE, HUT_RACK, LADDER, LOCKER_ANGLES, RACK_OFF, BED_ROWS, DOOR_ANGLE, DOOR_OBSTACLES, DOOR_REACH, domePoint, FLAG, heightAt, LANDER, SOLAR, TABLE, type AirlockDoor } from "./moon";
+import { HAB_SCREENS, HUT_SCREENS } from "./screens";
+import { AIRLOCK, AIRLOCK_DOORS, ANTENNA, BUNKS, bunk, DECK, DOMES, GALLEY_ANGLE, HAB_CONSOLES, HUT, HUT_CHAIR, HUT_CONSOLE, HUT_RACK, LADDER, LOCKER_ANGLES, RACK_OFF, BED_ROWS, DECK_GAP, HUT_FLOOR, DOOR_ANGLE, DOOR_OBSTACLES, DOOR_REACH, domePoint, FLAG, heightAt, LANDER, SOLAR, TABLE, type AirlockDoor } from "./moon";
 
 const nav = { navIgnore: true };
 const WHITE = "#e9e7e2";
@@ -22,6 +23,7 @@ const PANEL = "#c9cdd2";
 const STEEL = "#7d838a";
 const DARK = "#2c3038";
 const RAIL = "#d8d8d8";
+const CONCRETE = "#a7a39a";
 const ORANGE = "#e07a3f";
 
 function seeded(seed: number) {
@@ -273,8 +275,9 @@ function buildBase() {
       for (const side of [-1, 1]) b.box([0.34, 2.35, 1.45], [door.x + across[0] * side * (AIRLOCK.radius + 0.55), 1.17, door.z + across[1] * side * (AIRLOCK.radius + 0.55)], WHITE, [0, dome.door + Math.PI / 2, 0]);
       b.box([AIRLOCK.radius * 2 + 0.2, 0.28, 0.16], [door.x, 2.27, door.z], STEEL, [0, dome.door, 0]);
       // Beside it, inside the tube: a keypad panel, lit, and a round pressure gauge.
-      const kx = door.x + across[0] * (AIRLOCK.radius - 0.2);
-      const kz = door.z + across[1] * (AIRLOCK.radius - 0.2);
+      const into = door.which === "inner" ? 0.45 : -0.45;
+      const kx = door.x + across[0] * (AIRLOCK.radius - 0.22) + Math.sin(dome.door) * into;
+      const kz = door.z + across[1] * (AIRLOCK.radius - 0.22) + Math.cos(dome.door) * into;
       b.box([0.22, 0.32, 0.06], [kx, 1.3, kz], DARK, [0, dome.door + Math.PI / 2, 0]);
       lit.box([0.16, 0.08, 0.065], [kx, 1.38, kz], "#4fd8ff", [0, dome.door + Math.PI / 2, 0]);
       for (let k = 0; k < 6; k++) lit.box([0.035, 0.035, 0.066], [kx + Math.sin(dome.door) * (-0.05 + (k % 3) * 0.05), 1.24 - Math.floor(k / 3) * 0.06, kz + Math.cos(dome.door) * (-0.05 + (k % 3) * 0.05)], "#7cff9e", [0, dome.door + Math.PI / 2, 0]);
@@ -342,7 +345,11 @@ function buildBase() {
     const [x, z] = domePoint(hab, a, hab.r - 1.0);
     b.box([1.3, 0.9, 0.6], [x, 0.45, z], DARK, [0, a, 0]);
     b.box([1.3, 0.05, 0.62], [x, 0.92, z], "#4a4f58", [0, a, 0]);
-    lit.box([1.1, 0.5, 0.02], [x - Math.sin(a) * 0.05, 1.25, z - Math.cos(a) * 0.05], screens[i], [-0.35, a, 0]);
+    const [mx, mz] = domePoint(hab, a, hab.r - 0.8);
+    b.bar([mx, 0.94, mz], [mx, 1.08, mz], 0.03, STEEL);
+    b.box([0.4, 0.03, 0.22], [mx, 0.95, mz], STEEL, [0, a, 0]);
+    b.box([1.0, 0.6, 0.05], [mx, 1.38, mz], DARK, [0, a, 0]);
+    lit.box([0.04, 0.02, 0.01], [mx - Math.sin(a) * 0.03 + Math.cos(a) * 0.42, 1.1, mz - Math.cos(a) * 0.03 - Math.sin(a) * 0.42], screens[i], [0, a, 0]);
     for (let k = 0; k < 6; k++) lit.box([0.05, 0.02, 0.05], [x + Math.cos(a) * (-0.4 + k * 0.16), 0.95, z - Math.sin(a) * (-0.4 + k * 0.16)], k % 2 ? "#ff6b5a" : "#7cff9e", [0, a, 0]);
   });
   // The galley: a counter, a water dispenser, cupboards above.
@@ -524,98 +531,161 @@ function buildBase() {
     const A = ANTENNA;
     const g = heightAt(A.x, A.z);
     const top = g + DECK.y;
-    // The tripod, under the deck, and its feet.
-    for (let k = 0; k < 3; k++) {
+    // The tripod, under the deck, braced, on its feet.
+    const feet = [0, 1, 2].map((k) => {
       const a = (k / 3) * Math.PI * 2;
-      b.bar([A.x + Math.sin(a) * 1.0, g, A.z + Math.cos(a) * 1.0], [A.x + Math.sin(a) * 0.3, top - 0.05, A.z + Math.cos(a) * 0.3], 0.07, STEEL);
-      b.cylinder(0.18, 0.22, 0.08, [A.x + Math.sin(a) * 1.0, g + 0.04, A.z + Math.cos(a) * 1.0], STEEL, undefined, 10);
-    }
-    // The deck: a grated disc, its railing (open where the ladder comes up).
-    b.cylinder(DECK.r, DECK.r, 0.08, [A.x, top - 0.04, A.z], "#9a9ea4", undefined, 28);
-    for (let k = 0; k < 12; k++) {
-      const a = (k / 12) * Math.PI * 2;
+      return [A.x + Math.sin(a) * 1.0, A.z + Math.cos(a) * 1.0] as [number, number];
+    });
+    feet.forEach(([fx, fz], k) => {
+      const a = (k / 3) * Math.PI * 2;
+      b.bar([fx, g, fz], [A.x + Math.sin(a) * 0.35, top - 0.08, A.z + Math.cos(a) * 0.35], 0.07, STEEL);
+      b.cylinder(0.2, 0.26, 0.1, [fx, g + 0.05, fz], CONCRETE, undefined, 12);
+      const [nx, nz] = feet[(k + 1) % 3];
+      b.bar([fx, g + 0.9, fz], [(fx + nx) / 2 + (A.x - (fx + nx) / 2) * 0.35, g + 1.2, (fz + nz) / 2 + (A.z - (fz + nz) / 2) * 0.35], 0.025, STEEL);
+    });
+    // The deck: a grated disc, a kick plate round its edge, and its railing
+    // (a top rail and a mid rail on posts), open where the ladder comes up.
+    b.cylinder(DECK.r, DECK.r, 0.08, [A.x, top - 0.04, A.z], "#9a9ea4", undefined, 32);
+    for (let k = 0; k < 14; k++) {
+      const a = (k / 14) * Math.PI * 2;
       b.bar([A.x + Math.cos(a) * 0.3, top + 0.002, A.z + Math.sin(a) * 0.3], [A.x + Math.cos(a) * (DECK.r - 0.05), top + 0.002, A.z + Math.sin(a) * (DECK.r - 0.05)], 0.012, "#6d7278", 3);
     }
-    const gap = 0.32;
-    const railArc = new THREE.TorusGeometry(DECK.r - 0.04, 0.022, 6, 40, Math.PI * 2 - gap * 2);
-    railArc.rotateX(Math.PI / 2);
-    railArc.rotateY(-gap);
-    railArc.translate(A.x, top + 1.0, A.z);
-    b.raw(railArc, RAIL);
-    for (let k = 0; k < 12; k++) {
-      const a = gap + (k / 11) * (Math.PI * 2 - gap * 2);
-      b.bar([A.x + Math.cos(a) * (DECK.r - 0.04), top, A.z - Math.sin(a) * (DECK.r - 0.04)], [A.x + Math.cos(a) * (DECK.r - 0.04), top + 1.0, A.z - Math.sin(a) * (DECK.r - 0.04)], 0.018, RAIL);
+    const ring = (radius: number, y: number, tube: number, color: string) => {
+      const arc = new THREE.TorusGeometry(radius, tube, 6, 48, Math.PI * 2 - DECK_GAP * 2);
+      arc.rotateX(Math.PI / 2);
+      arc.rotateY(-DECK_GAP);
+      arc.translate(A.x, y, A.z);
+      b.raw(arc, color);
+    };
+    const railR = DECK.r - 0.05;
+    ring(railR, top + 1.0, 0.024, RAIL);
+    ring(railR, top + 0.55, 0.018, RAIL);
+    for (let k = 0; k <= 12; k++) {
+      const a = DECK_GAP + (k / 12) * (Math.PI * 2 - DECK_GAP * 2);
+      const [px, pz] = [A.x + Math.cos(a) * railR, A.z + Math.sin(a) * railR];
+      b.bar([px, top, pz], [px, top + 1.0, pz], 0.02, RAIL);
+      // The kick plate, a short panel between each pair of posts.
+      if (k < 12) {
+        const a2 = DECK_GAP + ((k + 0.5) / 12) * (Math.PI * 2 - DECK_GAP * 2);
+        const span = ((Math.PI * 2 - DECK_GAP * 2) / 12) * railR;
+        b.box([span, 0.12, 0.02], [A.x + Math.cos(a2) * railR, top + 0.06, A.z + Math.sin(a2) * railR], ORANGE, [0, -a2 + Math.PI / 2, 0]);
+      }
     }
-    // The ladder: two rails from the ground to the deck's edge, rungs between, hoops at the top.
+    // The ladder: two rails from the ground up past the deck's edge, rungs, a safety hoop at the top.
     for (const dz of [-LADDER.half, LADDER.half]) b.bar([LADDER.foot, g, LADDER.z + dz], [LADDER.top, top + 1.0, LADDER.z + dz], 0.028, RAIL);
     for (let k = 1; k <= 8; k++) {
       const t = k / 9;
       const x = LADDER.foot + (LADDER.top - LADDER.foot) * t;
       b.bar([x, g + (top - g) * t, LADDER.z - LADDER.half], [x, g + (top - g) * t, LADDER.z + LADDER.half], 0.02, RAIL);
     }
-    // The mast up from the deck, the dish on it, its feed horn on three struts, pointed up at the Earth.
-    const dishY = top + 2.0;
-    b.cylinder(0.14, 0.18, dishY - top, [A.x, (top + dishY) / 2, A.z], STEEL, undefined, 12);
-    b.box([0.5, 0.4, 0.5], [A.x, dishY - 0.2, A.z], PANEL);
-    const dish = new THREE.SphereGeometry(1.4, 28, 10, 0, Math.PI * 2, 0, 0.75);
-    dish.rotateX(-0.9);
-    dish.translate(A.x, dishY + 0.35, A.z - 0.2);
-    b.raw(dish, WHITE);
-    const focus: [number, number, number] = [A.x, dishY + 1.1, A.z - 1.15];
-    b.cylinder(0.06, 0.12, 0.25, focus, DARK, [-0.9, 0, 0], 10);
+    // The mast, up from the deck to the dish's yoke.
+    const pivotY = top + 1.75;
+    b.cylinder(0.14, 0.19, pivotY - 0.3 - top, [A.x, top + (pivotY - 0.3 - top) / 2, A.z], STEEL, undefined, 14);
+    b.cylinder(0.28, 0.28, 0.16, [A.x, pivotY - 0.3, A.z], DARK, undefined, 16);
+    for (const side of [-1, 1]) b.bar([A.x + side * 0.26, pivotY - 0.3, A.z], [A.x + side * 0.26, pivotY + 0.05, A.z], 0.04, STEEL);
+    // The dish: a true parabola, its back on the yoke, tilted up at the Earth (north, up);
+    // its feed horn at the focus on three struts, a red beacon on it, a counterweight behind.
+    const tilt = new THREE.Matrix4().makeRotationX(-(Math.PI / 2 - 0.42));
+    const toWorld = new THREE.Matrix4().makeTranslation(A.x, pivotY, A.z).multiply(tilt);
+    const P = (x: number, y: number, z: number): [number, number, number] => new THREE.Vector3(x, y, z).applyMatrix4(toWorld).toArray() as [number, number, number];
+    const F = 0.7;
+    const bowl = new THREE.LatheGeometry(Array.from({ length: 13 }, (_, i) => new THREE.Vector2((i / 12) * 1.4, ((i / 12) * 1.4) ** 2 / (4 * F))), 40);
+    bowl.applyMatrix4(toWorld);
+    b.raw(bowl, WHITE);
+    const rim = new THREE.TorusGeometry(1.4, 0.035, 6, 40);
+    rim.rotateX(Math.PI / 2);
+    rim.translate(0, 1.4 ** 2 / (4 * F), 0);
+    rim.applyMatrix4(toWorld);
+    b.raw(rim, PANEL);
+    const back = new THREE.CylinderGeometry(0.3, 0.38, 0.22, 16);
+    back.translate(0, -0.05, 0);
+    back.applyMatrix4(toWorld);
+    b.raw(back, DARK);
+    const horn = new THREE.CylinderGeometry(0.05, 0.12, 0.28, 12);
+    horn.translate(0, F, 0);
+    horn.applyMatrix4(toWorld);
+    b.raw(horn, DARK);
     for (let k = 0; k < 3; k++) {
-      const a = (k / 3) * Math.PI * 2;
-      b.bar([A.x + Math.sin(a) * 0.95, dishY + 0.35 + Math.cos(a) * 0.55, A.z - 0.2 - Math.cos(a) * 0.5], focus, 0.012, STEEL);
+      const a = (k / 3) * Math.PI * 2 + 0.3;
+      const r = 1.25;
+      b.bar(P(Math.cos(a) * r, r ** 2 / (4 * F), Math.sin(a) * r), P(0, F - 0.1, 0), 0.014, STEEL);
     }
-    // A service box on the deck, its lights blinking.
-    b.box([0.5, 0.6, 0.35], [A.x - 0.75, top + 0.3, A.z - 0.6], PANEL, [0, 0.6, 0]);
-    for (let j = 0; j < 4; j++) lit.box([0.04, 0.04, 0.01], [A.x - 0.62 + j * 0.06, top + 0.45, A.z - 0.42], j % 2 ? "#7cff9e" : "#ff6b5a", [0, 0.6, 0]);
+    lit.box([0.08, 0.08, 0.08], P(0, F + 0.18, 0), "#ff3b2f");
+    b.box([0.45, 0.3, 0.3], P(0, -0.35, 0.55), DARK);
+    // A service box against the railing's far side, its lights blinking.
+    const sb: [number, number] = [A.x - 1.05, A.z - 0.35];
+    b.box([0.55, 0.62, 0.34], [sb[0], top + 0.31, sb[1]], PANEL, [0, 0.32, 0]);
+    b.box([0.5, 0.04, 0.3], [sb[0], top + 0.63, sb[1]], STEEL, [0, 0.32, 0]);
+    for (let j = 0; j < 4; j++) lit.box([0.01, 0.04, 0.04], [sb[0] + 0.28, top + 0.46, sb[1] - 0.08 + j * 0.06], j % 2 ? "#7cff9e" : "#ff6b5a", [0, 0.32, 0]);
 
-    // The control hut: walls with a doorway on the south, a roof with an aerial, a lit sign.
+    // The control hut, on a concrete plinth set into the slope: walls with a
+    // doorway on the south, a step up, a roof with an aerial, a lit sign band.
     const H = HUT;
-    const hg = heightAt(H.x, H.z);
-    const t = 0.12;
+    const fl = HUT_FLOOR;
     const front = H.z + H.d / 2;
+    const t = 0.12;
     const side = (H.w - H.door) / 2;
-    b.box([H.w, 0.1, H.d], [H.x, hg + 0.05, H.z], "#9a9ea4");
-    b.box([t, H.h, H.d], [H.x - H.w / 2 + t / 2, hg + H.h / 2, H.z], WHITE);
-    b.box([t, H.h, H.d], [H.x + H.w / 2 - t / 2, hg + H.h / 2, H.z], WHITE);
-    b.box([H.w, H.h, t], [H.x, hg + H.h / 2, H.z - H.d / 2 + t / 2], WHITE);
-    b.box([side, H.h, t], [H.x - H.w / 2 + side / 2, hg + H.h / 2, front - t / 2], WHITE);
-    b.box([side, H.h, t], [H.x + H.w / 2 - side / 2, hg + H.h / 2, front - t / 2], WHITE);
-    b.box([H.door, H.h - 2.15, t], [H.x, hg + 2.15 + (H.h - 2.15) / 2, front - t / 2], WHITE);
-    // The door's frame, and a yellow-and-black step at its sill.
-    for (const dx of [-H.door / 2, H.door / 2]) b.box([0.08, 2.15, t + 0.06], [H.x + dx, hg + 1.08, front - t / 2], STEEL);
-    b.box([H.door, 0.04, 0.3], [H.x, hg + 0.12, front + 0.1], "#e8c13a");
-    b.box([H.w + 0.2, 0.14, H.d + 0.2], [H.x, hg + H.h + 0.07, H.z], PANEL);
-    b.box([H.w + 0.24, 0.08, 0.1], [H.x, hg + H.h - 0.25, front + 0.01], ORANGE);
-    b.bar([H.x + 1.0, hg + H.h + 0.1, H.z - 1.0], [H.x + 1.0, hg + H.h + 1.4, H.z - 1.0], 0.02, STEEL);
-    // Inside: the console along the north wall, three screens over it; the server rack; a ceiling light.
+    b.box([H.w + 0.36, fl - g + 0.7, H.d + 0.36], [H.x, (fl + g - 0.7) / 2, H.z], CONCRETE);
+    b.box([H.w - 0.24, 0.02, H.d - 0.24], [H.x, fl + 0.01, H.z], "#8e9399");
+    const wy = fl + H.h / 2;
+    b.box([t, H.h, H.d], [H.x - H.w / 2 + t / 2, wy, H.z], WHITE);
+    b.box([t, H.h, H.d], [H.x + H.w / 2 - t / 2, wy, H.z], WHITE);
+    b.box([H.w, H.h, t], [H.x, wy, H.z - H.d / 2 + t / 2], WHITE);
+    b.box([side, H.h, t], [H.x - H.w / 2 + side / 2, wy, front - t / 2], WHITE);
+    b.box([side, H.h, t], [H.x + H.w / 2 - side / 2, wy, front - t / 2], WHITE);
+    b.box([H.door, H.h - 2.15, t], [H.x, fl + 2.15 + (H.h - 2.15) / 2, front - t / 2], WHITE);
+    for (const dx of [-H.door / 2, H.door / 2]) b.box([0.08, 2.15, t + 0.06], [H.x + dx, fl + 1.08, front - t / 2], STEEL);
+    b.box([H.door + 0.16, 0.08, t + 0.06], [H.x, fl + 2.19, front - t / 2], STEEL);
+    // The step up to the door, its edge striped.
+    b.box([H.door + 0.3, fl - g + 0.02, 0.45], [H.x, (fl + g) / 2, front + 0.4], CONCRETE);
+    b.box([H.door + 0.3, 0.012, 0.06], [H.x, fl + 0.016, front + 0.6], "#e8c13a");
+    // A small window in the west wall, the Moon outside it.
+    lit.box([0.02, 0.5, 0.8], [H.x - H.w / 2 - 0.005, fl + 1.5, H.z - 0.3], "#1c2a44");
+    b.box([0.05, 0.6, 0.9], [H.x - H.w / 2 - 0.01, fl + 1.5, H.z - 0.3], STEEL);
+    b.box([H.w + 0.2, 0.14, H.d + 0.2], [H.x, fl + H.h + 0.07, H.z], PANEL);
+    b.box([H.w + 0.24, 0.1, 0.1], [H.x, fl + H.h - 0.3, front + 0.01], ORANGE);
+    b.bar([H.x + 1.0, fl + H.h + 0.14, H.z - 1.0], [H.x + 1.0, fl + H.h + 1.5, H.z - 1.0], 0.02, STEEL);
+    lit.box([0.06, 0.06, 0.06], [H.x + 1.0, fl + H.h + 1.53, H.z - 1.0], "#ff3b2f");
+    // Inside: the console along the north wall, a keyboard, a headset; three
+    // monitors over it on an arm (their screens are their own, textured);
+    // the server rack; the chair; a clock, a map of the Moon; an
+    // extinguisher; a cable tray and a light overhead.
     const C = HUT_CONSOLE;
-    b.box([2.0, 0.85, 0.6], [C.x, hg + 0.43, C.z], DARK);
-    b.box([2.0, 0.05, 0.64], [C.x, hg + 0.87, C.z + 0.02], "#4a4f58", [0.2, 0, 0]);
-    [-0.65, 0, 0.65].forEach((dx, i) => {
-      b.box([0.6, 0.4, 0.05], [C.x + dx, hg + 1.35, C.z - 0.25], DARK);
-      lit.box([0.54, 0.34, 0.01], [C.x + dx, hg + 1.35, C.z - 0.22], ["#4fd8ff", "#7cff9e", "#ffcf5a"][i]);
-    });
-    for (let k = 0; k < 10; k++) lit.box([0.04, 0.015, 0.04], [C.x - 0.8 + k * 0.18, hg + 0.9, C.z + 0.15], k % 3 ? "#7cff9e" : "#ff6b5a");
-    const R = HUT_RACK;
-    b.box([0.6, 1.9, 0.9], [R.x, hg + 0.95, R.z], "#2a2d33");
-    for (let k = 0; k < 8; k++) {
-      b.box([0.02, 0.16, 0.8], [R.x + 0.31, hg + 0.3 + k * 0.2, R.z], "#3a3f47");
-      for (let j = 0; j < 4; j++) lit.box([0.01, 0.03, 0.03], [R.x + 0.325, hg + 0.3 + k * 0.2, R.z - 0.3 + j * 0.2], (k + j) % 3 === 0 ? "#ff6b5a" : "#7cff9e");
+    b.box([2.0, 0.82, 0.6], [C.x, fl + 0.41, C.z], DARK);
+    b.box([2.04, 0.05, 0.66], [C.x, fl + 0.845, C.z + 0.02], "#4a4f58");
+    b.box([0.7, 0.02, 0.2], [C.x, fl + 0.88, C.z + 0.12], "#2c3038");
+    for (let k = 0; k < 12; k++) b.box([0.04, 0.012, 0.04], [C.x - 0.27 + k * 0.05, fl + 0.895, C.z + 0.1], "#4a4f58");
+    b.box([0.12, 0.02, 0.18], [C.x + 0.55, fl + 0.88, C.z + 0.12], "#2c3038");
+    for (let k = 0; k < 10; k++) lit.box([0.04, 0.012, 0.03], [C.x - 0.9 + k * 0.05, fl + 0.88, C.z - 0.2], k % 3 ? "#7cff9e" : "#ff6b5a");
+    b.box([1.9, 0.05, 0.05], [C.x, fl + 1.12, C.z - 0.22], STEEL);
+    for (const dx of [-0.65, 0, 0.65]) {
+      b.box([0.6, 0.4, 0.04], [C.x + dx, fl + 1.38, C.z - 0.24], DARK);
+      b.bar([C.x + dx, fl + 1.12, C.z - 0.22], [C.x + dx, fl + 1.2, C.z - 0.24], 0.02, STEEL);
     }
-    // The chair at the console.
+    const Rk = HUT_RACK;
+    b.box([0.6, 1.9, 0.9], [Rk.x, fl + 0.95, Rk.z], "#2a2d33");
+    for (let k = 0; k < 8; k++) {
+      b.box([0.02, 0.16, 0.8], [Rk.x + 0.31, fl + 0.3 + k * 0.2, Rk.z], "#3a3f47");
+      for (let j = 0; j < 4; j++) lit.box([0.01, 0.03, 0.03], [Rk.x + 0.325, fl + 0.3 + k * 0.2, Rk.z - 0.3 + j * 0.2], (k + j) % 3 === 0 ? "#ff6b5a" : "#7cff9e");
+    }
     const S = HUT_CHAIR;
-    b.cylinder(0.24, 0.24, 0.08, [S.x, hg + 0.42, S.z], ORANGE, undefined, 16);
-    b.box([0.45, 0.45, 0.06], [S.x, hg + 0.7, S.z + 0.22], ORANGE);
-    b.bar([S.x, hg, S.z], [S.x, hg + 0.4, S.z], 0.04, STEEL);
-    lit.box([1.2, 0.04, 0.2], [H.x, hg + H.h - 0.06, H.z], "#fff3d6");
-    // The cable from the hut to the habitat, along the ground, and the dish's own to the hut.
+    b.cylinder(0.24, 0.24, 0.08, [S.x, fl + 0.42, S.z], ORANGE, undefined, 16);
+    b.box([0.45, 0.45, 0.06], [S.x, fl + 0.7, S.z + 0.22], ORANGE);
+    b.bar([S.x, fl, S.z], [S.x, fl + 0.4, S.z], 0.04, STEEL);
+    for (let k = 0; k < 5; k++) {
+      const a = (k / 5) * Math.PI * 2;
+      b.bar([S.x, fl + 0.05, S.z], [S.x + Math.cos(a) * 0.28, fl + 0.03, S.z + Math.sin(a) * 0.28], 0.02, DARK);
+    }
+    b.cylinder(0.16, 0.16, 0.03, [H.x + H.w / 2 - 0.07, fl + 1.95, H.z - 0.6], WHITE, [0, 0, Math.PI / 2], 20);
+    lit.box([0.005, 0.02, 0.12], [H.x + H.w / 2 - 0.09, fl + 1.97, H.z - 0.6], "#2c3038");
+    b.cylinder(0.08, 0.08, 0.45, [H.x + H.w / 2 - 0.2, fl + 0.3, front - 0.35], "#c8302b", undefined, 12);
+    b.box([1.8, 0.06, 0.25], [H.x, fl + H.h - 0.15, H.z - H.d / 2 + 0.3], STEEL);
+    lit.box([1.2, 0.04, 0.2], [H.x, fl + H.h - 0.06, H.z + 0.2], "#fff3d6");
+    // Cables: from the hut to the habitat along the ground, and the dish's own to the hut.
     const hab2 = DOMES[0];
     const [ex, ez] = domePoint(hab2, Math.atan2(H.x + H.w / 2 - hab2.x, H.z - hab2.z), hab2.r);
-    b.bar([H.x + H.w / 2, hg + 0.05, H.z], [ex, 0.05, ez], 0.04, DARK);
-    b.bar([A.x - 1.0, g + 0.05, A.z], [H.x + H.w / 2, hg + 0.05, H.z - 0.6], 0.035, DARK);
+    b.bar([H.x + H.w / 2 + 0.2, g + 0.05, H.z], [ex, 0.05, ez], 0.04, DARK);
+    b.bar([feet[2][0], g + 0.05, feet[2][1]], [H.x + H.w / 2 + 0.2, g + 0.05, H.z - 0.6], 0.035, DARK);
   }
 
   // --- the solar array's posts and frames (the cells are their own, textured) ---
@@ -700,6 +770,33 @@ function AirlockDoors({ people }: { people: () => [number, number][] }) {
             </group>
           ))}
         </group>
+      ))}
+    </>
+  );
+}
+
+/** The screens on the habitat's consoles and the hut's monitors: each its own picture (screens.ts). */
+function Screens() {
+  const textures = useMemo(() => ({ hab: HAB_SCREENS.map((make) => make()), hut: HUT_SCREENS.map((make) => make()) }), []);
+  useEffect(() => () => [...textures.hab, ...textures.hut].forEach((t) => t.dispose()), [textures]);
+  const hab = DOMES[0];
+  const C = HUT_CONSOLE;
+  return (
+    <>
+      {HAB_CONSOLES.map((a, i) => {
+        const [x, z] = domePoint(hab, a, hab.r - 0.8 - 0.03);
+        return (
+          <mesh key={`hab-${i}`} position={[x, 1.38, z]} rotation={[0, a + Math.PI, 0]} raycast={noRaycast} userData={nav}>
+            <planeGeometry args={[0.92, 0.52]} />
+            <meshBasicMaterial map={textures.hab[i]} toneMapped={false} />
+          </mesh>
+        );
+      })}
+      {[-0.65, 0, 0.65].map((dx, i) => (
+        <mesh key={`hut-${i}`} position={[C.x + dx, HUT_FLOOR + 1.38, C.z - 0.24 + 0.025]} raycast={noRaycast} userData={nav}>
+          <planeGeometry args={[0.54, 0.34]} />
+          <meshBasicMaterial map={textures.hut[i]} toneMapped={false} />
+        </mesh>
       ))}
     </>
   );
@@ -796,6 +893,7 @@ export function Base({ people }: { people: () => [number, number][] }) {
         );
       })}
       <AirlockDoors people={people} />
+      <Screens />
       {/* The lander's descent stage, in its foil. */}
       <mesh geometry={foil} material={materials.foil} position={[LANDER.x, lg + 1.6, LANDER.z]} castShadow receiveShadow raycast={noRaycast} userData={nav} />
       {/* The solar array's cells, tilted to the low Sun. */}

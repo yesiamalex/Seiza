@@ -144,6 +144,8 @@ function Sky() {
   const presenting = useXR((s) => s.session != null);
   const group = useRef<THREE.Group>(null);
   const earth = useRef<THREE.Mesh>(null);
+  const sunGlare = useRef<THREE.Mesh>(null);
+  const earthGlow = useRef<THREE.Mesh>(null);
   const stars = useMemo(() => {
     const rand = seeded(11);
     const n = 2600;
@@ -175,6 +177,9 @@ function Sky() {
   const eye = useMemo(() => new THREE.Vector3(), []);
   useFrame(({ camera }, delta) => {
     if (group.current) group.current.position.copy(viewerPosition(camera, eye));
+    // The glows face you, wherever you look from.
+    sunGlare.current?.lookAt(eye);
+    earthGlow.current?.lookAt(eye);
     // The Earth turns, once in a (shortened) day.
     if (earth.current) earth.current.rotation.y += delta * 0.01;
   });
@@ -190,17 +195,20 @@ function Sky() {
         <sphereGeometry args={[1.55, 24, 16]} />
         <meshBasicMaterial color="#fffdf4" toneMapped={false} depthTest={false} depthWrite={false} />
       </mesh>
-      <sprite position={sun} scale={[56, 56, 1]} raycast={noRaycast} userData={nav}>
-        <spriteMaterial map={textures.sun} transparent depthWrite={false} blending={THREE.AdditiveBlending} toneMapped={false} />
-      </sprite>
+      {/* The glare: a plane turned to you, drawn first with the rest of the sky (a sprite went missing in some headsets). */}
+      <mesh ref={sunGlare} position={sun} scale={[56, 56, 1]} raycast={noRaycast} userData={nav} renderOrder={-8} frustumCulled={false}>
+        <planeGeometry args={[1, 1]} />
+        <meshBasicMaterial map={textures.sun} blending={THREE.AdditiveBlending} depthTest={false} depthWrite={false} toneMapped={false} />
+      </mesh>
       {/* Lit by the same light as the ground: its sunlit side faces the Sun, so it shows a real phase. */}
       <mesh ref={earth} position={earthPos} rotation={[0.41, 0, 0]} raycast={noRaycast} userData={nav} renderOrder={-9}>
         <sphereGeometry args={[EARTH.radius, 48, 32]} />
         <meshLambertMaterial map={textures.earth} emissive="#0b1a33" emissiveIntensity={0.35} depthTest={false} depthWrite={false} />
       </mesh>
-      <sprite position={earthPos} scale={[EARTH.radius * 2.6, EARTH.radius * 2.6, 1]} raycast={noRaycast} userData={nav} renderOrder={-5}>
-        <spriteMaterial map={textures.atmosphere} transparent depthWrite={false} blending={THREE.AdditiveBlending} toneMapped={false} />
-      </sprite>
+      <mesh ref={earthGlow} position={earthPos} scale={[EARTH.radius * 2.6, EARTH.radius * 2.6, 1]} raycast={noRaycast} userData={nav} renderOrder={-8} frustumCulled={false}>
+        <planeGeometry args={[1, 1]} />
+        <meshBasicMaterial map={textures.atmosphere} blending={THREE.AdditiveBlending} depthTest={false} depthWrite={false} toneMapped={false} />
+      </mesh>
     </group>
   );
 }
@@ -239,13 +247,13 @@ function Lights() {
         intensity={3.1}
         color="#fffaf0"
         castShadow
-        shadow-mapSize={[2048, 2048]}
+        shadow-mapSize={[1024, 1024]}
         shadow-bias={-0.0005}
         shadow-normalBias={0.03}
-        shadow-camera-left={-45}
-        shadow-camera-right={45}
-        shadow-camera-top={45}
-        shadow-camera-bottom={-45}
+        shadow-camera-left={-32}
+        shadow-camera-right={32}
+        shadow-camera-top={32}
+        shadow-camera-bottom={-32}
         shadow-camera-near={1}
         shadow-camera-far={200}
       />

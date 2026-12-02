@@ -636,7 +636,8 @@ export function PlayerRig({
   useFrame(() => {
     if (drive.swim !== swimScale) setSwimScale(drive.swim);
   });
-  useXRControllerLocomotion(xrOriginRef, rooted || controls.moving === "teleport" ? false : { speed: MOVE_SPEED * 0.6 * rideScale * swimScale }, turningOptions(controls.turning));
+  // In a seat you drive from (a rover), the stick drives it: no walking off with it.
+  useXRControllerLocomotion(xrOriginRef, rooted || sitAnchor?.drives || controls.moving === "teleport" ? false : { speed: MOVE_SPEED * 0.6 * rideScale * swimScale }, turningOptions(controls.turning));
 
   // Scratch vectors for the XR branch, reused rather than allocated 72
   // times a second (90Hz headsets are the ones that can least afford it).

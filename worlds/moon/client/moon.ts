@@ -61,22 +61,42 @@ export function heightAt(x: number, z: number): number {
 export class MoonGround implements Ground {
   /** Up on the dish's deck (reached by its ladder; off its edge, you're back on the ground). */
   private up = false;
+  private setUp(up: boolean) {
+    if (up === this.up) return;
+    this.up = up;
+    // Up on the deck, the tripod's legs are below you, not in your way.
+    for (const leg of LEG_OBSTACLES) leg.disabled = up;
+  }
   private height(x: number, z: number, step: boolean): number {
     const ground = heightAt(x, z);
     const climb = ladderAt(x, z);
     if (climb !== null) {
-      if (step) this.up = climb > 0.8;
+      if (step) this.setUp(climb > 0.8);
       return ground + (DECK.y - ground) * climb;
     }
     const deck = onDeck(x, z);
-    if (step && !deck) this.up = false;
-    return this.up && deck ? DECK.y : ground;
+    if (step && !deck) this.setUp(false);
+    if (this.up && deck) return DECK.y;
+    // Floors laid over the ground: a dome's decking, an airlock's, the hut's.
+    return Math.max(ground, floorOver(x, z));
   }
   constrain(position: THREE.Vector3): number {
     const r = Math.hypot(position.x, position.z);
     if (r > WALK_R) {
       position.x *= WALK_R / r;
       position.z *= WALK_R / r;
+    }
+    // On the deck, its railing holds you in: the one way off is the ladder.
+    if (this.up) {
+      const dx = position.x - ANTENNA.x;
+      const dz = position.z - ANTENNA.z;
+      const d = Math.hypot(dx, dz);
+      const inGap = Math.abs(Math.atan2(dz, dx)) < DECK_GAP && Math.abs(dz) < LADDER.half;
+      const edge = DECK.r - 0.32;
+      if (d > edge && !inGap) {
+        position.x = ANTENNA.x + (dx / d) * edge;
+        position.z = ANTENNA.z + (dz / d) * edge;
+      }
     }
     return this.height(position.x, position.z, true);
   }
@@ -87,7 +107,7 @@ export class MoonGround implements Ground {
     return Math.hypot(x, z) <= WALK_R;
   }
   place(x: number, y: number, z: number): number {
-    this.up = onDeck(x, z) && y > DECK.y - 0.6;
+    this.setUp(onDeck(x, z) && y > DECK.y - 0.6);
     return this.height(x, z, false);
   }
 }
@@ -320,10 +340,33 @@ export function stationObstacles(): Obstacle[] {
     box(x + w / 2 - side / 2, front - t / 2, side / 2, t / 2),
     box(HUT_CONSOLE.x, HUT_CONSOLE.z, 1.0, 0.3),
     box(HUT_RACK.x, HUT_RACK.z, 0.3, 0.45),
-    box(ANTENNA.x, ANTENNA.z, 0.16, 0.16),
-    ...[0, 1, 2].map((k) => {
-      const a = (k / 3) * Math.PI * 2;
-      return box(ANTENNA.x + Math.sin(a) * 1.0, ANTENNA.z + Math.cos(a) * 1.0, 0.2, 0.2);
-    }),
+    box(ANTENNA.x, ANTENNA.z, 0.18, 0.18),
+    ...LEG_OBSTACLES,
   ];
+}
+
+/** The tripod's feet: solid on the ground, switched off while you're up on the deck (MoonGround). */
+export const LEG_OBSTACLES: Obstacle[] = [0, 1, 2].map((k) => {
+  const a = (k / 3) * Math.PI * 2;
+  return box(ANTENNA.x + Math.sin(a) * 1.0, ANTENNA.z + Math.cos(a) * 1.0, 0.24, 0.24);
+});
+/** The railing's opening where the ladder comes up (radians either side of +x). */
+export const DECK_GAP = 0.32;
+/** The hut's floor: on its plinth, a little over the highest ground under it. */
+export const HUT_FLOOR = (() => {
+  let top = -Infinity;
+  for (const dx of [-1, 0, 1]) for (const dz of [-1, 0, 1]) top = Math.max(top, heightAt(HUT.x + (dx * HUT.w) / 2, HUT.z + (dz * HUT.d) / 2));
+  return top + 0.14;
+})();
+/** A floor laid over the ground here, if any: a dome's decking, an airlock's floor, the hut's. 0 where there's none. */
+export function floorOver(x: number, z: number): number {
+  if (Math.abs(x - HUT.x) < HUT.w / 2 && Math.abs(z - HUT.z) < HUT.d / 2) return HUT_FLOOR;
+  for (const dome of DOMES) {
+    if (Math.hypot(x - dome.x, z - dome.z) < dome.r - 0.15) return 0.09;
+    // Its airlock: along the tube from the wall, within its width.
+    const along = (x - dome.x) * Math.sin(dome.door) + (z - dome.z) * Math.cos(dome.door);
+    const across = (x - dome.x) * Math.cos(dome.door) - (z - dome.z) * Math.sin(dome.door);
+    if (along > dome.r - 0.3 && along < dome.r + AIRLOCK.length - 0.15 && Math.abs(across) < AIRLOCK.radius) return 0.1;
+  }
+  return 0;
 }

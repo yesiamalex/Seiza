@@ -1,7 +1,7 @@
-import { Component, Suspense, memo, useEffect, useMemo, type ReactNode } from "react";
+import { Component, Suspense, memo, useEffect, useMemo, useRef, type ReactNode } from "react";
 import type { LightZone } from "../multiplayer/types";
 import { useGLTF } from "@react-three/drei";
-import { useThree } from "@react-three/fiber";
+import { useFrame, useThree } from "@react-three/fiber";
 import type * as THREE from "three";
 import { PerspectiveCamera } from "three";
 import { BaseEnvironment } from "./BaseEnvironment";
@@ -72,9 +72,12 @@ interface SceneProps {
   mountain?: boolean | { x: number; z: number; y?: number };
 }
 
-/** How often the frozen shadow map refreshes anyway, to pick up geometry
- *  that arrived late (a streamed glTF, a newly joined player). */
-const SHADOW_HEARTBEAT_MS = 2000;
+/** How often the shadow map is redrawn: 12 times a second (8 in a
+ *  headset), so a moving avatar's shadow keeps up with it, at about a
+ *  fifth of the cost of redrawing it every frame. It was once every two
+ *  seconds, which left shadows trailing anything that moved. */
+const SHADOW_HZ = 12;
+const SHADOW_HZ_XR = 8;
 
 /**
  * The built-in world doesn't move, so re-rendering the whole scene into the
@@ -108,14 +111,17 @@ function OnDemandShadows({ refreshKey }: { refreshKey?: unknown }) {
   useEffect(() => {
     gl.shadowMap.autoUpdate = false;
     gl.shadowMap.needsUpdate = true;
-    const heartbeat = window.setInterval(() => {
-      gl.shadowMap.needsUpdate = true;
-    }, SHADOW_HEARTBEAT_MS);
     return () => {
-      window.clearInterval(heartbeat);
       gl.shadowMap.autoUpdate = true;
     };
   }, [gl]);
+  const since = useRef(0);
+  useFrame((_, delta) => {
+    since.current += delta;
+    if (since.current < 1 / (gl.xr.isPresenting ? SHADOW_HZ_XR : SHADOW_HZ)) return;
+    since.current = 0;
+    gl.shadowMap.needsUpdate = true;
+  });
 
   useEffect(() => {
     gl.shadowMap.needsUpdate = true;
