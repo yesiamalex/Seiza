@@ -407,6 +407,8 @@ export class SeizaRoom extends DurableObject<Env> {
         // rather than leaving a frozen copy until that socket times out.
         if (session) this.dropOtherSessionConnections(ws, session);
         this.stats?.join(attachment.connId, session, this.listPlayers().length + 1, attachment.country);
+        // What it's on: a headset, a phone, a tablet, or a computer, from a short list, nothing else.
+        if (message.device === "vr" || message.device === "phone" || message.device === "tablet" || message.device === "pc") this.stats?.did(attachment.connId, `device.${message.device}`);
         this.save(ws, {
           ...attachment,
           player,

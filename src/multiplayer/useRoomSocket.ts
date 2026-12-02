@@ -1,4 +1,5 @@
 import { heldObjects, remoteThrows } from "../edit/heldStore";
+import { deviceKind } from "../analytics/device";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { DEFAULT_LIGHTS } from "./types";
 import type {
@@ -377,6 +378,8 @@ export function useRoomSocket(
             roomPassword: roomPasswordRef.current,
             caps: ["batch"],
             session: PAGE_SESSION_ID,
+            // For the research counts: a headset, a phone, a tablet, or a computer (one word).
+            device: deviceKind(),
           } satisfies ClientMessage)
         );
       });

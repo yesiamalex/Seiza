@@ -126,11 +126,16 @@
   const GROUPS = [
     ["ride.", "Rides"], ["play.", "Instruments"], ["wield.", "Weapons"], ["pet.", "Pets"],
     ["had.", "Ate and drank"], ["grab.", "Picked up"], ["placed.", "Placed (edit mode)"], ["together.", "Together gestures"],
-    ["element.", "Elements chosen"], ["special.", "Specials let go"], ["trick.", "Skate tricks (Skeitza)"],
+    ["element.", "Elements chosen"], ["special.", "Specials let go"], ["trick.", "Skate tricks (Skeitza)"], ["device.", "Devices visitors came on"],
   ];
   const EVENTS = ["band.note", "fantasy.hit", "fantasy.ko", "ride.bell", "pet.pat"];
   const grouped = (k) => GROUPS.some(([p]) => k.startsWith(p)) || EVENTS.includes(k);
-  const nice = (k) => { const w = k.slice(k.indexOf(".") + 1).replace(/-/g, " "); return w.charAt(0).toUpperCase() + w.slice(1); };
+  const DEVICE_NAMES = { "device.vr": "VR headset", "device.phone": "Phone", "device.tablet": "Tablet", "device.pc": "Computer" };
+  const nice = (k) => {
+    if (DEVICE_NAMES[k]) return DEVICE_NAMES[k];
+    const w = k.slice(k.indexOf(".") + 1).replace(/-/g, " ");
+    return w.charAt(0).toUpperCase() + w.slice(1);
+  };
   const PALETTE = ["#f2b84b", "#8fd3ff", "#ff8f6b", "#9be07a", "#c79bff", "#ffd6e7", "#7ae0d2", "#e8c37a", "#6f9bff", "#ff6b8a"];
   const COMMS = ["mic", "camera", "screen", "chat", "together"];
   /** Each world's overhead map and the ground it covers (maps/maps.json, made by scripts/capture-maps.mjs). */

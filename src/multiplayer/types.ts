@@ -156,7 +156,7 @@ export type ClientMessage =
   // a network drop, the old socket can stay open on the server for minutes,
   // and without this it showed as a frozen copy of the player. It's never
   // sent to other players.
-  | { type: "join"; displayName: string; avatarUrl: string; roomPassword?: string; caps?: string[]; session?: string }
+  | { type: "join"; displayName: string; avatarUrl: string; roomPassword?: string; caps?: string[]; session?: string; device?: string }
   | { type: "state"; position: [number, number, number]; rotationY: number; headPitch?: number }
   // A headset player's head and hands, relative to their own body (see
   // src/xr/body/trackingWire.ts), or null once they stop tracking. Its own
