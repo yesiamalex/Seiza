@@ -1,4 +1,5 @@
 import { DurableObject } from "cloudflare:workers";
+import { askGuideModel, REFUSAL } from "./guideModel";
 import { FILTER_KEYS, filterOn, hasProfanity, maskProfanity } from "../src/moderation/profanity";
 import { RoomStats } from "./stats";
 import {
@@ -215,6 +216,9 @@ const POSITION_PERSIST_MS = 10_000;
  * the source of truth for "who's currently connected," re-derived fresh
  * on every call rather than cached.
  */
+/** How many questions the model guide answers a day, per room. */
+const GUIDE_ASKS_PER_DAY = 300;
+
 export class SeizaRoom extends DurableObject<Env> {
   objects = new Map<string, WorldObject>();
   environmentUrl: string | null = null;
@@ -267,6 +271,8 @@ export class SeizaRoom extends DurableObject<Env> {
   private authFailures = new Map<string, { count: number; windowStart: number }>();
   private ready: Promise<void>;
 
+  /** The model guide's questions today, all admins together (a cost cap). */
+  private guideAsked = { day: "", count: 0 };
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
     // Durable Object constructors can't be async — blockConcurrencyWhile
@@ -1114,6 +1120,32 @@ export class SeizaRoom extends DurableObject<Env> {
           } catch {
             // That one is closing.
           }
+        });
+        break;
+      }
+      case "guideAsk": {
+        // A guide answering through a model: Seizorai's sandbox, an admin's
+        // only, checked here (nothing the page says makes anyone an admin),
+        // through every guardrail in guideModel.ts. Anyone else, or with it
+        // off, gets an empty answer and the guide's written one stands.
+        const id = typeof message.id === "string" ? message.id.slice(0, 40) : "";
+        const lang = message.lang === "ja" ? "ja" : "en";
+        const reply = (text: string, ok: boolean) => {
+          try {
+            ws.send(JSON.stringify({ type: "guideAnswer", id, text, ok } satisfies ServerMessage));
+          } catch {
+            // Gone.
+          }
+        };
+        const ai = this.env.AI;
+        if (!attachment.isAdmin || !ai || this.env.SEIZA_LLM_GUIDE !== "on") return reply("", false);
+        if (!this.allow(attachment.connId, "guideAsk", { perSecond: 0.25, burst: 2 })) return reply(REFUSAL[lang], false);
+        const day = new Date().toISOString().slice(0, 10);
+        if (this.guideAsked.day !== day) this.guideAsked = { day, count: 0 };
+        if (++this.guideAsked.count > GUIDE_ASKS_PER_DAY) return reply(REFUSAL[lang], false);
+        void askGuideModel(ai, message.question, message.notes, lang).then((r) => {
+          if (!r.ok) console.log(`[guide model] refused: ${r.why}`);
+          reply(r.text, r.ok);
         });
         break;
       }

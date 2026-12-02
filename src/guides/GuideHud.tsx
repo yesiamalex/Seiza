@@ -13,7 +13,7 @@ import { TOUCH_CONTROLS_CLEARANCE_CSS } from "../player/touchControlsMetrics";
 /** From under the top bar down to just above the touch controls. */
 const CLEAR_OF_CONTROLS = `calc(100dvh - 64px - ${TOUCH_CONTROLS_CLEARANCE_CSS} - env(safe-area-inset-bottom, 0px))`;
 import { L, useLang } from "../i18n/lang";
-import { ask, goTo, lead, MAX_QUESTION, openGuide, useGuides, type Message } from "./store";
+import { ask, goTo, lead, MAX_QUESTION, openGuide, setModelOn, useGuides, type Message } from "./store";
 
 const TRANSLATION: CSSProperties = { marginTop: 5, paddingTop: 5, borderTop: "1px solid rgba(255,255,255,0.12)", fontSize: "0.86em", opacity: 0.72 };
 
@@ -136,6 +136,7 @@ function Chat({
   onOpenCard?: (card: string) => void;
   cardTitle?: (card: string) => string;
 }) {
+  const { model } = useGuides();
   const [text, setText] = useState("");
   const list = useRef<HTMLDivElement>(null);
   // The newest reply types itself out once; replies already typed (or here
@@ -190,6 +191,33 @@ function Chat({
           {L("Close", "閉じる")}
         </button>
       </div>
+      {model.available && (
+        // An admin's test of a model-backed guide (Seizorai's sandbox): where answers come from.
+        <div style={{ padding: "8px 12px", borderBottom: "1px solid rgba(255,255,255,0.1)", display: "grid", gap: 6, fontSize: 12 }}>
+          <div role="radiogroup" aria-label={L("Answers from", "回答の出どころ")} style={{ display: "flex", gap: 4, background: "rgba(0,0,0,0.3)", borderRadius: 999, padding: 3 }}>
+            {([[false, L("Knowledge base", "ナレッジベース")], [true, L("Model (admin test)", "モデル(管理者テスト)")]] as [boolean, string][]).map(([on, label]) => (
+              <button
+                key={label}
+                type="button"
+                role="radio"
+                aria-checked={model.on === on}
+                onClick={() => setModelOn(on)}
+                style={{ flex: 1, border: 0, borderRadius: 999, padding: "5px 8px", cursor: "pointer", font: "inherit", fontWeight: model.on === on ? 700 : 500, background: model.on === on ? "#e8c37a" : "transparent", color: model.on === on ? "#1a1408" : "rgba(255,255,255,0.75)" }}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          {model.on && (
+            <span style={{ opacity: 0.65, lineHeight: 1.4 }}>
+              {L(
+                "Admins only: your questions go to this world's server and a Cloudflare model, behind guardrails; if it can't answer, the written answer stands.",
+                "管理者のみ:質問はこのワールドのサーバーとCloudflareのモデルに送られます(ガードレール付き)。答えられないときは書かれた回答が出ます。"
+              )}
+            </span>
+          )}
+        </div>
+      )}
       <div ref={list} style={{ flex: 1, overflowY: "auto", padding: "10px 12px", display: "grid", gap: 8, alignContent: "start" }} aria-live="polite">
         {/* The newest reply types itself out; the ones before are as they were. */}
         {messages.map((m) => {
@@ -197,6 +225,7 @@ function Chat({
           const r = m.reply;
           return (
             <div key={m.id} style={{ justifySelf: mine ? "end" : "start", maxWidth: "88%" }}>
+              {m.viaModel && <div style={{ fontSize: 10, opacity: 0.55, marginBottom: 2 }}>{L("model", "モデル")}</div>}
               <div
                 style={{
                   padding: "7px 10px",

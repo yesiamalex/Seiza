@@ -86,6 +86,34 @@ someone first opens the chat, and run in a Web Worker so the world keeps
 its frame rate. It would replace `retrieve` in `brain.ts` and leave the
 guardrails and the written answers as they are.
 
+## A model-backed guide, for admins to try
+
+Seizorai is also where Ilaw-san can be tried answering through a language
+model (Cloudflare Workers AI), as a test. Only an admin sees the switch, in
+the chat ("Knowledge base" or "Model (admin test)"), and only an admin is
+answered: the room checks it on the server, so nothing changed in the page
+reaches the model. Everyone else, always, gets the written answers.
+
+Its guardrails (`worker/guideModel.ts`), each enough to stop a question:
+
+- **The question:** plain text, up to 300 characters, and not code, a way
+  round the guide's instructions or a new role for it, a "what if" or
+  hypothetical, anything unsafe or personal, or a link.
+- **A safety model** (Llama Guard) reads the question, and later the answer;
+  if it calls either unsafe, or can't be reached, the answer is a refusal.
+- **The model** is told it is Ilaw-san, may talk only about Seizorai,
+  answers only from the notes it's given (her own written answer to the
+  question), briefly, in the visitor's language, and declines anything else
+  with one set sentence.
+- **The answer** is screened like a question, its code, links, and formatting
+  stripped, and its length capped.
+- **Limits:** one question every 4 seconds an admin, 300 a day a room.
+
+If the model can't or won't answer, her written answer stands. Switch it off
+by setting `SEIZA_LLM_GUIDE` to anything but `on` (in `wrangler.jsonc`, or
+the dashboard), or by removing the `ai` binding. It uses the account's
+Workers AI allowance.
+
 ## Layout
 
 The same as Seizora's (see its README), plus:

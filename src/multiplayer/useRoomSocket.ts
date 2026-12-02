@@ -122,6 +122,8 @@ export interface MultiplayerState {
   adminBring: (targetId: string) => void;
   /** Kneels everyone else round you in a circle (admin only; the server checks). */
   adminSeizaAll: () => void;
+  /** Asks the model guide (an admin's only; the room checks). */
+  guideAsk: (id: string, question: string, notes: string, lang: "en" | "ja") => void;
   /** Whether this room currently requires an entry password — visible
    *  even to a non-admin so a "this room is locked" indicator can show
    *  without exposing the password itself. */
@@ -183,6 +185,8 @@ export interface RoomSocketCallbacks {
    *  avatar there — see App.tsx's teleportToPlayer for the same motion
    *  triggered locally by an admin picking one specific person instead. */
   onGatherRequest?: (position: [number, number, number]) => void;
+  /** The model guide's answer (Seizorai's sandbox). */
+  onGuideAnswer?: (id: string, text: string, ok: boolean) => void;
   /** An admin's "seiza everyone here": kneel at `position`, facing `face`. */
   onSeizaRequest?: (position: [number, number, number], face: [number, number]) => void;
 }
@@ -323,6 +327,7 @@ export function useRoomSocket(
   const adminGatherAll = useCallback(() => send({ type: "adminGatherAll" }), [send]);
   const adminBring = useCallback((targetId: string) => send({ type: "adminBring", targetId }), [send]);
   const adminSeizaAll = useCallback(() => send({ type: "adminSeizaAll" }), [send]);
+  const guideAsk = useCallback((id: string, question: string, notes: string, lang: "en" | "ja") => send({ type: "guideAsk", id, question, notes, lang }), [send]);
   const adminSetRoomPassword = useCallback(
     (password: string | null) => send({ type: "adminSetRoomPassword", password }),
     [send]
@@ -573,6 +578,9 @@ export function useRoomSocket(
           case "gatherRequest":
             callbacksRef.current?.onGatherRequest?.(msg.position);
             break;
+          case "guideAnswer":
+            callbacksRef.current?.onGuideAnswer?.(msg.id, msg.text, msg.ok);
+            break;
           case "seizaRequest":
             callbacksRef.current?.onSeizaRequest?.(msg.position, msg.face);
             break;
@@ -663,6 +671,7 @@ export function useRoomSocket(
     adminGatherAll,
     adminBring,
     adminSeizaAll,
+    guideAsk,
     roomPasswordSet,
     passwordRequired,
     joinWithPassword,

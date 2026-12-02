@@ -25,8 +25,13 @@
   // such as SEIZA_CANONICAL_ORIGIN, when a deploy from git runs: without
   // this, a deploy keeps only the vars listed below.
   "keep_vars": true,
+  // Cloudflare Workers AI, for the model-backed guide admins can try
+  // (worker/guideModel.ts). Its use counts against the account's Workers AI
+  // allowance; set SEIZA_LLM_GUIDE to anything but "on" to switch it off.
+  "ai": { "binding": "AI" },
   "vars": {
     "SEIZA_WORLD_ID": "seizorai",
-    "SEIZA_MAX_OCCUPANTS": "16"
+    "SEIZA_MAX_OCCUPANTS": "16",
+    "SEIZA_LLM_GUIDE": "on"
   }
 }

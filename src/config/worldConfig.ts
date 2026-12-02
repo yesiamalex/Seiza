@@ -76,6 +76,10 @@ export interface WorldConfig {
   /** Out in space (the moon): no sky, haze, or daylight of Seiza's own; the
    *  world's own code brings its sky and its lights. */
   space?: boolean;
+  /** A guide that can answer through a model, for admins to try (Seizorai's
+   *  sandbox; worker/guideModel.ts). Needs the deployment's AI binding and
+   *  SEIZA_LLM_GUIDE "on" as well; without them, the switch does nothing. */
+  llmGuide?: boolean;
   /** A line under the world's name on its loading screen ("Tonight we Seiza Moon!"), and in Japanese. */
   tagline?: string;
   taglineJa?: string;

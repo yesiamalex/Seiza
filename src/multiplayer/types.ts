@@ -156,6 +156,9 @@ export type ClientMessage =
   // a network drop, the old socket can stay open on the server for minutes,
   // and without this it showed as a frozen copy of the player. It's never
   // sent to other players.
+  // A guide's answer through a model (Seizorai's sandbox): the question, the
+  // guide's own written answer as notes, the language. An admin's only.
+  | { type: "guideAsk"; id: string; question: string; notes?: string; lang?: "en" | "ja" }
   | { type: "join"; displayName: string; avatarUrl: string; roomPassword?: string; caps?: string[]; session?: string; device?: string }
   | { type: "state"; position: [number, number, number]; rotationY: number; headPitch?: number }
   // A headset player's head and hands, relative to their own body (see
@@ -387,6 +390,8 @@ export type ServerMessage =
   | { type: "gatherRequest"; position: [number, number, number] }
   // In response to adminSeizaAll: where this visitor kneels, and the point they face.
   | { type: "seizaRequest"; position: [number, number, number]; face: [number, number] }
+  // The model guide's answer (a refusal, or empty when it isn't available, with ok false).
+  | { type: "guideAnswer"; id: string; text: string; ok: boolean }
   | { type: "voiceSignal"; from: string; data: unknown }
   // Your request went out (its id lets you withdraw it).
   | { type: "togetherSent"; id: string; to: string; gesture: TogetherGesture }

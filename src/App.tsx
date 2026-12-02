@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { setModelAsk } from "./guides/store";
 import { Canvas } from "@react-three/fiber";
 import { XR, createXRStore } from "@react-three/xr";
 import * as THREE from "three";
@@ -337,6 +338,8 @@ export default function App() {
   const lieGesture = useMemo(() => findGesture(gestures, LIE_GESTURE_NAME), [gestures]);
   // The kneeling pose the app is named for, offered as its own button on
   // touch (requestGesture already toggles it, so one handler does both).
+  /** The model guide's answers being waited for, by question id. */
+  const guideAnswersRef = useRef(new Map<string, (answer: { text: string; ok: boolean }) => void>());
   const seizaHereRef = useRef<(position: [number, number, number], face: [number, number]) => void>(() => {});
   const seizaGesture = useMemo(() => findGesture(gestures, SEIZA_GESTURE_NAME), [gestures]);
   // An admin's "seiza everyone here": to your place in the circle, facing
@@ -446,6 +449,7 @@ export default function App() {
     adminGatherAll,
     adminBring,
     adminSeizaAll,
+    guideAsk,
     roomPasswordSet,
     passwordRequired,
     joinWithPassword,
@@ -470,6 +474,11 @@ export default function App() {
       () => ({
         onForceMute: (muted: boolean) => forceMuteHandlerRef.current(muted),
         onSeizaRequest: (position: [number, number, number], face: [number, number]) => seizaHereRef.current(position, face),
+        onGuideAnswer: (id: string, text: string, ok: boolean) => {
+          const resolve = guideAnswersRef.current.get(id);
+          guideAnswersRef.current.delete(id);
+          resolve?.({ text, ok });
+        },
         onGatherRequest: (position: [number, number, number]) => {
           // Everyone lands on their own spot in a ring around the admin
           // (picked from their connection id, so it's stable and spread
@@ -488,7 +497,28 @@ export default function App() {
       []
     ),
     away
-  );
+  );  // An admin in a world with a model guide (Seizorai's sandbox) may switch its answers to the
+  // model, in the chat; the room checks again that they're an admin (worker/guideModel.ts).
+  useEffect(() => {
+    if (!isAdmin || !world?.llmGuide) {
+      setModelAsk(null);
+      return;
+    }
+    const waiting = guideAnswersRef.current;
+    setModelAsk(
+      (question, notes, lang) =>
+        new Promise((resolve) => {
+          const id = Math.random().toString(36).slice(2, 12);
+          waiting.set(id, resolve);
+          guideAsk(id, question, notes, lang);
+          window.setTimeout(() => {
+            if (waiting.delete(id)) resolve({ text: "", ok: false });
+          }, 20_000);
+        })
+    );
+    return () => setModelAsk(null);
+  }, [isAdmin, world?.llmGuide, guideAsk]);
+
   // Placed tables are solid: people walk round them, on their own floor.
   // Only tables, which are the furniture meant to stand in the way; a
   // placed box or model of any size could wall someone in.

@@ -19,6 +19,7 @@
 // current Cloudflare docs before relying on this in production.
 
 import { AVATAR_LIMITS, checkGlb, checkGltfJson, imageSize, MAX_IMAGE_SIDE, MODEL_LIMITS } from "./uploadChecks";
+import type { AiBinding } from "./guideModel";
 import { SeizaRoom, timingSafeEqual } from "./room";
 import { canonicalRedirect } from "./canonical";
 
@@ -44,6 +45,10 @@ export interface Env {
    *  admin can switch either for a room. */
   SEIZA_CHAT_FILTER?: string;
   SEIZA_NAME_FILTER?: string;
+  /** Optional: Cloudflare Workers AI, for a guide answering through a model
+   *  (guideModel.ts), and "on" to let admins try it. Seizorai's sandbox only. */
+  AI?: AiBinding;
+  SEIZA_LLM_GUIDE?: string;
   /** Optional, a secret. Set, the room keeps research counts (worker/stats.ts)
    *  and gives them, at /api/stats, to whoever brings this token: the admin
    *  page (admin/). Unset, nothing is counted. */
