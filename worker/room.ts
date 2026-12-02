@@ -1291,6 +1291,12 @@ export class SeizaRoom extends DurableObject<Env> {
       if (element && stats.changed(connId, "fantasy.element", element)) stats.did(connId, `element.${element}`);
       return;
     }
+    // A skateboard trick, by its name (Skeitza).
+    if (mode === "exer" && data.k === "tr") {
+      const trick = word(data.t);
+      if (trick) stats.did(connId, `trick.${trick}`);
+      return;
+    }
     // A special let go, by its element.
     if (mode === "fantasy" && data.k === "fx") {
       const element = word(data.e);

@@ -76,7 +76,9 @@ For the full guide, see [DOCS.md](DOCS.md).
 - **Ride, and bring a pet, when the host switches them on.** ExerSeiza
   hands out a bike with a basket and a bell, a skateboard, or a moped with
   a horn, an engine, and a headlight; slopes slow you down, and a smart
-  trainer can drive the ride (SportSeiza). Pets gives you a dog, a cat, or
+  trainer can drive the ride (SportSeiza). On the skateboard, Skeitza: flip,
+  grab, and spin in the air, manual between jumps, and land combos for
+  points (bail mid-trick and they're gone), your best kept on your device. Pets gives you a dog, a cat, or
   a capybara that follows you, sits when you stop, swims, and can be
   patted.
 - **Reflect and throw.** Every world has a mirror near arrival, and

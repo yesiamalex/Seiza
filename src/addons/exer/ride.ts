@@ -1,4 +1,5 @@
 import { createStore } from "../store";
+import { SKATE_TRICK_NAMES, type SkateTrick } from "./skeitza";
 import { oneOf, sendAddonEvent, type AddonEvent } from "../bus";
 import { noiseBuffer, noiseHit, toneHit, voice } from "../sound";
 import { sfxOutput } from "../../audio/sfx";
@@ -394,9 +395,15 @@ export function letOff(id: string) {
   sendAddonEvent("exer", { k: "off", v: id });
 }
 
-export type ExerEvent = { k: "hi" } | { k: "lo"; vehicle: Vehicle | null } | { k: "bell" } | { k: "hu" } | { k: "pa"; driver: string | null } | { k: "off"; id: string };
+export type ExerEvent = { k: "tr"; trick: SkateTrick } | { k: "mn"; on: boolean } | { k: "hi" } | { k: "lo"; vehicle: Vehicle | null } | { k: "bell" } | { k: "hu" } | { k: "pa"; driver: string | null } | { k: "off"; id: string };
 
 export function parseExerEvent(data: AddonEvent): ExerEvent | null {
+  // Skeitza: a trick begun, a manual started or ended (skeitza.ts).
+  if (data.k === "tr") {
+    const trick = oneOf(data.t, SKATE_TRICK_NAMES);
+    return trick ? { k: "tr", trick } : null;
+  }
+  if (data.k === "mn") return { k: "mn", on: data.v === 1 };
   if (data.k === "hi" || data.k === "bell" || data.k === "hu") return { k: data.k };
   if (data.k === "lo") {
     if (data.v === "") return { k: "lo", vehicle: null };

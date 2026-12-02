@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { boardTurn, Combo, getSkateView, loadBest, manualIsHeld, publishSkate, saveBest, SKATE_TRICK_SECONDS, SKATE_TRICKS, takeAsked, type SkateTrick } from "./skeitza";
 import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import type { VRM } from "@pixiv/three-vrm";
@@ -71,6 +72,9 @@ interface Holder {
    *  through it is (seconds): it always finishes, landed or not. */
   trick: number;
   trickT: number;
+  /** Skeitza: the trick the board's doing now (anyone's), and a manual. */
+  skate: { trick: SkateTrick; t: number } | null;
+  manual: boolean;
   /** When it last skidded (performance.now), so a stop skids once. */
   skidAt: number;
   prop: THREE.Group | null;
@@ -96,6 +100,8 @@ const TRICK_TIME = 0.55;
 export function ExerLayer({ selfId, players, getSelfPosition, selfSeated }: { selfId: string | null; players: Record<string, PlayerState>; getSelfPosition: () => [number, number, number]; selfSeated: boolean }) {
   const { gl, camera, scene } = useThree();
   const holders = useRef(new Map<string, Holder>()).current;
+  const comboRef = useRef(new Combo(loadBest()));
+  const comboShownRef = useRef("");
   /** Horns sounding from others, until they let go. */
   const horns = useRef(new Map<string, () => void>()).current;
   const selfIdRef = useRef(selfId);
@@ -148,6 +154,12 @@ export function ExerLayer({ selfId, players, getSelfPosition, selfSeated }: { se
         if (event.k === "pa") {
           if (event.driver) passengers.set(from, event.driver);
           else passengers.delete(from);
+          return;
+        }
+        if (event.k === "tr" || event.k === "mn") {
+          const h = holders.get(from);
+          if (h && event.k === "tr") h.skate = { trick: event.trick, t: 0 };
+          if (h && event.k === "mn") h.manual = event.on;
           return;
         }
         if (event.k === "off") {
@@ -321,6 +333,49 @@ export function ExerLayer({ selfId, players, getSelfPosition, selfSeated }: { se
       }
     }
 
+    // --- Skeitza: your own tricks, and the combo they make (skeitza.ts) --------------
+    const skate = (h: Holder, airborne: boolean, step: number) => {
+      const combo = comboRef.current;
+      const asked = takeAsked();
+      if (h.vehicle !== "skateboard") {
+        if (combo.tricks.length || combo.current) combo.reset();
+        if (h.manual) h.manual = false;
+        return;
+      }
+      const begin = (trick: SkateTrick) => {
+        h.skate = { trick, t: 0 };
+        sendAddonEvent("exer", { k: "tr", t: trick });
+      };
+      for (const trick of asked) {
+        const started = combo.ask(trick, airborne);
+        if (started) begin(started);
+      }
+      const manual = manualIsHeld() && !airborne && h.speed > 0.5;
+      if (manual !== h.manual) {
+        h.manual = manual;
+        sendAddonEvent("exer", { k: "mn", v: manual ? 1 : 0 });
+      }
+      const { started, result } = combo.step(step, airborne, manual);
+      if (started) begin(started);
+      if (result?.kind === "landed" && result.best) saveBest(result.score);
+      // To the HUD only when something it shows has changed.
+      const shownNow = [combo.tricks.join(","), combo.current, combo.manuals, Math.round(combo.manualSeconds * 4), result?.kind ?? ""].join("|");
+      if (shownNow !== comboShownRef.current || result) {
+        comboShownRef.current = shownNow;
+        const previous = getSkateView();
+        publishSkate({
+          tricks: [...combo.tricks],
+          manual: combo.manuals,
+          points: combo.points,
+          multiplier: combo.multiplier,
+          current: combo.current,
+          best: combo.best,
+          result: result ?? previous.result,
+          resultAt: result ? performance.now() : previous.resultAt,
+        });
+      }
+    };
+
     // --- every rider's ride under them, and how they sit on it ----------------------
     const seen = new Set<string>();
     const tend = (key: string, vehicle: Vehicle | null) => {
@@ -335,7 +390,7 @@ export function ExerLayer({ selfId, players, getSelfPosition, selfSeated }: { se
         h = undefined;
       }
       if (!h) {
-        h = { vrm, overlay: sharedOverlay(vrm, frame), vehicle: null, grow: 0, base: 1, beam: null, lamp: null, engine: null, engineAt: 0, roll: null, rollAt: 0, wasAir: false, airSince: 0, rolled: 0, motion: { t: 0, speed: 0, turn: 0, air: 0, aloft: 0, stopped: 0, backing: 0, backPhase: 0 }, yaw: null, trick: 0, trickT: 0, skidAt: 0, prop: null, wheels: [], detach: () => {}, weight: 0, phase: 0, last: null, speed: 0, body: newBodyPose(), hands: { right: target(), left: target() }, tracked: { right: newTrackedHand(), left: newTrackedHand() } };
+        h = { vrm, overlay: sharedOverlay(vrm, frame), vehicle: null, grow: 0, base: 1, beam: null, lamp: null, engine: null, engineAt: 0, roll: null, rollAt: 0, wasAir: false, airSince: 0, rolled: 0, motion: { t: 0, speed: 0, turn: 0, air: 0, aloft: 0, stopped: 0, backing: 0, backPhase: 0 }, yaw: null, trick: 0, trickT: 0, skate: null, manual: false, skidAt: 0, prop: null, wheels: [], detach: () => {}, weight: 0, phase: 0, last: null, speed: 0, body: newBodyPose(), hands: { right: target(), left: target() }, tracked: { right: newTrackedHand(), left: newTrackedHand() } };
         holders.set(key, h);
       }
       h.overlay = sharedOverlay(vrm, frame);
@@ -448,6 +503,11 @@ export function ExerLayer({ selfId, players, getSelfPosition, selfSeated }: { se
         h.airSince = frame;
       }
       h.wasAir = airborne;
+      if (key === LOCAL_AVATAR) skate(h, airborne, dt);
+      if (h.skate) {
+        h.skate.t += dt;
+        if (h.skate.t >= SKATE_TRICK_SECONDS) h.skate = null;
+      }
       // A board over the paving's cracks, now and then.
       if (h.vehicle === "skateboard" && !airborne && h.speed > 1) {
         h.rolled += h.speed * dt;
@@ -460,30 +520,33 @@ export function ExerLayer({ selfId, players, getSelfPosition, selfSeated }: { se
       m.aloft! += ((airborne ? 1 : 0) - m.aloft!) * (1 - Math.exp(-7 * dt));
       m.stopped! += ((h.speed < 0.3 ? 1 : 0) - m.stopped!) * (1 - Math.exp(-4 * dt));
       // A trick runs its whole course once begun, then the next jump does the next one.
-      if (airborne || h.trickT > 0) h.trickT += dt;
+      // (A board's tricks are Skeitza's, chosen: see skate() above.)
+      if (h.vehicle !== "skateboard" && (airborne || h.trickT > 0)) h.trickT += dt;
       if (h.trickT >= TRICK_TIME) {
         h.trickT = 0;
         h.trick = (h.trick + 1) % TRICKS.length;
       }
       // The face: thrilled in a trick, startled by a skid, smiling at speed.
-      setFaceCue(vrm, "exer", !h.vehicle ? null : h.trickT > 0 ? TRICK_FACE : performance.now() - h.skidAt < 900 ? SKID_FACE : h.speed > 4 ? FAST_FACE : null);
+      setFaceCue(vrm, "exer", !h.vehicle ? null : h.trickT > 0 || h.skate ? TRICK_FACE : performance.now() - h.skidAt < 900 ? SKID_FACE : h.speed > 4 ? FAST_FACE : null);
       if (h.prop) {
         // The ride banks into a turn, a bike most; a board does its trick.
         const bank = Math.max(-0.35, Math.min(0.35, m.turn * (h.vehicle === "bike" ? 0.12 : h.vehicle === "moped" ? 0.08 : 0.1))) * Math.min(1, h.speed / 3);
         h.prop.rotation.set(0, 0, bank);
         h.prop.position.y = 0;
-        if (h.vehicle === "skateboard" && h.trickT > 0) {
-          const k = Math.min(1, h.trickT / TRICK_TIME);
-          const spin = Math.PI * 2 * k * k * (3 - 2 * k);
-          const trick = TRICKS[h.trick];
-          if (trick === "kickflip") h.prop.rotation.z = spin;
-          else if (trick === "shove-it") h.prop.rotation.y = spin;
+        if (h.vehicle === "skateboard" && h.skate) {
+          const k = Math.min(1, h.skate.t / SKATE_TRICK_SECONDS);
+          const turn = boardTurn(h.skate.trick, k);
+          h.prop.rotation.z += turn.roll;
+          h.prop.rotation.y = turn.yaw;
           h.prop.position.y = 0.06 * Math.sin(Math.PI * k);
-        }
+        } else if (h.vehicle === "skateboard" && h.manual) h.prop.rotation.x = 0.22;
       }
       if (!rig || !h.vehicle || h.weight < 0.01) return;
       // Pedals turn only while moving; standing still, feet rest level.
-      riderPose(h.vehicle, h.speed > 0.2 ? h.phase : Math.PI / 2, h.body, m, TRICKS[h.trick]);
+      const skateMove = h.skate ? SKATE_TRICKS[h.skate.trick].move : null;
+      riderPose(h.vehicle, h.speed > 0.2 ? h.phase : Math.PI / 2, h.body, m, h.vehicle === "skateboard" ? (skateMove === "grab" ? "grab" : "kickflip") : TRICKS[h.trick]);
+      // A manual: weight back over the tail.
+      if (h.vehicle === "skateboard" && h.manual) h.body.lean -= 0.12;
       poseBody(rig, h.overlay, h.body, h.weight, h.weight);
       const right = gripTarget(h.vehicle, "right", h.hands.right);
       const left = gripTarget(h.vehicle, "left", h.hands.left);
