@@ -681,6 +681,13 @@
         svg.append(glow, line);
         links.push({ a: i - 1, b: i, lines: [glow, line] });
       }
+      // The names placed so far, as boxes in the map's units, so the next one goes where it meets none.
+      const placed = [];
+      const labelBox = (cx, cy, px, py, anchor, w) => {
+        const left = anchor === "middle" ? cx + px - w / 2 : anchor === "start" ? cx + px : cx + px - w;
+        return { x0: left, x1: left + w, y0: cy + py - 17, y1: cy + py + 5 };
+      };
+      const overlap = (a, b) => Math.max(0, Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0)) * Math.max(0, Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0));
       stars = cards.map((card, i) => {
         const { x, y } = at[i];
         const c = getComputedStyle(card).getPropertyValue("--c").trim() || "#f2b84b";
@@ -706,9 +713,25 @@
         } else {
           // Above, unless that's crowded (a neighbour above, or the top), then below.
           const above = at.filter((o, j) => j !== i && Math.abs(o.x - x) < size[i].w && o.y < y && y - o.y < 80).length;
-          const up = y - 40 > pad.top - 20 && (above === 0 || y > VH / 2);
+          const prefersUp = y - 40 > pad.top - 20 && (above === 0 || y > VH / 2);
           const nearLeft = x < 110, nearRight = x > VW - 110;
-          place = { x: nearLeft ? -14 : nearRight ? 14 : 0, y: up ? -32 : 44, anchor: nearLeft ? "start" : nearRight ? "end" : "middle" };
+          const anchor = nearLeft ? "start" : nearRight ? "end" : "middle";
+          const px = nearLeft ? -14 : nearRight ? 14 : 0;
+          const w = name.length * 9.5 + 8;
+          // Each side scored by what it would cover: names already placed, and other stars.
+          const cost = (py) => {
+            const box = labelBox(x, y, px, py, anchor, w);
+            let c = placed.reduce((sum, p) => sum + overlap(box, p), 0);
+            at.forEach((o, j) => {
+              if (j !== i) c += overlap(box, { x0: o.x - 24, x1: o.x + 24, y0: o.y - 24, y1: o.y + 24 });
+            });
+            if (box.y0 < 4 || box.y1 > VH - 4) c += 5000;
+            return c;
+          };
+          const up = cost(-32), down = cost(44);
+          const goUp = up === down ? prefersUp : up < down;
+          place = { x: px, y: goUp ? -32 : 44, anchor };
+          placed.push(labelBox(x, y, px, place.y, anchor, w));
         }
         const label = el("text", { x: place.x, y: place.y, "text-anchor": place.anchor });
         label.textContent = name;

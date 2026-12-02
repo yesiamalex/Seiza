@@ -105,6 +105,14 @@ For the full guide, see [DOCS.md](DOCS.md).
     <td align="center"><sub>Pets: a dog, a cat, or a capybara</sub></td>
     <td align="center"><sub>ExerSeiza at night: a moped's headlight, and a bike</sub></td>
   </tr>
+  <tr>
+    <td width="50%"><img src="docs/media/moon-jump.gif" alt="On the Moon, a jump in a sixth of Earth's gravity: the view rises over the base (a white habitat dome, a glass greenhouse, a gold-foiled lander, a rover, a flag, a sign reading Tonight we Seiza Moon) and floats back down, the Earth hanging in a black, starry sky."></td>
+    <td width="50%"><img src="docs/media/moon-mira.jpg" alt="Mira, the Moon base's caretaker, in a white suit and a clear space helmet, stands before the habitat's airlock, its sign reading 居住モジュール HABITAT; the lander and the Earth behind."></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>Seiza Moon: a jump in a sixth of Earth's gravity</sub></td>
+    <td align="center"><sub>Mira, the base's caretaker, in her helmet at the airlock</sub></td>
+  </tr>
 </table>
 
 <details>

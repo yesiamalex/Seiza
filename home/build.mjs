@@ -273,6 +273,9 @@ copyFileSync(here("news.mjs"), here("public/news.mjs"));
 // The gallery: pictures and clips from the README's own (docs/media),
 // copied in at build so they live in one place in the repository.
 const GALLERY = [
+  { file: "moon-jump.gif", title: "Seiza Moon", caption: "a jump in a sixth of Earth's gravity, over the base", alt: "On the Moon, a jump in a sixth of Earth's gravity: the view rises over the base (a white habitat dome, a glass greenhouse, a gold-foiled lander, a rover, a flag, a sign reading Tonight we Seiza Moon) and floats back down, the Earth hanging in a black, starry sky." },
+  { file: "moon-mira.jpg", title: "Mira, on the Moon", caption: "the base's caretaker, in her helmet at the airlock", alt: "Mira, the Moon base's caretaker, in a white suit and a clear space helmet, stands before the habitat's airlock, its sign reading 居住モジュール HABITAT; the lander and the Earth behind." },
+  { file: "moon-greenhouse.jpg", title: "The Moon's greenhouse", caption: "lettuce and tomatoes under grow lights", alt: "Inside the Moon base's glass greenhouse: frame ribs against a starry sky, beds of lettuce and tomatoes, and a hydroponic rack under pink grow lights." },
   { file: "makiling-climb.gif", title: "Up Mt. Makiling", caption: "its real shape, with a dog along for the walk", alt: "An avatar walks up a dirt trail on a forested hill toward a flagpole and a summit marker, a dog trotting beside her." },
   { file: "swim.gif", title: "Swimming", caption: "out past the shallows, beside a capybara", alt: "An avatar swims a breaststroke in the sea, her head above the water, a capybara paddling alongside." },
   { file: "pets.gif", title: "Pets", caption: "a dog, a cat, or a capybara that sits when you stop", alt: "At golden hour on the mountain, an avatar stands with a sitting dog, a sitting cat, and a capybara lying in the grass." },

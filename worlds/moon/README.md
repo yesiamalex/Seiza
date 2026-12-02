@@ -4,6 +4,17 @@
 Moon, at `moon.seiza.cc`: walk the grey regolith in a sixth of Earth's
 gravity, look up at the Earth hanging over the base, and step inside.
 
+<table>
+  <tr>
+    <td width="50%"><img src="../../docs/media/moon-jump.gif" alt="On the Moon, a jump in a sixth of Earth's gravity: the view rises over the base (a white habitat dome, a glass greenhouse, a gold-foiled lander, a rover, a flag, a sign reading Tonight we Seiza Moon) and floats back down, the Earth hanging in a black, starry sky."></td>
+    <td width="50%"><img src="../../docs/media/moon-mira.jpg" alt="Mira, the Moon base's caretaker, in a white suit and a clear space helmet, stands before the habitat's airlock, its sign reading 居住モジュール HABITAT; the lander and the Earth behind."></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="../../docs/media/moon-habitat.jpg" alt="Inside the Moon base's habitat dome: panelled walls, a round table with orange stools, consoles with lit screens, blue lockers, and a galley counter."></td>
+    <td width="50%"><img src="../../docs/media/moon-greenhouse.jpg" alt="Inside the Moon base's glass greenhouse: frame ribs against a starry sky, beds of lettuce and tomatoes, and a hydroponic rack under pink grow lights."></td>
+  </tr>
+</table>
+
 ## What's in it
 
 - **The ground** (`client/moon.ts`): rolling regolith with craters (a bowl,
@@ -26,7 +37,15 @@ gravity, look up at the Earth hanging over the base, and step inside.
   Earth's phases and earthshine, a lunar day, craters, the base, the
   greenhouse, the lander, and the rover. Real facts, kept simple, answered
   offline by Seiza's own small retriever.
-- It's silent outside: there's no air to carry sound.
+- **Helmets** (`client/Helmets.tsx`): everyone wears a clear one outside,
+  Mira too; it comes off inside the domes, where the air is.
+- **Airlocks** (`client/Base.tsx`): doors that slide open as you come and
+  take turns, never both open at once; a rack of suits and helmets inside
+  each. The habitat's lower bunks are beds you can lie in.
+- **"Tonight we Seiza Moon!"** on a sign at arrival and on its loading
+  screen (world.json `tagline`), where the Seikansen runs out through space.
+- It's silent outside: there's no air to carry sound. And no heat: Seiza's
+  heat follows a daytime sky the Moon doesn't have.
 
 ## Deploy
 
