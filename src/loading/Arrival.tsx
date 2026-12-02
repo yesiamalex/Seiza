@@ -374,6 +374,9 @@ export function Arrival({
     renderer.domElement.style.cssText = "position:absolute;inset:0;width:100%;height:100%;display:block";
 
     const tint = new THREE.Color(color);
+    // To the Moon: the line runs out through space (no hills, no poles, no
+    // sound from the rails), the Earth falling behind, the Moon growing ahead.
+    const space = worldId === "moon";
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(58, 1, 0.05, 200);
     const disposables: { dispose: () => void }[] = [];
@@ -394,17 +397,18 @@ export function Arrival({
     // --- outside: the sky, the stars, the hills, the poles going by ----------------------------
     const sky = canvasTexture(4, 256, (ctx) => {
       const g = ctx.createLinearGradient(0, 0, 0, 256);
-      g.addColorStop(0, "#050817");
-      g.addColorStop(0.62, "#141a3c");
-      g.addColorStop(1, `#${tint.clone().lerp(new THREE.Color("#1d2147"), 0.6).getHexString()}`);
+      g.addColorStop(0, space ? "#000000" : "#050817");
+      g.addColorStop(0.62, space ? "#02030a" : "#141a3c");
+      g.addColorStop(1, space ? "#070a18" : `#${tint.clone().lerp(new THREE.Color("#1d2147"), 0.6).getHexString()}`);
       ctx.fillStyle = g;
       ctx.fillRect(0, 0, 4, 256);
     });
     keep(sky);
     add(new THREE.PlaneGeometry(400, 120), basic("#ffffff", { map: sky, fog: false }), [0, 40, -90]);
-    const starCount = 500;
+    const starCount = space ? 1600 : 500;
     const starPos = new Float32Array(starCount * 3);
-    for (let i = 0; i < starCount; i++) starPos.set([(Math.random() - 0.5) * 160, -2 + Math.random() * 40, -40 - Math.random() * 40], i * 3);
+    // In space they're below you too: there's no ground.
+    for (let i = 0; i < starCount; i++) starPos.set([(Math.random() - 0.5) * 160, (space ? -30 : -2) + Math.random() * (space ? 75 : 40), -40 - Math.random() * 40], i * 3);
     const starGeometry = keep(new THREE.BufferGeometry());
     starGeometry.setAttribute("position", new THREE.BufferAttribute(starPos, 3));
     scene.add(new THREE.Points(starGeometry, keep(new THREE.PointsMaterial({ size: 1.6, sizeAttenuation: false, color: "#dfe6ff", transparent: true, opacity: 0.85 }))));
@@ -417,7 +421,7 @@ export function Arrival({
     const hillMaterial = basic("#0b1024");
     const hills = new THREE.Group();
     for (const dx of [-80, 0, 80]) add(hillGeometry, hillMaterial, [dx, 0, -50], hills);
-    scene.add(hills);
+    if (!space) scene.add(hills);
     // Poles along the line, a dark post and its arm every 9 m: beyond the
     // platform, so the station's name board is never behind one when the train stops.
     const poleMaterial = basic("#151a2c");
@@ -429,7 +433,54 @@ export function Arrival({
       p.position.set(-27 + i * 9, 0, WALL_Z - 4.4);
       poles.add(p);
     }
-    scene.add(poles);
+    if (!space) scene.add(poles);
+
+    // Space: the Earth beside you, falling away behind; the Moon ahead, growing.
+    const planet = (draw: (ctx: CanvasRenderingContext2D) => void, radius: number) => {
+      const map = keep(canvasTexture(512, 256, draw));
+      const mesh = new THREE.Mesh(keep(new THREE.SphereGeometry(radius, 40, 24)), keep(new THREE.MeshLambertMaterial({ map })));
+      mesh.visible = space;
+      scene.add(mesh);
+      return mesh;
+    };
+    const earth = planet((ctx) => {
+      ctx.fillStyle = "#1f4f9a";
+      ctx.fillRect(0, 0, 512, 256);
+      for (const [x, y, r, c] of [
+        [90, 80, 46, "#3f7a3a"], [120, 150, 30, "#56803f"], [260, 70, 40, "#8a7a4a"], [270, 150, 34, "#3f7a3a"], [380, 90, 60, "#56803f"], [430, 180, 22, "#8a7a4a"],
+      ] as [number, number, number, string][]) {
+        ctx.fillStyle = c;
+        ctx.beginPath();
+        ctx.ellipse(x, y, r, r * 0.7, 0.4, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.fillStyle = "rgba(255,255,255,0.55)";
+      for (let i = 0; i < 40; i++) {
+        ctx.beginPath();
+        ctx.ellipse((i * 97) % 512, 30 + ((i * 53) % 200), 30, 5, 0.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.fillStyle = "#eef3f7";
+      ctx.fillRect(0, 0, 512, 14);
+      ctx.fillRect(0, 242, 512, 14);
+    }, 6);
+    const moon = planet((ctx) => {
+      ctx.fillStyle = "#9a978f";
+      ctx.fillRect(0, 0, 512, 256);
+      for (let i = 0; i < 90; i++) {
+        const x = (i * 131) % 512;
+        const y = (i * 71) % 256;
+        const r = 3 + ((i * 17) % 16);
+        ctx.fillStyle = i % 5 === 0 ? "rgba(70,68,64,0.55)" : "rgba(110,107,100,0.5)";
+        ctx.beginPath();
+        ctx.arc(x, y, r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }, 14);
+    // Sunlight on them both, from behind you and to the side: the Earth half lit, the Moon nearly full.
+    const sunlight = new THREE.DirectionalLight("#ffffff", space ? 2.2 : 0);
+    sunlight.position.set(-30, 10, 40);
+    scene.add(sunlight);
 
     // The world's constellation, still in the sky: its stars, and the lines between, drawn a breath at a time.
     const { stars: points, lines } = constellation(worldId);
@@ -468,6 +519,7 @@ export function Arrival({
     add(new THREE.PlaneGeometry(2.7, 0.89), basic("#ffffff", { map: signMap }), [KNEEL[0], 1.55, WALL_Z - 2.9], station);
     // Its legs, up to its foot (behind it, never over its name).
     for (const dx of [-1.2, 1.2]) box([0.07, 1.12, 0.07], [KNEEL[0] + dx, 0.56, WALL_Z - 2.96], lambert("#7d7f82"), station);
+    if (space) add(new THREE.PlaneGeometry(140, 40).rotateX(-Math.PI / 2), lambert("#8d8a86"), [0, -0.32, WALL_Z - 20], station);
     scene.add(station);
 
     // --- the carriage --------------------------------------------------------------------------
@@ -678,6 +730,17 @@ export function Arrival({
         if (pole.position.x < -27) pole.position.x += 54;
       }
       hills.position.x -= pace * 0.04 * dt;
+      if (space) {
+        // The Earth slips back and away; the Moon swings in ahead and grows,
+        // and, arriving, sinks below the platform to be the ground.
+        const arrive = after < 0 ? 0 : smooth(after / BRAKE);
+        // However short the trip (a fast load), by the station the Earth is far behind.
+        const out = Math.max(1 - Math.exp(-t / 9), arrive);
+        earth.position.set(-8 - out * 26, 6 + out * 3, -40 - out * 50);
+        earth.rotation.y += dt * 0.15;
+        moon.position.set(46 - out * 30 - arrive * 8, 2 - arrive * 22, -70 + out * 26);
+        moon.rotation.y += dt * 0.03;
+      }
       if (hills.position.x < -80) hills.position.x += 80;
       const sp = starGeometry.attributes.position as THREE.BufferAttribute;
       for (let i = 0; i < starCount; i++) {
@@ -707,7 +770,7 @@ export function Arrival({
       }
       leaves.forEach((leaf, i) => (leaf.position.x = DOOR_X + (i ? 1 : -1) * (0.3 + 0.62 * doors)));
       // The wheels over the joints, quicker the faster.
-      if (speed > 0.15 && t - lastClack > 1.1 / Math.max(0.3, speed)) {
+      if (!space && speed > 0.15 && t - lastClack > 1.1 / Math.max(0.3, speed)) {
         lastClack = t;
         clack(speed);
       }
