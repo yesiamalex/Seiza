@@ -36,6 +36,15 @@ signs are its own; it imitates no real business.
   it a yokochō, a lantern alley of stalls, and Nishi Park. A community bus
   goes round the quarter's ring road, four stops on the way, and a rack by
   the meadow lends you a bike.
+- **Seichi (聖地), the live house** (`client/livehouse.ts`,
+  `client/LiveHouseScene.tsx`): across the ring road's north side from the
+  lantern alley, its name lit up over the door and tonight's bill chalked
+  on a board. Inside, a stage with a kit, keys, a guitar and a bass, amps,
+  mics and wedges under a truss of coloured lights, posters for the town's
+  (made-up) bands, the PA desk, and the bar, where Seina-san, who runs the
+  place, tells you how a gig night goes in Japan (the drink ticket, OPEN and
+  START). Click anything on the stage to try it; with band mode on, it's
+  yours to play. Its own place: no real venue's name, look, or people.
 - **The chairlift** (`client/lift.ts`, `client/LiftScene.tsx`): from past the
   meadow's north end up Mt. Makiling, nearly to the summit, over three
   towers. Open chairs for two; they slow right down through each station,

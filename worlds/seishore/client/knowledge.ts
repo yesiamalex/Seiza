@@ -24,6 +24,7 @@ export const PLACES = {
   // Out west, over the meadow (the town's paths don't reach it: shown, not led to).
   nishi: { id: "nishi", label: "Nishi-machi, over the meadow to the west", labelJa: "原っぱの向こう、西町", at: [-30, -0.06, 55] as [number, number, number], walk: false },
   yose: { id: "yose", label: "Shōfuku, the rakugo café in Nishi-machi", labelJa: "西町の寄席カフェ「笑福」", at: [-43.9, -0.06, 56.2] as [number, number, number], walk: false },
+  livehouse: { id: "livehouse", label: "Seichi, the live house in Nishi-machi", labelJa: "西町のライブハウス「聖地」", at: [-61.7, -0.06, 76.8] as [number, number, number], walk: false },
   lift: { id: "lift", label: "the chairlift up Mt. Makiling, past the meadow", labelJa: "原っぱの先、マキリン山へのリフト", at: [3.5, 0.06, 74.5] as [number, number, number], walk: false },
   dojo: { id: "dojo", label: "Hoshi dōjō in Nishi-machi", labelJa: "西町の星道場", at: [-53.1, -0.06, 56.2] as [number, number, number], walk: false },
 };
@@ -253,6 +254,19 @@ const topics: Topic[] = [
       title: "魚屋「うおや」",
       answer: "うおやは、その朝揚がった魚を氷にのせて店先に並べています。アジ、タイ、イカ、船が獲った日はしらすも。さばいて切ってもくれますよ。",
       asks: ["魚屋", "新鮮な魚", "うおや", "魚を買いたい"],
+    },
+  },
+  {
+    id: "livehouse",
+    title: "Seichi, the live house",
+    answer:
+      "Seichi is Nishi-machi's live house, on the north side of the ring road across from the lantern alley. A live house is a small club where bands play: in Japan you pay at the door, and buy a drink ticket on top (about 500 yen) even if you only drink water, which is how the place keeps going. OPEN is when the doors open; START is when the first band goes on. Stand where you like, clap, cheer, and buy a CD or a T-shirt from the band after. When there's no show, the stage is open: click the drums, the keys, the guitar or the bass to try them, and with band mode on they're yours to play.",
+    asks: ["live house", "livehouse", "seichi", "gig", "concert", "band", "bands", "music venue", "drink ticket", "stage", "open start", "seina"],
+    place: PLACES.livehouse,
+    ja: {
+      title: "ライブハウス「聖地」",
+      answer: "「聖地」は西町のライブハウス。環状道路の北側、横丁の向かいにあるよ。ライブハウスはバンドが演奏する小さなクラブで、日本では入口でチケット代を払って、さらにドリンク代(500円くらい)を払うの。水しか飲まなくてもね。それでお店が続いていくわけ。OPENは開場、STARTは最初のバンドが始まる時間。好きな場所で聴いて、拍手して、終わったらバンドのCDやTシャツを買ってあげて。ライブがない時はステージ開放。ドラム、キーボード、ギター、ベースをクリックして鳴らしてみて。バンドモードがオンなら本当に演奏できるよ。",
+      asks: ["ライブハウス", "聖地", "ライブ", "バンド", "ドリンク代", "ステージ", "開場", "開演", "セイナ"],
     },
   },
   {

@@ -10,6 +10,7 @@ import type { Stop } from "../../../src/guides/route";
 import { encodeAvatarSpec, type AvatarSpec } from "../../../src/avatar/designer/avatarSpec";
 import { at, G, type Node } from "./plan";
 import { STAFF } from "./nishi";
+import { SEINA } from "./livehouse";
 
 export interface Townsperson {
   id: string;
@@ -320,6 +321,28 @@ const NISHI_INVITE = "Ask me about Nishi-machi, the shops, or anything you like.
 const NISHI_INVITE_JA = "西町のこと、お店のこと、何でも聞いてね。";
 
 NISHI_PEOPLE.push(
+  {
+    id: "seina",
+    name: "Seina-san",
+    role: "runs Seichi, the live house",
+    persona: {
+      name: "Seina-san",
+      nameJa: "セイナさん",
+      self: "Seina. I run Seichi, the live house across the road from the lantern alley. Bands most nights; when there's no show, the stage is open, so go on, pick up the guitar. And yes, I pour the drinks too.",
+      selfJa: "セイナ。横丁の向かいのライブハウス「聖地」をやってる。ほぼ毎晩ライブがあって、ない日はステージ開放。ほら、ギター持ってみなよ。ドリンクも私が出してる。",
+      invite: "Ask me about the live house, the bands, or how a gig night goes.",
+      inviteJa: "ライブハウスのこと、バンドのこと、ライブの日の流れ、何でも聞いて。",
+    },
+    avatar: look({ skin: "#eec1a0", hairStyle: "bob", hairColor: "#1f1a17", top: "blazer", topColor: "#1b1b1d", bottom: "pants", bottomColor: "#26262b", shoeColor: "#1b1b1d", accessories: ["headphones"], accessoryColor: "#c8407e", height: 1.04, build: 0.95, waist: 0.95 }),
+    ...behind(SEINA),
+    chatter: [
+      { ja: "いらっしゃい。ドリンク代、500円ね。", en: "Hey. That's 500 yen for your drink." },
+      { ja: "今夜のトリ、いいよ。最後までいな。", en: "Tonight's headliner is good. Stay till the end." },
+      { ja: "ステージ、空いてる時は鳴らしていいよ。", en: "When the stage is free, go ahead and play." },
+      { ja: "前の方、ちょっと詰めてあげて。", en: "Squeeze up a bit at the front." },
+      { ja: "初ライブ?緊張は音にしちゃえば大丈夫。", en: "First gig? Turn the nerves into sound and you'll be fine." },
+    ],
+  },
   {
     id: "ren",
     name: "Ren",

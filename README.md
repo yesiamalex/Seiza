@@ -224,7 +224,7 @@ thing, after first copying the repository into your GitHub account.
   Kamakura's Yuigahama, with a konbini, a café and a family restaurant you
   walk into, a coastal train and buses you ride, a shrine and a temple,
   Nishi-machi's shopping street (a bookshop you can read in, a music shop,
-  a dojo, a lantern alley of stalls), a chairlift up Mt. Makiling, and townspeople who talk in Japanese
+  a dojo, a lantern alley of stalls, and Seichi, a live house), a chairlift up Mt. Makiling, and townspeople who talk in Japanese
   and English
 - Hosting somewhere other than Cloudflare: [SELF-HOSTING.md](SELF-HOSTING.md)
 - What's protected, and a checklist for deployers: [SECURITY.md](SECURITY.md)

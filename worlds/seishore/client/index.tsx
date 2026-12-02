@@ -59,6 +59,8 @@ import { showCaption, useCaption } from "./caption";
 import { ShopMenu, ShopsScene, useShop } from "./Shops";
 import { BookReader } from "./BookReader";
 import { Lift } from "./LiftScene";
+import { LiveHouseScene } from "./LiveHouseScene";
+import { liveHouseCeilings, liveHouseClearings, liveHouseFloors, liveHouseObstacles, liveHouseRoomAt } from "./livehouse";
 import { liftClearings, liftFloors, liftObstacles } from "./lift";
 import { track } from "../../../src/analytics/track";
 
@@ -199,7 +201,7 @@ function useStagger(total: number, everyMs: number, startMs = 0) {
 }
 
 /** Everything Seishore blocks: the town's, Nishi-machi's, and the chairlift's. */
-const allObstacles = () => [...seishoreObstacles(), ...nishiObstacles(), ...liftObstacles()];
+const allObstacles = () => [...seishoreObstacles(), ...nishiObstacles(), ...liftObstacles(), ...liveHouseObstacles()];
 const inNishi = (v: THREE.Vector3) => v.x < NISHI.maxX && v.z > NISHI.minZ;
 /** The town's paths; in Nishi-machi people walk straight (its streets are open). */
 const findWay = (from: THREE.Vector3, to: THREE.Vector3) => (inNishi(from) || inNishi(to) ? null : findPath(from, to));
@@ -213,7 +215,7 @@ export function Scene({ warp, getSelfPosition, sit, occupiedSeatId, playGesture,
   // The ground the railway needs, before anything is drawn on it; and Nishi-machi's, out west.
   const [floors] = useState(() => {
     setWorldGrounds([NISHI]);
-    const ground = [...seishoreFloors(floorHeightAt), ...nishiFloors(), ...liftFloors()];
+    const ground = [...seishoreFloors(floorHeightAt), ...nishiFloors(), ...liftFloors(), ...liveHouseFloors()];
     setWorldFloors(ground);
     return ground;
   });
@@ -221,13 +223,13 @@ export function Scene({ warp, getSelfPosition, sit, occupiedSeatId, playGesture,
   useEffect(() => {
     registerGuides(people.map((p) => ({ id: p.id, name: p.name, brain: createBrain(seishoreKnowledge(), p.persona) })));
     showWorldOverlay(<Hud />);
-    setWorldCeilings([...seishoreCeilings(), ...nishiCeilings()]);
+    setWorldCeilings([...seishoreCeilings(), ...nishiCeilings(), ...liveHouseCeilings()]);
     // Voices from inside a shop are muffled outside it, and the other way.
-    setWorldSoundZones((x, z) => roomAt(x, z) ?? nishiRoomAt(x, z));
+    setWorldSoundZones((x, z) => roomAt(x, z) ?? nishiRoomAt(x, z) ?? liveHouseRoomAt(x, z));
     // The town's collision now; the bus and train add theirs when they come (Transit).
     setWorldObstacles(allObstacles());
     // No trees on the road, the railway, or the temple's grounds.
-    setTreeClearings([...seishoreClearings(), ...nishiClearings(), ...liftClearings()]);
+    setTreeClearings([...seishoreClearings(), ...nishiClearings(), ...liftClearings(), ...liveHouseClearings()]);
     return () => {
       setWorldObstacles([]);
       setTreeClearings([]);
@@ -337,6 +339,7 @@ export function Scene({ warp, getSelfPosition, sit, occupiedSeatId, playGesture,
       {transitShown && <Lift sit={sit} />}
       <TownSounds getSelfPosition={getSelfPosition} />
       <ShopsScene />
+      <LiveHouseScene worldState={worldState} />
       <NishiScene worldState={worldState} getSelfPosition={getSelfPosition} players={players} selfId={selfId} playGesture={playGesture} />
       <Steam at={kitchenSteam} rise={0.7} size={0.14} opacity={0.3} />
       <Steam at={incense} rise={1.6} size={0.22} color="#d9dcd6" opacity={0.28} rate={0.6} />
