@@ -45,6 +45,8 @@ const scratchEye = new THREE.Vector3();
 /** How near an avatar casts its shadow (metres): further, in a headset or on lean graphics. */
 const SHADOW_NEAR = 18;
 const SHADOW_NEAR_TIGHT = 10;
+/** How many vertices of an uploaded avatar may cast its shadow (its biggest meshes first). */
+const CASTER_VERTEX_BUDGET = 45_000;
 
 function outlinesOf(vrm: VRM): { visible: boolean }[] {
   const found: { visible: boolean }[] = [];
@@ -145,6 +147,29 @@ export function VrmAvatar({ url, position = [0, 0, 0], rotationY = 0, onLoaded, 
     vrm?.scene.traverse((node) => {
       if ((node as THREE.Mesh).isMesh && node.castShadow) d.casters.push(node);
     });
+    // An uploaded VRM comes with none set (a designed avatar sets its own):
+    // its body casts one too, cheaply, its biggest skinned meshes up to a
+    // budget of vertices (the body and clothes, not every strand and
+    // accessory), and never its outline pass.
+    if (vrm && d.casters.length === 0) {
+      const meshes: THREE.Mesh[] = [];
+      vrm.scene.traverse((node) => {
+        const mesh = node as THREE.SkinnedMesh;
+        if (!mesh.isSkinnedMesh || mesh.name === "SeizaDesignerOutline") return;
+        const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+        if (materials.every((m) => (m as { isOutline?: boolean }).isOutline)) return;
+        meshes.push(mesh);
+      });
+      meshes.sort((a, b) => b.geometry.attributes.position.count - a.geometry.attributes.position.count);
+      let budget = CASTER_VERTEX_BUDGET;
+      for (const mesh of meshes) {
+        const n = mesh.geometry.attributes.position.count;
+        if (n > budget && d.casters.length > 0) continue;
+        mesh.castShadow = true;
+        d.casters.push(mesh);
+        budget -= n;
+      }
+    }
     d.castersOn = true;
     // Culled frame by frame by three.js when it's off screen, with a sphere
     // generous enough that no pose is ever clipped (the loader turns culling
