@@ -7,7 +7,7 @@
 //                    habitat ◯ ── its airlock, toward arrival
 //        lander ▲            · arrival ·            solar ▤
 //                      rover ▭           flag ⚑
-import { SEAT_HEIGHT, type Ground, type Obstacle, type Seat } from "../../../src/scene/layout";
+import { bedSeat, LIE_HIPS_FROM_PILLOW, SEAT_HEIGHT, type Ground, type Obstacle, type Seat } from "../../../src/scene/layout";
 import type * as THREE from "three";
 
 /** How far from the base you can walk, metres. */
@@ -108,6 +108,29 @@ export const ARRIVAL = { x: 0, z: 14 };
 /** A point `d` metres out from a dome's centre in the direction `angle` (0 toward +z). */
 export const domePoint = (dome: Dome, angle: number, d: number): [number, number] => [dome.x + Math.sin(angle) * d, dome.z + Math.cos(angle) * d];
 
+/** Inside a dome, where the air is (out of the airlock, in from the wall): no helmet needed. */
+export const insideDome = (x: number, z: number): Dome | null => DOMES.find((d) => Math.hypot(x - d.x, z - d.z) < d.r - 0.35) ?? null;
+
+/** An airlock's two doors: the inner one at the dome's wall, the outer one at the tunnel's mouth, each `d` out from the dome's centre. */
+export interface AirlockDoor {
+  dome: Dome;
+  which: "inner" | "outer";
+  d: number;
+  x: number;
+  z: number;
+}
+export const AIRLOCK_DOORS: AirlockDoor[] = DOMES.flatMap((dome) =>
+  (["inner", "outer"] as const).map((which) => {
+    const d = which === "inner" ? dome.r - 0.05 : dome.r + AIRLOCK.length - 0.25;
+    const [x, z] = domePoint(dome, dome.door, d);
+    return { dome, which, d, x, z };
+  })
+);
+/** How near someone must come for a door to open, metres. */
+export const DOOR_REACH = 2.1;
+/** A closed door's collision: across the tunnel, its thickness along it. */
+export const doorObstacle = (door: AirlockDoor): Obstacle => ({ x: door.x, z: door.z, halfX: AIRLOCK.radius, halfZ: 0.08, rotationY: door.dome.door });
+
 /** The base's collision: each dome's wall (its doorway left open), its airlock's sides, the lander's legs, the rover, the antenna. */
 export function moonObstacles(): Obstacle[] {
   const list: Obstacle[] = [];
@@ -140,10 +163,22 @@ export function moonObstacles(): Obstacle[] {
   list.push({ x: ROVER.x, z: ROVER.z, halfX: 1.1, halfZ: 1.7, rotationY: ROVER.heading });
   list.push({ x: ANTENNA.x, z: ANTENNA.z, halfX: 0.6, halfZ: 0.6, rotationY: 0 });
   list.push({ x: TABLE.x, z: TABLE.z, halfX: 0.75, halfZ: 0.75, rotationY: 0 });
+  // The airlocks' doors, shared: AirlockDoors opens them (disabled while open).
+  list.push(...DOOR_OBSTACLES, ...rockObstacles());
   return list;
 }
 
-/** Seats: round the habitat's table, and the rover's two. */
+/** The habitat's bunks (round its wall, the angle from its door), the lower one of each a bed to lie in. */
+export const BUNKS = [Math.PI * 1.7, Math.PI * 1.9];
+export const BUNK_TOP = 0.505;
+/** Along a bunk (its feet end), and where its pillow is. */
+export function bunk(a: number) {
+  const [x, z] = domePoint(DOMES[0], a, DOMES[0].r - 1.3);
+  const along: [number, number] = [Math.cos(a), -Math.sin(a)];
+  return { x, z, along, pillow: [x - along[0] * 0.75, z - along[1] * 0.75] as [number, number] };
+}
+
+/** Seats: round the habitat's table, the rover's two, and the bunks to lie in. */
 export function moonSeats(): Seat[] {
   const seats: Seat[] = [0, 1, 2, 3].map((i) => {
     const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
@@ -159,6 +194,13 @@ export function moonSeats(): Seat[] {
     const lz = 0.2;
     seats.push({ id: `moon-rover-${side > 0 ? "r" : "l"}`, position: [ROVER.x + lx * c + lz * s, 0.55, ROVER.z - lx * s + lz * c], rotationY: ROVER.heading + Math.PI, label: "Rover seat", surfaceHeight: SEAT_HEIGHT });
   }
+  BUNKS.forEach((a, i) => {
+    const b = bunk(a);
+    // Feet toward the bunk's far end: an avatar at yaw y faces (−sin y, −cos y).
+    const yaw = Math.atan2(-b.along[0], -b.along[1]);
+    const hips: [number, number] = [b.pillow[0] + b.along[0] * LIE_HIPS_FROM_PILLOW, b.pillow[1] + b.along[1] * LIE_HIPS_FROM_PILLOW];
+    seats.push(bedSeat(`moon-bunk-${i}`, hips, BUNK_TOP, yaw, "Bunk", domePoint(DOMES[0], a, DOMES[0].r - 2.5)));
+  });
   return seats;
 }
 
@@ -173,3 +215,26 @@ export const SUN_DIR: [number, number, number] = (() => {
 /** The Earth: high over the habitat, a little west of north. */
 export const EARTH = { distance: 560, elevation: 0.42, azimuth: -0.25, radius: 21 };
 export const SKY_R = 650;
+
+/** Each airlock door's collision, one shared object a door, switched off while it's open. */
+export const DOOR_OBSTACLES: Obstacle[] = AIRLOCK_DOORS.map(doorObstacle);
+
+/** Boulders strewn over the plain (never on the base's ground): where, how big, how turned. Seeded, so everyone's are the same. */
+export const ROCKS: { x: number; z: number; s: number; yaw: number }[] = (() => {
+  let seed = 2024;
+  const rand = () => {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+  const out: { x: number; z: number; s: number; yaw: number }[] = [];
+  while (out.length < 170) {
+    const a = rand() * Math.PI * 2;
+    const r = 24 + Math.sqrt(rand()) * (WALK_R + 30 - 24);
+    // Mostly pebbles and stones; now and then a boulder.
+    const big = rand();
+    out.push({ x: Math.cos(a) * r, z: Math.sin(a) * r, s: big > 0.94 ? 0.9 + rand() * 0.9 : 0.12 + rand() * 0.45, yaw: rand() * Math.PI * 2 });
+  }
+  return out;
+})();
+/** The boulders big enough to walk round. */
+export const rockObstacles = (): Obstacle[] => ROCKS.filter((r) => r.s > 0.8).map((r) => ({ x: r.x, z: r.z, halfX: r.s * 0.8, halfZ: r.s * 0.8, rotationY: 0 }));

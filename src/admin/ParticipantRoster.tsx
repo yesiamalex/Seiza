@@ -5,7 +5,7 @@ import { useDismissOnOutside } from "../ui/useDismissOnOutside";
 import type { PlayerState } from "../multiplayer/types";
 import type { ConnectionState } from "../multiplayer/useRoomSocket";
 import { panelStyle, pillButtonStyle } from "../ui/styles";
-import { CloseIcon, GatherIcon, KickIcon, LocationIcon, MicOffIcon, ShieldIcon, UsersIcon } from "../ui/icons";
+import { CloseIcon, GatherIcon, KickIcon, LocationIcon, MicOffIcon, SeizaCircleIcon, ShieldIcon, UsersIcon } from "../ui/icons";
 import { L, useLang } from "../i18n/lang";
 
 interface ParticipantRosterProps {
@@ -192,7 +192,7 @@ export function ParticipantRoster({
                     style={{ ...pillButtonStyle, flex: 1, justifyContent: "center", gap: 6, display: "flex" }}
                     title={L("Bring everyone else round you in a circle, kneeling in seiza and facing you", "ほかの全員を自分のまわりに輪になって正座させる")}
                   >
-                    {L("Seiza everyone", "正座で集合")}
+                    <SeizaCircleIcon size={14} /> {L("Seiza everyone", "正座で集合")}
                   </button>
                 )}
               </div>

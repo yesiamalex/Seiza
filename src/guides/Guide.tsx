@@ -43,6 +43,8 @@ export interface GuideProps {
   id: string;
   name: string;
   avatarUrl: string;
+  /** Their avatar once it loads (a world dressing them: a helmet on the Moon). */
+  onAvatar?: (vrm: VRM | null) => void;
   /** The patrol. Stops with `wait: 0` are corners to walk through. */
   stops: Stop[];
   /** Metres a second on patrol: a stroll is about 1. */
@@ -178,7 +180,7 @@ function keepClear(sprite: THREE.Sprite | null, height: number, camera: THREE.Ca
   sprite.position.copy(local);
 }
 
-export function Guide({ id, name, avatarUrl, stops, speed = 1, pathsOnPatrol = false, getSelfPosition, findPath, faceAt, role = "guide", chatter, speak: aloud = false, pitch = 1, onPlace, mayStep }: GuideProps) {
+export function Guide({ id, name, avatarUrl, stops, speed = 1, pathsOnPatrol = false, getSelfPosition, findPath, faceAt, role = "guide", chatter, speak: aloud = false, pitch = 1, onPlace, mayStep, onAvatar }: GuideProps) {
   const bubble = useRef<THREE.Sprite>(null);
   // Drawn over everything: they only show within a few metres, and the
   // townsperson's own head (or a shelf behind them) shouldn't hide them.
@@ -431,7 +433,13 @@ export function Guide({ id, name, avatarUrl, stops, speed = 1, pathsOnPatrol = f
       >
         <boxGeometry args={[0.7, 1.7, 0.7]} />
       </mesh>
-      <VrmAvatar url={avatarUrl} onLoaded={setVrm} updateEvery={() => (far.current ? 3 : 1)} />
+      <VrmAvatar
+        url={avatarUrl}
+        onLoaded={(v) => {
+          setVrm(v);
+          onAvatar?.(v);
+        }}
+        updateEvery={() => (far.current ? 3 : 1)} />
       <AvatarAnimator
         vrm={vrm}
         updateEvery={() => (far.current ? 3 : 1)}

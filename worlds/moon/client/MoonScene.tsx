@@ -1,14 +1,16 @@
 // What you see on Seiza Moon (moon.ts, the numbers): the regolith to the
-// horizon, a black sky of stars, the Sun low in the east, the Earth high
-// over the base and lit by that same Sun (so it shows its true phase), and
-// the base: the habitat and greenhouse domes and their airlocks, the
-// lander, the rover, the solar panels, the dish, and Seiza's flag.
+// horizon, strewn with boulders, the crew's bootprints and the rover's
+// tracks worn into it near the base; a black sky of stars, the Sun low in
+// the east with its glare, the Earth high over the base and lit by that
+// same Sun (so it shows its true phase); the welcome sign; and the base
+// (Base.tsx).
 import { useEffect, useMemo, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
-import { Builder, canvasTexture, FONT, noRaycast, paint } from "../../seisugbo/client/kit";
+import { canvasTexture, FONT, noRaycast } from "../../seisugbo/client/kit";
+import { Base } from "./Base";
 import { viewerPosition } from "../../../src/xr/viewer";
-import { AIRLOCK, ANTENNA, DOMES, DOOR_ANGLE, domePoint, EARTH, FLAG, heightAt, LANDER, ROVER, SKY_R, SOLAR, SUN_DIR, TABLE } from "./moon";
+import { EARTH, heightAt, ROCKS, ROVER, SKY_R, SUN_DIR } from "./moon";
 
 const nav = { navIgnore: true };
 
@@ -185,7 +187,7 @@ function Sky() {
         <sphereGeometry args={[4.2, 24, 16]} />
         <meshBasicMaterial color="#fffdf4" toneMapped={false} />
       </mesh>
-      <sprite position={sun} scale={[60, 60, 1]} raycast={noRaycast} userData={nav}>
+      <sprite position={sun} scale={[150, 150, 1]} raycast={noRaycast} userData={nav}>
         <spriteMaterial map={textures.sun} transparent depthWrite={false} blending={THREE.AdditiveBlending} toneMapped={false} />
       </sprite>
       {/* Lit by the same light as the ground: its sunlit side faces the Sun, so it shows a real phase. */}
@@ -251,235 +253,217 @@ function Lights() {
   );
 }
 
-// --- the base -----------------------------------------------------------------------------------
+// --- the plain: boulders, and the trails the crew have worn -------------------------------------
 
-const WHITE = "#e9e7e2";
-const PANEL = "#c9cdd2";
-const STEEL = "#7d838a";
-const DARK = "#2c3038";
-const GOLD = "#d4a017";
-const SOLAR_BLUE = "#1d3a6e";
-
-function buildBase() {
-  const b = new Builder();
-  const lit = new Builder();
-  // The domes' floors and their airlocks: a half-tube out from each doorway, a door frame at its mouth.
-  for (const dome of DOMES) {
-    b.cylinder(dome.r - 0.05, dome.r - 0.05, 0.08, [dome.x, 0.04, dome.z], "#9a9ea4", undefined, 40);
-    const [ax, az] = domePoint(dome, dome.door, dome.r + AIRLOCK.length / 2 - 0.2);
-    const tube = new THREE.CylinderGeometry(AIRLOCK.radius, AIRLOCK.radius, AIRLOCK.length, 24, 1, true, -Math.PI / 2, Math.PI);
-    tube.rotateX(Math.PI / 2);
-    tube.rotateY(dome.door);
-    tube.translate(ax, 1.1, az);
-    b.raw(tube, PANEL);
-    // A ring at the outer mouth, and the floor through it.
-    const [mx, mz] = domePoint(dome, dome.door, dome.r + AIRLOCK.length - 0.2);
-    const ring = new THREE.TorusGeometry(AIRLOCK.radius, 0.08, 6, 24, Math.PI);
-    ring.rotateY(dome.door);
-    ring.translate(mx, 1.1, mz);
-    b.raw(ring, STEEL);
-    b.box([AIRLOCK.radius * 2, 0.08, AIRLOCK.length], [ax, 0.04, az], "#9a9ea4", [0, dome.door, 0]);
-    lit.box([0.4, 0.05, 0.05], [mx, 2.3, mz], "#bfe6ff", [0, dome.door, 0]);
+/** A boulder's shape: a lumpy, faceted stone (one, instanced). */
+function rockGeometry() {
+  const g = new THREE.IcosahedronGeometry(1, 1);
+  const p = g.attributes.position as THREE.BufferAttribute;
+  const rand = seeded(77);
+  for (let i = 0; i < p.count; i++) {
+    const k = 0.75 + rand() * 0.45;
+    p.setXYZ(i, p.getX(i) * k, p.getY(i) * k * 0.7, p.getZ(i) * k);
   }
-  // The habitat: a round table, consoles round the wall, bunks, a big screen showing Earth.
-  const hab = DOMES[0];
-  b.cylinder(0.75, 0.75, 0.06, [TABLE.x, 0.76, TABLE.z], WHITE, undefined, 28);
-  b.cylinder(0.12, 0.2, 0.74, [TABLE.x, 0.37, TABLE.z], STEEL, undefined, 12);
-  for (let i = 0; i < 4; i++) {
-    const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
-    const [x, z] = [TABLE.x + Math.sin(a) * 1.25, TABLE.z + Math.cos(a) * 1.25];
-    b.cylinder(0.24, 0.24, 0.08, [x, 0.42, z], "#e07a3f", undefined, 16);
-    b.bar([x, 0, z], [x, 0.4, z], 0.04, STEEL);
-  }
-  for (const a of [Math.PI * 0.6, Math.PI * 0.85, Math.PI * 1.15, Math.PI * 1.4]) {
-    const [x, z] = domePoint(hab, a, hab.r - 1.0);
-    b.box([1.3, 0.9, 0.6], [x, 0.45, z], DARK, [0, a, 0]);
-    lit.box([1.1, 0.5, 0.02], [x - Math.sin(a) * 0.05, 1.25, z - Math.cos(a) * 0.05], ["#4fd8ff", "#7cff9e", "#ffcf5a", "#ff8f6b"][Math.round(a * 3) % 4], [-0.35, a, 0]);
-  }
-  for (const a of [Math.PI * 1.7, Math.PI * 1.9]) {
-    const [x, z] = domePoint(hab, a, hab.r - 1.3);
-    b.box([0.9, 0.5, 2.0], [x, 0.25, z], STEEL, [0, a + Math.PI / 2, 0]);
-    b.box([0.85, 0.15, 1.9], [x, 0.58, z], "#5f7fb0", [0, a + Math.PI / 2, 0]);
-  }
-  // The greenhouse: raised beds of green, grow lights over them.
-  const gh = DOMES[1];
-  for (let row = -1; row <= 1; row++) {
-    const z = gh.z + row * 1.4;
-    b.box([4.2, 0.5, 0.7], [gh.x + 0.2, 0.25, z], "#6b5a48");
-    const rand = seeded(100 + row);
-    for (let k = 0; k < 9; k++) {
-      const x = gh.x - 1.6 + k * 0.45;
-      const tall = 0.2 + rand() * 0.35;
-      b.cylinder(0.02, 0.16, tall, [x, 0.5 + tall / 2, z + (rand() - 0.5) * 0.3], k % 3 === 0 ? "#3f8f3a" : k % 3 === 1 ? "#5aa84a" : "#c8402f", undefined, 6);
-    }
-    lit.box([4.0, 0.04, 0.1], [gh.x + 0.2, 2.2, z], "#e07ad6");
-  }
-  // The lander: four legs and pads, the gold-foiled descent stage, the cabin on top, a ladder, the engine bell.
-  const L = LANDER;
-  const lg = heightAt(L.x, L.z);
-  b.box([2.4, 1.2, 2.4], [L.x, lg + 1.6, L.z], GOLD);
-  b.box([1.8, 1.4, 1.8], [L.x, lg + 2.9, L.z], PANEL, [0, Math.PI / 4, 0]);
-  lit.box([0.3, 0.3, 0.02], [L.x, lg + 3.1, L.z + 1.28], "#bfe6ff", [0, 0, 0]);
-  b.cylinder(0.3, 0.6, 0.7, [L.x, lg + 0.7, L.z], DARK, undefined, 16);
-  for (const [dx, dz] of [
-    [1.7, 1.7],
-    [-1.7, 1.7],
-    [1.7, -1.7],
-    [-1.7, -1.7],
-  ]) {
-    b.bar([L.x + dx * 0.55, lg + 2.0, L.z + dz * 0.55], [L.x + dx, lg + 0.12, L.z + dz], 0.07, STEEL);
-    b.cylinder(0.32, 0.36, 0.1, [L.x + dx, heightAt(L.x + dx, L.z + dz) + 0.05, L.z + dz], STEEL, undefined, 14);
-  }
-  for (let k = 0; k < 6; k++) b.bar([L.x - 0.25, lg + 0.3 + k * 0.25, L.z + 1.3], [L.x + 0.25, lg + 0.3 + k * 0.25, L.z + 1.3], 0.02, STEEL);
-  // The rover: a frame on six mesh wheels, two seats, a mast with a dish, a little solar wing.
-  {
-    const R = ROVER;
-    const c = Math.cos(R.heading);
-    const s = Math.sin(R.heading);
-    const at = (lx: number, y: number, lz: number): [number, number, number] => [R.x + lx * c + lz * s, y, R.z - lx * s + lz * c];
-    b.box([1.8, 0.2, 3.0], at(0, 0.5, 0), STEEL, [0, R.heading, 0]);
-    for (const side of [-1, 1]) {
-      for (const lz of [-1.1, 0, 1.1]) b.cylinder(0.36, 0.36, 0.24, at(side * 1.0, 0.36, lz), "#4a4d52", [0, R.heading, Math.PI / 2], 14);
-      b.box([0.55, 0.08, 0.55], at(side * 0.42, 0.6, 0.2), "#3a5a8a", [0, R.heading, 0]);
-      b.box([0.55, 0.5, 0.08], at(side * 0.42, 0.88, -0.08), "#3a5a8a", [0, R.heading, 0]);
-    }
-    b.bar(at(0, 0.6, 1.2), at(0, 1.9, 1.2), 0.03, STEEL);
-    b.cylinder(0.4, 0.05, 0.12, at(0, 1.95, 1.2), WHITE, [0.4, R.heading, 0], 16);
-    b.box([1.2, 0.03, 0.7], at(0, 1.0, -1.2), SOLAR_BLUE, [0.3, R.heading, 0]);
-  }
-  // The solar array: panels on posts, angled to the low Sun.
-  for (let k = 0; k < 3; k++) {
-    const x = SOLAR.x + (k - 1) * 3.2;
-    const z = SOLAR.z;
-    const g = heightAt(x, z);
-    b.bar([x, g, z], [x, g + 1.6, z], 0.06, STEEL);
-    b.box([2.8, 0.05, 1.8], [x, g + 1.7, z], SOLAR_BLUE, [0, -1.1, 1.0]);
-  }
-  // The dish, on its tripod, pointed up at the Earth.
-  {
-    const A = ANTENNA;
-    const g = heightAt(A.x, A.z);
-    for (let k = 0; k < 3; k++) {
-      const a = (k / 3) * Math.PI * 2;
-      b.bar([A.x + Math.sin(a) * 0.8, g, A.z + Math.cos(a) * 0.8], [A.x, g + 2.0, A.z], 0.05, STEEL);
-    }
-    const dish = new THREE.SphereGeometry(1.4, 24, 8, 0, Math.PI * 2, 0, 0.75);
-    dish.rotateX(-0.9);
-    dish.translate(A.x, g + 2.6, A.z - 0.2);
-    b.raw(dish, WHITE);
-    b.bar([A.x, g + 2.2, A.z], [A.x, g + 3.3, A.z - 1.0], 0.03, STEEL);
-  }
-  // The flag's pole and its rod (no air to fly it: a rod along its top holds it out).
-  {
-    const g = heightAt(FLAG.x, FLAG.z);
-    b.bar([FLAG.x, g, FLAG.z], [FLAG.x, g + 2.6, FLAG.z], 0.03, "#d8d8d8");
-    b.bar([FLAG.x, g + 2.55, FLAG.z], [FLAG.x + 1.5, g + 2.55, FLAG.z], 0.02, "#d8d8d8");
-  }
-  return { solid: b.build(), lit: lit.build() };
+  g.computeVertexNormals();
+  return g;
 }
 
-/** Seiza's flag: its seven stars, the constellation it's named for, on deep blue. */
-function flagTexture() {
-  return canvasTexture(384, 256, (ctx, w, h) => {
-    ctx.fillStyle = "#1b2a5a";
-    ctx.fillRect(0, 0, w, h);
-    const stars: [number, number][] = [
-      [0.18, 0.3],
-      [0.33, 0.24],
-      [0.46, 0.36],
-      [0.58, 0.42],
-      [0.7, 0.62],
-      [0.84, 0.56],
-      [0.82, 0.78],
-    ];
-    ctx.strokeStyle = "rgba(242,209,107,0.6)";
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    stars.forEach(([x, y], i) => (i ? ctx.lineTo(x * w, y * h) : ctx.moveTo(x * w, y * h)));
-    ctx.stroke();
-    ctx.fillStyle = "#f2d16b";
-    for (const [x, y] of stars) {
-      ctx.beginPath();
-      ctx.arc(x * w, y * h, 9, 0, Math.PI * 2);
-      ctx.fill();
+function Rocks() {
+  const mesh = useRef<THREE.InstancedMesh>(null);
+  const geometry = useMemo(rockGeometry, []);
+  const material = useMemo(() => new THREE.MeshLambertMaterial({ color: "#8a8680", flatShading: true }), []);
+  useEffect(() => {
+    const m = mesh.current;
+    if (!m) return;
+    const o = new THREE.Object3D();
+    ROCKS.forEach((r, i) => {
+      o.position.set(r.x, heightAt(r.x, r.z) + r.s * 0.25, r.z);
+      o.rotation.set(0, r.yaw, (r.yaw % 0.4) - 0.2);
+      o.scale.setScalar(r.s);
+      o.updateMatrix();
+      m.setMatrixAt(i, o.matrix);
+      m.setColorAt(i, new THREE.Color().setHSL(0.08, 0.04, 0.38 + (i % 7) * 0.035));
+    });
+    m.instanceMatrix.needsUpdate = true;
+    if (m.instanceColor) m.instanceColor.needsUpdate = true;
+    m.computeBoundingSphere();
+  }, []);
+  useEffect(
+    () => () => {
+      geometry.dispose();
+      material.dispose();
+    },
+    [geometry, material]
+  );
+  return <instancedMesh ref={mesh} args={[geometry, material, ROCKS.length]} castShadow receiveShadow userData={nav} />;
+}
+
+/** Bootprints, in pairs, toward the top of the strip; and a rover's two treads. */
+function printsTexture() {
+  return canvasTexture(64, 512, (ctx, w, h) => {
+    ctx.clearRect(0, 0, w, h);
+    for (let y = 8; y < h; y += 46) {
+      for (const [x, dy] of [
+        [20, 0],
+        [44, 23],
+      ]) {
+        ctx.fillStyle = "rgba(40,38,36,0.55)";
+        ctx.beginPath();
+        ctx.ellipse(x, y + dy, 7, 13, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "rgba(25,24,22,0.5)";
+        for (let k = 0; k < 4; k++) ctx.fillRect(x - 6, y + dy - 9 + k * 6, 12, 2);
+      }
     }
-    ctx.fillStyle = "#ffffff";
-    ctx.font = `800 34px ${FONT}`;
-    ctx.textAlign = "center";
-    ctx.fillText("SEIZA", w / 2, h * 0.92);
+  });
+}
+function tracksTexture() {
+  return canvasTexture(128, 256, (ctx, w, h) => {
+    ctx.clearRect(0, 0, w, h);
+    for (const x of [8, w - 40]) {
+      ctx.fillStyle = "rgba(45,43,40,0.45)";
+      ctx.fillRect(x, 0, 32, h);
+      ctx.fillStyle = "rgba(25,24,22,0.5)";
+      for (let y = 0; y < h; y += 12) ctx.fillRect(x + 2, y, 28, 4);
+    }
   });
 }
 
-function Base() {
-  const geometry = useMemo(buildBase, []);
-  const materials = useMemo(() => {
-    // A little wash, so a dome's inside (facing away from the Sun) isn't black.
-    const white = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1);
-    white.needsUpdate = true;
-    return {
-      white,
-      solid: paint({ lightMap: white, lightMapIntensity: 0.6 }),
-      lit: new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }),
-      shell: new THREE.MeshLambertMaterial({ color: WHITE, side: THREE.DoubleSide, lightMap: white, lightMapIntensity: 0.55 }),
-      glass: new THREE.MeshLambertMaterial({ color: "#bfe6ff", transparent: true, opacity: 0.22, side: THREE.DoubleSide, depthWrite: false }),
-    };
+/** Where the crew have walked: the arrival to the habitat's airlock, and out to the lander, the flag, the rover, the greenhouse. */
+const PATHS: [number, number][][] = [
+  [
+    [0, 13],
+    [0, 0.2],
+  ],
+  [
+    [-0.5, 4],
+    [-15, 4.5],
+  ],
+  [
+    [0.5, 5],
+    [5.6, 6],
+  ],
+  [
+    [-0.6, 8],
+    [-5, 10],
+  ],
+  [
+    [2.5, -1],
+    [6.8, -5.4],
+  ],
+  [
+    [-4, -2],
+    [-12, -13],
+  ],
+];
+
+function Trails() {
+  const textures = useMemo(() => {
+    const prints = printsTexture();
+    prints.wrapS = prints.wrapT = THREE.RepeatWrapping;
+    const tracks = tracksTexture();
+    tracks.wrapS = tracks.wrapT = THREE.RepeatWrapping;
+    return { prints, tracks };
   }, []);
-  // Each dome: its cap, and the band below it with the doorway left open.
-  const shells = useMemo(
-    () =>
-      DOMES.map((dome) => {
-        const doorHeight = 2.4;
-        const band = Math.asin(Math.min(0.99, doorHeight / dome.r));
-        const cap = new THREE.SphereGeometry(dome.r, 40, 14, 0, Math.PI * 2, 0, Math.PI / 2 - band);
-        // phi is measured from +x toward −z in three.js; the doorway faces `door` (0 toward +z).
-        const doorPhi = dome.door + Math.PI / 2;
-        const lower = new THREE.SphereGeometry(dome.r, 40, 6, doorPhi + DOOR_ANGLE, Math.PI * 2 - DOOR_ANGLE * 2, Math.PI / 2 - band, band);
-        return { dome, cap, lower };
-      }),
-    []
+  const strips = useMemo(() => {
+    const out: { geometry: THREE.PlaneGeometry; at: [number, number, number]; yaw: number; tracks: boolean }[] = [];
+    const add = (a: [number, number], b: [number, number], width: number, tracks: boolean) => {
+      const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      const g = new THREE.PlaneGeometry(width, length);
+      g.rotateX(-Math.PI / 2);
+      // The pattern repeats along the strip, about a metre of it a tile.
+      const uv = g.attributes.uv as THREE.BufferAttribute;
+      for (let i = 0; i < uv.count; i++) uv.setY(i, uv.getY(i) * length * (tracks ? 0.6 : 1));
+      out.push({ geometry: g, at: [(a[0] + b[0]) / 2, 0.012, (a[1] + b[1]) / 2], yaw: Math.atan2(b[0] - a[0], b[1] - a[1]), tracks });
+    };
+    for (const p of PATHS) add(p[0], p[1], 0.55, false);
+    // The rover's tracks: back the way it came, curving off the plain.
+    const back: [number, number] = [-Math.sin(ROVER.heading), -Math.cos(ROVER.heading)];
+    const start: [number, number] = [ROVER.x + back[0] * 1.6, ROVER.z + back[1] * 1.6];
+    const mid: [number, number] = [start[0] + back[0] * 8, start[1] + back[1] * 8];
+    add(start, mid, 2.1, true);
+    add(mid, [mid[0] - 9, mid[1] - 3], 2.1, true);
+    return out;
+  }, []);
+  const materials = useMemo(
+    () => ({
+      prints: new THREE.MeshLambertMaterial({ map: textures.prints, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }),
+      tracks: new THREE.MeshLambertMaterial({ map: textures.tracks, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }),
+    }),
+    [textures]
   );
-  const flag = useMemo(flagTexture, []);
   useEffect(
     () => () => {
-      Object.values(geometry).forEach((g) => g.dispose());
+      strips.forEach((s) => s.geometry.dispose());
       Object.values(materials).forEach((m) => m.dispose());
-      shells.forEach((s) => {
-        s.cap.dispose();
-        s.lower.dispose();
-      });
-      flag.dispose();
+      Object.values(textures).forEach((t) => t.dispose());
     },
-    [geometry, materials, shells, flag]
+    [strips, materials, textures]
   );
-  const g = heightAt(FLAG.x, FLAG.z);
   return (
     <>
-      <mesh geometry={geometry.solid} material={materials.solid} castShadow receiveShadow userData={nav} />
-      <mesh geometry={geometry.lit} material={materials.lit} raycast={noRaycast} userData={nav} />
-      {shells.map(({ dome, cap, lower }) => {
-        const material = dome.id === "greenhouse" ? materials.glass : materials.shell;
-        return (
-          <group key={dome.id} position={[dome.x, 0, dome.z]}>
-            <mesh geometry={cap} material={material} castShadow={dome.id !== "greenhouse"} receiveShadow raycast={noRaycast} userData={nav} />
-            <mesh geometry={lower} material={material} castShadow={dome.id !== "greenhouse"} receiveShadow raycast={noRaycast} userData={nav} />
-          </group>
-        );
-      })}
-      <mesh position={[FLAG.x + 0.75, g + 2.05, FLAG.z]} raycast={noRaycast} userData={nav}>
-        <planeGeometry args={[1.5, 1.0]} />
-        <meshLambertMaterial map={flag} side={THREE.DoubleSide} />
-      </mesh>
+      {strips.map((s, i) => (
+        <mesh key={i} geometry={s.geometry} material={s.tracks ? materials.tracks : materials.prints} position={s.at} rotation={[0, s.yaw, 0]} receiveShadow raycast={noRaycast} userData={nav} />
+      ))}
     </>
   );
 }
 
-export function MoonScene() {
+/** "Tonight we Seiza Moon!": the welcome, lit, between the arrival and the base. */
+function welcomeTexture() {
+  return canvasTexture(1024, 320, (ctx, w, h) => {
+    ctx.fillStyle = "#0d1430";
+    ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = "#c9d4f2";
+    ctx.lineWidth = 8;
+    ctx.strokeRect(10, 10, w - 20, h - 20);
+    // A scatter of stars across the board.
+    ctx.fillStyle = "rgba(255,255,255,0.7)";
+    for (let i = 0; i < 40; i++) ctx.fillRect((i * 211) % w, (i * 97) % h, 3, 3);
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.shadowColor = "#8fb4ff";
+    ctx.shadowBlur = 24;
+    ctx.fillStyle = "#ffffff";
+    ctx.font = `900 96px ${FONT}`;
+    ctx.fillText("Tonight we Seiza Moon!", w / 2, h * 0.42, w - 60);
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = "#ffd36b";
+    ctx.font = `700 52px ${FONT}`;
+    ctx.fillText("今夜は月でセイザ!", w / 2, h * 0.76, w - 60);
+  });
+}
+
+function Welcome() {
+  const texture = useMemo(welcomeTexture, []);
+  useEffect(() => () => texture.dispose(), [texture]);
+  const at: [number, number, number] = [3.4, 0, 9.6];
+  return (
+    <group position={at} rotation={[0, -0.3, 0]}>
+      {[-1.7, 1.7].map((x) => (
+        <mesh key={x} position={[x, 1.2, 0]} castShadow raycast={noRaycast} userData={nav}>
+          <cylinderGeometry args={[0.05, 0.05, 2.4, 10]} />
+          <meshLambertMaterial color="#7d838a" />
+        </mesh>
+      ))}
+      <mesh position={[0, 2.0, 0.03]} raycast={noRaycast} userData={nav}>
+        <planeGeometry args={[3.4, 1.06]} />
+        <meshBasicMaterial map={texture} toneMapped={false} side={THREE.DoubleSide} />
+      </mesh>
+    </group>
+  );
+}
+
+export function MoonScene({ people }: { people: () => [number, number][] }) {
   return (
     <>
       <Lights />
       <Sky />
       <Ground />
-      <Base />
+      <Rocks />
+      <Trails />
+      <Welcome />
+      <Base people={people} />
     </>
   );
 }

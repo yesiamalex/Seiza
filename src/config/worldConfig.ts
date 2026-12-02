@@ -76,6 +76,9 @@ export interface WorldConfig {
   /** Out in space (the moon): no sky, haze, or daylight of Seiza's own; the
    *  world's own code brings its sky and its lights. */
   space?: boolean;
+  /** A line under the world's name on its loading screen ("Tonight we Seiza Moon!"), and in Japanese. */
+  tagline?: string;
+  taglineJa?: string;
   /** Gravity, as a share of Earth's: 0.165 on the moon, where a jump goes
    *  six times as high and floats down. Default 1. */
   gravity?: number;

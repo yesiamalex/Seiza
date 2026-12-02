@@ -74,13 +74,13 @@ export function katakana(word: string): string {
 
 /**
  * A line for a Japanese voice: Seiza's own names in it said as names. A
- * name with its reading beside it, "Seishore(セイショア)", is said once, by
- * the reading. Other Latin words (an English loanword, an acronym like UP)
+ * name with its reading beside it, "Seishore(セイショア)" or "Seiza
+ * Moon(セイザ・ムーン)", is said once, by the reading. Other Latin words (an English loanword, an acronym like UP)
  * are left as they are, which a Japanese voice reads well enough.
  */
 export function forJapaneseVoice(text: string): string {
   return text
-    .replace(/([A-Za-z]+)[（(]([゠-ヿ・ー]+)[）)]/g, "$2")
+    .replace(/([A-Za-z][A-Za-z ]*)[（(]([゠-ヿ・ー]+)[）)]/g, "$2")
     .replace(/[A-Za-z]+/g, (w) => READINGS[w.toLowerCase()] ?? w);
 }
 

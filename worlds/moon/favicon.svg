@@ -1,40 +1,69 @@
 <!--
-  Seiza Moon's mark: the Earth hanging over a grey, cratered horizon, on
-  Seiza's own twilight-into-starfield (the same top stops as
-  public/favicon.svg, darkening to space), so the worlds read as one family
-  in a row of tabs. build.mjs copies this over dist/favicon.svg in the
-  Moon's build only.
+  Seiza Moon's mark: Seiza's own figure, seated in seiza (the same body,
+  arm, and head as public/favicon.svg), here in a space helmet, on the
+  Moon's grey ground under a black sky, the Earth hanging behind. So the
+  worlds read as one family in a row of tabs. build.mjs copies this over
+  dist/favicon.svg in the Moon's build only.
 -->
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Seiza Moon">
   <defs>
     <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
       <stop offset="0%" stop-color="#070c26"/>
-      <stop offset="60%" stop-color="#0d0f1f"/>
+      <stop offset="70%" stop-color="#0b0e1e"/>
       <stop offset="100%" stop-color="#05060c"/>
     </linearGradient>
     <clipPath id="frame">
       <rect width="64" height="64" rx="15"/>
     </clipPath>
     <clipPath id="earth">
-      <circle cx="40" cy="20" r="10"/>
+      <circle cx="50" cy="13" r="7.5"/>
     </clipPath>
+    <path id="body" d="M29.8 24.6
+             C27.3 30.2, 26.2 36.4, 26.3 42.8
+             C26.3 46.8, 27.4 49, 29.3 49.8
+             L45.8 49.8
+             C48.8 49.8, 49.4 46.1, 46.2 45.0
+             C41.2 43.5, 37.2 42.6, 34.6 40.9
+             C36.4 36.7, 37.0 31.1, 36.4 27.0
+             C36.0 24.9, 33.2 24.0, 29.8 24.6 Z"/>
+    <path id="arm" d="M32.8 27.6 C34.6 31.0, 36.4 34.5, 36.6 38.2 C36.8 40.4, 39.5 41.3, 43.4 42.5"/>
   </defs>
   <g clip-path="url(#frame)">
     <rect width="64" height="64" fill="url(#sky)"/>
-    <circle cx="12" cy="12" r="1" fill="#ffffff"/>
-    <circle cx="22" cy="26" r="0.8" fill="#ffffff"/>
-    <circle cx="56" cy="34" r="0.9" fill="#ffe7b0"/>
-    <circle cx="8" cy="34" r="0.7" fill="#ffffff"/>
-    <g clip-path="url(#earth)">
-      <rect x="30" y="10" width="20" height="20" fill="#1f4f9a"/>
-      <path d="M33 14 c4 -1 7 2 6 5 c-1 3 -4 3 -5 6 c-2 -2 -3 -7 -1 -11z" fill="#3f7a3a"/>
-      <path d="M42 22 c3 -1 6 1 6 4 c-2 2 -5 2 -7 0z" fill="#56803f"/>
-      <!-- Its night side, away from the Sun. -->
-      <path d="M40 10 a10 10 0 0 1 0 20 a6 10 0 0 0 0 -20z" fill="#000814" opacity="0.72"/>
+    <g fill="#ffffff">
+      <circle cx="8" cy="8" r="0.9" opacity="0.95"/>
+      <circle cx="20" cy="5" r="0.6" opacity="0.7"/>
+      <circle cx="31" cy="9" r="0.5" opacity="0.6"/>
+      <circle cx="13" cy="18" r="0.55" opacity="0.6"/>
+      <circle cx="58" cy="28" r="0.6" opacity="0.6"/>
+      <circle cx="5" cy="30" r="0.6" opacity="0.5"/>
     </g>
-    <path d="M0 46 C12 42 22 44 32 43 C44 42 54 40 64 42 V64 H0z" fill="#8d8a86"/>
-    <ellipse cx="18" cy="52" rx="7" ry="2.2" fill="#5f5d5a"/>
-    <ellipse cx="46" cy="56" rx="9" ry="2.6" fill="#5f5d5a"/>
-    <ellipse cx="18" cy="51.2" rx="7" ry="1.2" fill="#b4b0aa" opacity="0.5"/>
+    <!-- The Earth, half lit. -->
+    <g clip-path="url(#earth)">
+      <rect x="42" y="5" width="16" height="16" fill="#1f4f9a"/>
+      <path d="M45 8 c3 -1 5 1 4 4 c-1 2 -3 2 -4 4 c-1.5 -1.5 -2 -5 0 -8z" fill="#3f7a3a"/>
+      <path d="M51 15 c2 -1 4 0.5 4 3 c-1.5 1.5 -3.5 1.5 -5 0z" fill="#56803f"/>
+      <path d="M50 5.5 a7.5 7.5 0 0 1 0 15 a4.5 7.5 0 0 0 0 -15z" fill="#000814" opacity="0.7"/>
+    </g>
+    <!-- The Moon's ground. -->
+    <path d="M0 52 C14 49 26 50 36 50 C46 50 56 48 64 49 V64 H0z" fill="#8d8a86"/>
+    <ellipse cx="14" cy="58" rx="6" ry="1.8" fill="#5f5d5a"/>
+    <ellipse cx="50" cy="59" rx="7" ry="2" fill="#5f5d5a"/>
+    <!-- Seiza's figure, in white, a helmet over its head. -->
+    <g transform="translate(-5 2.5)" stroke-linecap="round" stroke-linejoin="round">
+      <g fill="#c9d4f2" stroke="#c9d4f2" stroke-width="2">
+        <use href="#body"/>
+      </g>
+      <use href="#arm" fill="none" stroke="#c9d4f2" stroke-width="6"/>
+      <g fill="#fbf3e4">
+        <circle cx="34.6" cy="18.4" r="5.6"/>
+        <use href="#body"/>
+      </g>
+      <use href="#arm" fill="none" stroke="#fbf3e4" stroke-width="4"/>
+      <!-- The helmet: a clear bubble with a rim, a glint on its glass, a collar. -->
+      <circle cx="34.6" cy="18.2" r="8.6" fill="#9cc7ff" fill-opacity="0.22" stroke="#e8f2ff" stroke-width="1.6"/>
+      <path d="M29.4 14.2 a6.5 6.5 0 0 1 5.2 -3.2" fill="none" stroke="#ffffff" stroke-width="1.4" opacity="0.85"/>
+      <rect x="28.6" y="25.4" width="12" height="2.6" rx="1.3" fill="#e07a3f"/>
+    </g>
   </g>
 </svg>

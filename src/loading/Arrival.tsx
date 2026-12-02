@@ -290,6 +290,7 @@ export function Arrival({
   worldName,
   nameEn,
   nameJa,
+  tagline,
   avatarUrl,
   onDone,
 }: {
@@ -299,6 +300,8 @@ export function Arrival({
   /** The world's name in each language, for its station's sign. */
   nameEn?: string;
   nameJa?: string;
+  /** A line under the name (world.json `tagline`). */
+  tagline?: string;
   avatarUrl?: string | null;
   onDone: () => void;
 }) {
@@ -912,6 +915,7 @@ export function Arrival({
       <div style={{ position: "absolute", zIndex: 1, left: 0, right: 0, bottom: 34, display: "grid", justifyItems: "center", gap: 8, color: "#fff", fontFamily: "system-ui, sans-serif", textShadow: "0 1px 6px rgba(0,0,0,0.7)", pointerEvents: "none", padding: "0 16px", textAlign: "center", opacity: fading ? 0 : 1, transition: "opacity 300ms" }}>
         <span style={{ fontSize: 14, opacity: 0.85, letterSpacing: 1, transition: "opacity 600ms" }}>{ready ? L("Tap to step off", "タップで降りる") : breath === "in" ? L("Breathe in…", "吸って…") : L("…and out", "…吐いて")}</span>
         <strong style={{ fontSize: 18, letterSpacing: 0.3 }}>{L(`Seikansen to ${worldName}`, `星環線 ${worldName}行き`)}</strong>
+        {tagline && <span style={{ fontSize: 15, fontStyle: "italic", color, opacity: 0.95 }}>{tagline}</span>}
         <span aria-hidden style={{ width: 160, height: 3, borderRadius: 2, background: "rgba(255,255,255,0.18)", overflow: "hidden" }}>
           <span style={{ display: "block", height: "100%", width: `${Math.round((ready ? 1 : 0.1 + 0.85 * share) * 100)}%`, background: color, transition: "width 400ms" }} />
         </span>

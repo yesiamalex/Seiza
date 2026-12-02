@@ -5,6 +5,8 @@ describe("readings for a Japanese voice", () => {
   it("says Seiza's own names as names", () => {
     expect(stationReading("Seinag")).toBe("セイナグ");
     expect(stationReading("Seishore(セイショア)")).toBe("セイショア");
+    // A name of two words, said once (it was "Seiza, Seiza Moon").
+    expect(stationReading("Seiza Moon(セイザ・ムーン)")).toBe("セイザ・ムーン");
     expect(stationReading("ISCOLab")).toBe("イスコラボ");
     expect(forJapaneseVoice("Seishoreは、Seizaの海辺の町。")).toBe("セイショアは、セイザの海辺の町。");
   });

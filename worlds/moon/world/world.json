@@ -2,6 +2,8 @@
   "id": "moon",
   "displayName": "Seiza Moon",
   "displayNameJa": "Seiza Moon(セイザ・ムーン)",
+  "tagline": "Tonight we Seiza Moon!",
+  "taglineJa": "今夜は月でセイザ!",
   "environment": "model",
   "space": true,
   "gravity": 0.165,

@@ -928,7 +928,10 @@ export default function App() {
   // ---- seiza endurance (see avatar/seizaEndurance.ts) -------------------
   const seizaReactions = useSeizaReactions();
   // Heat reactions (src/avatar/heat.ts): your own switch, and your stage.
-  const heatReactions = useHeatReactions();
+  // No heat off Earth (world.json `space`: Seiza Moon): its numbers follow
+  // a daytime sky that a world in space doesn't have.
+  const heatOn = world?.space !== true;
+  const heatReactions = useHeatReactions() && heatOn;
   const localHeat = useHeatStage(LOCAL_HEAT);
   const seiza = useSeizaEndurance(posture?.name === SEIZA_GESTURE_NAME && seizaReactions);
   // Off also means others never see this avatar doze: tell the room, on
@@ -1691,7 +1694,7 @@ export default function App() {
             />
             {/* Room modes an editor switched on (src/addons/). */}
             {/* Heat reactions: sweat, panting, and a slower walk after a hot one. */}
-            <HeatLayer selfId={selfId} players={players} getSelfPosition={getSelfPosition} />
+            {heatOn && <HeatLayer selfId={selfId} players={players} getSelfPosition={getSelfPosition} />}
             <DrinkLayer />
             <SwimLayer selfId={selfId} players={players} />
             <AddonScene worldState={worldState} selfId={selfId} players={players} getSelfPosition={getSelfPosition} editMode={editMode} selfSeated={!!posture || !!seat} />
@@ -1804,6 +1807,7 @@ export default function App() {
           worldName={L(currentWorld.displayName, currentWorld.displayNameJa ?? currentWorld.displayName).split(" — ")[0]}
           nameEn={currentWorld.displayName.split(" — ")[0]}
           nameJa={(currentWorld.displayNameJa ?? currentWorld.displayName).split(" — ")[0]}
+          tagline={currentWorld.tagline ? L(currentWorld.tagline, currentWorld.taglineJa ?? currentWorld.tagline) : undefined}
           onDone={() => setArrived(true)}
         />
       )}
@@ -1950,6 +1954,7 @@ export default function App() {
                     </small>
                   </span>
                 </label>
+                {heatOn && (
                 <label style={{ display: "flex", alignItems: "flex-start", gap: 10, cursor: "pointer" }}>
                   <input type="checkbox" checked={heatReactions} onChange={(e) => setHeatReactions(e.target.checked)} style={{ marginTop: 2, accentColor: "#ff9a5a" }} />
                   <span style={{ display: "grid", gap: 2 }}>
@@ -1962,6 +1967,7 @@ export default function App() {
                     </small>
                   </span>
                 </label>
+                )}
                 {heatReactions && <WakeChoice />}
               </div>
             )}
@@ -2089,7 +2095,7 @@ export default function App() {
       <AddonOverlay worldState={worldState} touch={showTouchControls} />
       <StatusDock />
       <MegaphoneChip players={players} selfId={selfId} self={media.megaphone && media.micEnabled && !media.muted} />
-      <HeatChip />
+      {heatOn && <HeatChip />}
       <FaintOverlay respawn={() => warpTo(wakeSpot(getSelfPosition(), [world.spawnPoint.x, world.spawnPoint.y, world.spawnPoint.z]))} />
       {world.portals && <PortalCard config={world.portals} inXr={xrSessionActive} traveller={{ name: joined.displayName, avatar: joined.url }} />}
       {openImageId && objects[openImageId]?.kind === "image" && <ImageViewer object={objects[openImageId]} onClose={closeImage} />}

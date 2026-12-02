@@ -3,7 +3,7 @@
 // up at the Earth, step into the habitat and the greenhouse, and ask Mira,
 // the base's caretaker, about any of it. Its ground, sky, and lights are
 // all its own (world.json `space` and `gravity`).
-import { useEffect, useMemo } from "react";
+import { useCallback, useEffect, useMemo, useRef } from "react";
 import { Guide } from "../../../src/guides/Guide";
 import { GuideHud } from "../../../src/guides/GuideHud";
 import { createBrain } from "../../../src/guides/brain";
@@ -14,6 +14,7 @@ import { SeatPad } from "../../../src/scene/SeatPad";
 import { encodeAvatarSpec, DEFAULT_AVATAR_SPEC } from "../../../src/avatar/designer/avatarSpec";
 import { showWorldOverlay, type WorldSceneProps } from "../../../src/worlds/WorldExtension";
 import { MoonScene } from "./MoonScene";
+import { Helmets, setHelmetWearer } from "./Helmets";
 import { MIRA, moonKnowledge } from "./knowledge";
 import { DOMES, MoonGround, moonObstacles, moonSeats } from "./moon";
 
@@ -40,10 +41,10 @@ const MIRA_STOPS = [
 
 function Hud() {
   useLang();
-  return <GuideHud tagline={L("Seiza Moon · talks in English and Japanese", "Seiza Moon · 日本語と英語で話せます")} />;
+  return <GuideHud tagline={L("Tonight we Seiza Moon! · talks in English and Japanese", "今夜は月でセイザ!· 日本語と英語で話せます")} />;
 }
 
-export function Scene({ warp, getSelfPosition, sit, occupiedSeatId }: WorldSceneProps) {
+export function Scene({ warp, getSelfPosition, sit, occupiedSeatId, players, selfId }: WorldSceneProps) {
   useLang();
   useEffect(() => {
     setGround(new MoonGround());
@@ -62,9 +63,20 @@ export function Scene({ warp, getSelfPosition, sit, occupiedSeatId }: WorldScene
     return () => setGuideWarp(null);
   }, [warp]);
   const seats = useMemo(moonSeats, []);
+  // Where everyone is (you first), for the airlocks' doors.
+  const playersRef = useRef(players);
+  playersRef.current = players;
+  const people = useCallback((): [number, number][] => {
+    const [x, , z] = getSelfPosition();
+    const out: [number, number][] = [[x, z]];
+    for (const [id, p] of Object.entries(playersRef.current)) if (id !== selfId) out.push([p.position[0], p.position[2]]);
+    return out;
+  }, [getSelfPosition, selfId]);
+  const others = useMemo(() => Object.keys(players).filter((id) => id !== selfId), [players, selfId]);
   return (
     <>
-      <MoonScene />
+      <MoonScene people={people} />
+      <Helmets ids={others} />
       {sit && seats.map((seat) => <SeatPad key={seat.id} seat={seat} onSit={sit} occupied={occupiedSeatId === seat.id} />)}
       <Guide
         id="mira"
@@ -81,6 +93,7 @@ export function Scene({ warp, getSelfPosition, sit, occupiedSeatId }: WorldScene
         ]}
         speak
         getSelfPosition={getSelfPosition}
+        onAvatar={(vrm) => setHelmetWearer("mira", vrm)}
       />
     </>
   );

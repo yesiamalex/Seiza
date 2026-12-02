@@ -327,6 +327,21 @@ export function GatherIcon(props: IconProps) {
   );
 }
 
+/** "Seiza everyone": a figure kneeling in seiza, everyone round them in a ring (Gather's ring, kneeling). */
+export function SeizaCircleIcon(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <circle cx="11.4" cy="8.6" r="1.6" />
+      <path d="M11 10.9c-.6 1.4-.8 2.9-.7 4.4h4.2" />
+      <path d="M11.6 11.6c.5.9.8 1.9.8 2.8" />
+      {[0, 60, 120, 180, 240, 300].map((deg) => {
+        const a = (deg * Math.PI) / 180;
+        return <circle key={deg} cx={12 + Math.sin(a) * 8.6} cy={12 - Math.cos(a) * 8.6} r="1.1" />;
+      })}
+    </Svg>
+  );
+}
+
 export function LockIcon(props: IconProps) {
   return (
     <Svg {...props}>
