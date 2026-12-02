@@ -15,6 +15,7 @@ import { encodeAvatarSpec, DEFAULT_AVATAR_SPEC } from "../../../src/avatar/desig
 import { showWorldOverlay, type WorldSceneProps } from "../../../src/worlds/WorldExtension";
 import { MoonScene } from "./MoonScene";
 import { Helmets, setHelmetWearer } from "./Helmets";
+import { Rover } from "./Rover";
 import { MIRA, moonKnowledge } from "./knowledge";
 import { DOMES, MoonGround, moonObstacles, moonSeats } from "./moon";
 
@@ -77,6 +78,7 @@ export function Scene({ warp, getSelfPosition, sit, occupiedSeatId, players, sel
     <>
       <MoonScene people={people} />
       <Helmets ids={others} />
+      <Rover sit={sit} occupiedSeatId={occupiedSeatId} players={players} selfId={selfId} />
       {sit && seats.map((seat) => <SeatPad key={seat.id} seat={seat} onSit={sit} occupied={occupiedSeatId === seat.id} />)}
       <Guide
         id="mira"

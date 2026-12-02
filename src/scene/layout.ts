@@ -161,6 +161,9 @@ export interface Seat {
    *  its position and yaw changed in place every frame: the view and the
    *  playspace keep exactly to it instead of easing over. */
   moving?: boolean;
+  /** A seat you drive from (a rover's): the moving keys are the driving's, so
+   *  they don't get you up; Space still does. */
+  drives?: boolean;
   /** How far above `position` the surface is, for the click target.
    *  Default SEAT_HEIGHT. */
   surfaceHeight?: number;

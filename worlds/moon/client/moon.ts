@@ -111,7 +111,14 @@ export const DOOR_ANGLE = 0.42;
 export const AIRLOCK = { length: 3, radius: 1.3 };
 
 export const LANDER = { x: -17, z: 3 };
-export const ROVER = { x: -6, z: 11, heading: 0.5 };
+/** Where the rover is parked, and goes back to when left alone. */
+export const ROVER_HOME = { x: -6, z: 11, heading: 0.5 };
+/** Its home, by its old name (the guide's directions, the tracks it left). */
+export const ROVER = ROVER_HOME;
+/** Where it is now (Rover.tsx drives it): everyone's own copy, following its driver. */
+export const rover = { x: ROVER_HOME.x, z: ROVER_HOME.z, heading: ROVER_HOME.heading, speed: 0, idle: 0 };
+/** Its collision, one shared object moved with it. */
+export const ROVER_OBSTACLE: Obstacle = { x: ROVER_HOME.x, z: ROVER_HOME.z, halfX: 1.1, halfZ: 1.7, rotationY: ROVER_HOME.heading };
 export const SOLAR = { x: 17, z: 11 };
 export const ANTENNA = { x: -13, z: -15 };
 export const FLAG = { x: 6, z: 6 };
@@ -174,7 +181,7 @@ export function moonObstacles(): Obstacle[] {
   ])
     list.push({ x: LANDER.x + dx, z: LANDER.z + dz, halfX: 0.25, halfZ: 0.25, rotationY: 0 });
   list.push({ x: LANDER.x, z: LANDER.z, halfX: 1.3, halfZ: 1.3, rotationY: 0 });
-  list.push({ x: ROVER.x, z: ROVER.z, halfX: 1.1, halfZ: 1.7, rotationY: ROVER.heading });
+  list.push(ROVER_OBSTACLE);
   list.push({ x: TABLE.x, z: TABLE.z, halfX: 0.75, halfZ: 0.75, rotationY: 0 });
   // The airlocks' doors, shared: AirlockDoors opens them (disabled while open).
   list.push(...DOOR_OBSTACLES, ...rockObstacles(), ...furnitureObstacles(), ...stationObstacles());
@@ -191,7 +198,7 @@ export function bunk(a: number) {
   return { x, z, along, pillow: [x - along[0] * 0.75, z - along[1] * 0.75] as [number, number] };
 }
 
-/** Seats: round the habitat's table, the rover's two, and the bunks to lie in. */
+/** Seats: round the habitat's table, the control hut's chair, and the bunks to lie in (the rover's are its own, Rover.tsx). */
 export function moonSeats(): Seat[] {
   const seats: Seat[] = [0, 1, 2, 3].map((i) => {
     const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
@@ -200,13 +207,6 @@ export function moonSeats(): Seat[] {
     // Facing the table: an avatar at yaw y faces (−sin y, −cos y).
     return { id: `moon-table-${i}`, position: [x, 0, z] as [number, number, number], rotationY: a, label: "Habitat seat" };
   });
-  const c = Math.cos(ROVER.heading);
-  const s = Math.sin(ROVER.heading);
-  for (const side of [-1, 1]) {
-    const lx = side * 0.42;
-    const lz = 0.2;
-    seats.push({ id: `moon-rover-${side > 0 ? "r" : "l"}`, position: [ROVER.x + lx * c + lz * s, 0.55, ROVER.z - lx * s + lz * c], rotationY: ROVER.heading + Math.PI, label: "Rover seat", surfaceHeight: SEAT_HEIGHT });
-  }
   seats.push({ id: "moon-hut-chair", position: [HUT_CHAIR.x, 0, HUT_CHAIR.z], rotationY: 0, label: "Control seat" });
   BUNKS.forEach((a, i) => {
     const b = bunk(a);

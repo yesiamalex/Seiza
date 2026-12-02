@@ -201,7 +201,7 @@ interface PlayerRigProps {
    *  movement input stands them up instead of walking. */
   /** Gravity, as a share of Earth's (world.json `gravity`): the moon's is 0.165. */
   gravityScale?: number;
-  sitAnchor?: Pick<Seat, "position" | "rotationY" | "pose" | "exit" | "moving"> | null;
+  sitAnchor?: Pick<Seat, "position" | "rotationY" | "pose" | "exit" | "moving" | "drives"> | null;
   /** True while the player holds any pose that moving should cancel, such
    *  as kneeling in seiza (which has no seat to sit on). */
   postureHeld?: boolean;
@@ -1137,7 +1137,7 @@ export function PlayerRig({
 
     if (!sit?.moving) seatYawRef.current = null;
     if (sit) {
-      if (move.lengthSq() > 0 || jumpPressed) {
+      if ((move.lengthSq() > 0 && !sit.drives) || jumpPressed) {
         onStandUpRef.current?.();
       } else {
         const lying = sit.pose === "lie";

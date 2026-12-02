@@ -14,7 +14,7 @@ import * as THREE from "three";
 import { Builder, canvasTexture, FONT, noRaycast, paint } from "../../seisugbo/client/kit";
 import { playDoorSlide } from "../../../src/audio/sfx";
 import seizaMark from "../../../public/favicon.svg?raw";
-import { AIRLOCK, AIRLOCK_DOORS, ANTENNA, BUNKS, bunk, DECK, DOMES, GALLEY_ANGLE, HAB_CONSOLES, HUT, HUT_CHAIR, HUT_CONSOLE, HUT_RACK, LADDER, LOCKER_ANGLES, RACK_OFF, BED_ROWS, DOOR_ANGLE, DOOR_OBSTACLES, DOOR_REACH, domePoint, FLAG, heightAt, LANDER, ROVER, SOLAR, TABLE, type AirlockDoor } from "./moon";
+import { AIRLOCK, AIRLOCK_DOORS, ANTENNA, BUNKS, bunk, DECK, DOMES, GALLEY_ANGLE, HAB_CONSOLES, HUT, HUT_CHAIR, HUT_CONSOLE, HUT_RACK, LADDER, LOCKER_ANGLES, RACK_OFF, BED_ROWS, DOOR_ANGLE, DOOR_OBSTACLES, DOOR_REACH, domePoint, FLAG, heightAt, LANDER, SOLAR, TABLE, type AirlockDoor } from "./moon";
 
 const nav = { navIgnore: true };
 const WHITE = "#e9e7e2";
@@ -517,38 +517,6 @@ function buildBase() {
     const y = lg + 0.3 + t * 1.85;
     const z = L.z + 1.55 - t * 0.3;
     b.bar([L.x - 0.25, y, z], [L.x + 0.25, y, z], 0.02, RAIL);
-  }
-
-  // --- the rover ---
-  {
-    const R = ROVER;
-    const c = Math.cos(R.heading);
-    const s = Math.sin(R.heading);
-    const at = (lx: number, y: number, lz: number): [number, number, number] => [R.x + lx * c + lz * s, y, R.z - lx * s + lz * c];
-    b.box([1.8, 0.2, 3.0], at(0, 0.5, 0), STEEL, [0, R.heading, 0]);
-    for (const side of [-1, 1]) {
-      for (const lz of [-1.1, 0, 1.1]) {
-        b.cylinder(0.36, 0.36, 0.24, at(side * 1.0, 0.36, lz), "#4a4d52", [0, R.heading, Math.PI / 2], 14);
-        b.cylinder(0.14, 0.14, 0.26, at(side * 1.0, 0.36, lz), PANEL, [0, R.heading, Math.PI / 2], 10);
-        // A fender over each wheel.
-        b.box([0.3, 0.04, 0.8], at(side * 1.0, 0.76, lz), ORANGE, [0, R.heading, 0]);
-      }
-      b.box([0.55, 0.08, 0.55], at(side * 0.42, 0.6, 0.2), "#3a5a8a", [0, R.heading, 0]);
-      b.box([0.55, 0.5, 0.08], at(side * 0.42, 0.88, -0.08), "#3a5a8a", [0, R.heading, 0]);
-    }
-    // The dashboard: a console with screens, a hand controller between the seats.
-    b.box([1.2, 0.35, 0.3], at(0, 0.85, 0.85), DARK, [-0.4, R.heading, 0]);
-    lit.box([0.4, 0.2, 0.02], at(-0.3, 0.92, 0.72), "#4fd8ff", [-0.4, R.heading, 0]);
-    lit.box([0.4, 0.2, 0.02], at(0.3, 0.92, 0.72), "#7cff9e", [-0.4, R.heading, 0]);
-    b.bar(at(0, 0.6, 0.35), at(0, 0.85, 0.35), 0.025, DARK);
-    // The mast and its dish, a solar wing, a cargo bin of tools behind, a cable reel.
-    b.bar(at(0, 0.6, 1.2), at(0, 1.9, 1.2), 0.03, STEEL);
-    b.cylinder(0.4, 0.05, 0.12, at(0, 1.95, 1.2), WHITE, [0.4, R.heading, 0], 16);
-    b.box([1.2, 0.03, 0.7], at(0, 1.0, -1.2), "#1d3a6e", [0.3, R.heading, 0]);
-    b.box([1.1, 0.4, 0.6], at(0, 0.8, -0.95), PANEL, [0, R.heading, 0]);
-    b.bar(at(-0.3, 1.0, -0.95), at(-0.3, 1.35, -0.85), 0.02, ORANGE);
-    b.bar(at(0.25, 1.0, -0.95), at(0.35, 1.3, -1.0), 0.02, STEEL);
-    b.cylinder(0.18, 0.18, 0.2, at(0.7, 0.75, -1.3), DARK, [0, R.heading, Math.PI / 2], 14);
   }
 
   // --- the dish, "the satellite": up its mast a deck, by a ladder; at its foot, the control hut ---
