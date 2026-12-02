@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, type RefObject } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
-import { constrainWalker, floorHeightAt } from "../scene/layout";
+import { probeWalker, floorHeightAt } from "../scene/layout";
 import { readXrHead } from "./body/xrPose";
 import { buzz, xrControls } from "./controls";
 import { playTeleport } from "./sounds";
@@ -193,7 +193,7 @@ export function Teleport({ originRef, blocked }: { originRef: RefObject<THREE.Ob
     let valid = false;
     if (landed) {
       checked.set(landed.x, landed.y + 1.6, landed.z);
-      const y = constrainWalker(checked);
+      const y = probeWalker(checked);
       valid = Math.hypot(checked.x - landed.x, checked.z - landed.z) < LANDING_SLACK;
       landed.y = y;
       ring.position.copy(landed).setY(y + 0.02);

@@ -410,6 +410,8 @@ export function ExerLayer({ selfId, players, getSelfPosition, selfSeated }: { se
         const anchor = vrm.scene.parent;
         if (vehicle && rig && anchor) {
           const built = buildVehicle(vehicle);
+          // It moves with its rider every frame: no real shadow (see VrmAvatar's blob), a soft one of its own if it has one.
+          built.root.traverse((o) => (o.castShadow = false));
           h.base = feetAndEye(rig, v1) / RIDE_EYE / anchor.getWorldScale(scaleV).y;
           anchor.add(built.root);
           h.prop = built.root;

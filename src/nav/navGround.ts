@@ -60,6 +60,15 @@ export class NavGround implements Ground {
     return y;
   }
 
+  snapshot(): () => void {
+    const ref = this.ref;
+    const at = { ...this.at };
+    return () => {
+      this.ref = ref;
+      Object.assign(this.at, at);
+    };
+  }
+
   constrain(position: THREE.Vector3): number {
     if (!this.ref || Math.hypot(position.x - this.at.x, position.z - this.at.z) > TELEPORT) {
       // A jump nothing placed (a warp goes through place() first): search

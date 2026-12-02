@@ -340,12 +340,38 @@ function buildRover(root: THREE.Group, wheels: THREE.Object3D[]) {
   root.add(mesh([new THREE.BoxGeometry(1.2, 0.03, 0.62).rotateX(0.12).translate(x, 0.84, 1.3)], material("#1d3a6e", { metalness: 0.4, roughness: 0.35 })));
   root.add(mesh([rounded(1.15, 0.24, 0.5, 0.25).translate(x, 0.68, 0.98)], white));
   root.add(mesh([tube(0.015, v(x - 0.3, 0.8, 1.0), v(x - 0.36, 1.02, 1.06)), tube(0.015, v(x + 0.2, 0.8, 1.0), v(x + 0.32, 0.98, 0.98))], orange));
+  // Its shadow on the ground, soft, one draw: a ridden rover casts no real one.
+  const footprint = new THREE.Mesh(
+    new THREE.PlaneGeometry(2.6, 3.6).rotateX(-Math.PI / 2).translate(x, 0.02, 0),
+    new THREE.MeshBasicMaterial({ map: groundShadow(), transparent: true, depthWrite: false, opacity: 0.7, polygonOffset: true, polygonOffsetFactor: -2 })
+  );
+  footprint.name = "footprint";
+  footprint.userData.navIgnore = true;
+  footprint.renderOrder = -1;
+  root.add(footprint);
   // Headlamps, lit.
   for (const dx of [-0.6, 0.6]) {
     const lamp = new THREE.Mesh(rounded(0.16, 0.08, 0.04).translate(x + dx, 0.6, -1.52), new THREE.MeshBasicMaterial({ color: "#fff6d8", toneMapped: false }));
     lamp.userData.navIgnore = true;
     root.add(lamp);
   }
+}
+
+/** A soft dark patch, for a ride's shadow on the ground. */
+let shade: THREE.CanvasTexture | null = null;
+function groundShadow(): THREE.Texture | null {
+  if (shade || typeof document === "undefined") return shade;
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 64;
+  const ctx = canvas.getContext("2d")!;
+  const g = ctx.createRadialGradient(32, 32, 4, 32, 32, 32);
+  g.addColorStop(0, "rgba(0,0,0,0.5)");
+  g.addColorStop(0.6, "rgba(0,0,0,0.3)");
+  g.addColorStop(1, "rgba(0,0,0,0)");
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 64, 64);
+  shade = new THREE.CanvasTexture(canvas);
+  return shade;
 }
 
 /** The headlight's pool: brightest by the wheel, fading out ahead and to the sides. */

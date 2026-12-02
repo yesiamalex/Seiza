@@ -18,8 +18,9 @@ import { useGraphicsLevel, type GraphicsLevel } from "./graphics";
  * against 5.9 over the 60 m most worlds used), or on High graphics off a
  * headset, 2048 over 48 m (2.3 cm). The soft filter (PCF soft) blurs over
  * about a texel and a half, so that's how soft-but-crisp an avatar's
- * shadow reads. The map is only redrawn 12 times a second (Scene's
- * OnDemandShadows), which is what makes the larger map affordable.
+ * shadow reads. The map is only redrawn now and then (Scene's
+ * OnDemandShadows), and when you've moved REDRAW_AFTER from where it was
+ * last drawn, which is what makes the larger map affordable.
  *
  * The bias against acne is set from the texel size too (see adopt).
  *
@@ -33,8 +34,11 @@ const SETTINGS: Record<"sharp" | "lean", { size: number; half: number }> = {
   lean: { size: 1024, half: 20 },
 };
 
-/** Where the viewer is, as of this frame. */
+/** Where the viewer is, as of this frame, and where the map was last drawn round. */
 const focus = new THREE.Vector3();
+const drawnAt = new THREE.Vector3(Infinity, 0, 0);
+/** Gone this far from where it was drawn, the map is drawn again round you. */
+const REDRAW_AFTER = 4;
 const up = new THREE.Vector3(0, 1, 0);
 const scratch = {
   lightAt: new THREE.Vector3(),
@@ -115,6 +119,7 @@ function adopt(light: Focused, settings: (typeof SETTINGS)["sharp"]) {
   // Called by the renderer just before this light's shadow map is drawn,
   // after every frame callback has placed the light.
   shadow.updateMatrices = (l: THREE.Light) => {
+    drawnAt.copy(focus);
     aim(l as Focused);
     update(l);
   };
@@ -142,6 +147,10 @@ export function ShadowFocus() {
     const presenting = gl.xr.isPresenting;
     const view = presenting ? gl.xr.getCamera() : camera;
     view.getWorldPosition(focus);
+    if (Math.hypot(focus.x - drawnAt.x, focus.z - drawnAt.z) > REDRAW_AFTER) {
+      drawnAt.copy(focus);
+      gl.shadowMap.needsUpdate = true;
+    }
     // Now and then, and when going in or out of a headset: which lights, at what size.
     const now = clock.elapsedTime;
     if (now - lastScan.current < 2 && presenting === presentingWas.current) return;

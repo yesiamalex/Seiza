@@ -2,7 +2,7 @@ import { useEffect, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import { GRABBABLE_BY_ANYONE, type WorldObject, type WorldObjectKind } from "../multiplayer/types";
-import { constrainWalker, floorHeightAt } from "../scene/layout";
+import { probeWalker, floorHeightAt } from "../scene/layout";
 import { trackingStore } from "../xr/body/trackingStore";
 import { buzz } from "../xr/controls";
 import { BALL_RADIUS } from "../scene/Ball";
@@ -280,7 +280,7 @@ export function Grab({
         if (Math.abs(f.velocity.y) < 0.4) f.velocity.y = 0;
       }
       probe.set(f.position.x, floor + 1.6, f.position.z);
-      constrainWalker(probe);
+      probeWalker(probe);
       if (Math.hypot(probe.x - f.position.x, probe.z - f.position.z) > 1e-3) {
         // A wall: back off it, the way it came.
         f.position.x = probe.x;

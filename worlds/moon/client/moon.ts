@@ -64,6 +64,13 @@ export class MoonGround implements Ground {
   private up = false;
   /** Where the walker stood last, for a rover that mustn't go in. */
   private last: [number, number] | null = null;
+  snapshot(): () => void {
+    const { up, last } = this;
+    return () => {
+      this.setUp(up);
+      this.last = last;
+    };
+  }
   private setUp(up: boolean) {
     if (up === this.up) return;
     this.up = up;
@@ -109,6 +116,57 @@ export class MoonGround implements Ground {
     }
     this.last = [position.x, position.z];
     return this.height(position.x, position.z, true);
+  }
+  /**
+   * Keeps a third-person camera in the room you're in: a dome, an airlock's
+   * tunnel, the control hut. Let out through a dome's shell, the camera
+   * looked back at its outside, white, and you vanished behind it every
+   * time it swung past the wall as you walked: the flicker indoors.
+   */
+  limitView(from: THREE.Vector3, camera: THREE.Vector3): void {
+    const dx = camera.x - from.x;
+    const dy = camera.y - from.y;
+    const dz = camera.z - from.z;
+    // How far along from→camera it may go, 0 to 1.
+    let keep = 1;
+    const dome = DOMES.find((d) => Math.hypot(from.x - d.x, from.z - d.z) < d.r - 0.1);
+    if (dome) {
+      // Inside its sphere (centred on the ground), a little short of the shell.
+      const R = dome.r - 0.35;
+      const px = from.x - dome.x;
+      const pz = from.z - dome.z;
+      const a = dx * dx + dy * dy + dz * dz;
+      const b = px * dx + from.y * dy + pz * dz;
+      const c = px * px + from.y * from.y + pz * pz - R * R;
+      if (a > 1e-9 && c < 0) keep = Math.min(keep, (-b + Math.sqrt(b * b - a * c)) / a);
+    } else {
+      // In a box: an airlock's tunnel (along and across its door's axis), or the hut.
+      const inBox = (cx: number, cz: number, yaw: number, halfAlong: number, halfAcross: number, top: number, open: boolean) => {
+        const s = Math.sin(yaw);
+        const co = Math.cos(yaw);
+        const along = (x: number, z: number) => (x - cx) * s + (z - cz) * co;
+        const across = (x: number, z: number) => (x - cx) * co - (z - cz) * s;
+        const fa = along(from.x, from.z);
+        const fc = across(from.x, from.z);
+        if (Math.abs(fa) > halfAlong || Math.abs(fc) > halfAcross) return;
+        const da = along(camera.x, camera.z) - fa;
+        const dc = across(camera.x, camera.z) - fc;
+        const limit = (p: number, d: number, half: number) => (d > 1e-9 ? (half - p) / d : d < -1e-9 ? (-half - p) / d : Infinity);
+        keep = Math.min(keep, limit(fc, dc, halfAcross), dy > 1e-9 ? (top - from.y) / dy : Infinity);
+        // Along a tunnel the ends are open doors: the camera may look out of them.
+        if (open) keep = Math.min(keep, limit(fa, da, halfAlong + 0.6));
+        else keep = Math.min(keep, limit(fa, da, halfAlong));
+      };
+      for (const d of DOMES) {
+        const mid = d.r + AIRLOCK.length / 2 - 0.1;
+        inBox(d.x + Math.sin(d.door) * mid, d.z + Math.cos(d.door) * mid, d.door, AIRLOCK.length / 2 + 0.15, AIRLOCK.radius - 0.25, 2.1, true);
+      }
+      inBox(HUT.x, HUT.z, 0, HUT.d / 2 - 0.1, HUT.w / 2 - 0.25, HUT_FLOOR + HUT.h - 0.3, false);
+    }
+    if (keep < 1) {
+      keep = Math.max(0, keep);
+      camera.set(from.x + dx * keep, from.y + dy * keep, from.z + dz * keep);
+    }
   }
   floorAt(x: number, z: number): number {
     return this.height(x, z, false);

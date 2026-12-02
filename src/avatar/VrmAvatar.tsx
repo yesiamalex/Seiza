@@ -66,13 +66,17 @@ function outlinesOf(vrm: VRM): { visible: boolean }[] {
 // the spring bones start fresh instead of whipping across the gap.
 const TELEPORT_DISTANCE = 1.5;
 const SHADOW_RADIUS = 0.34;
+/** Whether avatars also cast into the sun's shadow map. Off: see the blob. */
+const AVATARS_CAST_SHADOWS = false;
 
 /**
  * Soft blob shadow under every avatar.
  *
  * Avatars deliberately don't cast real shadows: a skinned mesh has to be
  * re-rendered into the shadow map every frame it moves, which is exactly the
- * per-frame cost the rest of the world avoids (see Scene.tsx). A single
+ * per-frame cost the rest of the world avoids (see Scene.tsx), and redrawn
+ * any less often, a body shades itself from a stale copy and flickers as it
+ * walks (tried, 2026-12: back to this). A single
  * textured disc costs one draw call, always points the right way, and does
  * the job a contact shadow actually does — telling you where someone's feet
  * are.
@@ -142,16 +146,25 @@ export function VrmAvatar({ url, position = [0, 0, 0], rotationY = 0, onLoaded, 
   useEffect(() => {
     const d = detail.current;
     d.outlines = vrm ? outlinesOf(vrm) : [];
-    // The meshes that cast its shadow, to stop past SHADOW_NEAR and start again on the way back.
+    // Avatars cast no real shadow, only the blob under them (see the blob's
+    // note): a body in the sun's shadow map, redrawn a few times a second
+    // while it moves every frame, shaded itself from a stale copy of
+    // itself, and flickered as it walked. A designed avatar sets castShadow
+    // on its own meshes, so it's taken off here. They still catch the
+    // world's shadows.
     d.casters = [];
     vrm?.scene.traverse((node) => {
-      if ((node as THREE.Mesh).isMesh && node.castShadow) d.casters.push(node);
+      if ((node as THREE.Mesh).isMesh) node.castShadow = false;
     });
+    if (AVATARS_CAST_SHADOWS)
+      vrm?.scene.traverse((node) => {
+        if ((node as THREE.Mesh).isMesh && node.castShadow) d.casters.push(node);
+      });
     // An uploaded VRM comes with none set (a designed avatar sets its own):
     // its body casts one too, cheaply, its biggest skinned meshes up to a
     // budget of vertices (the body and clothes, not every strand and
     // accessory), and never its outline pass.
-    if (vrm && d.casters.length === 0) {
+    if (AVATARS_CAST_SHADOWS && vrm && d.casters.length === 0) {
       const meshes: THREE.Mesh[] = [];
       vrm.scene.traverse((node) => {
         const mesh = node as THREE.SkinnedMesh;

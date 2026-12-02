@@ -22,7 +22,13 @@ const DRIVER: [number, number] = [ROVER_HOME.x - ROVER_MID * Math.cos(YAW), ROVE
 const roverOut = () => ride.get().vehicle === "rover" || [...remoteRiders.values()].some((r) => r.vehicle === "rover");
 
 export function Rover({ warp, faceToward }: { warp: (p: [number, number, number]) => void; faceToward: (x: number, z: number) => void }) {
-  const built = useMemo(() => buildVehicle("rover"), []);
+  const built = useMemo(() => {
+    const b = buildVehicle("rover");
+    // Parked, it casts a real shadow; the soft footprint is for riding.
+    const footprint = b.root.getObjectByName("footprint");
+    if (footprint) footprint.visible = false;
+    return b;
+  }, []);
   useEffect(
     () => () =>
       built.root.traverse((o) => {

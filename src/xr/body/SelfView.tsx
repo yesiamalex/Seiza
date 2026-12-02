@@ -120,7 +120,15 @@ export function SelfView({ vrm, firstPerson, lying = false }: { vrm: VRM | null;
   // normalized bones still hold it here — the clips write the next one
   // later this frame, and VrmAvatar copies it to the mesh a frame later.
   useFrame((_, frameDelta) => {
-    hiddenBone()?.scale.setScalar(1);
+    // Back to full size, and its world matrices with it, the hair bones
+    // under it included: the spring bones read those, and from the shrunk
+    // ones left by the last render they whipped the hair about every frame
+    // in first person (the head "flickering" in mirrors).
+    const hidden = hiddenBone();
+    if (hidden) {
+      hidden.scale.setScalar(1);
+      hidden.updateWorldMatrix(true, true);
+    }
     const head = vrm?.humanoid.getNormalizedBoneNode("head");
     const parent = vrm?.scene.parent;
     if (!vrm || !rig || !head || !parent) {

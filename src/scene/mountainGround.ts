@@ -31,6 +31,17 @@ export class MountainGround implements Ground {
     return mountainFloor(x, z);
   }
 
+  snapshot(): () => void {
+    const { on, lastX, lastZ } = this;
+    const inner = this.inner.snapshot?.();
+    return () => {
+      this.on = on;
+      this.lastX = lastX;
+      this.lastZ = lastZ;
+      inner?.();
+    };
+  }
+
   constrain(position: THREE.Vector3): number {
     if (this.on) {
       // A warp, not a walk: back to the world's ground.

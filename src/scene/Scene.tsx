@@ -4,7 +4,7 @@ import type { LightZone } from "../multiplayer/types";
 import { useGLTF } from "@react-three/drei";
 import { useFrame, useThree } from "@react-three/fiber";
 import type * as THREE from "three";
-import { PerspectiveCamera } from "three";
+import { Box3, PerspectiveCamera, Vector3 } from "three";
 import { BaseEnvironment } from "./BaseEnvironment";
 import { Outdoors } from "./Outdoors";
 import { ImageSkybox, SunsetSky, SUNSET_HORIZON_COLOR } from "./SunsetSky";
@@ -73,12 +73,14 @@ interface SceneProps {
   mountain?: boolean | { x: number; z: number; y?: number };
 }
 
-/** How often the shadow map is redrawn: 12 times a second (8 in a
- *  headset), so a moving avatar's shadow keeps up with it, at about a
- *  fifth of the cost of redrawing it every frame. It was once every two
- *  seconds, which left shadows trailing anything that moved. */
-const SHADOW_HZ = 12;
-const SHADOW_HZ_XR = 8;
+/** How often the shadow map is redrawn: every two seconds, for what
+ *  changes slowly (a door, the sky's sun). Avatars and rides cast no real
+ *  shadow (a blob, see VrmAvatar), so nothing that moves every frame is in
+ *  it; ShadowFocus also asks for one when you've moved far enough that
+ *  its square should follow you. 12 a second was tried: bodies shaded
+ *  themselves from the stale copies and flickered. */
+const SHADOW_HZ = 0.5;
+const SHADOW_HZ_XR = 0.5;
 
 /**
  * The built-in world doesn't move, so re-rendering the whole scene into the
@@ -175,6 +177,26 @@ function SceneModel({
     // as they were. Nothing about the derived set is persisted.
     return () => setActiveObstacles(null);
   }, [scene, generateCollision]);
+
+  // Shadows, as the built-in worlds have them: everything catches them,
+  // and what stands up casts them. A model comes with neither switched on,
+  // so a campus's floors never showed anyone's shadow. Flat things (floors,
+  // ground, rugs) don't cast, which keeps the shadow pass to what makes a
+  // shadow; see-through ones (glass) cast nothing, or windows went black.
+  useEffect(() => {
+    const box = new Box3();
+    const size = new Vector3();
+    scene.updateMatrixWorld(true);
+    scene.traverse((o) => {
+      const mesh = o as THREE.Mesh;
+      if (!mesh.isMesh) return;
+      mesh.receiveShadow = true;
+      const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+      const clear = materials.every((m) => m && m.transparent && m.opacity < 0.9);
+      box.setFromObject(mesh).getSize(size);
+      mesh.castShadow = !clear && size.y > 0.25;
+    });
+  }, [scene]);
 
   return (
     <primitive

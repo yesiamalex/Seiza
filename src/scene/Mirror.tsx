@@ -3,7 +3,7 @@ import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import { Reflector } from "three/examples/jsm/objects/Reflector.js";
 import { selfViewStore } from "../xr/body/selfViewStore";
-import { constrainWalker, floorHeightAt, getGround } from "./layout";
+import { probeWalker, floorHeightAt, getGround } from "./layout";
 import type { PortalConfig } from "../config/worldConfig";
 
 /**
@@ -338,7 +338,7 @@ export function findMirrorSpot(spawn: { x: number; y: number; z: number }, facin
       const sx = x + right[0] * side;
       const sz = z + right[1] * side;
       probe.set(sx, floorHeightAt(sx, sz) + 1.6, sz);
-      const y = constrainWalker(probe);
+      const y = probeWalker(probe);
       return Math.hypot(probe.x - sx, probe.z - sz) < 0.05 && Math.abs(y - spawn.y) < 0.8;
     });
     if (!ok) continue;

@@ -931,6 +931,10 @@ export interface Ground {
   /** Whether (x, z) is under cover at about height `y`: a floor or a roof
    *  above it. For keeping rain out of buildings. */
   covered?(x: number, y: number, z: number): boolean;
+  /** For a ground that remembers the walker (where they last stood, which
+   *  level, whether they're up a ladder): a copy of that, as a function that
+   *  puts it back. probeWalker uses it so a check isn't a step. */
+  snapshot?(): () => void;
 }
 
 let ground: Ground | null = null;
@@ -968,6 +972,24 @@ export function constrainWalker(position: THREE.Vector3): number {
   clampToRooms(position);
   resolveObstacles(position);
   return floorHeightAt(position.x, position.z);
+}
+
+/**
+ * Where a walker at `position` would end up, and the floor there, for a
+ * spot being checked rather than walked to: a teleport's landing, a thrown
+ * thing, a mirror's place. It leaves the walker as they were. Checked with
+ * constrainWalker instead, a ground that remembers the walker (a navmesh's
+ * level, the Moon's ladder) took the checked spot for where they now
+ * stood, and their next step started from there: in a headset, aiming a
+ * teleport every frame threw people between levels and across the world.
+ */
+export function probeWalker(position: THREE.Vector3): number {
+  const restore = ground?.snapshot?.();
+  try {
+    return constrainWalker(position);
+  } finally {
+    restore?.();
+  }
 }
 
 function pushOutOf(obstacles: readonly Obstacle[], position: THREE.Vector3, radius: number, floorY?: number): void {

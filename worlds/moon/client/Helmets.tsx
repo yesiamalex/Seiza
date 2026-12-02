@@ -76,6 +76,15 @@ function fitHead(vrm: VRM, head: THREE.Object3D, metres: number): { centre: THRE
   return { centre, radius: new THREE.Vector3(clamp(reach("x")), clamp(reach("y")), clamp(reach("z"))) };
 }
 
+/**
+ * The bone to size a helmet from: the one above the neck. First person
+ * hides your own head by shrinking the neck (SelfView), and a mirror puts
+ * it back for its own picture, so the neck's and the head's scales flip
+ * within a frame; sized from either, a helmet flickered in mirrors and, in
+ * first person, swelled round your view. The bone above never changes.
+ */
+const steadyBone = (vrm: VRM, head: THREE.Object3D) => (vrm.humanoid?.getRawBoneNode("neck") ?? head).parent ?? vrm.scene;
+
 function buildHelmet(materials: ReturnType<typeof helmetMaterials>) {
   const helmet = new THREE.Group();
   helmet.name = "moon-helmet";
@@ -96,7 +105,8 @@ function buildHelmet(materials: ReturnType<typeof helmetMaterials>) {
   for (const part of [bubble, collar, lamp, visorRim]) {
     part.userData.navIgnore = true;
     part.raycast = () => {};
-    part.castShadow = part !== bubble;
+    // Avatars cast no real shadow (VrmAvatar), and nor does what they wear.
+    part.castShadow = false;
     // In mirrors from the first frame, not from the mirror's next sweep.
     part.layers.enable(MIRROR_LAYER);
     helmet.add(part);
@@ -150,7 +160,7 @@ export function Helmets({ ids }: { ids: string[] }) {
         if (!head) continue;
         const helmet = buildHelmet(materials);
         // Sized to this head and its hair.
-        head.parent?.getWorldScale(scale);
+        steadyBone(vrm, head).getWorldScale(scale);
         vrm.scene.getWorldScale(sceneScale);
         const fit = scale.x > 1e-6 ? fitHead(vrm, head, scale.x / sceneScale.x) : null;
         if (fit) {
@@ -168,12 +178,10 @@ export function Helmets({ ids }: { ids: string[] }) {
         worn.set(vrm, w);
       }
       // Head-sized whatever the model's own scale: undo the armature's (one
-      // in centimetres), measured at the neck. Not at the head: in first
-      // person your head is shrunk for your own view and put back for a
-      // mirror's, so its scale flips between the two within a frame, and a
-      // helmet sized from it flickered in mirrors. The head's own scale
-      // still reaches the helmet as its parent, so it hides with your head.
-      (w.head.parent ?? vrm.scene).getWorldScale(scale);
+      // in centimetres), measured at the steady bone (steadyBone). The neck's
+      // and head's own scales still reach the helmet through its parents, so
+      // it hides with your head in first person and shows in a mirror.
+      steadyBone(vrm, w.head).getWorldScale(scale);
       vrm.scene.getWorldScale(sceneScale);
       if (scale.x > 1e-6) w.helmet.scale.set(sceneScale.x / scale.x, sceneScale.y / scale.y, sceneScale.z / scale.z);
       // In a dome, it's off.
