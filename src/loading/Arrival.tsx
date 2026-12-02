@@ -47,6 +47,7 @@ const WORLD_COLORS: Record<string, string> = {
   tulay: "#e07a3f",
   iscolab: "#5fc4e8",
   seishore: "#ff9e7a",
+  moon: "#c9d4f2",
 };
 /** One breath: in, then a longer out. */
 const BREATH_IN = 4;

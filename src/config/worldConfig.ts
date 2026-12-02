@@ -73,6 +73,12 @@ export interface WorldConfig {
    * the edit panel (RoomSky in src/multiplayer/types.ts).
    */
   sky?: SkyConfig;
+  /** Out in space (the moon): no sky, haze, or daylight of Seiza's own; the
+   *  world's own code brings its sky and its lights. */
+  space?: boolean;
+  /** Gravity, as a share of Earth's: 0.165 on the moon, where a jump goes
+   *  six times as high and floats down. Default 1. */
+  gravity?: number;
   spawnPoint: { x: number; y: number; z: number };
   /** Which way a visitor faces on arrival, in radians about the vertical
    *  (0 looks toward -Z; facing (-sin y, -cos y)). Default 0. */

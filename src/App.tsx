@@ -87,7 +87,6 @@ import { GraphicsToggle } from "./ui/GraphicsToggle";
 import { DEFAULT_AVATAR_SPEC, decodeAvatarSpec, encodeAvatarSpec } from "./avatar/designer/avatarSpec";
 import { OVERHEAD, Overhead } from "./admin/Overhead";
 import { guardXrFrames } from "./xr/frameGuard";
-import { setXrPresenting } from "./xr/presenting";
 import { takeTraveller } from "./worlds/handoff";
 import { unlockAudio } from "./media/audioContext";
 import { castsShadows, PIXEL_CAP, useGraphicsLevel } from "./scene/graphics";
@@ -154,8 +153,6 @@ if (xrEmulateGaze) {
     (window as unknown as { __seizaXrDevice?: unknown }).__seizaXrDevice = device;
   });
 }
-// For code that can't reach the store (a world's HUD): src/xr/presenting.ts.
-xrStore.subscribe((state) => setXrPresenting(state.session != null));
 /** Whether a headset session is running, for DOM outside the canvas. */
 function useXrSessionActive(): boolean {
   return useSyncExternalStore(
@@ -1665,6 +1662,7 @@ export default function App() {
               // otherwise-frozen shadow map refreshes when they change.
               shadowRefreshKey={objects}
               sky={world.sky}
+              space={world.space === true}
               roomSky={roomSky}
             />
             {/* The world's own exhibits and controls, if it ships any. */}
@@ -1712,6 +1710,7 @@ export default function App() {
           <PlayerRig
             rooted={rooted}
             rideScale={rideScale}
+            gravityScale={world.gravity ?? 1}
             spawnPoint={DEV_SPAWN?.point ?? [world.spawnPoint.x, world.spawnPoint.y, world.spawnPoint.z]}
             spawnRotationY={DEV_SPAWN?.yaw ?? world.spawnRotationY}
             positionRef={positionRef}

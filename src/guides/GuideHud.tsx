@@ -6,7 +6,6 @@
  * in its overlay (showWorldOverlay), with anything else it shows there.
  */
 import { useEffect, useRef, useState, type CSSProperties } from "react";
-import { xrPresenting } from "../xr/presenting";
 import { panelStyle, pillButtonStyle } from "../ui/styles";
 import { useMediaQuery } from "../ui/useMediaQuery";
 import { TOUCH_CONTROLS_CLEARANCE_CSS } from "../player/touchControlsMetrics";
@@ -150,10 +149,8 @@ function Chat({
   }, [messages.length]);
   useEffect(() => {
     // A phone's keyboard would cover the world; focus only with a real
-    // keyboard. Never in a headset: its controllers count as a fine pointer,
-    // and a focused box brings the headset's own keyboard up in your face
-    // (the guide's panel in the world, GuideXr, is how you talk there).
-    if (window.matchMedia("(pointer: fine)").matches && !xrPresenting()) input.current?.focus();
+    // keyboard (or a headset's, which is how you type your own question there).
+    if (window.matchMedia("(pointer: fine)").matches) input.current?.focus();
   }, [guideId]);
   const last = messages[messages.length - 1];
   const send = (q: string) => {

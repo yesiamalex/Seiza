@@ -199,6 +199,8 @@ interface PlayerRigProps {
   touchInputRef?: MutableRefObject<TouchMoveInput>;
   /** Seat the player is sitting on, or null when standing. While seated,
    *  movement input stands them up instead of walking. */
+  /** Gravity, as a share of Earth's (world.json `gravity`): the moon's is 0.165. */
+  gravityScale?: number;
   sitAnchor?: Pick<Seat, "position" | "rotationY" | "pose" | "exit" | "moving"> | null;
   /** True while the player holds any pose that moving should cancel, such
    *  as kneeling in seiza (which has no seat to sit on). */
@@ -283,6 +285,7 @@ export function PlayerRig({
   movePathRef,
   touchInputRef,
   sitAnchor = null,
+  gravityScale = 1,
   postureHeld = false,
   rooted = false,
   rideScale = 1,
@@ -1277,7 +1280,7 @@ export function PlayerRig({
       vcam.position.y = THREE.MathUtils.damp(vcam.position.y, groundEyeY, POSTURE_CAMERA_EASE_RATE, delta);
       if (seatedExitRef.current && Math.abs(vcam.position.y - groundEyeY) < 0.01) seatedExitRef.current = false;
     } else {
-      verticalVelocityRef.current -= GRAVITY * delta;
+      verticalVelocityRef.current -= GRAVITY * gravityScale * delta;
       vcam.position.y += verticalVelocityRef.current * delta;
       if (vcam.position.y <= groundEyeY) {
         vcam.position.y = groundEyeY;

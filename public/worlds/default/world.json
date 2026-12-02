@@ -128,6 +128,14 @@
         "color": "#ff9e7a",
         "blurb": "A Japanese seaside town after Kamakura's Yuigahama: a konbini, a coastal train and buses you ride, a lantern-lit west quarter, and townspeople who talk in Japanese and English.",
         "blurbJa": "鎌倉・由比ヶ浜をモデルにした海辺の町。コンビニ、乗れる海沿いの電車とバス、提灯の灯る西町、日本語と英語で話す町の人たち。"
+      },
+      {
+        "id": "moon",
+        "label": "Seiza Moon",
+        "labelJa": "Seiza Moon",
+        "color": "#c9d4f2",
+        "blurb": "Tonight we Seiza Moon: a research base on the Moon, a sixth of Earth's gravity, and the Earth hanging in a black, starry sky.",
+        "blurbJa": "今夜は月でSeiza。月の研究基地、地球の6分の1の重力、星空に浮かぶ地球。"
       }
     ]
   },

@@ -59,6 +59,8 @@ interface SceneProps {
   /** The world's sky (world.json `sky`). Absent or "fixed" keeps the
    *  original still sunset; "realtime" moves it (src/sky/). */
   sky?: SkyConfig;
+  /** Out in space: none of the sky, haze, or daylight below (world.json `space`). */
+  space?: boolean;
   /** The room's own sky from the edit panel. While set, the sky moves
    *  even if the world's own sky is the still sunset. */
   roomSky?: RoomSky | null;
@@ -246,6 +248,7 @@ export const Scene = memo(function Scene({
   onToggleLight,
   shadowRefreshKey,
   sky,
+  space = false,
   roomSky = null,
   meadowTree = true,
   mountain = true,
@@ -271,7 +274,7 @@ export const Scene = memo(function Scene({
     <>
       <OnDemandShadows refreshKey={shadowRefreshKey} />
       <ViewDistance far={viewDistance} />
-      {skyboxUrl ? (
+      {space ? null : skyboxUrl ? (
         <SceneLoadBoundary fallback={<SunsetSky sunPosition={SUN} dynamic={moving} radius={skyRadius} vibrance={vibrance} />}>
           <Suspense fallback={<SunsetSky sunPosition={SUN} dynamic={moving} radius={skyRadius} vibrance={vibrance} />}>
             <ImageSkybox url={skyboxUrl} radius={skyRadius} />
@@ -280,7 +283,7 @@ export const Scene = memo(function Scene({
       ) : (
         <SunsetSky sunPosition={SUN} dynamic={moving} radius={skyRadius} vibrance={vibrance} />
       )}
-      <fog attach="fog" args={[SUNSET_HORIZON_COLOR, fogNear, fogFar]} />
+      {!space && <fog attach="fog" args={[SUNSET_HORIZON_COLOR, fogNear, fogFar]} />}
       {/* Seiza's own grounds: the meadow, the treeline, and the beach and
           sea past the meadow's east side, in every world built on them. */}
       {builtin && <Outdoors />}
@@ -294,7 +297,7 @@ export const Scene = memo(function Scene({
           what keeps the shadows soft. */}
       {/* A moving sky brings its own lights, which follow the sun (see
           SkyDriver); the fixed sunset keeps these. */}
-      {moving ? (
+      {space ? null : moving ? (
         <>
           <SkyDriver config={skyConfig} room={roomSky} />
           <Rain />

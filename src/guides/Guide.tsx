@@ -153,6 +153,31 @@ interface Walk {
   kind: "come" | "lead" | "return";
 }
 
+/** How near your eyes a townsperson's name or bubble may come, metres. */
+const CLEAR = 1.3;
+const clearEye = new THREE.Vector3();
+const clearAt = new THREE.Vector3();
+/** Puts `sprite` at its height over its owner, pushed straight away from the
+ *  viewer until it's at least CLEAR from their eyes. */
+function keepClear(sprite: THREE.Sprite | null, height: number, camera: THREE.Camera) {
+  const owner = sprite?.parent;
+  if (!sprite || !owner) return;
+  sprite.position.set(0, height, 0);
+  camera.getWorldPosition(clearEye);
+  clearAt.copy(sprite.position);
+  owner.localToWorld(clearAt);
+  const d = clearAt.distanceTo(clearEye);
+  if (d >= CLEAR) return;
+  const away = clearAt.sub(clearEye);
+  if (away.lengthSq() < 1e-6) away.set(0, 0, -1);
+  away.normalize().multiplyScalar(CLEAR - d);
+  owner.updateMatrixWorld();
+  const local = clearEye.copy(sprite.position);
+  owner.localToWorld(local).add(away);
+  owner.worldToLocal(local);
+  sprite.position.copy(local);
+}
+
 export function Guide({ id, name, avatarUrl, stops, speed = 1, pathsOnPatrol = false, getSelfPosition, findPath, faceAt, role = "guide", chatter, speak: aloud = false, pitch = 1, onPlace, mayStep }: GuideProps) {
   const bubble = useRef<THREE.Sprite>(null);
   // Drawn over everything: they only show within a few metres, and the
@@ -352,6 +377,10 @@ export function Guide({ id, name, avatarUrl, stops, speed = 1, pathsOnPatrol = f
     const eye = viewerPosition(camera, scratchEye);
     far.current = Math.hypot(eye.x - pos.x, eye.z - pos.z) > 15;
     if (tag.current) tag.current.visible = near && !talking && chat.current.shown < 0;
+    // Close up (a headset, at arm's length), the name and the bubble step
+    // back from your eyes rather than floating in your face.
+    keepClear(tag.current, 2.25 + lift, camera);
+    keepClear(bubble.current, 2.42 + lift, camera);
     // Now and then, near you and not talking: a line, in both languages.
     const c = chat.current;
     if (chatter?.length && bubble.current) {
