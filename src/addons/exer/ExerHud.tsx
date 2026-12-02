@@ -6,7 +6,7 @@ import { useStore } from "../store";
 import { Choices, Hint, MODE_ACCENTS, ModeButton } from "../ui";
 import { activeRideSource, connectRideSource, disconnectRideSource, latestReading, onRideSourcesChange, rideSources } from "../sport";
 import { getOffBehind, letOff, myPassenger, nearRide, passenger, releaseBell, rideBehind, ride, ringBell, setVehicle } from "./ride";
-import { VEHICLE_LABELS, VEHICLE_SPECS, VEHICLES, type Vehicle } from "./vehicles";
+import { rideChoices, VEHICLE_LABELS, VEHICLE_SPECS, type Vehicle } from "./vehicles";
 
 const ACCENT = MODE_ACCENTS.exer;
 const NONE = "none" as const;
@@ -16,12 +16,13 @@ const isTyping = (target: EventTarget | null) =>
 
 /** On a keyboard: T goes through the rides (Shift+T back), on foot after
  *  the last; while riding, B rings the bell (or the horn), Esc gets off. */
-function useBellKey() {
+function useBellKey(choices: Vehicle[]) {
+  const key = choices.join();
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || isTyping(e.target)) return;
       if (e.key.toLowerCase() === "t") {
-        const order = [null, ...VEHICLES];
+        const order = [null, ...choices];
         const at = order.indexOf(ride.get().vehicle);
         setVehicle(order[(at + (e.shiftKey ? order.length - 1 : 1)) % order.length]);
         return;
@@ -42,15 +43,16 @@ function useBellKey() {
       window.removeEventListener("keyup", onUp);
       window.removeEventListener("blur", releaseBell);
     };
-  }, []);
+  }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
 }
 
 const useSources = () => useSyncExternalStore(onRideSourcesChange, () => rideSources().length, () => 0);
 
 /** ExerSeiza's button in the bar: get on a bike, a skateboard, or a moped. */
-export function ExerButton() {
+export function ExerButton({ everyday = true }: { everyday?: boolean }) {
   useLang();
-  useBellKey();
+  const choices = rideChoices(everyday);
+  useBellKey(choices);
   useSources();
   const state = useStore(ride);
   const bell = state.vehicle ? VEHICLE_SPECS[state.vehicle].bell : null;
@@ -61,7 +63,7 @@ export function ExerButton() {
       <strong style={{ color: ACCENT }}>ExerSeiza</strong>
       <Choices<Vehicle | typeof NONE>
         title={L("Ride", "乗りもの")}
-        options={[NONE, ...VEHICLES]}
+        options={[NONE, ...choices]}
         value={state.vehicle ?? NONE}
         onChange={(v) => setVehicle(v === NONE ? null : v)}
         accent={ACCENT}
@@ -158,7 +160,7 @@ export function RideAlong() {
   );
   if (behind.driver) return chip(L("Riding behind", "うしろに乗っています"), L("Get off", "降りる"), getOffBehind, "E");
   if (mine.id) return chip(L(`${mine.name || "Someone"} is riding behind you`, `${mine.name || "誰か"}がうしろに乗っています`), L("Let off", "降ろす"), () => letOff(mine.id!));
-  if (near.driver && near.kind) return chip(near.kind === "bike" ? L(`Ride on ${near.name}'s carrier`, `${near.name}の荷台に乗る`) : L(`Ride behind ${near.name}`, `${near.name}のうしろに乗る`), L("Get on", "乗る"), () => rideBehind(near.driver!, near.kind!), "E");
+  if (near.driver && near.kind) return chip(near.kind === "bike" ? L(`Ride on ${near.name}'s carrier`, `${near.name}の荷台に乗る`) : near.kind === "rover" ? L(`Ride beside ${near.name}`, `${near.name}のとなりに乗る`) : L(`Ride behind ${near.name}`, `${near.name}のうしろに乗る`), L("Get on", "乗る"), () => rideBehind(near.driver!, near.kind!), "E");
   return null;
 }
 

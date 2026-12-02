@@ -8,6 +8,7 @@
 //        lander ▲            · arrival ·            solar ▤
 //                      rover ▭           flag ⚑
 import { bedSeat, LIE_HIPS_FROM_PILLOW, SEAT_HEIGHT, type Ground, type Obstacle, type Seat } from "../../../src/scene/layout";
+import { ride } from "../../../src/addons/exer/ride";
 import type * as THREE from "three";
 
 /** How far from the base you can walk, metres. */
@@ -61,6 +62,8 @@ export function heightAt(x: number, z: number): number {
 export class MoonGround implements Ground {
   /** Up on the dish's deck (reached by its ladder; off its edge, you're back on the ground). */
   private up = false;
+  /** Where the walker stood last, for a rover that mustn't go in. */
+  private last: [number, number] | null = null;
   private setUp(up: boolean) {
     if (up === this.up) return;
     this.up = up;
@@ -98,6 +101,13 @@ export class MoonGround implements Ground {
         position.z = ANTENNA.z + (dz / d) * edge;
       }
     }
+    // A rover doesn't fit through an airlock, into a dome, or up a ladder:
+    // driving one, those are walls.
+    if (ride.get().vehicle === "rover" && this.last && (floorOver(position.x, position.z) > 0 || ladderAt(position.x, position.z) !== null)) {
+      position.x = this.last[0];
+      position.z = this.last[1];
+    }
+    this.last = [position.x, position.z];
     return this.height(position.x, position.z, true);
   }
   floorAt(x: number, z: number): number {
@@ -131,13 +141,11 @@ export const DOOR_ANGLE = 0.42;
 export const AIRLOCK = { length: 3, radius: 1.3 };
 
 export const LANDER = { x: -17, z: 3 };
-/** Where the rover is parked, and goes back to when left alone. */
+/** Where the rover is parked (ahead is +z turned by heading), and is again once its driver gets out. */
 export const ROVER_HOME = { x: -6, z: 11, heading: 0.5 };
 /** Its home, by its old name (the guide's directions, the tracks it left). */
 export const ROVER = ROVER_HOME;
-/** Where it is now (Rover.tsx drives it): everyone's own copy, following its driver. */
-export const rover = { x: ROVER_HOME.x, z: ROVER_HOME.z, heading: ROVER_HOME.heading, speed: 0, idle: 0 };
-/** Its collision, one shared object moved with it. */
+/** Its collision while parked (Rover.tsx switches it off while it's out). */
 export const ROVER_OBSTACLE: Obstacle = { x: ROVER_HOME.x, z: ROVER_HOME.z, halfX: 1.1, halfZ: 1.7, rotationY: ROVER_HOME.heading };
 export const SOLAR = { x: 17, z: 11 };
 export const ANTENNA = { x: -13, z: -15 };

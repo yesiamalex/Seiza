@@ -68,7 +68,7 @@ const topics: Topic[] = [
     id: "base",
     title: "The base",
     answer:
-      "The base is two domes: the habitat, where the crew eats, works and talks to Earth, and the greenhouse, where plants grow under lights in soil made from regolith. Outside are the lander that brought the crew, the rover for long drives, the solar panels, and the dish that talks to Earth. You can sit at the habitat's table, or in the rover.",
+      "The base is two domes: the habitat, where the crew eats, works and talks to Earth, and the greenhouse, where plants grow under lights in soil made from regolith. Outside are the lander that brought the crew, the rover for long drives, the solar panels, and the dish that talks to Earth. You can sit at the habitat's table, or take the rover for a drive.",
     asks: ["base", "what is here", "habitat", "dome", "where do they live", "rooms", "tour"],
     place: PLACES.habitat,
     ja: { title: "基地", answer: "基地はドームが2つ。乗組員が食事をしたり働いたり地球と話したりする居住ドームと、レゴリスから作った土で植物を育てる温室ドーム。外には乗組員を運んだ着陸船、遠出用の探査車、太陽電池パネル、地球と通信するアンテナがあります。居住ドームのテーブルや探査車に座れますよ。", asks: ["基地", "居住ドーム", "ドーム", "案内"] },
@@ -95,7 +95,7 @@ const topics: Topic[] = [
     id: "rover",
     title: "The rover",
     answer:
-      "The rover is for going further than you'd want to walk in a suit. It runs on batteries charged by the solar panels, and its wire-mesh wheels grip the dust without needing air. Climb in: there are two seats.",
+      "The rover is for going further than you'd want to walk in a suit. It runs on batteries charged by the solar panels, and its wire-mesh wheels grip the dust without needing air. Click it to drive: W or the pad to go, A and D to steer, or in VR the right trigger to go and the left to brake. There's a second seat, so a friend can ride beside you, and when you get out it's back in its spot.",
     asks: ["rover", "car", "moon buggy", "drive", "vehicle"],
     place: PLACES.rover,
     ja: { title: "探査車", answer: "探査車は、宇宙服で歩くには遠い場所へ行くための乗り物。太陽電池で充電した電池で走り、金網のタイヤは空気なしで砂をつかみます。座ってみて。席は2つあります。", asks: ["探査車", "車", "ローバー"] },

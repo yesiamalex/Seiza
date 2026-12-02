@@ -15,6 +15,7 @@ import { Builder, canvasTexture, FONT, noRaycast, paint } from "../../seisugbo/c
 import { playDoorSlide } from "../../../src/audio/sfx";
 import seizaMark from "../../../public/favicon.svg?raw";
 import { HAB_SCREENS, HUT_SCREENS } from "./screens";
+import { playAirlock } from "./sounds";
 import { AIRLOCK, AIRLOCK_DOORS, ANTENNA, BUNKS, bunk, DECK, DOMES, GALLEY_ANGLE, HAB_CONSOLES, HUT, HUT_CHAIR, HUT_CONSOLE, HUT_RACK, LADDER, LOCKER_ANGLES, RACK_OFF, BED_ROWS, DECK_GAP, HUT_FLOOR, DOOR_ANGLE, DOOR_OBSTACLES, DOOR_REACH, domePoint, FLAG, heightAt, LANDER, SOLAR, TABLE, type AirlockDoor } from "./moon";
 
 const nav = { navIgnore: true };
@@ -751,7 +752,10 @@ function AirlockDoors({ people }: { people: () => [number, number][] }) {
         wants.current[i] = want;
         const [sx, sz] = near[0] ?? [0, 0];
         const d = Math.hypot(sx - door.x, sz - door.z);
-        if (d < 14) playDoorSlide(0.8, d);
+        if (d < 14) {
+          playDoorSlide(0.55, d);
+          playAirlock(want, d);
+        }
       }
       open.current[i] += ((want ? 1 : 0) - open.current[i]) * (1 - Math.exp(-6 * dt));
       DOOR_OBSTACLES[i].disabled = open.current[i] > 0.5;

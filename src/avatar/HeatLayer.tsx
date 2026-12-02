@@ -60,7 +60,7 @@ function dropMap() {
 }
 
 /** Effort: walking 1, pedalling or pushing a board harder, a moped none. */
-const effortOf = (vehicle: string | null | undefined) => (vehicle === "moped" ? 0 : vehicle ? 1.2 : 1);
+const effortOf = (vehicle: string | null | undefined) => (vehicle === "moped" || vehicle === "rover" ? 0 : vehicle ? 1.2 : 1);
 // In the sea, swimming, cools you as shade does.
 const shaded = (x: number, z: number) => roofedAt(x, z) || inDeclaredShade(x, z) || swimmingAt(x, z);
 

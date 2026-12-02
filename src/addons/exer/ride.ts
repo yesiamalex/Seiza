@@ -205,6 +205,91 @@ export function startEngine(): Engine | null {
 }
 
 /**
+ * The Moon rover, as its driver hears it: there's no air to carry sound,
+ * so it comes up through the seat and the suit, muffled. Its electric
+ * drive motors' whine, rising with the speed (two sines an octave apart,
+ * the upper one quieter); the wire wheels crunching the regolith, a
+ * gritty band of noise stuttered by two unrelated wobbles so it never
+ * settles into a loop; and, at rest, the faint hum of its electronics.
+ * All through one low-pass: the suit.
+ */
+export function startRover(): Engine | null {
+  const output = sfxOutput();
+  if (!output || output.ctx.state !== "running") return null;
+  const { ctx } = output;
+  const out = ctx.createGain();
+  out.gain.value = 0;
+  const suit = ctx.createBiquadFilter();
+  suit.type = "lowpass";
+  suit.frequency.value = 1800;
+  suit.Q.value = 0.5;
+  suit.connect(out).connect(output.out);
+  // The motors.
+  const whine = ctx.createOscillator();
+  whine.type = "sine";
+  whine.frequency.value = 140;
+  const whine2 = ctx.createOscillator();
+  whine2.type = "triangle";
+  whine2.frequency.value = 280;
+  const whineGain = ctx.createGain();
+  whineGain.gain.value = 0;
+  const whine2Gain = ctx.createGain();
+  whine2Gain.gain.value = 0;
+  whine.connect(whineGain).connect(suit);
+  whine2.connect(whine2Gain).connect(suit);
+  // The electronics' hum, always there.
+  const hum = ctx.createOscillator();
+  hum.type = "sine";
+  hum.frequency.value = 60;
+  const humGain = ctx.createGain();
+  humGain.gain.value = 0.12;
+  hum.connect(humGain).connect(suit);
+  // The wheels on the regolith.
+  const grit = ctx.createBufferSource();
+  grit.buffer = noiseBuffer(ctx);
+  grit.loop = true;
+  const gritBand = ctx.createBiquadFilter();
+  gritBand.type = "bandpass";
+  gritBand.frequency.value = 700;
+  gritBand.Q.value = 0.9;
+  const gritGain = ctx.createGain();
+  gritGain.gain.value = 0;
+  const stutter = ctx.createGain();
+  stutter.gain.value = 0.7;
+  grit.connect(gritBand).connect(stutter).connect(gritGain).connect(suit);
+  const wobbles = [7.3, 12.9].map((rate) => {
+    const lfo = ctx.createOscillator();
+    lfo.frequency.value = rate;
+    const depth = ctx.createGain();
+    depth.gain.value = 0.18;
+    lfo.connect(depth).connect(stutter.gain);
+    return lfo;
+  });
+  const sources: AudioScheduledSourceNode[] = [whine, whine2, hum, grit, ...wobbles];
+  for (const s of sources) s.start();
+  return {
+    set(speed, level) {
+      const t = ctx.currentTime;
+      const go = Math.min(1, speed / 5);
+      whine.frequency.setTargetAtTime(140 + 520 * go, t, 0.25);
+      whine2.frequency.setTargetAtTime(280 + 1040 * go, t, 0.25);
+      whineGain.gain.setTargetAtTime(go > 0.02 ? 0.25 + 0.35 * go : 0, t, 0.15);
+      whine2Gain.gain.setTargetAtTime(go > 0.02 ? 0.06 + 0.1 * go : 0, t, 0.15);
+      gritGain.gain.setTargetAtTime(go > 0.02 ? 0.3 + 0.9 * go : 0, t, 0.12);
+      gritBand.frequency.setTargetAtTime(600 + 500 * go, t, 0.2);
+      out.gain.setTargetAtTime(level * 0.14, t, 0.1);
+    },
+    stop() {
+      out.gain.setTargetAtTime(0, ctx.currentTime, 0.05);
+      setTimeout(() => {
+        for (const s of sources) s.stop();
+        out.disconnect();
+      }, 400);
+    },
+  };
+}
+
+/**
  * Wheels on the ground, as long as they roll. A bike: the tyres' hiss on
  * the road and its low hum, and the chain's soft whir while the pedals go
  * round, pulsing with them. A skateboard: the hard wheels' rumble, rougher
@@ -354,8 +439,8 @@ export function resetRide() {
 /** Riding now: a rider's legs pedal or stand on the board, so their
  *  animation shouldn't walk (App and RemotePlayers ask). */
 export function ridingNow(id: string | null): boolean {
-  if (id === null) return ride.get().vehicle !== null;
-  return !!remoteRiders.get(id)?.vehicle;
+  if (id === null) return ride.get().vehicle !== null || passenger.get().driver !== null;
+  return !!remoteRiders.get(id)?.vehicle || passengers.has(id);
 }
 
 // --- riding behind someone -------------------------------------------------------

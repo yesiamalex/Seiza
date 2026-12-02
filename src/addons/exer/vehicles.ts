@@ -8,13 +8,26 @@ import type { HandTarget } from "../rig";
  * a few merged shapes in metres, front toward -z, wheels on the ground,
  * and knows how fast it goes, how a slope slows it, and how its rider sits.
  */
-export const VEHICLES = ["bike", "skateboard", "moped"] as const;
+export const VEHICLES = ["bike", "skateboard", "moped", "rover"] as const;
 export type Vehicle = (typeof VEHICLES)[number];
+
+/** What any room with ExerSeiza on offers. A world can add rides of its
+ *  own, there and nowhere else: the Moon's rover (setWorldVehicles). */
+export const EVERYDAY_VEHICLES: readonly Vehicle[] = ["bike", "skateboard", "moped"];
+let worldVehicles: readonly Vehicle[] = [];
+/** A world's own rides, offered whether or not ExerSeiza is on in the room. Set once, as the world loads. */
+export function setWorldVehicles(list: readonly Vehicle[]) {
+  worldVehicles = list;
+}
+export const getWorldVehicles = () => worldVehicles;
+/** The rides to choose from: the everyday ones where ExerSeiza is on, and this world's own. */
+export const rideChoices = (everyday: boolean): Vehicle[] => [...(everyday ? EVERYDAY_VEHICLES : []), ...worldVehicles];
 
 export const VEHICLE_LABELS: Record<Vehicle, [string, string]> = {
   bike: ["Bike", "自転車"],
   skateboard: ["Skateboard", "スケートボード"],
   moped: ["Moped", "原付"],
+  rover: ["Moon rover", "月面ローバー"],
 };
 
 export interface VehicleSpec {
@@ -36,6 +49,9 @@ export const VEHICLE_SPECS: Record<Vehicle, VehicleSpec> = {
   bike: { speed: 1.9, slope: 3, wheel: 0.33, bell: "bell", ease: 2.6 },
   skateboard: { speed: 1.5, slope: 3.5, wheel: 0.03, bell: null, ease: 1.4 },
   moped: { speed: 3, slope: 1, wheel: 0.22, bell: "horn", ease: 1.8 },
+  // An electric buggy on six wire wheels: quick off the mark, unbothered by
+  // slopes, a top speed like a real one's (about 18 km/h). No horn: no air.
+  rover: { speed: 1.6, slope: 0.4, wheel: 0.36, bell: null, ease: 1.3 },
 };
 
 /**
@@ -193,6 +209,8 @@ export function buildVehicle(kind: Vehicle): Built {
         wheels.push(w);
         root.add(w);
       }
+  } else if (kind === "rover") {
+    buildRover(root, wheels);
   } else {
     // A moped: a step-through body with a leg shield, a long seat, a headlight.
     const body = material("#8fc5d8", { roughness: 0.35, metalness: 0.15 });
@@ -250,6 +268,86 @@ export function buildVehicle(kind: Vehicle): Built {
   return { root, wheels };
 }
 
+/**
+ * The Moon's rover, an open two-seat buggy in the manner of the ones that
+ * drove there: a flat chassis on six mesh wheels under orange fenders,
+ * two bucket seats, a T-handle between them, a console of screens, a
+ * high-gain dish on a mast, a solar wing and a tool bin behind. Ahead is
+ * -z. The rider sits in the left seat, at the origin, so its middle is to
+ * their right; a passenger rides in the right one (ExerLayer's BEHIND).
+ */
+export const ROVER_MID = 0.42;
+function buildRover(root: THREE.Group, wheels: THREE.Object3D[]) {
+  const x = ROVER_MID;
+  const steel = material("#7d838a", { metalness: 0.55, roughness: 0.4 });
+  const dark = material("#2c3038", { roughness: 0.6 });
+  const orange = material("#e07a3f", { roughness: 0.5 });
+  const seatBlue = material("#3a5a8a", { roughness: 0.7 });
+  const white = material("#e9e7e2", { roughness: 0.45 });
+  const gold = material("#c9a640", { metalness: 0.7, roughness: 0.35 });
+  for (const side of [-1, 1])
+    for (const z of [-1.1, 0, 1.1]) {
+      const w = new THREE.Group();
+      w.position.set(x + side * 1.0, 0.36, z);
+      // A fat mesh tyre with treads round it, and a hub.
+      w.add(mesh([new THREE.CylinderGeometry(0.36, 0.36, 0.24, 20).rotateZ(Math.PI / 2)], material("#4a4d52", { roughness: 0.9 })));
+      const treads: THREE.BufferGeometry[] = [];
+      for (let k = 0; k < 12; k++) treads.push(new THREE.BoxGeometry(0.25, 0.035, 0.06).translate(0, 0.365, 0).rotateX((k / 12) * Math.PI * 2));
+      w.add(mesh(treads, dark));
+      w.add(mesh([new THREE.CylinderGeometry(0.13, 0.13, 0.26, 12).rotateZ(Math.PI / 2)], steel));
+      w.userData.wheel = 0.36;
+      wheels.push(w);
+      root.add(w);
+    }
+  const arms: THREE.BufferGeometry[] = [];
+  for (const side of [-1, 1]) for (const z of [-1.1, 0, 1.1]) arms.push(new THREE.BoxGeometry(0.22, 0.12, 0.2).translate(x + side * 0.88, 0.4, z));
+  root.add(mesh([rounded(1.8, 0.16, 3.0, 0.15).translate(x, 0.48, 0), ...arms], steel));
+  const fenders: THREE.BufferGeometry[] = [];
+  for (const side of [-1, 1]) for (const z of [-1.1, 0, 1.1]) fenders.push(new THREE.BoxGeometry(0.3, 0.035, 0.82).translate(x + side * 1.0, 0.78, z));
+  root.add(mesh(fenders, orange));
+  // Gold foil on the battery box under the seats.
+  root.add(mesh([new THREE.BoxGeometry(1.5, 0.1, 0.9).translate(x, 0.6, 0.15)], gold));
+  // Two bucket seats.
+  const seats: THREE.BufferGeometry[] = [];
+  for (const side of [-1, 1]) seats.push(rounded(0.52, 0.08, 0.5, 0.4).translate(x + side * ROVER_MID, 0.68, 0.12), rounded(0.5, 0.5, 0.08, 0.4).translate(x + side * ROVER_MID, 0.95, 0.4));
+  root.add(mesh(seats, seatBlue));
+  // Seat frames, footrests, the T-handle between the seats, a grab bar on the left.
+  const frame: THREE.BufferGeometry[] = [];
+  for (const side of [-1, 1]) {
+    const sx = x + side * ROVER_MID;
+    frame.push(tube(0.018, v(sx - 0.24, 0.66, 0.42), v(sx - 0.24, 1.18, 0.44)), tube(0.018, v(sx + 0.24, 0.66, 0.42), v(sx + 0.24, 1.18, 0.44)), tube(0.015, v(sx - 0.24, 1.18, 0.44), v(sx + 0.24, 1.18, 0.44)));
+    frame.push(new THREE.BoxGeometry(0.46, 0.03, 0.22).translate(sx, 0.58, -0.55));
+  }
+  frame.push(tube(0.022, v(0.3, 0.6, -0.28), v(0.3, 0.84, -0.28)), tube(0.018, v(0.25, 0.86, -0.28), v(0.35, 0.86, -0.28)));
+  frame.push(tube(0.018, v(-0.3, 0.62, -0.36), v(-0.3, 0.86, -0.28)), tube(0.018, v(-0.3, 0.86, -0.28), v(-0.3, 0.86, 0.0)));
+  root.add(mesh(frame, steel));
+  // The console ahead, and two lit screens on it.
+  root.add(mesh([rounded(1.1, 0.3, 0.26, 0.3).translate(x, 0.82, -0.98)], dark));
+  for (const [dx, color] of [
+    [-0.26, "#7cff9e"],
+    [0.26, "#4fd8ff"],
+  ] as const) {
+    const screen = new THREE.Mesh(new THREE.PlaneGeometry(0.34, 0.18), new THREE.MeshBasicMaterial({ color, toneMapped: false }));
+    screen.position.set(x + dx, 0.9, -0.84);
+    screen.rotation.x = -0.35;
+    screen.userData.navIgnore = true;
+    root.add(screen);
+  }
+  // The mast and its dish, a low-gain antenna, the solar wing, the tool bin and its tools.
+  root.add(mesh([tube(0.03, v(x - 0.55, 0.56, -1.2), v(x - 0.55, 1.75, -1.2)), tube(0.012, v(x + 0.6, 0.56, -1.25), v(x + 0.6, 1.35, -1.25))], steel));
+  root.add(mesh([new THREE.SphereGeometry(0.34, 18, 8, 0, Math.PI * 2, 0, 0.75).rotateX(-Math.PI / 2 - 0.35).translate(x - 0.55, 1.82, -1.1)], white));
+  root.add(mesh([new THREE.CylinderGeometry(0.03, 0.03, 0.18, 8).rotateX(-0.35).translate(x - 0.55, 1.86, -1.25)], gold));
+  root.add(mesh([new THREE.BoxGeometry(1.2, 0.03, 0.62).rotateX(0.12).translate(x, 0.84, 1.3)], material("#1d3a6e", { metalness: 0.4, roughness: 0.35 })));
+  root.add(mesh([rounded(1.15, 0.24, 0.5, 0.25).translate(x, 0.68, 0.98)], white));
+  root.add(mesh([tube(0.015, v(x - 0.3, 0.8, 1.0), v(x - 0.36, 1.02, 1.06)), tube(0.015, v(x + 0.2, 0.8, 1.0), v(x + 0.32, 0.98, 0.98))], orange));
+  // Headlamps, lit.
+  for (const dx of [-0.6, 0.6]) {
+    const lamp = new THREE.Mesh(rounded(0.16, 0.08, 0.04).translate(x + dx, 0.6, -1.52), new THREE.MeshBasicMaterial({ color: "#fff6d8", toneMapped: false }));
+    lamp.userData.navIgnore = true;
+    root.add(lamp);
+  }
+}
+
 /** The headlight's pool: brightest by the wheel, fading out ahead and to the sides. */
 let pool: THREE.CanvasTexture | null = null;
 function lightPool(): THREE.Texture | null {
@@ -274,6 +372,8 @@ function lightPool(): THREE.Texture | null {
 const GRIPS: Partial<Record<Vehicle, { x: number; y: number; z: number }>> = {
   bike: { x: 0.25, y: 0.995, z: -0.39 },
   moped: { x: 0.27, y: 0.995, z: -0.45 },
+  // The T-handle between the seats on the right, the grab bar on the left.
+  rover: { x: 0.3, y: 0.86, z: -0.28 },
 };
 
 /** The metre height these rides are drawn for: an eye height of 1.55. */
@@ -371,6 +471,17 @@ export function riderPose(kind: Vehicle, phase: number, out: BodyPose, motion: R
     out.tilt = into * 0.8;
     out.drop += 0.006 * Math.sin(motion.t * 11) * moving;
     out.nod = 0.015 * Math.sin(motion.t * 7) * moving;
+  } else if (kind === "rover") {
+    // Sat back in a bucket seat, feet forward on the deck, a hand on the
+    // T-handle; the ground's bumps come up through the wheels.
+    out.lean = 0.02;
+    out.drop = 0.2;
+    out.shiftZ = 0.08;
+    out.left = [-0.09, -0.26, 0.22];
+    out.right = [0.09, -0.26, 0.22];
+    out.tilt = into * 0.35;
+    out.drop += 0.008 * Math.sin(motion.t * 9) * moving;
+    out.nod = 0.012 * Math.sin(motion.t * 6.3) * moving;
   } else {
     // Standing on the board, one foot ahead of the other, knees soft.
     out.lean = 0.08;

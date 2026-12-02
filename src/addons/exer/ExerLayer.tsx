@@ -23,10 +23,10 @@ import { setFaceCue, type FaceCue } from "../../avatar/useFacialExpressions";
 const TRICK_FACE: FaceCue = { happy: 0.8, surprised: 0.3 };
 const SKID_FACE: FaceCue = { surprised: 0.6 };
 const FAST_FACE: FaceCue = { happy: 0.45 };
-import { announceRide, getOffBehind, myPassenger, nearRide, parseExerEvent, passenger, passengers, playBell, releaseBell, remoteRiders, resetRide, ride, rideHitSound, ringBell, setVehicle, startEngine, startHorn, startRoll, type Engine } from "./ride";
+import { announceRide, getOffBehind, myPassenger, nearRide, parseExerEvent, passenger, passengers, playBell, releaseBell, remoteRiders, resetRide, ride, rideHitSound, ringBell, setVehicle, startEngine, startHorn, startRoll, startRover, type Engine } from "./ride";
 import { SEAT_HEIGHT } from "../../scene/layout";
 import { skyState } from "../../sky/skyState";
-import { buildVehicle, gripTarget, RIDE_EYE, riderPose, slopeFactor, TRICKS, VEHICLE_SPECS, type RideMotion, type Vehicle } from "./vehicles";
+import { ROVER_MID, buildVehicle, gripTarget, RIDE_EYE, riderPose, slopeFactor, TRICKS, VEHICLE_SPECS, type RideMotion, type Vehicle } from "./vehicles";
 
 /** Walking speed (PlayerRig's MOVE_SPEED), m/s: rides go a multiple of it. */
 const WALK = 3.2;
@@ -435,8 +435,8 @@ export function ExerLayer({ selfId, players, getSelfPosition, selfSeated }: { se
       if (h.lamp) h.lamp.intensity = (2 + 28 * night) * shown;
       // A moped's engine, heard nearby, putting along faster as it goes.
       const distance = camera.getWorldPosition(v1).distanceTo(vrm.scene.getWorldPosition(v2));
-      if (h.vehicle === "moped" && distance < ENGINE_RANGE) {
-        h.engine ??= startEngine();
+      if ((h.vehicle === "moped" || h.vehicle === "rover") && distance < ENGINE_RANGE) {
+        h.engine ??= h.vehicle === "rover" ? startRover() : startEngine();
         if (h.engine && frame - h.engineAt > 0.1) {
           h.engineAt = frame;
           h.engine.set(h.speed, shown * (1 - distance / ENGINE_RANGE));
@@ -536,7 +536,7 @@ export function ExerLayer({ selfId, players, getSelfPosition, selfSeated }: { se
       setFaceCue(vrm, "exer", !h.vehicle ? null : h.trickT > 0 || h.skate ? TRICK_FACE : performance.now() - h.skidAt < 900 ? SKID_FACE : h.speed > 4 ? FAST_FACE : null);
       if (h.prop) {
         // The ride banks into a turn, a bike most; a board does its trick.
-        const bank = Math.max(-0.35, Math.min(0.35, m.turn * (h.vehicle === "bike" ? 0.12 : h.vehicle === "moped" ? 0.08 : 0.1))) * Math.min(1, h.speed / 3);
+        const bank = Math.max(-0.35, Math.min(0.35, m.turn * (h.vehicle === "bike" ? 0.12 : h.vehicle === "moped" ? 0.08 : h.vehicle === "rover" ? 0.02 : 0.1))) * Math.min(1, h.speed / 3);
         h.prop.rotation.set(0, 0, bank);
         h.prop.position.y = 0;
         if (h.vehicle === "skateboard" && h.skate) {
@@ -588,6 +588,8 @@ function dropProp(h: Holder) {
 const BEHIND: Partial<Record<Vehicle, { x: number; y: number; z: number; turn: number }>> = {
   bike: { x: 0.12, y: 0.8, z: 0.44, turn: -Math.PI / 2 },
   moped: { x: 0, y: 0.76, z: 0.52, turn: 0 },
+  // The rover's other bucket seat, beside the driver.
+  rover: { x: ROVER_MID * 2, y: 0.7, z: 0.12, turn: 0 },
 };
 const seatAt = new THREE.Vector3();
 const seatQ = new THREE.Quaternion();

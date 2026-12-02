@@ -17,7 +17,7 @@ import { ExerLayer } from "./exer/ExerLayer";
 import { ExerButton, ExerStatus, RideAlong } from "./exer/ExerHud";
 import { SkateHud } from "./exer/SkateHud";
 import { ride, ridingNow, ringBell, setVehicle } from "./exer/ride";
-import { VEHICLE_LABELS, VEHICLE_SPECS, VEHICLES } from "./exer/vehicles";
+import { getWorldVehicles, rideChoices, VEHICLE_LABELS, VEHICLE_SPECS } from "./exer/vehicles";
 import { PetLayer } from "./pet/PetLayer";
 import { PetButton, PetPrompt } from "./pet/PetHud";
 import { PET_LABELS, PETS, pet, setPet } from "./pet/pets";
@@ -34,7 +34,10 @@ export { connectAddonBus } from "./bus";
 export { LOCAL_AVATAR, setAddonAvatar } from "./avatars";
 
 type WorldState = Record<string, WorldStateValue>;
-const on = (worldState: WorldState, mode: AddonMode) => worldState[addonModeKey(mode)] === true;
+/** A mode switched on for the room. */
+const switchedOn = (worldState: WorldState, mode: AddonMode) => worldState[addonModeKey(mode)] === true;
+/** A mode in play: switched on, or, for rides, a world that has its own (the Moon's rover), always. */
+const on = (worldState: WorldState, mode: AddonMode) => switchedOn(worldState, mode) || (mode === "exer" && getWorldVehicles().length > 0);
 
 // One thing in your hands at a time: a weapon, an instrument, or a ride's
 // handlebars. Taking up one puts the others away, so nobody fights with a
@@ -104,7 +107,7 @@ export function AddonBarButtons({ worldState, selfId = null }: { worldState: Wor
       <div className="seiza-bar-divider" aria-hidden />
       {fantasyOn && <FantasyButton />}
       {bandOn && <BandButton />}
-      {exerOn && <ExerButton />}
+      {exerOn && <ExerButton everyday={switchedOn(worldState, "exer")} />}
       {petOn && <PetButton selfId={selfId} />}
     </>
   );
@@ -177,7 +180,7 @@ export function RoomModes({ worldState, setWorldState, disabled }: { worldState:
       <ModeSwitch
         label={L("ExerSeiza", "ExerSeiza")}
         description={L("Everyone gets a Ride button: a bike with a basket and a bell, a skateboard, or a moped, on a screen or in VR. Slopes slow you down.", "全員に「乗る」ボタンが出ます:かごとベルつきの自転車、スケボー、原付。画面でもVRでも。坂では遅くなります。")}
-        on={on(worldState, "exer")}
+        on={switchedOn(worldState, "exer")}
         accent={MODE_ACCENTS.exer}
         disabled={disabled}
         onChange={(value) => setWorldState(addonModeKey("exer"), value)}
@@ -261,7 +264,7 @@ export function useAddonXrSections(worldState: WorldState, switches?: XrModeSwit
       choices: [
         { id: "fantasy", label: L("Fantasy", "ファンタジー"), active: fantasyOn, onPress: toggle("fantasy", fantasyOn) },
         { id: "band", label: L("Band", "バンド"), active: bandOn, onPress: toggle("band", bandOn) },
-        { id: "exer", label: "ExerSeiza", active: exerOn, onPress: toggle("exer", exerOn) },
+        { id: "exer", label: "ExerSeiza", active: switchedOn(worldState, "exer"), onPress: toggle("exer", switchedOn(worldState, "exer")) },
         { id: "pet", label: L("Pets", "ペット"), active: petOn, onPress: toggle("pet", petOn) },
       ],
     });
@@ -355,7 +358,7 @@ export function useAddonXrSections(worldState: WorldState, switches?: XrModeSwit
       columns: 4,
       choices: [
         { id: "none", label: L("On foot", "徒歩"), active: rider.vehicle === null, onPress: () => setVehicle(null) },
-        ...VEHICLES.map((v) => ({ id: v, label: L(...VEHICLE_LABELS[v]), active: rider.vehicle === v, onPress: () => setVehicle(v) })),
+        ...rideChoices(switchedOn(worldState, "exer")).map((v) => ({ id: v, label: L(...VEHICLE_LABELS[v]), active: rider.vehicle === v, onPress: () => setVehicle(v) })),
         ...(bell ? [{ id: "bell", label: bell === "horn" ? L("Horn", "クラクション") : L("Bell", "ベル"), active: false, onPress: ringBell }] : []),
       ],
     });

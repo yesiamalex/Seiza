@@ -15,9 +15,8 @@ import { encodeAvatarSpec, DEFAULT_AVATAR_SPEC } from "../../../src/avatar/desig
 import { showWorldOverlay, type WorldSceneProps } from "../../../src/worlds/WorldExtension";
 import { MoonScene } from "./MoonScene";
 import { Helmets, setHelmetWearer } from "./Helmets";
-import { Rover, RoverPad } from "./Rover";
-import { useMediaQuery } from "../../../src/ui/useMediaQuery";
-import { addonSeats } from "../../../src/addons/avatars";
+import { Rover } from "./Rover";
+import { setWorldVehicles } from "../../../src/addons/exer/vehicles";
 import { MIRA, moonKnowledge } from "./knowledge";
 import { DOMES, MoonGround, moonObstacles, moonSeats } from "./moon";
 
@@ -42,19 +41,15 @@ const MIRA_STOPS = [
   { at: [5.2, 0, 4.6] as [number, number, number], wait: 6000 },
 ];
 
+// The rover: the Moon's own ride, offered here and nowhere else, ExerSeiza on or not.
+setWorldVehicles(["rover"]);
+
 function Hud() {
   useLang();
-  // A touch screen has no keys to drive with: the rover's own pad, while you're at the wheel.
-  const touch = useMediaQuery("(pointer: coarse)");
-  return (
-    <>
-      <GuideHud tagline={L("Tonight we Seiza Moon! · talks in English and Japanese", "今夜は月でセイザ!· 日本語と英語で話せます")} />
-      <RoverPad touch={touch} getOut={() => addonSeats.stand()} />
-    </>
-  );
+  return <GuideHud tagline={L("Tonight we Seiza Moon! · talks in English and Japanese", "今夜は月でセイザ!· 日本語と英語で話せます")} />;
 }
 
-export function Scene({ warp, getSelfPosition, sit, occupiedSeatId, players, selfId }: WorldSceneProps) {
+export function Scene({ warp, faceToward, getSelfPosition, sit, occupiedSeatId, players, selfId }: WorldSceneProps) {
   useLang();
   useEffect(() => {
     setGround(new MoonGround());
@@ -87,7 +82,7 @@ export function Scene({ warp, getSelfPosition, sit, occupiedSeatId, players, sel
     <>
       <MoonScene people={people} />
       <Helmets ids={others} />
-      <Rover sit={sit} occupiedSeatId={occupiedSeatId} players={players} selfId={selfId} />
+      <Rover warp={warp} faceToward={faceToward} />
       {sit && seats.map((seat) => <SeatPad key={seat.id} seat={seat} onSit={sit} occupied={occupiedSeatId === seat.id} />)}
       <Guide
         id="mira"
