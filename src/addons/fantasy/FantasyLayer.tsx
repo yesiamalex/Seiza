@@ -163,6 +163,19 @@ const SWING_FACE: FaceCue = { angry: 0.75 };
 const GUARD_FACE: FaceCue = { angry: 0.4 };
 const HURT_FACE: FaceCue = { blink: 0.8, sad: 0.5 };
 const KO_FACE: FaceCue = { blink: 1, sad: 0.4 };
+/** Each element's face through its special: Havoc's and Fusion's fury,
+ *  Spectro's radiance, Glacio's calm, Nen's narrowed focus, Electro's wide
+ *  eyes as the storm answers, Uzu's set jaw, Aero's ease on the wind. */
+const SPECIAL_FACES: Record<Element, FaceCue> = {
+  spectro: { happy: 0.55, surprised: 0.2 },
+  havoc: { angry: 1 },
+  aero: { relaxed: 0.5, happy: 0.35 },
+  electro: { surprised: 0.6, angry: 0.35 },
+  fusion: { angry: 0.9 },
+  glacio: { relaxed: 0.8 },
+  uzu: { angry: 0.65, surprised: 0.15 },
+  nen: { relaxed: 0.45, blink: 0.4 },
+};
 const ARROW_RANGE = 40;
 /** How far each element's special carries you forward: Havoc lunges into
  *  its plunge, Electro and Glacio hold their ground. */
@@ -570,7 +583,7 @@ export function FantasyLayer({ selfId, players, getSelfPosition, editMode, selfS
       if (action.kind === "special") step(-0.18, 0.15, at(timing.impact));
     } else if (weapon === "rod") {
       if (action.kind === "swing") step(0.06, 0.12, at(0.4));
-    } else if (action.kind === "special") step(SPECIAL_STEP[element], 0.22, at(0.36));
+    } else if (action.kind === "special") step(SPECIAL_STEP[element], 0.22, at(0.26));
     else step(action.n === 0 ? 0.16 : 0.1, 0.16, at(0.3));
     if (isBladed(weapon) && action.kind !== "special") return;
     setTimeout(() => {
@@ -857,7 +870,8 @@ export function FantasyLayer({ selfId, players, getSelfPosition, editMode, selfS
       seen.add(key);
       // The face: out cold, wincing when struck, set on a swing, steady on guard.
       const at = seconds();
-      setFaceCue(vrm, "fantasy", ko ? KO_FACE : !weapon ? null : at - hurtAt < 0.7 ? HURT_FACE : action && at - action.start < 0.9 ? SWING_FACE : guard ? GUARD_FACE : null);
+      const signature = action?.kind === "special" && at - action.start < 1.2;
+      setFaceCue(vrm, "fantasy", ko ? KO_FACE : !weapon ? null : at - hurtAt < 0.7 ? HURT_FACE : signature ? SPECIAL_FACES[element] : action && at - action.start < 0.9 ? SWING_FACE : guard ? GUARD_FACE : null);
       let holder = holders.get(key);
       if (holder && holder.vrm !== vrm) {
         releaseHolder(holder);

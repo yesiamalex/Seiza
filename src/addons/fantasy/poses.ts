@@ -179,7 +179,9 @@ const DRAW_HAND = (release: number, drawn = DRAWN): Key[] => [at(RIGHT_REST, 0),
  *  meeting its target, the arrow leaving the string), as a fraction. */
 export const TIMING: Record<ActionKind, { duration: number; impact: number; trail: [number, number] }> = {
   swing: { duration: 0.42, impact: 0.5, trail: [0.28, 0.74] },
-  special: { duration: 0.75, impact: 0.56, trail: [0.4, 0.62] },
+  // Long enough to hold each element's signature pose after the blow,
+  // which lands when it always did: 0.42 s in (1.05 × 0.4).
+  special: { duration: 1.05, impact: 0.4, trail: [0.29, 0.44] },
   shoot: { duration: 0.6, impact: 0.5, trail: [0, 0] },
   recoil: { duration: 0.3, impact: 0, trail: [0, 0] },
   stagger: { duration: 0.75, impact: 0, trail: [0, 0] },
@@ -445,7 +447,8 @@ const BOW_BODY: Record<Shot | "special", BodyKey[]> = {
 
 // --- specials: a move for each element ----------------------------------------------
 // The weapon hand, the other hand, and the body, timed to the special's
-// moment (TIMING.special.impact, 0.56). Where the other hand makes the
+// moment (TIMING.special.impact, 0.4), each element its own signature:
+// a wind-up that's its own, the blow, and a pose held after it. Where the other hand makes the
 // gesture (light let go from the palm, fire thrust from it, a palm pressed
 // to the ground), a two-handed weapon is held in one hand for it; the rest
 // keep both hands on the grip, and with a one-handed weapon raise the
@@ -482,104 +485,189 @@ interface Move {
 }
 
 const BASE_MOVES: Record<Exclude<Element, "uzu" | "nen">, Move> = {
-  // Spectro: light let go from the open palm, swept from left to right as
-  // the chest turns through, the blade held aside.
+  // Spectro, "judgement": the open hand brought to the chest, head bowed,
+  // as if in prayer; then raised to the sky as the light comes, and swept
+  // out across the front, the chest turning through, looking up.
   spectro: {
-    right: [GUARD, at(ASIDE, 0.3), at(ASIDE, 0.8), { ...GUARD, at: 1 }],
-    left: [at(HAND_DOWN, 0), { at: 0.3, pos: [-0.36, 0.86, -0.22], ...PALM_OUT }, { at: 0.56, pos: [-0.02, 0.88, -0.42], ...PALM_OUT }, { at: 0.76, pos: [0.14, 0.86, -0.34], ...PALM_OUT }, at(HAND_DOWN, 1)],
+    right: [GUARD, at(ASIDE, 0.12), at(ASIDE, 0.85), { ...GUARD, at: 1 }],
+    left: [
+      at(HAND_DOWN, 0),
+      { at: 0.14, pos: [-0.04, 0.88, -0.14], blade: [1, 0, 0], fingers: [0, 1, 0], curl: 0.05 },
+      { at: 0.26, pos: [-0.04, 0.9, -0.16], blade: [1, 0, 0], fingers: [0, 1, 0], curl: 0.05 },
+      { at: 0.4, pos: [-0.14, 1.34, -0.3], ...PALM_OUT },
+      { at: 0.62, pos: [0.14, 0.92, -0.4], ...PALM_OUT },
+      { at: 0.85, pos: [0.16, 0.9, -0.38], ...PALM_OUT },
+      at(HAND_DOWN, 1),
+    ],
     free: true,
     body: [
       stance(0),
-      pose(0.3, { twist: -0.45, lean: 0.02, drop: 0.05, carry: 0.3 }),
-      pose(0.56, { twist: 0.2, lean: 0.14, drop: 0.07, shiftZ: -0.04, carry: 0.3, left: [-0.02, -0.14, 0] }),
-      pose(0.76, { twist: 0.42, lean: 0.1, drop: 0.06, carry: 0.3, left: [-0.02, -0.14, 0] }),
+      pose(0.14, { twist: -0.1, lean: 0.12, nod: 0.3, carry: 0.3 }),
+      pose(0.26, { twist: -0.12, lean: 0.14, nod: 0.32, carry: 0.3 }),
+      pose(0.4, { twist: -0.3, lean: -0.14, head: 0.3, drop: -0.01, carry: 0.3 }),
+      pose(0.62, { twist: 0.38, lean: 0.08, head: 0.2, drop: 0.05, carry: 0.3, left: [-0.02, -0.14, 0] }),
+      pose(0.85, { twist: 0.36, lean: 0.06, head: 0.2, drop: 0.05, carry: 0.3, left: [-0.02, -0.14, 0] }),
       stance(1),
     ],
   },
-  // Havoc: up onto the toes, the weapon overhead in both hands, then a
-  // plunge, driving it down into the ground in a deep crouch.
+  // Havoc, "abyssal drive": coiled low, the weapon drawn back wide; a
+  // spring up onto the toes with it overhead in both hands; then driven
+  // down into the ground in a deep lunge, and held there, head down.
   havoc: {
-    right: [GUARD, at(OVERHEAD, 0.3), at(OVERHEAD, 0.44), { at: 0.56, pos: [0.04, 0.6, -0.4], blade: [0.02, -0.98, -0.16], fingers: [0, -0.16, 0.98] }, { at: 0.82, pos: [0.04, 0.6, -0.4], blade: [0.02, -0.98, -0.16], fingers: [0, -0.16, 0.98] }, { ...GUARD, at: 1 }],
+    right: [GUARD, at(WIDE, 0.14), at(OVERHEAD, 0.3), { at: 0.4, pos: [0.04, 0.6, -0.4], blade: [0.02, -0.98, -0.16], fingers: [0, -0.16, 0.98] }, { at: 0.86, pos: [0.04, 0.58, -0.4], blade: [0.02, -0.98, -0.16], fingers: [0, -0.16, 0.98] }, { ...GUARD, at: 1 }],
     left: null,
     free: false,
     body: [
       stance(0),
-      pose(0.3, { lean: -0.16, drop: -0.015, shiftZ: 0.02 }),
-      pose(0.44, { lean: -0.16, drop: -0.015, shiftZ: 0.02 }),
-      pose(0.56, { lean: 0.5, drop: 0.25, shiftZ: -0.1, ...LUNGE_FEET }),
-      pose(0.82, { lean: 0.44, drop: 0.23, shiftZ: -0.09, ...LUNGE_FEET }),
+      pose(0.14, { twist: 0.35, lean: 0.3, drop: 0.16, shiftZ: 0.04 }),
+      pose(0.3, { twist: 0, lean: -0.2, drop: -0.03, shiftZ: 0.02 }),
+      pose(0.4, { lean: 0.52, drop: 0.27, shiftZ: -0.1, nod: 0.2, ...LUNGE_FEET }),
+      pose(0.86, { lean: 0.48, drop: 0.25, shiftZ: -0.09, nod: 0.25, ...LUNGE_FEET }),
       stance(1),
     ],
   },
-  // Aero: crouched low, the weapon and the open palm down by the left knee,
-  // then sweeping up and rising onto the toes, calling the wind up.
+  // Aero, "gale spiral": crouched low, weapon and palm down by the left
+  // knee; then a spinning rise, turning right round with it, onto the
+  // toes, the weapon swept up and the other arm flung out wide on the wind.
   aero: {
-    right: [GUARD, { at: 0.28, pos: [-0.08, 0.48, -0.3], blade: [-0.45, -0.55, -0.7], fingers: [0.3, -0.7, 0.6] }, at(SWEPT_UP, 0.56), at(SWEPT_UP, 0.8), { ...GUARD, at: 1 }],
-    left: [at(HAND_DOWN, 0), { at: 0.28, pos: [-0.16, 0.5, -0.3], ...PALM_UP }, { at: 0.56, pos: [-0.2, 1.06, -0.2], ...PALM_UP }, { at: 0.8, pos: [-0.2, 1.06, -0.2], ...PALM_UP }, at(HAND_DOWN, 1)],
+    right: [GUARD, { at: 0.16, pos: [-0.08, 0.48, -0.3], blade: [-0.45, -0.55, -0.7], fingers: [0.3, -0.7, 0.6] }, at(SWEPT_UP, 0.4), at(SWEPT_UP, 0.84), { ...GUARD, at: 1 }],
+    left: [
+      at(HAND_DOWN, 0),
+      { at: 0.16, pos: [-0.16, 0.5, -0.3], ...PALM_UP },
+      { at: 0.4, pos: [-0.2, 1.06, -0.2], ...PALM_UP },
+      { at: 0.6, pos: [-0.48, 1.0, -0.04], ...PALM_OUT },
+      { at: 0.84, pos: [-0.5, 0.98, -0.02], ...PALM_OUT },
+      at(HAND_DOWN, 1),
+    ],
     free: false,
-    body: [stance(0), pose(0.28, { twist: -0.22, lean: 0.24, drop: 0.14 }), pose(0.56, { twist: 0.15, lean: -0.14, drop: -0.02, tilt: -0.04 }), pose(0.8, { twist: 0.1, lean: -0.1 }), stance(1)],
-  },
-  // Electro: the weapon held up to the sky, arched back, looking up as
-  // the lightning is called down.
-  electro: {
-    right: [GUARD, at(SKYWARD, 0.35), at(SKYWARD, 0.75), { ...GUARD, at: 1 }],
-    left: [at(HAND_DOWN, 0), { at: 0.35, pos: [-0.18, 1.12, -0.16], ...PALM_OUT }, { at: 0.75, pos: [-0.18, 1.12, -0.16], ...PALM_OUT }, at(HAND_DOWN, 1)],
-    free: false,
-    body: [stance(0), pose(0.35, { lean: -0.18, drop: -0.012, head: 0.15 }), pose(0.56, { lean: -0.1, drop: 0.05, head: 0.3 }), pose(0.75, { lean: -0.08, drop: 0.05, head: 0.4 }), stance(1)],
-  },
-  // Fusion: the open hand drawn back to the chest, then thrust out, the
-  // shoulder behind it, fire let go from the palm.
-  fusion: {
-    right: [GUARD, at(ASIDE, 0.3), at(ASIDE, 0.8), { ...GUARD, at: 1 }],
-    left: [at(HAND_DOWN, 0), { at: 0.3, pos: [-0.18, 0.78, -0.02], ...PALM_OUT }, { at: 0.56, pos: [-0.04, 0.84, -0.46], ...PALM_OUT }, { at: 0.8, pos: [-0.04, 0.84, -0.46], ...PALM_OUT }, at(HAND_DOWN, 1)],
-    free: true,
     body: [
       stance(0),
-      pose(0.3, { twist: 0.4, lean: -0.04, drop: 0.05, shiftZ: 0.03, carry: 0.3 }),
-      pose(0.56, { twist: -0.35, lean: 0.18, drop: 0.08, shiftZ: -0.07, carry: 0.3, left: [-0.02, -0.18, 0] }),
-      pose(0.8, { twist: -0.3, lean: 0.15, drop: 0.07, shiftZ: -0.06, carry: 0.3, left: [-0.02, -0.18, 0] }),
+      pose(0.16, { twist: -0.5, lean: 0.26, drop: 0.16 }),
+      pose(0.4, { twist: 0.45, lean: -0.16, drop: -0.03, tilt: -0.06, head: 0.2 }),
+      pose(0.6, { twist: 0.1, lean: -0.1, drop: -0.02, tilt: 0.05 }),
+      pose(0.84, { twist: 0.08, lean: -0.08, tilt: 0.04 }),
       stance(1),
     ],
   },
-  // Glacio: the palm raised, then brought down flat to the ground in a
-  // low crouch, the weapon out wide, as the ice comes up.
-  glacio: {
-    right: [GUARD, at(WIDE, 0.3), at(WIDE, 0.82), { ...GUARD, at: 1 }],
-    left: [at(HAND_DOWN, 0), { at: 0.3, pos: [-0.08, 0.92, -0.26], ...PALM_DOWN }, { at: 0.56, pos: [-0.06, 0.46, -0.26], ...PALM_DOWN }, { at: 0.82, pos: [-0.06, 0.46, -0.26], ...PALM_DOWN }, at(HAND_DOWN, 1)],
+  // Electro, "thunder call": the weapon raised straight up to the sky,
+  // arched back, looking up, the other hand open overhead; then brought
+  // down to point at them as the bolt falls, the other hand a fist drawn back.
+  electro: {
+    right: [GUARD, at(SKYWARD, 0.2), at(SKYWARD, 0.32), { at: 0.42, pos: [0.2, 0.86, -0.46], blade: [0.05, -0.25, -0.97], fingers: [0, 0.97, -0.25] }, { at: 0.84, pos: [0.2, 0.86, -0.46], blade: [0.05, -0.25, -0.97], fingers: [0, 0.97, -0.25] }, { ...GUARD, at: 1 }],
+    left: [
+      at(HAND_DOWN, 0),
+      { at: 0.2, pos: [-0.18, 1.14, -0.16], ...PALM_OUT },
+      { at: 0.32, pos: [-0.18, 1.16, -0.14], ...PALM_OUT },
+      { at: 0.42, pos: [-0.24, 0.8, 0.06], blade: [0.2, 0, -1], fingers: [0, 1, 0], curl: 1 },
+      { at: 0.84, pos: [-0.24, 0.8, 0.06], blade: [0.2, 0, -1], fingers: [0, 1, 0], curl: 1 },
+      at(HAND_DOWN, 1),
+    ],
+    free: false,
+    body: [
+      stance(0),
+      pose(0.2, { lean: -0.2, drop: -0.015, head: 0.45 }),
+      pose(0.32, { lean: -0.22, drop: -0.015, head: 0.5 }),
+      pose(0.42, { lean: 0.22, drop: 0.08, twist: -0.12, shiftZ: -0.05, ...LUNGE_FEET }),
+      pose(0.84, { lean: 0.2, drop: 0.08, twist: -0.12, shiftZ: -0.05, ...LUNGE_FEET }),
+      stance(1),
+    ],
+  },
+  // Fusion, "blazing palm": the open hand drawn back low by the hip, the
+  // body wound right round behind it; then a stamp and a thrust, the
+  // shoulder behind the palm, and a second push as the fire roars out.
+  fusion: {
+    right: [GUARD, at(ASIDE, 0.16), at(ASIDE, 0.85), { ...GUARD, at: 1 }],
+    left: [
+      at(HAND_DOWN, 0),
+      { at: 0.18, pos: [-0.22, 0.66, 0.06], ...PALM_OUT },
+      { at: 0.4, pos: [-0.04, 0.84, -0.48], ...PALM_OUT },
+      { at: 0.52, pos: [-0.04, 0.86, -0.52], ...PALM_OUT },
+      { at: 0.6, pos: [-0.03, 0.86, -0.56], ...PALM_OUT },
+      { at: 0.85, pos: [-0.03, 0.86, -0.54], ...PALM_OUT },
+      at(HAND_DOWN, 1),
+    ],
     free: true,
     body: [
       stance(0),
-      pose(0.3, { lean: -0.05 }),
-      pose(0.56, { lean: 0.5, drop: 0.28, twist: -0.1, shiftZ: -0.04, left: [-0.03, -0.16, 0], right: [0.04, 0.14, 0] }),
-      pose(0.82, { lean: 0.46, drop: 0.27, twist: -0.1, shiftZ: -0.04, left: [-0.03, -0.16, 0], right: [0.04, 0.14, 0] }),
+      pose(0.18, { twist: 0.55, lean: 0.06, drop: 0.1, shiftZ: 0.04, carry: 0.3 }),
+      pose(0.4, { twist: -0.38, lean: 0.2, drop: 0.1, shiftZ: -0.08, carry: 0.3, ...LUNGE_FEET }),
+      pose(0.6, { twist: -0.42, lean: 0.24, drop: 0.11, shiftZ: -0.1, carry: 0.3, ...LUNGE_FEET }),
+      pose(0.85, { twist: -0.4, lean: 0.22, drop: 0.1, shiftZ: -0.09, carry: 0.3, ...LUNGE_FEET }),
+      stance(1),
+    ],
+  },
+  // Glacio, "frost seal": the palm turned up and lifted slowly before the
+  // chest, drawing the cold up; then turned over and brought down flat to
+  // the ground in a low crouch, the weapon out wide, held as the ice comes.
+  glacio: {
+    right: [GUARD, at(WIDE, 0.16), at(WIDE, 0.86), { ...GUARD, at: 1 }],
+    left: [
+      at(HAND_DOWN, 0),
+      { at: 0.12, pos: [-0.08, 0.78, -0.28], ...PALM_UP },
+      { at: 0.28, pos: [-0.08, 1.02, -0.28], ...PALM_UP },
+      { at: 0.4, pos: [-0.06, 0.46, -0.26], ...PALM_DOWN },
+      { at: 0.86, pos: [-0.06, 0.46, -0.26], ...PALM_DOWN },
+      at(HAND_DOWN, 1),
+    ],
+    free: true,
+    body: [
+      stance(0),
+      pose(0.12, { lean: 0.02, nod: 0.2 }),
+      pose(0.28, { lean: -0.08, drop: -0.01, head: 0.15 }),
+      pose(0.4, { lean: 0.5, drop: 0.28, twist: -0.1, shiftZ: -0.04, nod: 0.15, left: [-0.03, -0.16, 0], right: [0.04, 0.14, 0] }),
+      pose(0.86, { lean: 0.47, drop: 0.27, twist: -0.1, shiftZ: -0.04, nod: 0.15, left: [-0.03, -0.16, 0], right: [0.04, 0.14, 0] }),
       stance(1),
     ],
   },
 };
 
+/** Uzu's wind-up: the cupped hand turned round in a small circle, spinning the sphere up in it. */
+const SPIN_UP: Key[] = [0.08, 0.14, 0.2, 0.26, 0.32].map((t, i) => {
+  const a = i * ((Math.PI * 2) / 4);
+  return { at: t, pos: [-0.22 + Math.cos(a) * 0.07, 0.68 + Math.sin(a) * 0.04, -0.2 + Math.sin(a) * 0.07] as Vec3, ...PALM_UP };
+});
+
 const MOVES: Record<Element, Move> = {
   ...BASE_MOVES,
-  // Uzu: the hand cupped low by the hip, the sphere spun up in it, then
-  // driven out and in with a lunge, the weapon held aside.
+  // Uzu, "spiral sphere": the hand cupped low before the hip, turning
+  // round in a small circle as the sphere is spun up in it, the body
+  // wound back; then driven out into them with a long lunge.
   uzu: {
-    right: [GUARD, at(ASIDE, 0.3), at(ASIDE, 0.8), { ...GUARD, at: 1 }],
-    left: [at(HAND_DOWN, 0), { at: 0.3, pos: [-0.26, 0.62, -0.08], ...PALM_UP }, { at: 0.56, pos: [0.02, 0.92, -0.52], ...PALM_OUT }, { at: 0.8, pos: [0.02, 0.92, -0.52], ...PALM_OUT }, at(HAND_DOWN, 1)],
+    right: [GUARD, at(ASIDE, 0.1), at(ASIDE, 0.85), { ...GUARD, at: 1 }],
+    left: [at(HAND_DOWN, 0), ...SPIN_UP, { at: 0.42, pos: [0.02, 0.9, -0.54], ...PALM_OUT }, { at: 0.85, pos: [0.02, 0.9, -0.52], ...PALM_OUT }, at(HAND_DOWN, 1)],
     free: true,
     body: [
       stance(0),
-      pose(0.3, { twist: 0.3, lean: 0.08, drop: 0.12, carry: 0.3 }),
-      pose(0.56, { twist: -0.12, lean: 0.34, drop: 0.16, shiftZ: -0.12, carry: 0.3, ...LUNGE_FEET }),
-      pose(0.8, { twist: -0.1, lean: 0.3, drop: 0.15, shiftZ: -0.11, carry: 0.3, ...LUNGE_FEET }),
+      pose(0.14, { twist: 0.35, lean: 0.1, drop: 0.12, nod: 0.25, carry: 0.3 }),
+      pose(0.3, { twist: 0.4, lean: 0.12, drop: 0.14, nod: 0.25, carry: 0.3 }),
+      pose(0.42, { twist: -0.14, lean: 0.36, drop: 0.17, shiftZ: -0.13, carry: 0.3, ...LUNGE_FEET }),
+      pose(0.85, { twist: -0.1, lean: 0.32, drop: 0.16, shiftZ: -0.12, carry: 0.3, ...LUNGE_FEET }),
       stance(1),
     ],
   },
-  // Nen: the open hand raised to head height toward them and held there,
-  // leaning back a little, as if holding something up, the weapon aside.
+  // Nen, "mind grip": two fingers to the temple, head tipped, gathering
+  // the will; then the hand flung open toward them at head height, and
+  // slowly closing into a grip, raised, as if lifting them by it.
   nen: {
-    right: [GUARD, at(ASIDE, 0.35), at(ASIDE, 0.85), { ...GUARD, at: 1 }],
-    left: [at(HAND_DOWN, 0), { at: 0.35, pos: [-0.1, 1.28, -0.42], ...PALM_OUT }, { at: 0.85, pos: [-0.1, 1.34, -0.42], ...PALM_OUT }, at(HAND_DOWN, 1)],
+    right: [GUARD, at(ASIDE, 0.1), at(ASIDE, 0.88), { ...GUARD, at: 1 }],
+    left: [
+      at(HAND_DOWN, 0),
+      { at: 0.14, pos: [-0.12, 1.44, -0.06], blade: [0, 0, -1], fingers: [0.3, 1, 0], curl: 0.55 },
+      { at: 0.28, pos: [-0.12, 1.45, -0.06], blade: [0, 0, -1], fingers: [0.3, 1, 0], curl: 0.55 },
+      { at: 0.4, pos: [-0.1, 1.26, -0.46], ...PALM_OUT, curl: 0 },
+      { at: 0.6, pos: [-0.1, 1.32, -0.44], ...PALM_OUT, curl: 0.45 },
+      { at: 0.88, pos: [-0.1, 1.38, -0.42], ...PALM_OUT, curl: 0.75 },
+      at(HAND_DOWN, 1),
+    ],
     free: true,
-    body: [stance(0), pose(0.35, { twist: -0.18, lean: -0.08, head: 0.12, carry: 0.3 }), pose(0.56, { twist: -0.2, lean: -0.1, head: 0.16, carry: 0.3 }), pose(0.85, { twist: -0.2, lean: -0.12, head: 0.18, carry: 0.3 }), stance(1)],
+    body: [
+      stance(0),
+      pose(0.14, { twist: 0.1, tilt: 0.08, nod: 0.15, carry: 0.3 }),
+      pose(0.28, { twist: 0.1, tilt: 0.1, nod: 0.18, carry: 0.3 }),
+      pose(0.4, { twist: -0.2, lean: -0.06, head: 0.15, carry: 0.3 }),
+      pose(0.88, { twist: -0.22, lean: -0.14, head: 0.22, drop: -0.01, carry: 0.3 }),
+      stance(1),
+    ],
   },
 };
 
