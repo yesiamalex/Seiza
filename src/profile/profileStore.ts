@@ -1,4 +1,5 @@
 import { sanitizeAvatarSpec, type AvatarSpec } from "../avatar/designer/avatarSpec";
+import { clearSharedProfile, readSharedProfile, writeSharedProfile } from "./sharedProfile";
 
 /**
  * Remembers who you were between visits, entirely in this browser.
@@ -13,6 +14,10 @@ import { sanitizeAvatarSpec, type AvatarSpec } from "../avatar/designer/avatarSp
  * - for uploads: the original file, so your own avatar renders instantly
  *   from disk, and so it can be re-uploaded silently if the deployment's
  *   copy has expired (uploads live 30 days in KV — see worker/index.ts).
+ *
+ * And shared: your name and avatar choice (not the file) also go to every
+ * Seiza world on this device (sharedProfile.ts), and whichever was saved
+ * last, here or in another world, is the one you come back as.
  *
  * Every function here fails soft. Private browsing, blocked storage, or a
  * quota error means "nothing remembered", never a broken join.
@@ -92,16 +97,24 @@ function sanitizeProfile(value: unknown): StoredProfile | null {
 }
 
 export async function loadProfile(worldId: string): Promise<StoredProfile | null> {
+  let own: StoredProfile | null = null;
   try {
-    return sanitizeProfile(await withStore("readonly", (s) => s.get(profileKey(worldId))));
+    own = sanitizeProfile(await withStore("readonly", (s) => s.get(profileKey(worldId))));
   } catch {
-    return null;
+    own = null;
   }
+  // The one saved last: this world's, or the one shared from another.
+  const shared = sanitizeProfile(readSharedProfile());
+  if (!shared) return own;
+  if (!own) return shared;
+  return shared.savedAt > own.savedAt ? shared : own;
 }
 
 export async function saveProfile(worldId: string, profile: Omit<StoredProfile, "version" | "savedAt">): Promise<void> {
+  const savedAt = Date.now();
+  writeSharedProfile({ displayName: profile.displayName, avatar: profile.avatar, savedAt });
   try {
-    await withStore("readwrite", (s) => s.put({ ...profile, version: 1, savedAt: Date.now() }, profileKey(worldId)));
+    await withStore("readwrite", (s) => s.put({ ...profile, version: 1, savedAt }, profileKey(worldId)));
   } catch (error) {
     console.warn("Could not remember your profile in this browser:", error);
   }
@@ -126,6 +139,8 @@ export async function loadUploadedAvatarFile(worldId: string): Promise<StoredUpl
 }
 
 export async function forgetProfile(worldId: string): Promise<void> {
+  // "Don't remember me" means on this device, in every world.
+  clearSharedProfile();
   try {
     await withStore("readwrite", (s) => s.delete(profileKey(worldId)));
     await withStore("readwrite", (s) => s.delete(uploadKey(worldId)));
