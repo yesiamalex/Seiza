@@ -115,7 +115,7 @@ For the full guide, see [DOCS.md](DOCS.md).
   </tr>
 </table>
 
-<details>
+<details open>
 <summary><b>More pictures and clips</b>: the campsite, the classroom, the garden, avatars, together gestures, and the Fantasy and Band modes</summary>
 <br>
 
