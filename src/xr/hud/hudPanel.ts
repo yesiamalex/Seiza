@@ -91,6 +91,8 @@ export interface HudButton {
   active: boolean;
   disabled: boolean;
   icon?: "mic" | "micOff" | "exit";
+  /** A page's tab: drawn as a segment of the tab bar, not as a button. */
+  kind?: "tab";
   onPress: () => void;
   onRelease?: () => void;
 }
@@ -130,6 +132,11 @@ const HOVER_FILL = "rgba(255,255,255,0.18)";
 const PRESSED_FILL = "rgba(232,195,122,0.32)";
 const PRESSED_BORDER = "rgba(232,195,122,0.75)";
 const TEXT = "#ffffff";
+/** Categories (the page's tab, a section's heading) in Seiza's gold; actions stay as buttons. */
+const ACCENT = "#e8c37a";
+const TAB_TRACK = "rgba(0,0,0,0.38)";
+const TAB_ACTIVE_TEXT = "#1a1408";
+const RULE = "rgba(232,195,122,0.28)";
 const MUTED_TEXT = "rgba(255,255,255,0.6)";
 
 /** The flat HUD's microphone and leave icons (src/ui/icons.tsx), same
@@ -201,7 +208,11 @@ export function layoutHud(model: XrHudModel): HudLayout {
   const width = HUD_CANVAS_WIDTH;
   const inner = width - PAD * 2;
   const buttons: HudButton[] = [];
-  const texts: { text: string; x: number; y: number; size: number; color: string; weight?: number; maxWidth: number }[] = [];
+  const texts: { text: string; x: number; y: number; size: number; color: string; weight?: number; maxWidth: number; heading?: boolean }[] = [];
+  /** A section's heading: gold, bold, a marker before it and a rule after. */
+  const heading = (text: string, at: number) => texts.push({ text, x: PAD + 7 * SCALE, y: at + LABEL * 0.62, size: 12 * SCALE, color: ACCENT, weight: 700, maxWidth: inner - 7 * SCALE, heading: true });
+  let headerRule = 0;
+  let tabTrack: { x: number; y: number; w: number; h: number } | null = null;
   let y = PAD;
 
   // ---- header: where you are, who's here, and the way out ----
@@ -228,16 +239,21 @@ export function layoutHud(model: XrHudModel): HudLayout {
     icon: "exit",
     onPress: model.onExit,
   });
-  y += ROW + GAP * 2;
+  y += ROW + GAP;
+  headerRule = y;
+  y += GAP;
 
   // ---- the pages, as tabs ----
   const pages = ["main", ...new Set((model.sections ?? []).map((s) => s.tab ?? "more"))];
   const page = model.tab && pages.includes(model.tab) ? model.tab : "main";
   if (pages.length > 1 && model.onTab) {
     const onTab = model.onTab;
-    const w = (inner - GAP * (pages.length - 1)) / pages.length;
+    // A bar of segments, the page you're on filled in gold.
+    const inset = 2 * SCALE;
+    tabTrack = { x: PAD, y, w: inner, h: ROW * 0.85 };
+    const w = (inner - inset * 2) / pages.length;
     pages.forEach((id, i) =>
-      buttons.push({ id: `tab:${id}`, label: L(...(TAB_LABELS[id] ?? TAB_LABELS.more)), x: PAD + i * (w + GAP), y, w, h: ROW * 0.85, hold: false, active: id === page, disabled: false, onPress: () => onTab(id) })
+      buttons.push({ id: `tab:${id}`, kind: "tab", label: L(...(TAB_LABELS[id] ?? TAB_LABELS.more)), x: PAD + inset + i * w, y: y + inset, w, h: ROW * 0.85 - inset * 2, hold: false, active: id === page, disabled: false, onPress: () => onTab(id) })
     );
     y += ROW * 0.85 + GAP * 2;
   }
@@ -261,7 +277,7 @@ export function layoutHud(model: XrHudModel): HudLayout {
       texts.push({ text: together.waiting, x: PAD, y: y + LABEL * 0.7, size: 13 * SCALE, color: MUTED_TEXT, maxWidth: inner });
       y += LABEL + GAP;
     } else {
-      texts.push({ text: L(`Ask ${together.name} for`, `${together.name}さんに頼む`), x: PAD, y: y + LABEL * 0.7, size: 12 * SCALE, color: MUTED_TEXT, maxWidth: inner });
+      heading(L(`Ask ${together.name} for`, `${together.name}さんに頼む`), y);
       y += LABEL;
       const w = (inner - GAP * (GESTURE_COLUMNS - 1)) / GESTURE_COLUMNS;
       together.gestures.forEach((gesture, i) => {
@@ -335,7 +351,7 @@ export function layoutHud(model: XrHudModel): HudLayout {
     gestureItems.push({ id: "crouch", label: L("Crouch", "しゃがむ"), hold: true, active: crouch.active, disabled: false, onPress: crouch.start, onRelease: crouch.end });
   }
   if (main && gestureItems.length) {
-    texts.push({ text: L("Gestures", "ジェスチャー"), x: PAD, y: y + LABEL * 0.7, size: 12 * SCALE, color: MUTED_TEXT, maxWidth: inner });
+    heading(L("Gestures", "ジェスチャー"), y);
     y += LABEL;
     const w = (inner - GAP * (GESTURE_COLUMNS - 1)) / GESTURE_COLUMNS;
     gestureItems.forEach((item, i) => {
@@ -349,7 +365,7 @@ export function layoutHud(model: XrHudModel): HudLayout {
   // ---- more: the room modes' choices ----
   for (const section of model.sections ?? []) {
     if (model.onTab && (section.tab ?? "more") !== page) continue;
-    texts.push({ text: section.title, x: PAD, y: y + LABEL * 0.7, size: 12 * SCALE, color: MUTED_TEXT, maxWidth: inner });
+    heading(section.title, y);
     y += LABEL;
     if (section.note) {
       texts.push({ text: section.note, x: PAD, y: y + LABEL * 0.6, size: 12 * SCALE, color: TEXT, maxWidth: inner });
@@ -445,23 +461,72 @@ export function layoutHud(model: XrHudModel): HudLayout {
     ctx.strokeStyle = PANEL_BORDER;
     ctx.stroke();
 
+    // Under the header, a rule across.
+    if (headerRule) {
+      ctx.fillStyle = "rgba(255,255,255,0.12)";
+      ctx.fillRect(PAD, headerRule, width - PAD * 2, 2);
+    }
+    // The tab bar's track.
+    if (tabTrack) {
+      roundRect(ctx, tabTrack.x, tabTrack.y, tabTrack.w, tabTrack.h, 12 * SCALE);
+      ctx.fillStyle = TAB_TRACK;
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = "rgba(255,255,255,0.08)";
+      ctx.stroke();
+    }
     ctx.textBaseline = "middle";
     for (const text of texts) {
       ctx.font = `${text.weight ?? 400} ${text.size}px ${FONT}`;
       ctx.fillStyle = text.color;
       ctx.textAlign = "left";
-      ctx.fillText(fit(ctx, text.text, text.maxWidth), text.x, text.y);
+      const shown = fit(ctx, text.text, text.maxWidth);
+      ctx.fillText(shown, text.x, text.y);
+      if (text.heading) {
+        // A marker before it, a rule after it to the panel's edge.
+        roundRect(ctx, PAD, text.y - text.size * 0.45, 3 * SCALE, text.size * 0.9, 1.5 * SCALE);
+        ctx.fillStyle = ACCENT;
+        ctx.fill();
+        const after = text.x + ctx.measureText(shown).width + 5 * SCALE;
+        if (after < width - PAD) {
+          ctx.fillStyle = RULE;
+          ctx.fillRect(after, text.y - 1, width - PAD - after, 2);
+        }
+      }
     }
 
     for (const button of buttons) {
       const pressed = pressedId === button.id;
       const hovered = hoverId === button.id && !button.disabled;
+      if (button.kind === "tab") {
+        // A segment of the bar: the page you're on, gold; the rest, quiet until pointed at.
+        if (button.active || hovered || pressed) {
+          roundRect(ctx, button.x, button.y, button.w, button.h, 10 * SCALE);
+          ctx.fillStyle = button.active ? ACCENT : pressed ? PRESSED_FILL : "rgba(255,255,255,0.1)";
+          ctx.fill();
+        }
+        ctx.font = `${button.active ? 700 : 600} ${13 * SCALE}px ${FONT}`;
+        ctx.fillStyle = button.active ? TAB_ACTIVE_TEXT : MUTED_TEXT;
+        ctx.textAlign = "center";
+        ctx.fillText(fit(ctx, button.label, button.w - 16), button.x + button.w / 2, button.y + button.h / 2 + 1);
+        continue;
+      }
       roundRect(ctx, button.x, button.y, button.w, button.h, button.h / 2);
       ctx.fillStyle = pressed ? PRESSED_FILL : button.active ? ACTIVE_FILL : hovered ? HOVER_FILL : BUTTON_FILL;
       ctx.fill();
       ctx.lineWidth = 3;
       ctx.strokeStyle = pressed ? PRESSED_BORDER : button.active ? ACTIVE_BORDER : BUTTON_BORDER;
       ctx.stroke();
+      // A sheen along its top: it's something to press.
+      ctx.save();
+      roundRect(ctx, button.x, button.y, button.w, button.h, button.h / 2);
+      ctx.clip();
+      const sheen = ctx.createLinearGradient(0, button.y, 0, button.y + button.h * 0.55);
+      sheen.addColorStop(0, "rgba(255,255,255,0.1)");
+      sheen.addColorStop(1, "rgba(255,255,255,0)");
+      ctx.fillStyle = sheen;
+      ctx.fillRect(button.x, button.y, button.w, button.h * 0.55);
+      ctx.restore();
 
       ctx.globalAlpha = button.disabled ? 0.45 : 1;
       ctx.font = `500 ${13 * SCALE}px ${FONT}`;
