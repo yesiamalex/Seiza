@@ -227,7 +227,12 @@ thing, after first copying the repository into your GitHub account.
   walk into, a coastal train and buses you ride, a shrine and a temple,
   Nishi-machi's shopping street (a bookshop you can read in, a music shop,
   a dojo, a lantern alley of stalls, and Seichi, a live house), a chairlift up Mt. Makiling, and townspeople who talk in Japanese
-  and English
+  and English, and
+  [Seiza Moon](worlds/moon/README.md), a research base on the Moon: a
+  sixth of Earth's gravity, the Earth hanging in a black, starry sky, a
+  habitat and a greenhouse to walk into, and Mira, who answers questions
+  about the Moon in English and Japanese, reached by the Seikansen through
+  space
 - Hosting somewhere other than Cloudflare: [SELF-HOSTING.md](SELF-HOSTING.md)
 - What's protected, and a checklist for deployers: [SECURITY.md](SECURITY.md)
 

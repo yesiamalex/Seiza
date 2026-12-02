@@ -34,6 +34,7 @@ const WORLDS = {
   seiou: CAMPUS,
   seinag: CAMPUS,
   iscolab: { bounds: [-24, -18, 72, 28], ppm: 14, at: [34, 0, 12] },
+  moon: { bounds: [-116, -116, 116, 116], ppm: 5, at: [0, 0, 14] },
 };
 const PORT = 5199;
 const CDP_PORT = 9335;

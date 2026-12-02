@@ -626,6 +626,12 @@ in metres (default 260, which suits Seiza's own rooms); the fog and the
 sky's size follow it. A big model world needs more, or its far buildings
 are cut off: SeiOU uses 700. Further costs more drawing.
 
+A world off Earth sets `"space": true`: none of the sky, haze, or daylight
+above, so its own code brings its sky and its lights (Seiza Moon's
+`worlds/moon/client/MoonScene.tsx`: stars, the Sun, the Earth). And
+`"gravity"`, as a share of Earth's: 0.165 on the Moon, where a jump goes
+about six times as high and floats down. Default 1.
+
 To preview a time or weather without changing the file, add `?skyHour=18.5`,
 `?skyWeather=rain`, or `?skyScale=600` to the URL. `?skyDate=2026-10-26`
 previews a day, and so its moon: with `?skyHour=21`, a full moon night.

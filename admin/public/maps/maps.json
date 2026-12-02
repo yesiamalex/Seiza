@@ -78,5 +78,13 @@
     "maxX": 72,
     "maxZ": 28,
     "ppm": 14
+  },
+  "moon": {
+    "file": "moon.webp",
+    "minX": -116,
+    "minZ": -116,
+    "maxX": 116,
+    "maxZ": 116,
+    "ppm": 5
   }
 }

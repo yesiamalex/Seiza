@@ -212,6 +212,8 @@ const jsonLd = {
         "self-hosted VR",
         "Cloudflare Workers",
         "Philippines",
+        "Moon in VR",
+        "space education",
         "UP Open University",
       ].join(", "),
       featureList: [
@@ -219,7 +221,7 @@ const jsonLd = {
         "VRM avatars, an avatar designer, and Avaturn avatars",
         "VR body tracking on headsets",
         "Gestures and consent-based together gestures",
-        "Worlds to walk: campuses, a Japanese seaside town with a train and a bus you ride, a Filipino home",
+        "Worlds to walk: campuses, a Japanese seaside town with a train, buses, and a chairlift, a Filipino home, and a base on the Moon",
         "Guides who answer questions offline",
         "Rides, pets, band and fantasy modes",
         "Host tools: gather, kneel everyone in a circle, mute, lock",

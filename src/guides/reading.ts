@@ -11,6 +11,7 @@ export const READINGS: Record<string, string> = {
   ecoseiztem: "エコセイズテム",
   seinag: "セイナグ",
   seishore: "セイショア",
+  moon: "ムーン",
   seisugbo: "セイスグボ",
   seilaya: "セイラヤ",
   seiou: "セイオウ",
