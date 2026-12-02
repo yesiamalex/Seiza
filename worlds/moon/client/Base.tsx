@@ -14,7 +14,7 @@ import * as THREE from "three";
 import { Builder, canvasTexture, FONT, noRaycast, paint } from "../../seisugbo/client/kit";
 import { playDoorSlide } from "../../../src/audio/sfx";
 import seizaMark from "../../../public/favicon.svg?raw";
-import { AIRLOCK, AIRLOCK_DOORS, ANTENNA, BUNKS, bunk, DOMES, DOOR_ANGLE, DOOR_OBSTACLES, DOOR_REACH, domePoint, FLAG, heightAt, LANDER, ROVER, SOLAR, TABLE, type AirlockDoor } from "./moon";
+import { AIRLOCK, AIRLOCK_DOORS, ANTENNA, BUNKS, bunk, DECK, DOMES, GALLEY_ANGLE, HAB_CONSOLES, HUT, HUT_CHAIR, HUT_CONSOLE, HUT_RACK, LADDER, LOCKER_ANGLES, RACK_OFF, BED_ROWS, DOOR_ANGLE, DOOR_OBSTACLES, DOOR_REACH, domePoint, FLAG, heightAt, LANDER, ROVER, SOLAR, TABLE, type AirlockDoor } from "./moon";
 
 const nav = { navIgnore: true };
 const WHITE = "#e9e7e2";
@@ -107,6 +107,83 @@ function cellsTexture() {
   });
 }
 
+/** Steel decking: diamond plate, its welded seams. */
+function deckTexture() {
+  return canvasTexture(
+    256,
+    256,
+    (ctx, w, h) => {
+      ctx.fillStyle = "#8e9399";
+      ctx.fillRect(0, 0, w, h);
+      for (let y = 0; y < h; y += 16)
+        for (let x = (y / 16) % 2 ? 8 : 0; x < w; x += 16) {
+          ctx.fillStyle = "rgba(220,224,230,0.55)";
+          ctx.save();
+          ctx.translate(x + 4, y + 4);
+          ctx.rotate(((x + y) / 16) % 2 ? 0.7 : -0.7);
+          ctx.fillRect(-4, -1.2, 8, 2.4);
+          ctx.restore();
+        }
+      ctx.strokeStyle = "rgba(60,64,70,0.6)";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(1, 1, w - 2, h - 2);
+    },
+    [6, 6]
+  );
+}
+
+/** An airlock door's face: a panelled leaf, a round porthole, hazard stripes along its foot, its name. */
+function doorTexture() {
+  return canvasTexture(256, 448, (ctx, w, h) => {
+    ctx.fillStyle = "#d9dde2";
+    ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = "rgba(90,96,104,0.7)";
+    ctx.lineWidth = 4;
+    ctx.strokeRect(14, 14, w - 28, h - 28);
+    ctx.strokeRect(30, 250, w - 60, 120);
+    // The porthole: a thick rim, dark glass, a glint.
+    ctx.fillStyle = "#7d838a";
+    ctx.beginPath();
+    ctx.arc(w / 2, 130, 58, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#14243a";
+    ctx.beginPath();
+    ctx.arc(w / 2, 130, 44, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "rgba(200,230,255,0.6)";
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.arc(w / 2, 130, 30, Math.PI * 1.1, Math.PI * 1.5);
+    ctx.stroke();
+    for (let k = 0; k < 8; k++) {
+      const a = (k / 8) * Math.PI * 2;
+      ctx.fillStyle = "#4a4f58";
+      ctx.fillRect(w / 2 + Math.cos(a) * 51 - 3, 130 + Math.sin(a) * 51 - 3, 6, 6);
+    }
+    // Hazard stripes along the foot.
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(14, h - 60, w - 28, 46);
+    ctx.clip();
+    for (let x = -60; x < w + 60; x += 32) {
+      ctx.fillStyle = "#e8c13a";
+      ctx.beginPath();
+      ctx.moveTo(x, h - 14);
+      ctx.lineTo(x + 16, h - 14);
+      ctx.lineTo(x + 46, h - 60);
+      ctx.lineTo(x + 30, h - 60);
+      ctx.fill();
+    }
+    ctx.restore();
+    ctx.fillStyle = "#2c3038";
+    ctx.textAlign = "center";
+    ctx.font = `800 30px ${FONT}`;
+    ctx.fillText("気密室", w / 2, 300);
+    ctx.font = `700 22px ${FONT}`;
+    ctx.fillText("AIRLOCK", w / 2, 334);
+  });
+}
+
 /** A sign over an airlock: its name in Japanese and English. */
 function signTexture(ja: string, en: string) {
   return canvasTexture(512, 128, (ctx, w, h) => {
@@ -195,11 +272,18 @@ function buildBase() {
       const across: [number, number] = [Math.cos(dome.door), -Math.sin(dome.door)];
       for (const side of [-1, 1]) b.box([0.34, 2.35, 1.45], [door.x + across[0] * side * (AIRLOCK.radius + 0.55), 1.17, door.z + across[1] * side * (AIRLOCK.radius + 0.55)], WHITE, [0, dome.door + Math.PI / 2, 0]);
       b.box([AIRLOCK.radius * 2 + 0.2, 0.28, 0.16], [door.x, 2.27, door.z], STEEL, [0, dome.door, 0]);
+      // Beside it, inside the tube: a keypad panel, lit, and a round pressure gauge.
+      const kx = door.x + across[0] * (AIRLOCK.radius - 0.2);
+      const kz = door.z + across[1] * (AIRLOCK.radius - 0.2);
+      b.box([0.22, 0.32, 0.06], [kx, 1.3, kz], DARK, [0, dome.door + Math.PI / 2, 0]);
+      lit.box([0.16, 0.08, 0.065], [kx, 1.38, kz], "#4fd8ff", [0, dome.door + Math.PI / 2, 0]);
+      for (let k = 0; k < 6; k++) lit.box([0.035, 0.035, 0.066], [kx + Math.sin(dome.door) * (-0.05 + (k % 3) * 0.05), 1.24 - Math.floor(k / 3) * 0.06, kz + Math.cos(dome.door) * (-0.05 + (k % 3) * 0.05)], "#7cff9e", [0, dome.door + Math.PI / 2, 0]);
+      b.cylinder(0.08, 0.08, 0.04, [kx, 1.65, kz], WHITE, [0, dome.door, Math.PI / 2], 14);
       // A status light over each: green.
       lit.box([0.16, 0.06, 0.04], [door.x, 2.48, door.z], "#7cff9e", [0, dome.door, 0]);
     }
     // The gear rack, just inside: a frame, two suits on hooks, helmets on the shelf, boots below.
-    const rackAngle = dome.door + 0.62;
+    const rackAngle = dome.door + RACK_OFF;
     const [rx, rz] = domePoint(dome, rackAngle, dome.r - 0.75);
     const face = rackAngle + Math.PI;
     const along = (d: number): [number, number] => [rx + Math.cos(face) * d, rz - Math.sin(face) * d];
@@ -254,7 +338,7 @@ function buildBase() {
   }
   // Consoles round the wall, their screens lit; a big one shows the Earth.
   const screens = ["#4fd8ff", "#7cff9e", "#ffcf5a", "#ff8f6b"];
-  [Math.PI * 0.6, Math.PI * 0.85, Math.PI * 1.15, Math.PI * 1.4].forEach((a, i) => {
+  HAB_CONSOLES.forEach((a, i) => {
     const [x, z] = domePoint(hab, a, hab.r - 1.0);
     b.box([1.3, 0.9, 0.6], [x, 0.45, z], DARK, [0, a, 0]);
     b.box([1.3, 0.05, 0.62], [x, 0.92, z], "#4a4f58", [0, a, 0]);
@@ -263,7 +347,7 @@ function buildBase() {
   });
   // The galley: a counter, a water dispenser, cupboards above.
   {
-    const a = Math.PI * 0.33;
+    const a = GALLEY_ANGLE;
     const [x, z] = domePoint(hab, a, hab.r - 0.9);
     b.box([1.6, 0.92, 0.6], [x, 0.46, z], "#d9d6cf", [0, a, 0]);
     b.box([1.6, 0.04, 0.62], [x, 0.94, z], "#9aa0a6", [0, a, 0]);
@@ -273,12 +357,11 @@ function buildBase() {
     lit.box([0.04, 0.04, 0.02], [wx - Math.sin(a) * 0.13, 1.0, wz - Math.cos(a) * 0.13], "#4fd8ff", [0, a, 0]);
   }
   // Lockers by the galley, each with a vent and a name tag.
-  for (let k = 0; k < 4; k++) {
-    const a = Math.PI * 0.47 + k * 0.08;
+  LOCKER_ANGLES.forEach((a, k) => {
     const [x, z] = domePoint(hab, a, hab.r - 0.55);
     b.box([0.48, 1.9, 0.45], [x, 0.95, z], k % 2 ? "#5f7fb0" : "#4f6f9f", [0, a, 0]);
     b.box([0.3, 0.06, 0.01], [x - Math.sin(a) * 0.23, 1.6, z - Math.cos(a) * 0.23], "#c9cdd2", [0, a, 0]);
-  }
+  });
   // Bunks, one over the other, blankets on, a pillow at the head; the lower one a bed to lie in.
   for (const a of BUNKS) {
     const bk = bunk(a);
@@ -290,50 +373,85 @@ function buildBase() {
     }
     for (const end of [-1, 1]) b.bar([bk.x + bk.along[0] * end * 0.95, 0, bk.z + bk.along[1] * end * 0.95], [bk.x + bk.along[0] * end * 0.95, 1.55, bk.z + bk.along[1] * end * 0.95], 0.03, STEEL);
   }
-  // The greenhouse: raised beds, a three-tier hydroponic rack, a water tank, grow lights.
+  // The greenhouse: raised beds of crops grown as Seinag's permagarden grows
+  // them (leaves as faceted clusters, not cones): pechay and lettuce
+  // rosettes, staked tomatoes, peppers, basil; a three-tier hydroponic rack
+  // of seedlings; a water tank; grow lights; drip lines along each bed.
   const gh = DOMES[1];
-  for (let row = -1; row <= 1; row++) {
+  const blob = (r: number, at: [number, number, number], color: string, scale: [number, number, number] = [1, 1, 1]) => {
+    const g = new THREE.IcosahedronGeometry(r, 1);
+    g.scale(...scale);
+    g.translate(...at);
+    b.raw(g, color);
+  };
+  const LEAF = ["#4f9a3a", "#5aa84a", "#3f8a35"];
+  BED_ROWS.forEach((row, ri) => {
     const z = gh.z + row * 1.45;
-    b.box([3.8, 0.5, 0.7], [gh.x + 0.6, 0.25, z], "#6b5a48");
-    b.box([3.7, 0.05, 0.6], [gh.x + 0.6, 0.5, z], "#3a2e24");
-    const rand = seeded(100 + row);
-    for (let k = 0; k < 9; k++) {
-      const x = gh.x - 1.0 + k * 0.42;
-      const kind = (k + row + 3) % 3;
-      if (kind === 0) {
-        // Lettuce: a low round head of leaves.
-        const head = new THREE.SphereGeometry(0.14, 10, 6);
-        head.scale(1, 0.6, 1);
-        head.translate(x, 0.58, z + (rand() - 0.5) * 0.2);
-        b.raw(head, k % 2 ? "#6fbf4a" : "#5aa84a");
-      } else if (kind === 1) {
-        // Tomatoes: a cane, leaves, red fruit.
-        b.bar([x, 0.5, z], [x, 1.25, z], 0.012, "#7a6a4a");
-        b.cylinder(0.02, 0.15, 0.5, [x, 0.95, z], "#3f8f3a", undefined, 7);
-        for (let t = 0; t < 3; t++) {
-          const fruit = new THREE.SphereGeometry(0.04, 8, 6);
-          fruit.translate(x + (rand() - 0.5) * 0.2, 0.75 + rand() * 0.4, z + (rand() - 0.5) * 0.2);
-          b.raw(fruit, "#c8402f");
-        }
+    // The bed: a timber frame, dark soil, a drip line along it.
+    b.box([3.8, 0.45, 0.7], [gh.x + 0.6, 0.225, z], "#7a5a3a");
+    b.box([3.7, 0.05, 0.6], [gh.x + 0.6, 0.47, z], "#3a2e24");
+    b.bar([gh.x - 1.25, 0.52, z + 0.18], [gh.x + 2.45, 0.52, z + 0.18], 0.012, "#2c3038", 4);
+    const rand = seeded(100 + ri);
+    for (let k = 0; k < 8; k++) {
+      const x = gh.x - 1.0 + k * 0.45;
+      const y = 0.5;
+      const crop = (k + ri * 2) % 4;
+      const j = (rand() - 0.5) * 0.08;
+      if (crop === 0) {
+        // Pechay or lettuce: a rosette of leaves, a heart in the middle.
+        for (const [ox, oz] of [
+          [1, 0],
+          [-1, 0],
+          [0, 1],
+          [0, -1],
+        ])
+          blob(0.11, [x + ox * 0.1, y + 0.07, z + oz * 0.1 + j], LEAF[(k + ox + 2) % 3], [ox ? 1.5 : 0.75, 0.45, oz ? 1.5 : 0.75]);
+        blob(0.07, [x, y + 0.14, z + j], "#7ac85a", [0.9, 1.5, 0.9]);
+      } else if (crop === 1) {
+        // Tomatoes on a stake: clusters of leaves up it, red and ripening fruit.
+        b.bar([x + 0.06, y, z], [x + 0.06, y + 1.1, z], 0.014, "#8a6a42", 4);
+        for (let n = 0; n < 3; n++) blob(0.13 - n * 0.02, [x + (n % 2 ? 0.05 : -0.03), y + 0.22 + n * 0.28, z + (n % 2 ? -0.03 : 0.04)], LEAF[n % 3], [1.1, 0.8, 1.1]);
+        blob(0.045, [x + 0.1, y + 0.32, z + 0.07], "#c8402f");
+        blob(0.04, [x - 0.09, y + 0.56, z + 0.07], "#e0702f");
+        blob(0.035, [x + 0.08, y + 0.7, z - 0.05], "#c8402f");
+      } else if (crop === 2) {
+        // Peppers: a bushy plant, red and yellow fruit hanging under it.
+        blob(0.035, [x, y + 0.12, z], "#4a7a32", [1, 3.2, 1]);
+        blob(0.18, [x, y + 0.32, z], LEAF[k % 3], [1, 0.7, 1]);
+        blob(0.12, [x + 0.08, y + 0.43, z - 0.05], LEAF[(k + 1) % 3]);
+        blob(0.045, [x + 0.12, y + 0.22, z + 0.07], "#d23a2a", [0.8, 1.6, 0.8]);
+        blob(0.04, [x - 0.11, y + 0.24, z - 0.06], "#e8c13a", [0.8, 1.6, 0.8]);
       } else {
-        // Herbs and seedlings.
-        b.cylinder(0.01, 0.1, 0.25 + rand() * 0.2, [x, 0.65, z], "#7ac85a", undefined, 6);
+        // Basil: a low, round clump.
+        blob(0.12, [x, y + 0.08, z + j], "#5aa84a", [1.2, 0.8, 1.2]);
+        blob(0.07, [x + 0.05, y + 0.16, z - 0.03], "#7ac85a");
       }
     }
     lit.box([3.6, 0.04, 0.1], [gh.x + 0.6, 2.15, z], "#e07ad6");
-  }
+  });
   {
-    // The hydroponic rack against the back, and the tank feeding it.
+    // The hydroponic rack against the back, seedlings in rows on its trays, and the tank feeding it.
     const [x, z] = domePoint(gh, gh.door + Math.PI, gh.r - 0.7);
     for (const y of [0.45, 1.0, 1.55]) {
       b.box([0.5, 0.05, 2.2], [x, y, z], STEEL);
-      for (let k = 0; k < 6; k++) b.cylinder(0.01, 0.08, 0.16, [x, y + 0.1, z - 0.9 + k * 0.36], "#6fbf4a", undefined, 6);
+      b.box([0.42, 0.06, 2.1], [x, y + 0.05, z], "#2f6fd0");
+      for (let k = 0; k < 7; k++) {
+        const sz = z - 0.9 + k * 0.3;
+        for (const [ox, oz] of [
+          [1, 0],
+          [-1, 0],
+          [0, 1],
+          [0, -1],
+        ])
+          blob(0.05, [x + ox * 0.05, y + 0.12, sz + oz * 0.05], LEAF[(k + ox + 3) % 3], [ox ? 1.5 : 0.75, 0.45, oz ? 1.5 : 0.75]);
+      }
       lit.box([0.06, 0.02, 2.0], [x, y + 0.42, z], "#e07ad6");
     }
     for (const dz of [-1.05, 1.05]) b.bar([x, 0, z + dz], [x, 1.7, z + dz], 0.025, STEEL);
     const [tx, tz] = domePoint(gh, gh.door + Math.PI * 0.72, gh.r - 0.9);
     b.cylinder(0.45, 0.45, 1.3, [tx, 0.65, tz], "#9cc7da", undefined, 18);
     b.cylinder(0.47, 0.47, 0.06, [tx, 1.32, tz], STEEL, undefined, 18);
+    b.box([0.12, 0.6, 0.02], [tx, 0.7, tz + 0.46], "#4fd8ff");
     b.bar([tx, 1.0, tz], [x, 1.0, z], 0.025, STEEL);
   }
   // The greenhouse's frame: ribs over the glass.
@@ -433,56 +551,103 @@ function buildBase() {
     b.cylinder(0.18, 0.18, 0.2, at(0.7, 0.75, -1.3), DARK, [0, R.heading, Math.PI / 2], 14);
   }
 
-  // --- the dish, "the satellite" ---
+  // --- the dish, "the satellite": up its mast a deck, by a ladder; at its foot, the control hut ---
   {
     const A = ANTENNA;
     const g = heightAt(A.x, A.z);
+    const top = g + DECK.y;
+    // The tripod, under the deck, and its feet.
     for (let k = 0; k < 3; k++) {
       const a = (k / 3) * Math.PI * 2;
-      b.bar([A.x + Math.sin(a) * 1.0, g, A.z + Math.cos(a) * 1.0], [A.x, g + 2.1, A.z], 0.06, STEEL);
+      b.bar([A.x + Math.sin(a) * 1.0, g, A.z + Math.cos(a) * 1.0], [A.x + Math.sin(a) * 0.3, top - 0.05, A.z + Math.cos(a) * 0.3], 0.07, STEEL);
       b.cylinder(0.18, 0.22, 0.08, [A.x + Math.sin(a) * 1.0, g + 0.04, A.z + Math.cos(a) * 1.0], STEEL, undefined, 10);
     }
-    // A platform round its head, a railing, and a ladder up to it.
-    const deck = new THREE.CylinderGeometry(0.9, 0.9, 0.06, 20, 1, false);
-    deck.translate(A.x, g + 2.0, A.z);
-    b.raw(deck, "#9a9ea4");
-    const rail = new THREE.TorusGeometry(0.88, 0.02, 6, 24, Math.PI * 1.6);
-    rail.rotateX(Math.PI / 2);
-    rail.translate(A.x, g + 2.85, A.z);
-    b.raw(rail, RAIL);
-    for (let k = 0; k < 6; k++) {
-      const a = (k / 6) * Math.PI * 1.6;
-      b.bar([A.x + Math.cos(a) * 0.88, g + 2.03, A.z + Math.sin(a) * 0.88], [A.x + Math.cos(a) * 0.88, g + 2.85, A.z + Math.sin(a) * 0.88], 0.018, RAIL);
+    // The deck: a grated disc, its railing (open where the ladder comes up).
+    b.cylinder(DECK.r, DECK.r, 0.08, [A.x, top - 0.04, A.z], "#9a9ea4", undefined, 28);
+    for (let k = 0; k < 12; k++) {
+      const a = (k / 12) * Math.PI * 2;
+      b.bar([A.x + Math.cos(a) * 0.3, top + 0.002, A.z + Math.sin(a) * 0.3], [A.x + Math.cos(a) * (DECK.r - 0.05), top + 0.002, A.z + Math.sin(a) * (DECK.r - 0.05)], 0.012, "#6d7278", 3);
     }
-    const [lx, lz] = [A.x + 0.95, A.z + 0.35];
-    for (const dz of [-0.22, 0.22]) b.bar([lx + 0.35, g, lz + dz], [lx, g + 2.0, lz + dz], 0.025, RAIL);
-    for (let k = 0; k < 7; k++) {
-      const t = (k + 0.5) / 7;
-      b.bar([lx + 0.35 * (1 - t), g + 2.0 * t, lz - 0.22], [lx + 0.35 * (1 - t), g + 2.0 * t, lz + 0.22], 0.018, RAIL);
+    const gap = 0.32;
+    const railArc = new THREE.TorusGeometry(DECK.r - 0.04, 0.022, 6, 40, Math.PI * 2 - gap * 2);
+    railArc.rotateX(Math.PI / 2);
+    railArc.rotateY(-gap);
+    railArc.translate(A.x, top + 1.0, A.z);
+    b.raw(railArc, RAIL);
+    for (let k = 0; k < 12; k++) {
+      const a = gap + (k / 11) * (Math.PI * 2 - gap * 2);
+      b.bar([A.x + Math.cos(a) * (DECK.r - 0.04), top, A.z - Math.sin(a) * (DECK.r - 0.04)], [A.x + Math.cos(a) * (DECK.r - 0.04), top + 1.0, A.z - Math.sin(a) * (DECK.r - 0.04)], 0.018, RAIL);
     }
-    // The dish, its feed horn on three struts, pointed up at the Earth.
+    // The ladder: two rails from the ground to the deck's edge, rungs between, hoops at the top.
+    for (const dz of [-LADDER.half, LADDER.half]) b.bar([LADDER.foot, g, LADDER.z + dz], [LADDER.top, top + 1.0, LADDER.z + dz], 0.028, RAIL);
+    for (let k = 1; k <= 8; k++) {
+      const t = k / 9;
+      const x = LADDER.foot + (LADDER.top - LADDER.foot) * t;
+      b.bar([x, g + (top - g) * t, LADDER.z - LADDER.half], [x, g + (top - g) * t, LADDER.z + LADDER.half], 0.02, RAIL);
+    }
+    // The mast up from the deck, the dish on it, its feed horn on three struts, pointed up at the Earth.
+    const dishY = top + 2.0;
+    b.cylinder(0.14, 0.18, dishY - top, [A.x, (top + dishY) / 2, A.z], STEEL, undefined, 12);
+    b.box([0.5, 0.4, 0.5], [A.x, dishY - 0.2, A.z], PANEL);
     const dish = new THREE.SphereGeometry(1.4, 28, 10, 0, Math.PI * 2, 0, 0.75);
     dish.rotateX(-0.9);
-    dish.translate(A.x, g + 2.75, A.z - 0.2);
+    dish.translate(A.x, dishY + 0.35, A.z - 0.2);
     b.raw(dish, WHITE);
-    const focus: [number, number, number] = [A.x, g + 3.5, A.z - 1.15];
+    const focus: [number, number, number] = [A.x, dishY + 1.1, A.z - 1.15];
     b.cylinder(0.06, 0.12, 0.25, focus, DARK, [-0.9, 0, 0], 10);
     for (let k = 0; k < 3; k++) {
       const a = (k / 3) * Math.PI * 2;
-      b.bar([A.x + Math.sin(a) * 0.95, g + 2.75 + Math.cos(a) * 0.55, A.z - 0.2 - Math.cos(a) * 0.5], focus, 0.012, STEEL);
+      b.bar([A.x + Math.sin(a) * 0.95, dishY + 0.35 + Math.cos(a) * 0.55, A.z - 0.2 - Math.cos(a) * 0.5], focus, 0.012, STEEL);
     }
-    b.bar([A.x, g + 2.1, A.z], [A.x, g + 2.75, A.z - 0.2], 0.08, STEEL);
-    // The equipment cabinet at its foot, door ajar, racks of lights inside; a cable to the habitat.
-    const [cx, cz] = [A.x - 1.4, A.z + 0.6];
-    b.box([0.8, 1.3, 0.6], [cx, g + 0.65, cz], PANEL);
-    b.box([0.04, 1.2, 0.55], [cx + 0.55, g + 0.65, cz + 0.15], PANEL, [0, -0.6, 0]);
-    for (let k = 0; k < 4; k++) {
-      b.box([0.7, 0.18, 0.02], [cx, g + 0.3 + k * 0.25, cz + 0.29], DARK);
-      for (let j = 0; j < 5; j++) lit.box([0.03, 0.03, 0.01], [cx - 0.25 + j * 0.12, g + 0.32 + k * 0.25, cz + 0.305], (j + k) % 3 === 0 ? "#ff6b5a" : "#7cff9e");
+    // A service box on the deck, its lights blinking.
+    b.box([0.5, 0.6, 0.35], [A.x - 0.75, top + 0.3, A.z - 0.6], PANEL, [0, 0.6, 0]);
+    for (let j = 0; j < 4; j++) lit.box([0.04, 0.04, 0.01], [A.x - 0.62 + j * 0.06, top + 0.45, A.z - 0.42], j % 2 ? "#7cff9e" : "#ff6b5a", [0, 0.6, 0]);
+
+    // The control hut: walls with a doorway on the south, a roof with an aerial, a lit sign.
+    const H = HUT;
+    const hg = heightAt(H.x, H.z);
+    const t = 0.12;
+    const front = H.z + H.d / 2;
+    const side = (H.w - H.door) / 2;
+    b.box([H.w, 0.1, H.d], [H.x, hg + 0.05, H.z], "#9a9ea4");
+    b.box([t, H.h, H.d], [H.x - H.w / 2 + t / 2, hg + H.h / 2, H.z], WHITE);
+    b.box([t, H.h, H.d], [H.x + H.w / 2 - t / 2, hg + H.h / 2, H.z], WHITE);
+    b.box([H.w, H.h, t], [H.x, hg + H.h / 2, H.z - H.d / 2 + t / 2], WHITE);
+    b.box([side, H.h, t], [H.x - H.w / 2 + side / 2, hg + H.h / 2, front - t / 2], WHITE);
+    b.box([side, H.h, t], [H.x + H.w / 2 - side / 2, hg + H.h / 2, front - t / 2], WHITE);
+    b.box([H.door, H.h - 2.15, t], [H.x, hg + 2.15 + (H.h - 2.15) / 2, front - t / 2], WHITE);
+    // The door's frame, and a yellow-and-black step at its sill.
+    for (const dx of [-H.door / 2, H.door / 2]) b.box([0.08, 2.15, t + 0.06], [H.x + dx, hg + 1.08, front - t / 2], STEEL);
+    b.box([H.door, 0.04, 0.3], [H.x, hg + 0.12, front + 0.1], "#e8c13a");
+    b.box([H.w + 0.2, 0.14, H.d + 0.2], [H.x, hg + H.h + 0.07, H.z], PANEL);
+    b.box([H.w + 0.24, 0.08, 0.1], [H.x, hg + H.h - 0.25, front + 0.01], ORANGE);
+    b.bar([H.x + 1.0, hg + H.h + 0.1, H.z - 1.0], [H.x + 1.0, hg + H.h + 1.4, H.z - 1.0], 0.02, STEEL);
+    // Inside: the console along the north wall, three screens over it; the server rack; a ceiling light.
+    const C = HUT_CONSOLE;
+    b.box([2.0, 0.85, 0.6], [C.x, hg + 0.43, C.z], DARK);
+    b.box([2.0, 0.05, 0.64], [C.x, hg + 0.87, C.z + 0.02], "#4a4f58", [0.2, 0, 0]);
+    [-0.65, 0, 0.65].forEach((dx, i) => {
+      b.box([0.6, 0.4, 0.05], [C.x + dx, hg + 1.35, C.z - 0.25], DARK);
+      lit.box([0.54, 0.34, 0.01], [C.x + dx, hg + 1.35, C.z - 0.22], ["#4fd8ff", "#7cff9e", "#ffcf5a"][i]);
+    });
+    for (let k = 0; k < 10; k++) lit.box([0.04, 0.015, 0.04], [C.x - 0.8 + k * 0.18, hg + 0.9, C.z + 0.15], k % 3 ? "#7cff9e" : "#ff6b5a");
+    const R = HUT_RACK;
+    b.box([0.6, 1.9, 0.9], [R.x, hg + 0.95, R.z], "#2a2d33");
+    for (let k = 0; k < 8; k++) {
+      b.box([0.02, 0.16, 0.8], [R.x + 0.31, hg + 0.3 + k * 0.2, R.z], "#3a3f47");
+      for (let j = 0; j < 4; j++) lit.box([0.01, 0.03, 0.03], [R.x + 0.325, hg + 0.3 + k * 0.2, R.z - 0.3 + j * 0.2], (k + j) % 3 === 0 ? "#ff6b5a" : "#7cff9e");
     }
+    // The chair at the console.
+    const S = HUT_CHAIR;
+    b.cylinder(0.24, 0.24, 0.08, [S.x, hg + 0.42, S.z], ORANGE, undefined, 16);
+    b.box([0.45, 0.45, 0.06], [S.x, hg + 0.7, S.z + 0.22], ORANGE);
+    b.bar([S.x, hg, S.z], [S.x, hg + 0.4, S.z], 0.04, STEEL);
+    lit.box([1.2, 0.04, 0.2], [H.x, hg + H.h - 0.06, H.z], "#fff3d6");
+    // The cable from the hut to the habitat, along the ground, and the dish's own to the hut.
     const hab2 = DOMES[0];
-    const [ex, ez] = domePoint(hab2, Math.atan2(cx - hab2.x, cz - hab2.z), hab2.r);
-    b.bar([cx, g + 0.05, cz], [ex, 0.05, ez], 0.04, DARK);
+    const [ex, ez] = domePoint(hab2, Math.atan2(H.x + H.w / 2 - hab2.x, H.z - hab2.z), hab2.r);
+    b.bar([H.x + H.w / 2, hg + 0.05, H.z], [ex, 0.05, ez], 0.04, DARK);
+    b.bar([A.x - 1.0, g + 0.05, A.z], [H.x + H.w / 2, hg + 0.05, H.z - 0.6], 0.035, DARK);
   }
 
   // --- the solar array's posts and frames (the cells are their own, textured) ---
@@ -512,17 +677,19 @@ function AirlockDoors({ people }: { people: () => [number, number][] }) {
   const open = useRef(AIRLOCK_DOORS.map(() => 0));
   const wants = useRef(AIRLOCK_DOORS.map(() => false));
   const geometry = useMemo(() => new THREE.BoxGeometry(AIRLOCK.radius, 2.2, 0.07), []);
-  const material = useMemo(() => new THREE.MeshLambertMaterial({ color: "#d9dde2" }), []);
+  const face = useMemo(doorTexture, []);
+  const material = useMemo(() => new THREE.MeshLambertMaterial({ map: face }), [face]);
   const stripe = useMemo(() => new THREE.MeshBasicMaterial({ color: "#e8c13a", toneMapped: false }), []);
   const stripeGeometry = useMemo(() => new THREE.BoxGeometry(AIRLOCK.radius * 0.8, 0.08, 0.075), []);
   useEffect(
     () => () => {
       geometry.dispose();
       material.dispose();
+      face.dispose();
       stripe.dispose();
       stripeGeometry.dispose();
     },
-    [geometry, material, stripe, stripeGeometry]
+    [geometry, material, face, stripe, stripeGeometry]
   );
   useFrame((_, delta) => {
     const dt = Math.min(delta, 0.05);
@@ -577,6 +744,7 @@ export function Base({ people }: { people: () => [number, number][] }) {
       dome: domeTexture(),
       foil: foilTexture(),
       cells: cellsTexture(),
+      deck: deckTexture(),
       flag: flagTexture(),
       habitat: signTexture("居住モジュール", "HABITAT"),
       greenhouse: signTexture("温室", "GREENHOUSE"),
@@ -596,6 +764,7 @@ export function Base({ people }: { people: () => [number, number][] }) {
       glass: new THREE.MeshPhongMaterial({ color: "#bfe6ff", transparent: true, opacity: 0.2, side: THREE.DoubleSide, depthWrite: false, shininess: 90 }),
       foil: new THREE.MeshLambertMaterial({ map: textures.foil }),
       cells: new THREE.MeshLambertMaterial({ map: textures.cells, side: THREE.DoubleSide }),
+      deck: new THREE.MeshLambertMaterial({ map: textures.deck, lightMap: white, lightMapIntensity: 0.6 }),
     };
   }, [textures]);
   const shells = useMemo(
@@ -642,6 +811,12 @@ export function Base({ people }: { people: () => [number, number][] }) {
           </group>
         );
       })}
+      {/* Steel decking over each dome's floor. */}
+      {DOMES.map((dome) => (
+        <mesh key={`deck-${dome.id}`} position={[dome.x, 0.085, dome.z]} rotation={[-Math.PI / 2, 0, 0]} material={materials.deck} receiveShadow raycast={noRaycast} userData={nav}>
+          <circleGeometry args={[dome.r - 0.2, 48]} />
+        </mesh>
+      ))}
       {/* The airlocks' names, over their outer doors. */}
       {DOMES.map((dome) => {
         const [x, z] = domePoint(dome, dome.door, dome.r + AIRLOCK.length - 0.12);

@@ -6,6 +6,7 @@
 // (Base.tsx).
 import { useEffect, useMemo, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
+import { useXR } from "@react-three/xr";
 import * as THREE from "three";
 import { canvasTexture, FONT, noRaycast } from "../../seisugbo/client/kit";
 import { Base } from "./Base";
@@ -140,6 +141,7 @@ const earthAt = (): THREE.Vector3 =>
 
 /** Stars, the Sun, and the Earth: they follow you, so they're always as far away. */
 function Sky() {
+  const presenting = useXR((s) => s.session != null);
   const group = useRef<THREE.Group>(null);
   const earth = useRef<THREE.Mesh>(null);
   const stars = useMemo(() => {
@@ -181,19 +183,20 @@ function Sky() {
   return (
     <group ref={group}>
       <points geometry={stars} raycast={noRaycast} userData={nav} renderOrder={-10}>
-        <pointsMaterial vertexColors size={1.6} sizeAttenuation={false} depthWrite={false} toneMapped={false} />
+        {/* Bigger in a headset, whose screens have far more pixels to a degree. */}
+        <pointsMaterial vertexColors size={presenting ? 3 : 1.6} sizeAttenuation={false} depthWrite={false} depthTest={false} toneMapped={false} />
       </points>
-      <mesh position={sun} raycast={noRaycast} userData={nav}>
-        <sphereGeometry args={[4.2, 24, 16]} />
-        <meshBasicMaterial color="#fffdf4" toneMapped={false} />
+      <mesh position={sun} raycast={noRaycast} userData={nav} renderOrder={-9}>
+        <sphereGeometry args={[1.55, 24, 16]} />
+        <meshBasicMaterial color="#fffdf4" toneMapped={false} depthTest={false} depthWrite={false} />
       </mesh>
-      <sprite position={sun} scale={[150, 150, 1]} raycast={noRaycast} userData={nav}>
+      <sprite position={sun} scale={[56, 56, 1]} raycast={noRaycast} userData={nav}>
         <spriteMaterial map={textures.sun} transparent depthWrite={false} blending={THREE.AdditiveBlending} toneMapped={false} />
       </sprite>
       {/* Lit by the same light as the ground: its sunlit side faces the Sun, so it shows a real phase. */}
-      <mesh ref={earth} position={earthPos} rotation={[0.41, 0, 0]} raycast={noRaycast} userData={nav}>
+      <mesh ref={earth} position={earthPos} rotation={[0.41, 0, 0]} raycast={noRaycast} userData={nav} renderOrder={-9}>
         <sphereGeometry args={[EARTH.radius, 48, 32]} />
-        <meshLambertMaterial map={textures.earth} emissive="#0b1a33" emissiveIntensity={0.35} />
+        <meshLambertMaterial map={textures.earth} emissive="#0b1a33" emissiveIntensity={0.35} depthTest={false} depthWrite={false} />
       </mesh>
       <sprite position={earthPos} scale={[EARTH.radius * 2.6, EARTH.radius * 2.6, 1]} raycast={noRaycast} userData={nav} renderOrder={-5}>
         <spriteMaterial map={textures.atmosphere} transparent depthWrite={false} blending={THREE.AdditiveBlending} toneMapped={false} />

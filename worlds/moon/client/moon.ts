@@ -59,22 +59,36 @@ export function heightAt(x: number, z: number): number {
 
 /** Walking on it: anywhere within WALK_R, at the ground's height. */
 export class MoonGround implements Ground {
+  /** Up on the dish's deck (reached by its ladder; off its edge, you're back on the ground). */
+  private up = false;
+  private height(x: number, z: number, step: boolean): number {
+    const ground = heightAt(x, z);
+    const climb = ladderAt(x, z);
+    if (climb !== null) {
+      if (step) this.up = climb > 0.8;
+      return ground + (DECK.y - ground) * climb;
+    }
+    const deck = onDeck(x, z);
+    if (step && !deck) this.up = false;
+    return this.up && deck ? DECK.y : ground;
+  }
   constrain(position: THREE.Vector3): number {
     const r = Math.hypot(position.x, position.z);
     if (r > WALK_R) {
       position.x *= WALK_R / r;
       position.z *= WALK_R / r;
     }
-    return heightAt(position.x, position.z);
+    return this.height(position.x, position.z, true);
   }
   floorAt(x: number, z: number): number {
-    return heightAt(x, z);
+    return this.height(x, z, false);
   }
   isWalkable(x: number, z: number): boolean {
     return Math.hypot(x, z) <= WALK_R;
   }
-  place(x: number, _y: number, z: number): number {
-    return heightAt(x, z);
+  place(x: number, y: number, z: number): number {
+    this.up = onDeck(x, z) && y > DECK.y - 0.6;
+    return this.height(x, z, false);
   }
 }
 
@@ -161,10 +175,9 @@ export function moonObstacles(): Obstacle[] {
     list.push({ x: LANDER.x + dx, z: LANDER.z + dz, halfX: 0.25, halfZ: 0.25, rotationY: 0 });
   list.push({ x: LANDER.x, z: LANDER.z, halfX: 1.3, halfZ: 1.3, rotationY: 0 });
   list.push({ x: ROVER.x, z: ROVER.z, halfX: 1.1, halfZ: 1.7, rotationY: ROVER.heading });
-  list.push({ x: ANTENNA.x, z: ANTENNA.z, halfX: 0.6, halfZ: 0.6, rotationY: 0 });
   list.push({ x: TABLE.x, z: TABLE.z, halfX: 0.75, halfZ: 0.75, rotationY: 0 });
   // The airlocks' doors, shared: AirlockDoors opens them (disabled while open).
-  list.push(...DOOR_OBSTACLES, ...rockObstacles());
+  list.push(...DOOR_OBSTACLES, ...rockObstacles(), ...furnitureObstacles(), ...stationObstacles());
   return list;
 }
 
@@ -194,6 +207,7 @@ export function moonSeats(): Seat[] {
     const lz = 0.2;
     seats.push({ id: `moon-rover-${side > 0 ? "r" : "l"}`, position: [ROVER.x + lx * c + lz * s, 0.55, ROVER.z - lx * s + lz * c], rotationY: ROVER.heading + Math.PI, label: "Rover seat", surfaceHeight: SEAT_HEIGHT });
   }
+  seats.push({ id: "moon-hut-chair", position: [HUT_CHAIR.x, 0, HUT_CHAIR.z], rotationY: 0, label: "Control seat" });
   BUNKS.forEach((a, i) => {
     const b = bunk(a);
     // Feet toward the bunk's far end: an avatar at yaw y faces (−sin y, −cos y).
@@ -213,8 +227,9 @@ export const SUN_DIR: [number, number, number] = (() => {
   return [v[0] / l, v[1] / l, v[2] / l] as [number, number, number];
 })();
 /** The Earth: high over the habitat, a little west of north. */
-export const EARTH = { distance: 560, elevation: 0.42, azimuth: -0.25, radius: 21 };
-export const SKY_R = 650;
+/** The sky's things are kept within 235 m (a headset may draw no further than 260), each sized for that distance so it looks the same; drawn first, behind everything, as a skybox is. */
+export const EARTH = { distance: 215, elevation: 0.42, azimuth: -0.25, radius: 8.1 };
+export const SKY_R = 235;
 
 /** Each airlock door's collision, one shared object a door, switched off while it's open. */
 export const DOOR_OBSTACLES: Obstacle[] = AIRLOCK_DOORS.map(doorObstacle);
@@ -238,3 +253,77 @@ export const ROCKS: { x: number; z: number; s: number; yaw: number }[] = (() => 
 })();
 /** The boulders big enough to walk round. */
 export const rockObstacles = (): Obstacle[] => ROCKS.filter((r) => r.s > 0.8).map((r) => ({ x: r.x, z: r.z, halfX: r.s * 0.8, halfZ: r.s * 0.8, rotationY: 0 }));
+
+// --- furniture: where it stands, for its drawing (Base.tsx) and its collision alike -------------
+
+/** The habitat's consoles round its wall (angles from its door), the galley, the lockers. */
+export const HAB_CONSOLES = [Math.PI * 0.6, Math.PI * 0.85, Math.PI * 1.15, Math.PI * 1.4];
+export const GALLEY_ANGLE = Math.PI * 0.33;
+export const LOCKER_ANGLES = [0, 1, 2, 3].map((k) => Math.PI * 0.47 + k * 0.08);
+/** Each dome's rack of suits and helmets, just inside: its angle from the door. */
+export const RACK_OFF = 0.62;
+/** The greenhouse's raised beds (rows across it), its hydroponic rack at the back, its water tank. */
+export const BED_ROWS = [-1, 0, 1];
+
+const box = (x: number, z: number, hx: number, hz: number, rotationY = 0): Obstacle => ({ x, z, halfX: hx, halfZ: hz, rotationY });
+
+/** Everything indoors you'd walk into: consoles, galley, lockers, bunks, racks, beds, the hydroponic rack, the tank. */
+export function furnitureObstacles(): Obstacle[] {
+  const hab = DOMES[0];
+  const gh = DOMES[1];
+  const list: Obstacle[] = [];
+  for (const a of HAB_CONSOLES) list.push(box(...domePoint(hab, a, hab.r - 1.0), 0.65, 0.3, a));
+  list.push(box(...domePoint(hab, GALLEY_ANGLE, hab.r - 0.9), 0.8, 0.3, GALLEY_ANGLE));
+  for (const a of LOCKER_ANGLES) list.push(box(...domePoint(hab, a, hab.r - 0.55), 0.24, 0.23, a));
+  for (const a of BUNKS) list.push(box(...domePoint(hab, a, hab.r - 1.3), 0.45, 1.0, a + Math.PI / 2));
+  for (const dome of DOMES) {
+    const a = dome.door + RACK_OFF;
+    list.push(box(...domePoint(dome, a, dome.r - 0.75), 0.95, 0.28, a + Math.PI));
+  }
+  for (const row of BED_ROWS) list.push(box(gh.x + 0.6, gh.z + row * 1.45, 1.9, 0.35));
+  list.push(box(...domePoint(gh, gh.door + Math.PI, gh.r - 0.7), 0.25, 1.1));
+  list.push(box(...domePoint(gh, gh.door + Math.PI * 0.72, gh.r - 0.9), 0.45, 0.45));
+  return list;
+}
+
+// --- the dish station: a deck up its mast (by ladder), and a control hut you walk into ---------
+
+/** The deck round the dish's mast: its height, its radius. */
+export const DECK = { y: 2.2, r: 1.5 };
+/** The ladder up to it, on the side toward the base: its foot and its top, and half its width. */
+export const LADDER = { foot: ANTENNA.x + DECK.r + 0.7, top: ANTENNA.x + DECK.r - 0.05, z: ANTENNA.z, half: 0.32 };
+/** The control hut, west of the dish, its door on the south (+z) side. */
+export const HUT = { x: ANTENNA.x - 3.4, z: ANTENNA.z + 0.4, w: 3.0, d: 3.4, h: 2.5, door: 1.1 };
+/** Its console along the north wall, its server rack, its chair. */
+export const HUT_CONSOLE = { x: HUT.x, z: HUT.z - HUT.d / 2 + 0.45 };
+export const HUT_RACK = { x: HUT.x - HUT.w / 2 + 0.4, z: HUT.z + 0.4 };
+export const HUT_CHAIR = { x: HUT.x + 0.2, z: HUT.z - 0.35 };
+
+/** How far up the ladder a point is (0 at its foot, 1 at the deck), or null if not on it. */
+export function ladderAt(x: number, z: number): number | null {
+  if (Math.abs(z - LADDER.z) > LADDER.half || x > LADDER.foot || x < LADDER.top) return null;
+  return (LADDER.foot - x) / (LADDER.foot - LADDER.top);
+}
+export const onDeck = (x: number, z: number) => Math.hypot(x - ANTENNA.x, z - ANTENNA.z) < DECK.r;
+
+/** The station's collision: the hut's walls (its doorway open), console, rack; the dish's mast and feet; the deck's edge left open (you can step off). */
+export function stationObstacles(): Obstacle[] {
+  const { x, z, w, d, door } = HUT;
+  const t = 0.12;
+  const front = z + d / 2;
+  const side = (w - door) / 2;
+  return [
+    box(x - w / 2 + t / 2, z, t / 2, d / 2),
+    box(x + w / 2 - t / 2, z, t / 2, d / 2),
+    box(x, z - d / 2 + t / 2, w / 2, t / 2),
+    box(x - w / 2 + side / 2, front - t / 2, side / 2, t / 2),
+    box(x + w / 2 - side / 2, front - t / 2, side / 2, t / 2),
+    box(HUT_CONSOLE.x, HUT_CONSOLE.z, 1.0, 0.3),
+    box(HUT_RACK.x, HUT_RACK.z, 0.3, 0.45),
+    box(ANTENNA.x, ANTENNA.z, 0.16, 0.16),
+    ...[0, 1, 2].map((k) => {
+      const a = (k / 3) * Math.PI * 2;
+      return box(ANTENNA.x + Math.sin(a) * 1.0, ANTENNA.z + Math.cos(a) * 1.0, 0.2, 0.2);
+    }),
+  ];
+}
