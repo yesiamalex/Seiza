@@ -17,7 +17,7 @@ import { leanCrowd } from "../scene/graphics";
 import { isPlayerHidden } from "./playerFilter";
 import type { PlayerState } from "./types";
 import { RemoteMotion } from "./remoteMotion";
-import { remotePin } from "./remotePins";
+import { remotePin, setRemoteGroup } from "./remotePins";
 import { hasMovingSeats, nearestMovingSeat } from "../scene/movingSeats";
 import type { Seat } from "../scene/layout";
 import { viewerPosition } from "../xr/viewer";
@@ -189,6 +189,12 @@ function RemotePlayerAvatar({
   const seatRef = useRef<Seat | null>(null);
   const layerWeightsRef = useRef<AnimatorLayerWeights>({ gesture: 0, posture: 0 });
   const tooClose = useRef(false);
+  // Known to remotePins, for a pin applied at the last moment (ExerLayer).
+  useEffect(() => {
+    const group = groupRef.current;
+    if (group) setRemoteGroup(player.id, group);
+    return () => setRemoteGroup(player.id, null);
+  }, [player.id]);
 
   useFrame((state, delta) => {
     const group = groupRef.current;
@@ -258,7 +264,10 @@ function RemotePlayerAvatar({
     // A player this viewer has hidden or blocked (playerFilter.ts) isn't
     // drawn at all: avatar, name tag, chat bubble, and camera.
     group.visible = !tooClose.current && !isPlayerHidden(target.id);
-  });
+    // Before anything that reads where others are this frame (a ride's
+    // back seat, worked out from its driver's moped at -0.35): a seat from
+    // last frame's moped had its passenger shaking a frame behind it.
+  }, -0.45);
 
   // AvatarAnimator only plays when the sequence number changes, so a
   // gesture that was already running before we joined isn't replayed.

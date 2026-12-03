@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 import { hudPointer } from "../../xr/hud/hudPointer";
-import { pinRemote, unpinRemote } from "../../multiplayer/remotePins";
+import { pinRemote, placePinned, unpinRemote } from "../../multiplayer/remotePins";
 import { boardTurn, Combo, getSkateView, loadBest, manualIsHeld, publishSkate, saveBest, SKATE_TRICK_SECONDS, SKATE_TRICKS, takeAsked, type SkateTrick } from "./skeitza";
 import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
@@ -198,6 +198,36 @@ export function ExerLayer({ selfId, players, getSelfPosition, selfSeated }: { se
     [holders]
   );
 
+  // Whoever rides behind you, put on your ride at the last moment before the
+  // frame is drawn: you move after everyone else each frame (the player rig,
+  // your avatar), so pinned during the frame they sat where you were a frame
+  // ago, and shook behind you as you rode. (A scene's onBeforeRender runs
+  // after every frame callback, right before drawing.)
+  useEffect(() => {
+    const previous = scene.onBeforeRender;
+    const late = new THREE.Vector3();
+    const lateQ = new THREE.Quaternion();
+    scene.onBeforeRender = function (...args) {
+      previous.apply(this, args);
+      const self = selfIdRef.current;
+      if (!self) return;
+      for (const [id, driver] of passengers) {
+        if (driver !== self || id === self) continue;
+        const h = holders.get(LOCAL_AVATAR);
+        const spot = h?.vehicle ? BEHIND[h.vehicle] : undefined;
+        if (!h?.prop || !spot) continue;
+        h.prop.updateWorldMatrix(true, false);
+        h.prop.localToWorld(late.set(spot.x, spot.y, spot.z));
+        const yaw = new THREE.Euler().setFromQuaternion(h.prop.getWorldQuaternion(lateQ), "YXZ").y + spot.turn;
+        pinRemote(id, late.x, late.y - SEAT_HEIGHT, late.z, yaw);
+        placePinned(id);
+      }
+    };
+    return () => {
+      scene.onBeforeRender = previous;
+    };
+  }, [scene, holders]);
+
   /** The back seat, moved with the ride you're behind; and the ride you
    *  could get on behind, and who's behind you, for the HUD. */
   const tendPassengers = () => {
@@ -210,6 +240,9 @@ export function ExerLayer({ selfId, players, getSelfPosition, selfSeated }: { se
       // from it for that last frame landed at the world's origin, which
       // carried you there (onto Seisugbo's tatami) before you got off.
       const driverHere = !!playersRef.current[mine.driver];
+      // The driver's moped where it is now: their avatar has just moved
+      // (RemotePlayers runs first), its matrices not yet updated for it.
+      h?.prop?.updateWorldMatrix(true, false);
       if (h?.prop) h.prop.localToWorld(seatAt.set(spot?.x ?? 0, spot?.y ?? 0, spot?.z ?? 0));
       const jumped = Math.hypot(seatAt.x - mine.seat.position[0], seatAt.z - mine.seat.position[2]) > 4;
       if (!driverHere || !h?.prop || !h.prop.parent || h.vehicle !== mine.kind || !spot || jumped) {
@@ -250,6 +283,7 @@ export function ExerLayer({ selfId, players, getSelfPosition, selfSeated }: { se
       const h = holders.get(driver === selfIdRef.current ? LOCAL_AVATAR : driver);
       const spot = h?.vehicle ? BEHIND[h.vehicle] : undefined;
       if (!h?.prop || !spot) continue;
+      h.prop.updateWorldMatrix(true, false);
       h.prop.localToWorld(seatAt.set(spot.x, spot.y, spot.z));
       const yaw = new THREE.Euler().setFromQuaternion(h.prop.getWorldQuaternion(seatQ), "YXZ").y + spot.turn;
       pinRemote(id, seatAt.x, seatAt.y - SEAT_HEIGHT, seatAt.z, yaw);

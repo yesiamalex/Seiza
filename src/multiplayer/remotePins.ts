@@ -42,3 +42,21 @@ export function remotePin(id: string): Pin | null {
   }
   return pin;
 }
+
+/** Each remote player's drawn group, so a pin can be applied at the very
+ *  last moment before drawing (ExerLayer's late pass, for whoever rides
+ *  behind you: you move after everyone else each frame). */
+const groups = new Map<string, { position: { set(x: number, y: number, z: number): unknown }; rotation: { y: number }; updateMatrixWorld(force?: boolean): void }>();
+export function setRemoteGroup(id: string, group: (typeof groups extends Map<string, infer G> ? G : never) | null) {
+  if (group) groups.set(id, group);
+  else groups.delete(id);
+}
+/** Puts a pinned remote player where their pin is, now (matrices too). */
+export function placePinned(id: string): void {
+  const pin = pins.get(id);
+  const group = groups.get(id);
+  if (!pin || !group) return;
+  group.position.set(pin.x, pin.y, pin.z);
+  group.rotation.y = pin.yaw;
+  group.updateMatrixWorld(true);
+}
