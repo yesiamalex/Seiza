@@ -12,14 +12,34 @@ import { forJapaneseVoice } from "./reading";
 const synth = typeof window !== "undefined" && "speechSynthesis" in window ? window.speechSynthesis : null;
 let waiting = 0;
 
-function voiceFor(lang: string): SpeechSynthesisVoice | null {
+/** A small, steady number for a name: the same speaker, the same voice. */
+function hash(text: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619);
+  return h >>> 0;
+}
+
+/**
+ * A voice for `lang`, and with `who` (a guide, a shop's clerk, the
+ * station), that speaker's own: one of every voice this device has for
+ * the language, chosen by their name, so the town isn't all one person and
+ * each keeps the same voice. Whatever voices there are (not just a man's
+ * and a woman's). The device's own voices first: they keep to the volume
+ * asked for (fading with distance), where some browsers' online voices
+ * speak at full volume whatever is asked.
+ */
+function voiceFor(lang: string, who?: string): SpeechSynthesisVoice | null {
   const voices = synth?.getVoices() ?? [];
   const base = lang.slice(0, 2);
-  // The device's own voices first: they keep to the volume asked for (fading
-  // with distance), where some browsers' online voices speak at full volume
-  // whatever is asked.
   const ok = (v: SpeechSynthesisVoice) => v.lang === lang || v.lang.startsWith(base);
-  return voices.find((v) => v.localService && v.lang === lang) ?? voices.find((v) => v.localService && ok(v)) ?? voices.find(ok) ?? null;
+  const local = voices.filter((v) => v.localService && ok(v));
+  const pool = local.length ? local : voices.filter(ok);
+  if (!pool.length) return null;
+  if (!who) return pool.find((v) => v.lang === lang) ?? pool[0];
+  // Exact-language voices first, so a speaker's voice doesn't wander to another country's.
+  const exact = pool.filter((v) => v.lang === lang);
+  const from = exact.length > 1 ? exact : pool;
+  return from[hash(who) % from.length];
 }
 // Some browsers only list their voices after a moment.
 synth?.getVoices();
@@ -29,6 +49,8 @@ export interface SpeakOptions {
   volume?: number;
   rate?: number;
   pitch?: number;
+  /** Who's speaking (a guide's id, a shop, "station"): their own voice, the same each time. */
+  who?: string;
 }
 
 /** Says `text` in `lang` ("ja-JP", "en-US"). Returns whether it was spoken. */
@@ -36,7 +58,7 @@ export function speak(text: string, lang: string, options: SpeakOptions = {}): b
   if (!synth || isSfxMuted()) return false;
   const volume = Math.min(1, Math.max(0, options.volume ?? 1));
   if (volume < 0.05 || waiting > 1) return false;
-  const voice = voiceFor(lang);
+  const voice = voiceFor(lang, options.who);
   if (!voice) return false;
   // A Japanese voice says Seiza's names as names, not letter by letter (reading.ts).
   const line = new SpeechSynthesisUtterance(lang.startsWith("ja") ? forJapaneseVoice(text) : text);
@@ -44,7 +66,10 @@ export function speak(text: string, lang: string, options: SpeakOptions = {}): b
   line.lang = voice.lang;
   line.volume = volume;
   line.rate = options.rate ?? 1;
-  line.pitch = options.pitch ?? 1;
+  // A speaker's own pitch too, a little off the one asked for: with only
+  // one voice on the device, people still don't all sound the same.
+  const lilt = options.who ? 1 + (((hash(options.who) >>> 8) % 9) - 4) * 0.03 : 1;
+  line.pitch = Math.min(2, Math.max(0, (options.pitch ?? 1) * lilt));
   waiting++;
   const done = () => {
     waiting = Math.max(0, waiting - 1);

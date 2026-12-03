@@ -387,7 +387,16 @@ function addBoat(b: Builder, boat: (typeof BOATS)[number]) {
   const t = station(0);
   quad(top, [t.width, t.sheer, t.z], [-t.width, t.sheer, t.z], [-t.width * 0.92, t.chine, t.z], [t.width * 0.92, t.chine, t.z]);
   bottom.push(t.width * 0.92, t.chine, t.z, -t.width * 0.92, t.chine, t.z, 0, t.keel, t.z);
-  const shell = (positions: number[], colour: string) => {
+  const shell = (positions: number[], colour: string, inner?: string) => {
+    // The inside, as wound (facing in): the planking you see over the
+    // gunwale and from aboard. One-sided, the hull vanished from inside.
+    if (inner) {
+      const g = new THREE.BufferGeometry();
+      g.setAttribute("position", new THREE.Float32BufferAttribute(positions.slice(), 3));
+      g.computeVertexNormals();
+      g.applyMatrix4(toWorld);
+      b.raw(g, inner);
+    }
     // The quads above are wound facing in; turn each triangle round to face out.
     for (let i = 0; i < positions.length; i += 9) for (let k = 0; k < 3; k++) [positions[i + 3 + k], positions[i + 6 + k]] = [positions[i + 6 + k], positions[i + 3 + k]];
     const g = new THREE.BufferGeometry();
@@ -396,7 +405,7 @@ function addBoat(b: Builder, boat: (typeof BOATS)[number]) {
     g.applyMatrix4(toWorld);
     b.raw(g, colour);
   };
-  shell(top, boat.color);
+  shell(top, boat.color, "#b59a74");
   shell(bottom, "#9b2f2a");
   // Inside: the deck, a little below the gunwale, and the rubbing strake round it.
   const deck = new THREE.Shape();

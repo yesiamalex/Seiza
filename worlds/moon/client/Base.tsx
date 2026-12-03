@@ -11,12 +11,13 @@
 import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { Builder, canvasTexture, FONT, noRaycast, paint } from "../../seisugbo/client/kit";
 import { playDoorSlide } from "../../../src/audio/sfx";
 import seizaMark from "../../../public/favicon.svg?raw";
 import { HAB_SCREENS, HUT_SCREENS } from "./screens";
 import { playAirlock } from "./sounds";
-import { AIRLOCK, AIRLOCK_DOORS, ANTENNA, BUNKS, bunk, DECK, DOMES, GALLEY_ANGLE, HAB_CONSOLES, HUT, HUT_CHAIR, HUT_CONSOLE, HUT_RACK, LADDER, LOCKER_ANGLES, RACK_OFF, BED_ROWS, DECK_GAP, HUT_FLOOR, DOOR_ANGLE, DOOR_OBSTACLES, DOOR_REACH, domePoint, FLAG, heightAt, LANDER, SOLAR, TABLE, type AirlockDoor } from "./moon";
+import { AIRLOCK, AIRLOCK_DOORS, ANTENNA, BUNKS, bunk, DECK, DOMES, GALLEY_ANGLE, HAB_CONSOLES, HUT, HUT_CHAIR, HUT_CONSOLE, HUT_RACK, LADDER, LOCKER_ANGLES, RACK_OFF, BED_ROWS, DECK_GAP, HUT_FLOOR, DOOR_ANGLE, DOOR_OBSTACLES, DOOR_REACH, HUT_DOOR_OBSTACLE, domePoint, FLAG, heightAt, LANDER, SOLAR, TABLE, type AirlockDoor } from "./moon";
 
 const nav = { navIgnore: true };
 const WHITE = "#e9e7e2";
@@ -244,6 +245,37 @@ function buildBase() {
     skirt.rotateX(Math.PI / 2);
     skirt.translate(dome.x, 0.1, dome.z);
     b.raw(skirt, STEEL);
+    // Portholes round the habitat, out of the way of its door: a steel rim,
+    // and dark glass facing out and in (the stars beyond, from inside).
+    if (dome.id === "habitat") {
+      const y = 1.7;
+      const rr = Math.sqrt(dome.r * dome.r - y * y);
+      const aim = new THREE.Object3D();
+      for (let k = 0; k < 8; k++) {
+        const a = dome.door + 0.75 + k * ((Math.PI * 2 - 1.5) / 7);
+        const nx = Math.sin(a) * rr;
+        const nz = Math.cos(a) * rr;
+        const normal = new THREE.Vector3(nx, y, nz).normalize();
+        for (const [lift, color, flip] of [
+          [0.03, "#1c2a44", false],
+          [-0.03, "#0b1428", true],
+        ] as const) {
+          const disc = new THREE.CircleGeometry(0.3, 24);
+          aim.position.set(dome.x + nx + normal.x * lift, y + normal.y * lift, dome.z + nz + normal.z * lift);
+          const toward = flip ? -1 : 1;
+          aim.lookAt(aim.position.x + normal.x * toward, aim.position.y + normal.y * toward, aim.position.z + normal.z * toward);
+          aim.updateMatrix();
+          disc.applyMatrix4(aim.matrix);
+          lit.raw(disc, color);
+        }
+        const rim = new THREE.TorusGeometry(0.32, 0.04, 6, 24);
+        aim.position.set(dome.x + nx, y, dome.z + nz);
+        aim.lookAt(aim.position.x + normal.x, aim.position.y + normal.y, aim.position.z + normal.z);
+        aim.updateMatrix();
+        rim.applyMatrix4(aim.matrix);
+        b.raw(rim, STEEL);
+      }
+    }
     // An orange safety band round the dome's foot, outside, stopping either
     // side of the doorway rather than running across it. (A torus's angle θ,
     // laid flat, points along (cos θ, sin θ) in x and z; the door is at π/2 − door.)
@@ -260,11 +292,14 @@ function buildBase() {
     // The airlock: a tube out from the doorway (seen from inside too), its
     // floor, a ring at each end, and the pockets the doors slide into.
     const [ax, az] = domePoint(dome, dome.door, dome.r + AIRLOCK.length / 2 - 0.2);
-    const tube = new THREE.CylinderGeometry(AIRLOCK.radius, AIRLOCK.radius, AIRLOCK.length, 28, 1, true, -Math.PI / 2, Math.PI);
-    tube.rotateX(Math.PI / 2);
-    tube.rotateY(dome.door);
-    tube.translate(ax, 1.1, az);
-    b.raw(tube, PANEL);
+    // (Its glass is its own mesh, AirlockGlass; here its steel ribs and spine.)
+    for (const along of [-AIRLOCK.length / 2 + 0.2, 0, AIRLOCK.length / 2 - 0.2]) {
+      const rib = new THREE.TorusGeometry(AIRLOCK.radius + 0.01, 0.045, 6, 28, Math.PI);
+      rib.rotateY(dome.door);
+      rib.translate(ax + Math.sin(dome.door) * along, 1.1, az + Math.cos(dome.door) * along);
+      b.raw(rib, STEEL);
+    }
+    b.bar([ax - Math.sin(dome.door) * (AIRLOCK.length / 2), 1.1 + AIRLOCK.radius + 0.01, az - Math.cos(dome.door) * (AIRLOCK.length / 2)], [ax + Math.sin(dome.door) * (AIRLOCK.length / 2), 1.1 + AIRLOCK.radius + 0.01, az + Math.cos(dome.door) * (AIRLOCK.length / 2)], 0.04, STEEL);
     b.box([AIRLOCK.radius * 2, 0.1, AIRLOCK.length], [ax, 0.05, az], "#9a9ea4", [0, dome.door, 0]);
     // A walkway stripe down the middle, and lights along the ceiling.
     b.box([0.12, 0.012, AIRLOCK.length - 0.3], [ax, 0.106, az], "#e8c13a", [0, dome.door, 0]);
@@ -650,9 +685,24 @@ function buildBase() {
     // The step up to the door, its edge striped.
     b.box([H.door + 0.3, fl - g + 0.02, 0.45], [H.x, (fl + g) / 2, front + 0.4], CONCRETE);
     b.box([H.door + 0.3, 0.012, 0.06], [H.x, fl + 0.016, front + 0.6], "#e8c13a");
-    // A small window in the west wall, the Moon outside it.
-    lit.box([0.02, 0.5, 0.8], [H.x - H.w / 2 - 0.005, fl + 1.5, H.z - 0.3], "#1c2a44");
-    b.box([0.05, 0.6, 0.9], [H.x - H.w / 2 - 0.01, fl + 1.5, H.z - 0.3], STEEL);
+    // Windows: the west wall's, one on the east, and one either side of the
+    // door; each framed in steel and glazed on both faces of the wall.
+    const pane = (x: number, z: number, along: "x" | "z", w: number, h: number) => {
+      const out = along === "z" ? [0.02, h, w] : [w, h, 0.02];
+      const frame = along === "z" ? [t + 0.06, h + 0.1, w + 0.1] : [w + 0.1, h + 0.1, t + 0.06];
+      b.box(frame as [number, number, number], [x, fl + 1.5, z], STEEL);
+      for (const k of [-1, 1]) {
+        const ox = along === "z" ? k * (t / 2 + 0.035) : 0;
+        const oz = along === "x" ? k * (t / 2 + 0.035) : 0;
+        lit.box(out as [number, number, number], [x + ox, fl + 1.5, z + oz], k < 0 ? "#1c2a44" : "#24365a");
+        // A glint across the glass.
+        lit.box((along === "z" ? [0.021, 0.04, w * 0.6] : [w * 0.6, 0.04, 0.021]) as [number, number, number], [x + ox * 1.01, fl + 1.62, z + oz * 1.01], "#6d86b0");
+      }
+    };
+    pane(H.x - H.w / 2 + t / 2, H.z - 0.3, "z", 0.8, 0.5);
+    pane(H.x + H.w / 2 - t / 2, H.z + 0.2, "z", 0.8, 0.5);
+    pane(H.x - H.w / 2 + side / 2, front - t / 2, "x", 0.5, 0.45);
+    pane(H.x + H.w / 2 - side / 2, front - t / 2, "x", 0.5, 0.45);
     b.box([H.w + 0.2, 0.14, H.d + 0.2], [H.x, fl + H.h + 0.07, H.z], PANEL);
     b.box([H.w + 0.24, 0.1, 0.1], [H.x, fl + H.h - 0.3, front + 0.01], ORANGE);
     b.bar([H.x + 1.0, fl + H.h + 0.14, H.z - 1.0], [H.x + 1.0, fl + H.h + 1.5, H.z - 1.0], 0.02, STEEL);
@@ -721,6 +771,76 @@ function buildBase() {
 }
 
 /** The airlocks' doors: two leaves each, sliding into their pockets as someone comes; an airlock's two doors take turns. */
+/** Each airlock's tunnel: glass, seen from both sides (it was a one-sided panel, see-through from outside). */
+function AirlockGlass({ material }: { material: THREE.Material }) {
+  const geometry = useMemo(() => {
+    const parts = DOMES.map((dome) => {
+      const [ax, az] = domePoint(dome, dome.door, dome.r + AIRLOCK.length / 2 - 0.2);
+      const tube = new THREE.CylinderGeometry(AIRLOCK.radius, AIRLOCK.radius, AIRLOCK.length, 28, 1, true, -Math.PI / 2, Math.PI);
+      tube.rotateX(Math.PI / 2);
+      tube.rotateY(dome.door);
+      tube.translate(ax, 1.1, az);
+      return tube;
+    });
+    const merged = mergeGeometries(parts)!;
+    parts.forEach((p) => p.dispose());
+    return merged;
+  }, []);
+  useEffect(() => () => geometry.dispose(), [geometry]);
+  return <mesh geometry={geometry} material={material} renderOrder={1} raycast={noRaycast} userData={nav} />;
+}
+
+/** How near someone must come for the hut's door to open, metres. */
+const HUT_DOOR_REACH = 1.9;
+
+/** The control hut's door: a panel with a small window that slides aside into the wall as someone comes near. */
+function HutDoor({ people }: { people: () => [number, number][] }) {
+  const leaf = useRef<THREE.Group>(null);
+  const open = useRef(0);
+  const wants = useRef(false);
+  const built = useMemo(() => {
+    const b = new Builder();
+    const lit = new Builder();
+    b.box([HUT.door - 0.04, 2.1, 0.05], [0, 1.05, 0], PANEL);
+    b.box([HUT.door - 0.04, 0.12, 0.055], [0, 0.3, 0], ORANGE);
+    b.box([0.04, 0.22, 0.07], [HUT.door / 2 - 0.16, 1.05, 0], STEEL);
+    for (const z of [-0.03, 0.03]) lit.box([0.3, 0.4, 0.005], [0, 1.55, z], "#24365a");
+    b.box([0.38, 0.48, 0.052], [0, 1.55, 0], STEEL);
+    return { solid: b.build(), lit: lit.build() };
+  }, []);
+  const materials = useMemo(() => ({ solid: paint({ side: THREE.DoubleSide }), lit: new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }) }), []);
+  useEffect(
+    () => () => {
+      built.solid.dispose();
+      built.lit.dispose();
+      materials.solid.dispose();
+      materials.lit.dispose();
+    },
+    [built, materials]
+  );
+  const front = HUT.z + HUT.d / 2 - 0.06;
+  useFrame((_, delta) => {
+    const dt = Math.min(delta, 0.05);
+    const near = people();
+    const want = near.some(([x, z]) => Math.hypot(x - HUT.x, z - front) < HUT_DOOR_REACH);
+    if (want !== wants.current) {
+      wants.current = want;
+      const [sx, sz] = near[0] ?? [0, 0];
+      const d = Math.hypot(sx - HUT.x, sz - front);
+      if (d < 12) playDoorSlide(0.45, d);
+    }
+    open.current += ((want ? 1 : 0) - open.current) * (1 - Math.exp(-7 * dt));
+    HUT_DOOR_OBSTACLE.disabled = open.current > 0.5;
+    if (leaf.current) leaf.current.position.x = HUT.x + open.current * (HUT.door - 0.1);
+  });
+  return (
+    <group ref={leaf} position={[HUT.x, HUT_FLOOR, front - 0.03]}>
+      <mesh geometry={built.solid} material={materials.solid} castShadow receiveShadow userData={nav} />
+      <mesh geometry={built.lit} material={materials.lit} raycast={noRaycast} userData={nav} />
+    </group>
+  );
+}
+
 function AirlockDoors({ people }: { people: () => [number, number][] }) {
   const leaves = useRef<THREE.Group[]>([]);
   const open = useRef(AIRLOCK_DOORS.map(() => 0));
@@ -907,6 +1027,8 @@ export function Base({ people }: { people: () => [number, number][] }) {
         );
       })}
       <AirlockDoors people={people} />
+      <AirlockGlass material={materials.glass} />
+      <HutDoor people={people} />
       <Screens />
       {/* The lander's descent stage, in its foil. */}
       <mesh geometry={foil} material={materials.foil} position={[LANDER.x, lg + 1.6, LANDER.z]} castShadow receiveShadow raycast={noRaycast} userData={nav} />

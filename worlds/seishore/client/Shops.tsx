@@ -52,11 +52,11 @@ export function purchase(id: ShopId, ware: Ware): boolean {
     showCaption(card ? "カードでお願いします" : "現金でお願いします", card ? "By card, please" : "Cash, please", 1.6);
     window.setTimeout(() => {
       if (card) {
-        speak("はい、こちらにタッチしてください。", "ja-JP", { pitch: 1.1, rate: 1.1 });
+        speak("はい、こちらにタッチしてください。", "ja-JP", { pitch: 1.1, rate: 1.1, who: `clerk-${id}` });
         window.setTimeout(() => cardBeep(), 1300);
       } else {
         coinClink();
-        speak(ware.price % 1000 === 0 ? "ちょうどお預かりします。" : "お預かりします。お釣りです。", "ja-JP", { pitch: 1.1, rate: 1.1 });
+        speak(ware.price % 1000 === 0 ? "ちょうどお預かりします。" : "お預かりします。お釣りです。", "ja-JP", { pitch: 1.1, rate: 1.1, who: `clerk-${id}` });
       }
     }, 700);
   }
@@ -66,34 +66,34 @@ export function purchase(id: ShopId, ware: Ware): boolean {
       break;
     case "konbini":
       register();
-      speak("ありがとうございましたー!", "ja-JP", { pitch: 1.25, rate: 1.05 });
+      speak("ありがとうございましたー!", "ja-JP", { pitch: 1.25, rate: 1.05, who: `clerk-${id}` });
       showCaption(`${ware.ja} ${yen(ware.price)}`, `${ware.en}, ${yen(ware.price)}. Thank you!`);
       break;
     case "cafe":
       register();
-      speak("かしこまりました。少々お待ちください。", "ja-JP", { pitch: 1.15 });
+      speak("かしこまりました。少々お待ちください。", "ja-JP", { pitch: 1.15, who: `clerk-${id}` });
       window.setTimeout(() => steamWand(), 1200);
       showCaption("少々お待ちください", "Just a moment: it's being made");
       break;
     case "famiresu":
-      speak("かしこまりました!", "ja-JP", { pitch: 0.95 });
+      speak("かしこまりました!", "ja-JP", { pitch: 0.95, who: `clerk-${id}` });
       showCaption("ご注文を承りました", "Order taken: it'll be right out");
       break;
     case "burger":
       register();
-      speak("ありがとうございます!少々お待ちください。", "ja-JP", { pitch: 1.2, rate: 1.1 });
+      speak("ありがとうございます!少々お待ちください。", "ja-JP", { pitch: 1.2, rate: 1.1, who: `clerk-${id}` });
       showCaption("ご注文ありがとうございます", "Thanks for your order: just a moment");
       break;
     case "kissa":
       register();
-      speak("かしこまりました。", "ja-JP", { pitch: 0.85 });
+      speak("かしこまりました。", "ja-JP", { pitch: 0.85, who: `clerk-${id}` });
       window.setTimeout(() => steamWand(), 1500);
       showCaption("少々お待ちください", "Just a moment: the master is making it");
       break;
   }
   window.setTimeout(() => {
     if (dish) {
-      speak("お待たせいたしました。", "ja-JP", { pitch: id === "cafe" ? 1.15 : 0.95 });
+      speak("お待たせいたしました。", "ja-JP", { pitch: id === "cafe" ? 1.15 : 0.95, who: `clerk-${id}` });
       // To the table nearest you, in place of what was there; away from any table, into your hands.
       if (serveNearYou(ware.item, dish, [ware.ja, ware.en])) {
         showCaption("お待たせいたしました", `${ware.en}: it's on your table`);

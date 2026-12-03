@@ -1112,8 +1112,17 @@ export function setPlatformCarry(carry: PlatformCarry | null, stamp = 0): void {
 export function takePlatformCarry(x: number, z: number): { x: number; z: number; turn: number } | null {
   if (!platform || platform.stamp === platformTaken) return null;
   platformTaken = platform.stamp;
-  return platform.carry(x, z);
+  const carried = platform.carry(x, z);
+  if (carried) {
+    carriedTotal.x += carried.x - x;
+    carriedTotal.z += carried.z - z;
+  }
+  return carried;
 }
+/** How far moving floors (a train, a bus) have carried this visitor, in
+ *  all: what's taken off their movement when telling a walk from a ride,
+ *  so standing in a moving train doesn't play footsteps (AvatarAnimator). */
+export const carriedTotal = { x: 0, z: 0 };
 
 /** A world's own ground (a railway's flat bed, a ramp up to it): its
  *  height over a rectangle, fixed or as a function of where. Built-in

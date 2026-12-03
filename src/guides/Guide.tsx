@@ -394,7 +394,7 @@ export function Guide({ id, name, avatarUrl, stops, speed = 1, pathsOnPatrol = f
         bubbleMaterial.map = bubbleTexture(chatter[c.line]);
         bubbleMaterial.needsUpdate = true;
         c.shown = 0;
-        if (aloud && toVisitor < 7) speak(chatter[c.line].ja, "ja-JP", { volume: 1 - toVisitor / 8, pitch });
+        if (aloud && toVisitor < 7) speak(chatter[c.line].ja, "ja-JP", { volume: 1 - toVisitor / 8, pitch, who: id });
       }
       if (c.shown >= CHATTER_SHOW || (c.shown >= 0 && talking)) {
         c.shown = -1;

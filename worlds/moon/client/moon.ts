@@ -108,6 +108,26 @@ export class MoonGround implements Ground {
         position.z = ANTENNA.z + (dz / d) * edge;
       }
     }
+    // A dome's wall is sealed all round but its doorway: going from inside
+    // to out (or out to in) anywhere else, you're held at the wall on the
+    // side you were. Its collision is a ring of thin panels, and a long
+    // step or a slow frame could carry you over one's middle and out.
+    // (A jump further than a step is a warp or a teleport, not a walk through it.)
+    if (this.last && Math.hypot(position.x - this.last[0], position.z - this.last[1]) < 2.5) {
+      for (const dome of DOMES) {
+        const wasIn = Math.hypot(this.last[0] - dome.x, this.last[1] - dome.z) < dome.r - 0.1;
+        const dx = position.x - dome.x;
+        const dz = position.z - dome.z;
+        const d = Math.hypot(dx, dz);
+        const isIn = d < dome.r - 0.1;
+        if (wasIn === isIn || d < 1e-6) continue;
+        const off = Math.abs(Math.atan2(Math.sin(Math.atan2(dx, dz) - dome.door), Math.cos(Math.atan2(dx, dz) - dome.door)));
+        if (off < DOOR_ANGLE * 0.75) continue;
+        const keep = wasIn ? dome.r - 0.45 : dome.r + 0.35;
+        position.x = dome.x + (dx / d) * keep;
+        position.z = dome.z + (dz / d) * keep;
+      }
+    }
     // A rover doesn't fit through an airlock, into a dome, or up a ladder:
     // driving one, those are walls.
     if (ride.get().vehicle === "rover" && this.last && (floorOver(position.x, position.z) > 0 || ladderAt(position.x, position.z) !== null)) {
@@ -176,6 +196,7 @@ export class MoonGround implements Ground {
   }
   place(x: number, y: number, z: number): number {
     this.setUp(onDeck(x, z) && y > DECK.y - 0.6);
+    this.last = [x, z];
     return this.height(x, z, false);
   }
 }
@@ -408,12 +429,16 @@ export function stationObstacles(): Obstacle[] {
     box(x, z - d / 2 + t / 2, w / 2, t / 2),
     box(x - w / 2 + side / 2, front - t / 2, side / 2, t / 2),
     box(x + w / 2 - side / 2, front - t / 2, side / 2, t / 2),
+    HUT_DOOR_OBSTACLE,
     box(HUT_CONSOLE.x, HUT_CONSOLE.z, 1.0, 0.3),
     box(HUT_RACK.x, HUT_RACK.z, 0.3, 0.45),
     box(ANTENNA.x, ANTENNA.z, 0.18, 0.18),
     ...LEG_OBSTACLES,
   ];
 }
+
+/** The hut's door, shut: solid across its doorway until someone comes near (Base's HutDoor opens it). */
+export const HUT_DOOR_OBSTACLE: Obstacle = { x: HUT.x, z: HUT.z + HUT.d / 2 - 0.06, halfX: HUT.door / 2, halfZ: 0.08, rotationY: 0 };
 
 /** The tripod's feet: solid on the ground, switched off while you're up on the deck (MoonGround). */
 export const LEG_OBSTACLES: Obstacle[] = [0, 1, 2].map((k) => {

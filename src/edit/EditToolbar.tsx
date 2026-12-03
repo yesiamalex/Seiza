@@ -57,6 +57,8 @@ interface EditToolbarProps {
    *  world.json sceneUrl (or the procedural base room) is in use. */
   environmentUrl: string | null;
   onSetEnvironment: (url: string | null) => void;
+  /** False in a world built with its own code, where an uploaded environment isn't used (App). */
+  environmentAllowed?: boolean;
   skyboxUrl: string | null;
   onSetSkybox: (url: string | null) => void;
   /** world.json's sky, which a cleared room sky goes back to. */
@@ -104,6 +106,7 @@ export function EditToolbar({
   authLabel = "editor password",
   environmentUrl,
   onSetEnvironment,
+  environmentAllowed = true,
   skyboxUrl,
   onSetSkybox,
   worldSky,
@@ -578,7 +581,8 @@ export function EditToolbar({
               )}
             </small>
           </div>
-          <div style={{ display: "flex", flexDirection: "column", gap: 5, borderTop: "1px solid rgba(255,255,255,0.12)", paddingTop: 8 }}>
+          {environmentAllowed && (
+            <div style={{ display: "flex", flexDirection: "column", gap: 5, borderTop: "1px solid rgba(255,255,255,0.12)", paddingTop: 8 }}>
             <strong>{L("Environment", "環境")}</strong>
             <small style={{ opacity: 0.7 }}>
               {environmentUrl
@@ -617,6 +621,7 @@ export function EditToolbar({
               )}
             </div>
           </div>
+          )}
           <div style={{ display: "flex", flexDirection: "column", gap: 5, borderTop: "1px solid rgba(255,255,255,0.12)", paddingTop: 8 }}>
             <strong>{L("Skybox", "スカイボックス")}</strong>
             <small style={{ opacity: 0.7 }}>

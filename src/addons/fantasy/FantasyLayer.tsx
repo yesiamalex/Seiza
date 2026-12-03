@@ -921,7 +921,8 @@ export function FantasyLayer({ selfId, players, getSelfPosition, editMode, selfS
         holder.prop = held ? buildWeapon(held, element) : null;
         holder.detach = holder.prop ? holdInHand(vrm, held === "bow" ? "left" : "right", holder.prop) : () => {};
         holder.propKey = propKey;
-        holder.trail.setColor(held === "lightsaber" ? ELEMENT_COLORS[element] : "#dfe8ff");
+        // A light saber streaks its element's colour; every other blade a softer tint of it.
+        holder.trail.setColor(ELEMENT_COLORS[element], held === "lightsaber" ? 1 : 0.45);
         holder.hadBlade = false;
         holder.drawnAt = now;
       }

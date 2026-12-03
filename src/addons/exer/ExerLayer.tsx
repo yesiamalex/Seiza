@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import { hudPointer } from "../../xr/hud/hudPointer";
+import { pinRemote, unpinRemote } from "../../multiplayer/remotePins";
 import { boardTurn, Combo, getSkateView, loadBest, manualIsHeld, publishSkate, saveBest, SKATE_TRICK_SECONDS, SKATE_TRICKS, takeAsked, type SkateTrick } from "./skeitza";
 import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
@@ -233,6 +234,21 @@ export function ExerLayer({ selfId, players, getSelfPosition, selfSeated }: { se
       }
     }
     if (nearRide.get().driver !== (near?.driver ?? null)) nearRide.set(near ? { driver: near.driver, name: playersRef.current[near.driver]?.displayName ?? "", kind: near.kind } : { driver: null, name: "", kind: null });
+    // Everyone else riding along, on their driver's ride as drawn here.
+    for (const id of pinned) if (!passengers.has(id)) {
+      unpinRemote(id);
+      pinned.delete(id);
+    }
+    for (const [id, driver] of passengers) {
+      if (id === selfIdRef.current) continue;
+      const h = holders.get(driver === selfIdRef.current ? LOCAL_AVATAR : driver);
+      const spot = h?.vehicle ? BEHIND[h.vehicle] : undefined;
+      if (!h?.prop || !spot) continue;
+      h.prop.localToWorld(seatAt.set(spot.x, spot.y, spot.z));
+      const yaw = new THREE.Euler().setFromQuaternion(h.prop.getWorldQuaternion(seatQ), "YXZ").y + spot.turn;
+      pinRemote(id, seatAt.x, seatAt.y - SEAT_HEIGHT, seatAt.z, yaw);
+      pinned.add(id);
+    }
     const behindMe = [...passengers].find(([, d]) => d === selfIdRef.current)?.[0] ?? null;
     if (myPassenger.get().id !== behindMe) myPassenger.set({ id: behindMe, name: behindMe ? playersRef.current[behindMe]?.displayName ?? "" : "" });
   };
@@ -594,6 +610,8 @@ const BEHIND: Partial<Record<Vehicle, { x: number; y: number; z: number; turn: n
   rover: { x: ROVER_MID * 2, y: 0.7, z: 0.12, turn: 0 },
 };
 const seatAt = new THREE.Vector3();
+/** Remote passengers this client has pinned to a seat (remotePins.ts). */
+const pinned = new Set<string>();
 const seatQ = new THREE.Quaternion();
 
 function release(h: Holder) {

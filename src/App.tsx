@@ -17,7 +17,7 @@ import {
   LIE_GESTURE_NAME,
   type GestureDefinition,
 } from "./avatar/gestures";
-import { setPlacedObstacles, type Seat } from "./scene/layout";
+import { carriedTotal, setPlacedObstacles, type Seat } from "./scene/layout";
 import { TABLE } from "./scene/Table";
 import { MIRROR, WorldMirrors } from "./scene/Mirror";
 import { Grab } from "./edit/Grab";
@@ -109,7 +109,7 @@ import { SwimLayer } from "./avatar/SwimLayer";
 import { FaintOverlay, HeatChip, WakeChoice, wakeSpot } from "./avatar/HeatChip";
 import { StatusDock } from "./ui/StatusDock";
 import { AVATAR_DESIGN_PRESETS } from "./avatar/designer/avatarSpec";
-import { deliverWorldMessage, unwrapWorldMessage, WorldExtension, WorldOverlay, wrapWorldMessage } from "./worlds/WorldExtension";
+import { deliverWorldMessage, hasWorldModule, unwrapWorldMessage, WorldExtension, WorldOverlay, wrapWorldMessage } from "./worlds/WorldExtension";
 import { addonSeats } from "./addons/avatars";
 import { connectTrack } from "./analytics/track";
 import { AddonBarButtons, AddonOverlay, AddonScene, addonHandsBusy, addonHoldsClicks, connectAddonBus, ridingNow, useAddonRideScale, LOCAL_AVATAR, RoomFilters, RoomModes, setAddonAvatar, useAddonRooted, useAddonXrSections } from "./addons";
@@ -541,13 +541,21 @@ export default function App() {
   Object.assign(roomLights, lights);
   selfIdRef.current = selfId;
 
+  // A world built with its own code (Seisugbo, the Moon, Seishore…) is
+  // built as it is: a model uploaded as a room's "environment" is for the
+  // plain Seiza deployment, and laid over a built world it was a stray
+  // model through the floor with its own floors and collision (in a
+  // headset, Seisugbo threw people onto it). Ignored there, and not offered.
+  const environmentAllowed = !!world && !hasWorldModule(world.id);
+  const roomEnvironment = environmentAllowed ? environmentUrl : null;
+
   // Rebuild the walkable surface whenever the environment changes — on
   // first load, and on every editor environment swap. Debounced inside
   // the hook, since a swapped glTF is still streaming when this fires.
   useEffect(() => {
     if (!joined) return;
     navMesh.rebuild();
-  }, [joined, environmentUrl, navMesh]);
+  }, [joined, roomEnvironment, navMesh]);
 
   const sendSignal = useCallback((to: string, data: unknown) => send({ type: "voiceSignal", to, data }), [send]);
   // Room modes (src/addons/): their events go out on the room socket.
@@ -1676,10 +1684,10 @@ export default function App() {
               wrapper is what the navmesh is generated from. */}
           <group ref={navSourceRef}>
             <Scene
-              sceneUrl={environmentUrl ?? world.sceneUrl}
+              sceneUrl={roomEnvironment ?? world.sceneUrl}
               builtin={world.environment !== "model"}
               viewDistance={world.viewDistance}
-              environmentIsCustom={!!environmentUrl}
+              environmentIsCustom={!!roomEnvironment}
               environmentCollision={currentWorld.environmentCollision !== false}
               meadowTree={currentWorld.meadowTree ?? true}
               mountain={currentWorld.mountain ?? true}
@@ -1782,7 +1790,9 @@ export default function App() {
             <AvatarAnimator
               vrm={localVrm}
               // Riding, the legs pedal or stand on the board: no walk.
-              getPosition={() => (ridingNow(null) ? STILL : positionRef.current)}
+              // Riding, or sat in a seat that moves (a train's, a bus's, a cable car's): no walk, no footsteps.
+              getPosition={() => (ridingNow(null) || seatRef.current?.moving ? STILL : positionRef.current)}
+              getCarried={() => carriedTotal}
               gesture={localGesture?.gesture ?? null}
               gestureSeq={localGesture?.seq ?? 0}
               onGestureEnd={endGesture}
@@ -2107,8 +2117,9 @@ export default function App() {
           editorAuthFailed={editGateProps.editorAuthFailed}
           onAuthEditor={editGateProps.onAuthEditor}
           authLabel={editGateProps.authLabel}
-          environmentUrl={environmentUrl}
+          environmentUrl={roomEnvironment}
           onSetEnvironment={setEnvironment}
+          environmentAllowed={environmentAllowed}
           skyboxUrl={skyboxUrl}
           onSetSkybox={setSkybox}
           worldSky={world.sky}

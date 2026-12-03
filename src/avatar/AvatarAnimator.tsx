@@ -366,6 +366,9 @@ export interface AvatarAnimatorProps {
   /** The avatar's current world position, read every frame to derive
    *  ground speed. Omit for a stationary avatar (e.g. the preview). */
   getPosition?: () => THREE.Vector3 | readonly [number, number, number];
+  /** How far moving floors have carried this avatar in all (layout.ts's
+   *  carriedTotal), taken off its movement: carried isn't walking. */
+  getCarried?: () => { x: number; z: number };
   gesture?: GestureDefinition | null;
   /** Changes every time a gesture is triggered, so repeating the same
    *  gesture replays it instead of being ignored as "no change". */
@@ -445,6 +448,7 @@ const NECK_PITCH_SHARE = 0.45;
 export function AvatarAnimator({
   vrm,
   getPosition,
+  getCarried,
   gesture = null,
   gestureSeq = 0,
   onGestureEnd,
@@ -485,6 +489,9 @@ export function AvatarAnimator({
   const throttleRef = useRef({ frame: 0, pending: 0, skip: false, delta: 0, every: 1 });
   const getPositionRef = useRef(getPosition);
   getPositionRef.current = getPosition;
+  const getCarriedRef = useRef(getCarried);
+  getCarriedRef.current = getCarried;
+  const lastCarried = useRef<{ x: number; z: number } | null>(null);
   const onGestureEndRef = useRef(onGestureEnd);
   onGestureEndRef.current = onGestureEnd;
   const headPitchRef = useRef(headPitch);
@@ -760,8 +767,13 @@ export function AvatarAnimator({
       // range the way its voice does.
       distanceToCameraRef.current = viewerPosition(frameState.camera, scratchEye).distanceTo(position);
 
+      // What a moving floor did, this frame, isn't the avatar's own going.
+      const carried = getCarriedRef.current?.();
+      const cdx = carried && lastCarried.current ? carried.x - lastCarried.current.x : 0;
+      const cdz = carried && lastCarried.current ? carried.z - lastCarried.current.z : 0;
+      lastCarried.current = carried ? { x: carried.x, z: carried.z } : null;
       if (state.lastPosition && delta > 0) {
-        const instant = Math.hypot(position.x - state.lastPosition.x, position.z - state.lastPosition.z) / delta;
+        const instant = Math.hypot(position.x - state.lastPosition.x - cdx, position.z - state.lastPosition.z - cdz) / delta;
         // A jump of more than ~25 m/s is a teleport (spawn, respawn,
         // network correction) — not something to animate a sprint for.
         if (instant < 25) state.speed = approach(state.speed, instant, 10, delta);

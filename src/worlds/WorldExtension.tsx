@@ -90,6 +90,9 @@ export function preloadWorldModule(worldId: string): Promise<WorldModule | null>
   return p;
 }
 
+/** Whether this world has its own code (Seisugbo, the Moon, Seishore…): a world built as it is. */
+export const hasWorldModule = (worldId: string) => !!worldModules[`../../worlds/${worldId}/client/index.tsx`];
+
 /** Whether a world's own code has arrived (or failed, or there's none): the loading screen waits for it. */
 export const worldModuleSettled = (worldId: string) => settled.has(worldId) || !worldModules[`../../worlds/${worldId}/client/index.tsx`];
 

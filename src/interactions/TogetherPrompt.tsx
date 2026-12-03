@@ -81,7 +81,7 @@ export function TogetherPrompt({
         offer && (
           <div className="seiza-together" style={{ ...panelStyle, flexDirection: "column", gap: 8, padding: "8px 12px", width: open ? "min(380px, calc(100vw - 32px))" : undefined, maxWidth: "calc(100vw - 32px)" }}>
             <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
-              <span style={{ fontSize: 13, flex: 1, whiteSpace: open ? undefined : "nowrap" }}>
+              <span style={{ fontSize: 13, flex: 1, minWidth: 0, whiteSpace: open ? undefined : "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
                 {open ? (
                   <>
                     {L("Ask ", "")}<strong>{offer.name}</strong>{L(" for", "さんに頼む")}
@@ -93,8 +93,9 @@ export function TogetherPrompt({
                 )}
               </span>
               {!open && (
-                <button type="button" style={{ ...pillButtonStyle, padding: "5px 10px", fontSize: 12 }} onClick={() => setOpen(true)}>
-                  {L("Together…", "いっしょに…")}
+                // Says what it opens: "Together…" alone read as a label cut off.
+                <button type="button" style={{ ...pillButtonStyle, padding: "5px 10px", fontSize: 12, whiteSpace: "nowrap", flexShrink: 0 }} onClick={() => setOpen(true)}>
+                  {L("Gesture together ▾", "いっしょにジェスチャー ▾")}
                 </button>
               )}
               <button

@@ -664,8 +664,8 @@ export function Arrival({
     let lastAnnouncement = -10;
     const announce = () => {
       const said = stationReading(ja);
-      speak(`次は、${said}。${said}です。`, "ja-JP", { volume: 0.8, rate: 1.05 });
-      speak(`The next station is ${en}.`, "en-US", { volume: 0.8 });
+      speak(`次は、${said}。${said}です。`, "ja-JP", { volume: 0.8, rate: 1.05, who: "announcer" });
+      speak(`The next station is ${en}.`, "en-US", { volume: 0.8, who: "announcer" });
     };
 
     // Tapping: what's under the finger.
@@ -768,8 +768,8 @@ export function Arrival({
         chimed = true;
         chime();
         // As every train in Japan says when its doors open.
-        speak("お降りの際は、足元にご注意ください。", "ja-JP", { volume: 0.75, rate: 1.08 });
-        speak("Please mind your step as you leave the train.", "en-US", { volume: 0.7 });
+        speak("お降りの際は、足元にご注意ください。", "ja-JP", { volume: 0.75, rate: 1.08, who: "announcer" });
+        speak("Please mind your step as you leave the train.", "en-US", { volume: 0.7, who: "announcer" });
       }
       leaves.forEach((leaf, i) => (leaf.position.x = DOOR_X + (i ? 1 : -1) * (0.3 + 0.62 * doors)));
       // The wheels over the joints, quicker the faster.

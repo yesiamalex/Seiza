@@ -17,6 +17,7 @@ import { leanCrowd } from "../scene/graphics";
 import { isPlayerHidden } from "./playerFilter";
 import type { PlayerState } from "./types";
 import { RemoteMotion } from "./remoteMotion";
+import { remotePin } from "./remotePins";
 import { viewerPosition } from "../xr/viewer";
 import { setAddonAvatar } from "../addons/avatars";
 import { ridingNow } from "../addons";
@@ -206,6 +207,14 @@ function RemotePlayerAvatar({
       smoothed.current.lerp(goal, t);
     }
     yaw.current = lerpAngle(yaw.current, target.rotationY, t);
+    // Riding along on someone's ride: on its seat as drawn here, every
+    // frame, not where their last update put them (remotePins.ts).
+    const pin = remotePin(target.id);
+    if (pin) {
+      smoothed.current.set(pin.x, pin.y, pin.z);
+      yaw.current = pin.yaw;
+      motion.reset();
+    }
     group.position.copy(smoothed.current);
     group.rotation.y = yaw.current;
 
@@ -268,7 +277,8 @@ function RemotePlayerAvatar({
         vrm={vrm}
         updateEvery={updateEvery}
         // Riding, the legs pedal or stand on the board: no walk.
-        getPosition={() => (ridingNow(player.id) ? STILL : (groupRef.current?.position ?? STILL))}
+        // Riding, or seated (in a train, a bus, a cable car): no walk, no footsteps.
+        getPosition={() => (ridingNow(player.id) || player.posture ? STILL : (groupRef.current?.position ?? STILL))}
         gesture={gesture}
         gestureSeq={seq}
         posture={posture}

@@ -17,6 +17,8 @@ const additive = (color = "#ffffff", extra: THREE.MeshBasicMaterialParameters = 
 
 const TRAIL_SAMPLES = 14;
 const TRAIL_LIFE = 0.2;
+/** A blade's swing, uncoloured: pale steel. */
+const STEEL_STREAK = new THREE.Color("#dfe8ff");
 
 /** A ribbon from the last few positions of a blade's base and tip. */
 export class Trail {
@@ -49,8 +51,11 @@ export class Trail {
     this.mesh.userData.navIgnore = true;
   }
 
-  setColor(color: string) {
+  /** `strength`: how much of the colour, over a pale steel streak: a light
+   *  saber's is all its element's colour, other blades a tint of it, dimmer. */
+  setColor(color: string, strength = 1) {
     this.color.set(color);
+    if (strength < 1) this.color.lerp(STEEL_STREAK, 1 - strength).multiplyScalar(0.8);
   }
 
   push(base: THREE.Vector3, tip: THREE.Vector3, time: number) {

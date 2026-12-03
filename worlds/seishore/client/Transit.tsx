@@ -898,8 +898,8 @@ export function Transit({ sit, fixed, floors }: { sit?: (seat: Seat) => void; fi
         const st = STATIONS.find((x) => x.id === t.stop)!;
         trainDoors(toTrain, true);
         const v = (1 - toTrain / 45) ** 2;
-        speak(`${st.nameJa}、${st.nameJa}です。お降りの際は、足元にご注意ください。`, "ja-JP", { volume: v, rate: 1.05 });
-        speak(`${st.name}. ${st.name}. Please mind your step.`, "en-US", { volume: v });
+        speak(`${st.nameJa}、${st.nameJa}です。お降りの際は、足元にご注意ください。`, "ja-JP", { volume: v, rate: 1.05, who: "announcer" });
+        speak(`${st.name}. ${st.name}. Please mind your step.`, "en-US", { volume: v, who: "announcer" });
       }
       s.trainStop = t.stop;
       s.trainClosing = false;
@@ -908,8 +908,8 @@ export function Transit({ sit, fixed, floors }: { sit?: (seat: Seat) => void; fi
       s.trainClosing = true;
       if (toTrain < 40) {
         trainDoors(toTrain, false);
-        speak("ドアが閉まります。ご注意ください。", "ja-JP", { volume: (1 - toTrain / 45) ** 2, rate: 1.1 });
-        speak("The doors are closing. Please stand clear.", "en-US", { volume: (1 - toTrain / 45) ** 2 });
+        speak("ドアが閉まります。ご注意ください。", "ja-JP", { volume: (1 - toTrain / 45) ** 2, rate: 1.1, who: "announcer" });
+        speak("The doors are closing. Please stand clear.", "en-US", { volume: (1 - toTrain / 45) ** 2, who: "announcer" });
       }
     }
     for (const ride of live.rideBuses) {
@@ -919,8 +919,8 @@ export function Transit({ sit, fixed, floors }: { sit?: (seat: Seat) => void; fi
         s.busClosing.add(ride.line.id);
         const d = Math.hypot(ear.x - ride.pose.x, ear.z - ride.pose.z);
         if (d < 30) {
-          speak("発車します。ご注意ください。", "ja-JP", { volume: (1 - d / 35) ** 2, rate: 1.08 });
-          speak("The bus is leaving. Please hold on.", "en-US", { volume: (1 - d / 35) ** 2 });
+          speak("発車します。ご注意ください。", "ja-JP", { volume: (1 - d / 35) ** 2, rate: 1.08, who: "announcer" });
+          speak("The bus is leaving. Please hold on.", "en-US", { volume: (1 - d / 35) ** 2, who: "announcer" });
         }
       }
       if (stop === (s.busStops.get(ride.line.id) ?? null)) continue;
@@ -930,8 +930,8 @@ export function Transit({ sit, fixed, floors }: { sit?: (seat: Seat) => void; fi
       if (name && d < 40) {
         busDoors(d);
         const v = (1 - d / 45) ** 2;
-        speak(`お待たせいたしました。${name[0]}です。お降りの際は、足元にご注意ください。`, "ja-JP", { volume: v, rate: 1.05 });
-        speak(`${name[1]}. Thank you for waiting. Please mind your step.`, "en-US", { volume: v });
+        speak(`お待たせいたしました。${name[0]}です。お降りの際は、足元にご注意ください。`, "ja-JP", { volume: v, rate: 1.05, who: "announcer" });
+        speak(`${name[1]}. Thank you for waiting. Please mind your step.`, "en-US", { volume: v, who: "announcer" });
       }
       s.busStops.set(ride.line.id, stop);
     }
