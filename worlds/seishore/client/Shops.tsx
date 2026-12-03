@@ -516,7 +516,7 @@ function servings(): Serving[] {
     ].forEach(([dx, dz], i) => list.push({ id: `cafe-${t}-${i}`, at: [x + dx, Y + 0.76, z + dz], kind: "cup", item: "cup" }))
   );
   DINER_TABLES.forEach(([x, z], t) =>
-    [-0.28, 0.28].forEach((dx, i) => [-0.12, 0.12].forEach((dz, j) => list.push({ id: `diner-${t}-${i}-${j}`, at: [x + dx, Y + 0.79, z + dz], kind: "plate", item: "meal" })))
+    [-0.25, 0.25].forEach((dx, i) => [-0.17, 0.17].forEach((dz, j) => list.push({ id: `diner-${t}-${i}-${j}`, at: [x + dx, Y + 0.79, z + dz], kind: "plate", item: "meal" })))
   );
   return list;
 }
@@ -529,6 +529,13 @@ function foodGeometry() {
   b.raw(new THREE.SphereGeometry(0.042, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.75, 1).translate(-0.045, 0.002, 0), "#f6f4ee");
   b.raw(new THREE.SphereGeometry(0.018, 8, 6).translate(0.0, 0.016, 0.06), "#5aa64a");
   b.raw(new THREE.SphereGeometry(0.012, 8, 6).translate(0.02, 0.014, -0.06), "#e8742a");
+  // A family-restaurant plate is a full one: a lettuce leaf under a cherry
+  // tomato, a few fries, a slice of lemon, the sauce's shine on the steak.
+  b.raw(new THREE.SphereGeometry(0.03, 10, 6).scale(1, 0.25, 0.8).translate(-0.01, 0.006, -0.065), "#7fc35a");
+  b.raw(new THREE.SphereGeometry(0.014, 10, 8).translate(-0.012, 0.018, -0.068), "#d9362b");
+  for (let i = 0; i < 4; i++) b.box([0.008, 0.008, 0.045], [0.065 + (i % 2) * 0.012, 0.006 + (i > 1 ? 0.008 : 0), 0.045 - i * 0.008], "#e9b54a", [0, 0.3 * (i - 1.5), 0]);
+  b.cylinder(0.016, 0.016, 0.004, [0.08, 0.004, -0.035], "#f4e36a", [0.25, 0, 0], 10);
+  b.cylinder(0.03, 0.032, 0.002, [0.03, 0.0275, 0.004], "#b36a3a", undefined, 14);
   return b.build();
 }
 

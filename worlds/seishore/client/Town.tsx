@@ -311,12 +311,15 @@ function addFamiresu(h: Building, b: Builder, panes: Builder, inside: Builder, l
       inside.box([1.2, 0.42, 0.5], [x, Y + 0.21, sz + s * 0.02], "#b5473a");
       inside.box([1.2, 0.75, 0.14], [x, Y + 0.8, sz + s * 0.3], "#b5473a");
     }
-    // Plates, a menu stand, water glasses.
-    for (const dx of [-0.28, 0.28]) {
-      inside.cylinder(0.13, 0.11, 0.02, [x + dx, Y + 0.78, z - 0.12], "#ffffff", undefined, 14);
-      inside.cylinder(0.13, 0.11, 0.02, [x + dx, Y + 0.78, z + 0.12], "#ffffff", undefined, 14);
+    // Plates, one before each place, clear of each other and of the order
+    // tablet at the table's end (a menu stand stood where it does, through it);
+    // a water glass and a little cutlery basket.
+    for (const dx of [-0.25, 0.25]) {
+      inside.cylinder(0.12, 0.1, 0.02, [x + dx, Y + 0.78, z - 0.17], "#ffffff", undefined, 18);
+      inside.cylinder(0.12, 0.1, 0.02, [x + dx, Y + 0.78, z + 0.17], "#ffffff", undefined, 18);
     }
-    inside.box([0.12, 0.2, 0.06], [x - 0.48, Y + 0.87, z], "#c2523d");
+    inside.box([0.1, 0.06, 0.14], [x + 0.48, Y + 0.8, z], "#8a6a4a");
+    for (const k of [-1, 1]) inside.box([0.006, 0.004, 0.13], [x + 0.46 + k * 0.02, Y + 0.835, z], "#c9ccd0");
     lit.cylinder(0.05, 0.3, 0.12, [x, Y + ROOM_HEIGHT - 0.5, z], "#fff2d0", undefined, 14);
     inside.bar([x, Y + ROOM_HEIGHT - 0.02, z], [x, Y + ROOM_HEIGHT - 0.44, z], 0.008, "#222");
   }

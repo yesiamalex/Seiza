@@ -16,13 +16,13 @@ import { FILTER_KEYS } from "../moderation/profanity";
 import { ExerLayer } from "./exer/ExerLayer";
 import { ExerButton, ExerStatus, RideAlong } from "./exer/ExerHud";
 import { SkateHud } from "./exer/SkateHud";
-import { ride, ridingNow, ringBell, setVehicle } from "./exer/ride";
+import { ride, ridesWithMe, ridingNow, ringBell, setVehicle } from "./exer/ride";
 import { getWorldVehicles, rideChoices, VEHICLE_LABELS, VEHICLE_SPECS } from "./exer/vehicles";
 import { PetLayer } from "./pet/PetLayer";
 import { PetButton, PetPrompt } from "./pet/PetHud";
 import { PET_LABELS, PETS, pet, setPet } from "./pet/pets";
 
-export { ridingNow };
+export { ridesWithMe, ridingNow };
 
 /**
  * Room modes: add-ons an editor or admin switches on for the whole room

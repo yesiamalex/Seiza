@@ -27,7 +27,9 @@ export const STOPPED_AFTER_S = 0.45;
  *  the velocity. */
 const MIN_SAMPLE_GAP_S = 0.08;
 /** Faster than any walk or run: a teleport, a warp, a respawn. */
-const MAX_SPEED = 9;
+// (It was 9, under a moped's top speed of 9.6, so a moped's rider kept
+// losing their speed and lurched along on everyone else's screen.)
+const MAX_SPEED = 20;
 /** How much of each new speed reading is taken: smooths the jitter of
  *  arrival times without lagging behind a change of direction. */
 const VELOCITY_BLEND = 0.6;

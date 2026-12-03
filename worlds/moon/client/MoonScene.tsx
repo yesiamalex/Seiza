@@ -11,7 +11,7 @@ import * as THREE from "three";
 import { canvasTexture, FONT, noRaycast } from "../../seisugbo/client/kit";
 import { Base } from "./Base";
 import { viewerPosition } from "../../../src/xr/viewer";
-import { EARTH, heightAt, ROCKS, ROVER, SKY_R, SUN_DIR } from "./moon";
+import { EARTH, heightAt, ROCKS, ROVER, SKY_R, SUN_DIR, WELCOME } from "./moon";
 
 const nav = { navIgnore: true };
 
@@ -448,9 +448,9 @@ function welcomeTexture() {
 function Welcome() {
   const texture = useMemo(welcomeTexture, []);
   useEffect(() => () => texture.dispose(), [texture]);
-  const at: [number, number, number] = [3.4, 0, 9.6];
+  const at: [number, number, number] = [WELCOME.x, 0, WELCOME.z];
   return (
-    <group position={at} rotation={[0, -0.3, 0]}>
+    <group position={at} rotation={[0, WELCOME.yaw, 0]}>
       {[-1.7, 1.7].map((x) => (
         <mesh key={x} position={[x, 1.2, 0]} castShadow raycast={noRaycast} userData={nav}>
           <cylinderGeometry args={[0.05, 0.05, 2.4, 10]} />
@@ -459,7 +459,12 @@ function Welcome() {
       ))}
       <mesh position={[0, 2.0, 0.03]} raycast={noRaycast} userData={nav}>
         <planeGeometry args={[3.4, 1.06]} />
-        <meshBasicMaterial map={texture} toneMapped={false} side={THREE.DoubleSide} />
+        <meshBasicMaterial map={texture} toneMapped={false} />
+      </mesh>
+      {/* Its back: the board, not the lettering read backwards. */}
+      <mesh position={[0, 2.0, 0.02]} rotation={[0, Math.PI, 0]} raycast={noRaycast} userData={nav}>
+        <planeGeometry args={[3.4, 1.06]} />
+        <meshLambertMaterial color="#3a3f47" />
       </mesh>
     </group>
   );

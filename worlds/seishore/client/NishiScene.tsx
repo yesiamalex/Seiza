@@ -393,15 +393,36 @@ function addStall(st: (typeof STALLS)[number], b: Builder, out: Builder, roofs: 
   const w = st.x1 - st.x0;
   const xc = (st.x0 + st.x1) / 2;
   const zc = (z0 + z1) / 2;
+  // The roof: a pent, sloping down to the alley. (It was tilted the other
+  // way, rising to the alley: the back and side walls stood up through its
+  // low back edge, and the ridge and eave floated off it.) Everything under
+  // it is cut to its underside: `under(z)`.
+  const TILT = 0.22;
+  const roofMid = zc - 0.3;
+  const roofAt = (z: number) => G + 2.72 + (z - roofMid) * Math.tan(TILT);
+  const under = (z: number) => roofAt(z) - 0.05;
   // The room: back and side walls, posts at the front corners, a floor.
-  out.box([w, 2.5, 0.1], [xc, G + 1.25, z1 - 0.05], WOOD_DARK);
-  for (const x of [st.x0 + 0.05, st.x1 - 0.05]) out.box([0.1, 2.5, z1 - z0], [x, G + 1.25, zc], WOOD_DARK);
-  for (const x of [st.x0 + 0.08, st.x1 - 0.08]) b.box([0.14, 2.6, 0.14], [x, G + 1.3, z0 + 0.07], WOOD);
+  out.box([w, under(z1 - 0.1) - G, 0.1], [xc, (G + under(z1 - 0.1)) / 2, z1 - 0.05], WOOD_DARK);
+  for (const x of [st.x0 + 0.1, st.x1]) {
+    // A side wall, its top following the roof down to the front.
+    const side = new THREE.Shape();
+    side.moveTo(z0, G);
+    side.lineTo(z1, G);
+    side.lineTo(z1, under(z1));
+    side.lineTo(z0, under(z0));
+    side.closePath();
+    const wall = new THREE.ExtrudeGeometry(side, { depth: 0.1, bevelEnabled: false });
+    wall.rotateY(-Math.PI / 2);
+    wall.translate(x, 0, 0);
+    out.raw(wall, WOOD_DARK);
+  }
+  const post = under(z0 + 0.07) - G;
+  for (const x of [st.x0 + 0.08, st.x1 - 0.08]) b.box([0.14, post, 0.14], [x, G + post / 2, z0 + 0.07], WOOD);
   b.box([w - 0.2, 0.03, z1 - z0 - 0.1], [xc, G + 0.015, zc], "#5a4636");
-  // The roof: sloping down to the alley, an eave board along its edge, a ridge at the back.
-  roofs.box([w + 0.3, 0.07, z1 - z0 + 0.7], [xc, G + 2.72, zc - 0.3], "#3f4652", [0.22, 0, 0]);
-  b.box([w + 0.3, 0.14, 0.04], [xc, G + 2.55, z0 - 0.62], WOOD_DARK);
-  b.box([w + 0.3, 0.1, 0.12], [xc, G + 3.0, z1 + 0.02], "#2b2d30");
+  // The roof itself, an eave board under its front edge, a ridge along its top at the back.
+  roofs.box([w + 0.3, 0.07, z1 - z0 + 0.7], [xc, G + 2.72, roofMid], "#3f4652", [-TILT, 0, 0]);
+  b.box([w + 0.3, 0.14, 0.04], [xc, roofAt(z0 - 0.62) - 0.1, z0 - 0.62], WOOD_DARK);
+  b.box([w + 0.3, 0.1, 0.12], [xc, roofAt(z1 + 0.02) + 0.05, z1 + 0.02], "#2b2d30");
   // The counter, its pale top, a footrail; the shelf at the back with bottles and bowls.
   b.box([w - 0.5, 0.95, 0.45], [xc, G + 0.475, z0 + 0.3], WOOD);
   b.box([w - 0.4, 0.04, 0.55], [xc, G + 0.97, z0 + 0.28], "#d9c3a0");
@@ -975,23 +996,49 @@ export function NishiScene({
   const instruments = useMemo(() => {
     // An instrument as a player wears it (at the chest, its neck across them),
     // turned neck-up and centred on itself, to hang on a hook or stand on a stand.
-    const upright = (kind: "guitar" | "ukulele" | "electric" | "bass" | "violin") => {
+    const upright = (kind: "guitar" | "ukulele" | "electric" | "bass" | "violin", onWall = false) => {
       const model = kind === "violin" ? buildViolin() : buildWorn(kind);
       const tilt = new THREE.Group();
       tilt.add(model);
-      if (kind !== "violin") tilt.rotation.z = -NECK_TILT;
-      const centre = new THREE.Box3().setFromObject(tilt).getCenter(new THREE.Vector3());
-      tilt.position.sub(centre);
+      // The violin is built tucked under a chin, angled every way at once:
+      // flat on its back instead, then stood up on its tail, strings to +z.
+      if (kind === "violin" && onWall) {
+        model.position.set(0, 0, 0);
+        model.rotation.set(Math.PI / 2, 0, 0);
+      } else tilt.rotation.z = -NECK_TILT;
+      // Then its face turned to +z (the room, once `facing` turns it): the
+      // worn models face wherever a player's chest does, which on a wall
+      // showed their edges and backs. The face is the body's thin side, on
+      // the side its strings (the one metal part) sit.
+      const turn = new THREE.Group();
+      turn.add(tilt);
+      turn.updateMatrixWorld(true);
+      const box = new THREE.Box3().setFromObject(tilt);
+      const size = box.getSize(new THREE.Vector3());
+      const mid = box.getCenter(new THREE.Vector3());
+      const strings = new THREE.Box3();
+      tilt.traverse((o) => {
+        const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined;
+        if ((o as THREE.Mesh).isMesh && m && !Array.isArray(m) && (m.metalness ?? 0) >= 0.5) strings.expandByObject(o);
+      });
+      const toward = strings.isEmpty() ? new THREE.Vector3(0, 0, 1) : strings.getCenter(new THREE.Vector3()).sub(mid);
+      if (!onWall) {
+        // On a stand, as it always stood.
+      } else if (size.x < size.z) turn.rotation.y = toward.x >= 0 ? -Math.PI / 2 : Math.PI / 2;
+      else if (toward.z < 0) turn.rotation.y = Math.PI;
+      turn.updateMatrixWorld(true);
+      const centre = new THREE.Box3().setFromObject(turn).getCenter(new THREE.Vector3());
+      turn.position.sub(centre);
       const g = new THREE.Group();
-      g.add(tilt);
+      g.add(turn);
       return g;
     };
     const worn = MUSIC_WALL.map((w) => {
-      const g = upright(w.instrument);
+      const g = upright(w.instrument, true);
       g.rotation.y = w.facing;
       // Out from the wall it hangs on (into the room), clear of it: nudged
       // the other way, they hung half inside the wall.
-      g.position.set(w.x + Math.sin(w.facing) * 0.12, G + (w.instrument === "violin" ? 1.6 : 1.5), w.z);
+      g.position.set(w.x + Math.sin(w.facing) * (w.instrument === "violin" ? 0.03 : 0.12), G + (w.instrument === "violin" ? 1.6 : 1.5), w.z);
       return { g, w };
     });
     const stands = MUSIC_STANDS.map(([x, z, kind]) => {

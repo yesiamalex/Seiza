@@ -438,6 +438,13 @@ export function resetRide() {
 
 /** Riding now: a rider's legs pedal or stand on the board, so their
  *  animation shouldn't walk (App and RemotePlayers ask). */
+/** Whether this visitor shares a ride with `id`: sat behind them, or
+ *  carrying them. Such a pair is close by design, so neither hides the
+ *  other for standing too near the camera (RemotePlayers). */
+export function ridesWithMe(id: string): boolean {
+  return passenger.get().driver === id || myPassenger.get().id === id;
+}
+
 export function ridingNow(id: string | null): boolean {
   if (id === null) return ride.get().vehicle !== null || passenger.get().driver !== null;
   return !!remoteRiders.get(id)?.vehicle || passengers.has(id);

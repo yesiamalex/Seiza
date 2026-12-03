@@ -22,7 +22,7 @@ import { hasMovingSeats, nearestMovingSeat } from "../scene/movingSeats";
 import type { Seat } from "../scene/layout";
 import { viewerPosition } from "../xr/viewer";
 import { setAddonAvatar } from "../addons/avatars";
-import { ridingNow } from "../addons";
+import { ridesWithMe, ridingNow } from "../addons";
 import { heatExpression, useHeatStage } from "../avatar/heat";
 
 /** A position that never changes, for an animator that shouldn't walk. */
@@ -252,7 +252,9 @@ function RemotePlayerAvatar({
     const dz = camera.z - group.position.z;
     const distance = Math.hypot(dx, dz);
     const threshold = tooClose.current ? AVATAR_SHOW_DISTANCE : AVATAR_HIDE_DISTANCE;
-    tooClose.current = distance <= threshold;
+    // Except whoever you ride with: sat behind a driver, their back is a
+    // hand away from your eyes, and hiding them took the moped with them.
+    tooClose.current = distance <= threshold && !ridesWithMe(target.id);
     // A player this viewer has hidden or blocked (playerFilter.ts) isn't
     // drawn at all: avatar, name tag, chat bubble, and camera.
     group.visible = !tooClose.current && !isPlayerHidden(target.id);

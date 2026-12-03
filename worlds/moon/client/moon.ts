@@ -122,7 +122,7 @@ export class MoonGround implements Ground {
         const isIn = d < dome.r - 0.1;
         if (wasIn === isIn || d < 1e-6) continue;
         const off = Math.abs(Math.atan2(Math.sin(Math.atan2(dx, dz) - dome.door), Math.cos(Math.atan2(dx, dz) - dome.door)));
-        if (off < DOOR_ANGLE * 0.75) continue;
+        if (off < doorHalf(dome)) continue;
         const keep = wasIn ? dome.r - 0.45 : dome.r + 0.35;
         position.x = dome.x + (dx / d) * keep;
         position.z = dome.z + (dz / d) * keep;
@@ -217,6 +217,10 @@ export const DOMES: Dome[] = [
 ];
 /** How wide a dome's doorway is (radians round it), and its airlock's length out. */
 export const DOOR_ANGLE = 0.42;
+/** Half the angle of a dome's doorway, measured on its wall: as wide as
+ *  its airlock's tube and no wider. (DOOR_ANGLE, a fixed 0.42 rad, left a
+ *  metre or more of open wall either side of the tube to walk through.) */
+export const doorHalf = (dome: { r: number }) => Math.asin(Math.min(0.95, (AIRLOCK.radius + 0.08) / dome.r));
 export const AIRLOCK = { length: 3, radius: 1.3 };
 
 export const LANDER = { x: -17, z: 3 };
@@ -232,6 +236,13 @@ export const FLAG = { x: 6, z: 6 };
 /** The habitat's table, and its four seats round it. */
 export const TABLE = { x: 0, z: -11.5 };
 export const ARRIVAL = { x: 0, z: 14 };
+/** The welcome sign, between the arrival and the base: its middle and its turn. */
+export const WELCOME = { x: 3.4, z: 9.6, yaw: -0.3 };
+/** In the greenhouse, between its airlock and its beds: a research bench
+ *  with two stools on the north side, a bench to sit and look at the
+ *  plants on the south. (Its door faces −x, so these sit just inside it.) */
+export const GH_TABLE = { x: 15 - 2.6, z: -6 - 2.4 };
+export const GH_BENCH = { x: 15 - 2.6, z: -6 + 2.5 };
 
 /** A point `d` metres out from a dome's centre in the direction `angle` (0 toward +z). */
 export const domePoint = (dome: Dome, angle: number, d: number): [number, number] => [dome.x + Math.sin(angle) * d, dome.z + Math.cos(angle) * d];
@@ -263,12 +274,14 @@ export const doorObstacle = (door: AirlockDoor): Obstacle => ({ x: door.x, z: do
 export function moonObstacles(): Obstacle[] {
   const list: Obstacle[] = [];
   for (const dome of DOMES) {
+    // Walled all round but for the doorway, which is exactly the tube's
+    // width: whole segments where they fit, a short one either side of the
+    // door filling what's left to the tube's side.
+    const half = doorHalf(dome);
     const n = Math.round(dome.r * 4);
-    const step = (Math.PI * 2) / n;
+    const step = (Math.PI * 2 - half * 2) / n;
     for (let i = 0; i < n; i++) {
-      const a = i * step;
-      const off = Math.abs(((a - dome.door + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
-      if (off < DOOR_ANGLE + step * 0.3) continue;
+      const a = dome.door + half + (i + 0.5) * step;
       const [x, z] = domePoint(dome, a, dome.r - 0.1);
       list.push({ x, z, halfX: (dome.r * step) / 2 + 0.05, halfZ: 0.15, rotationY: a });
     }
@@ -290,6 +303,13 @@ export function moonObstacles(): Obstacle[] {
   list.push({ x: LANDER.x, z: LANDER.z, halfX: 1.3, halfZ: 1.3, rotationY: 0 });
   list.push(ROVER_OBSTACLE);
   list.push({ x: TABLE.x, z: TABLE.z, halfX: 0.75, halfZ: 0.75, rotationY: 0 });
+  // Out on the regolith: the solar array (its posts, and room under its
+  // panels for nobody's head), the flag's pole, the welcome sign.
+  for (let k = 0; k < 3; k++) list.push({ x: SOLAR.x + (k - 1) * 3.2, z: SOLAR.z, halfX: 1.25, halfZ: 0.75, rotationY: 0 });
+  list.push({ x: FLAG.x, z: FLAG.z, halfX: 0.14, halfZ: 0.14, rotationY: 0 });
+  list.push({ x: WELCOME.x, z: WELCOME.z, halfX: 1.8, halfZ: 0.12, rotationY: WELCOME.yaw });
+  // The greenhouse's research bench (its bench to sit on is low enough to step past).
+  list.push({ x: GH_TABLE.x, z: GH_TABLE.z, halfX: 0.65, halfZ: 0.38, rotationY: 0 });
   // The airlocks' doors, shared: AirlockDoors opens them (disabled while open).
   list.push(...DOOR_OBSTACLES, ...rockObstacles(), ...furnitureObstacles(), ...stationObstacles());
   return list;
@@ -317,6 +337,10 @@ export function moonSeats(): Seat[] {
     return { id: `moon-table-${i}`, position: [x, 0, z] as [number, number, number], rotationY: a, label: "Habitat seat" };
   });
   seats.push({ id: "moon-hut-chair", position: [HUT_CHAIR.x, 0, HUT_CHAIR.z], rotationY: 0, label: "Control seat" });
+  // The greenhouse: two stools at the research bench (facing it, north), two
+  // places on the bench facing the beds (east, +x).
+  for (const dx of [-0.35, 0.35]) seats.push({ id: `moon-gh-stool-${dx > 0 ? 1 : 0}`, position: [GH_TABLE.x + dx, 0, GH_TABLE.z + 0.75], rotationY: 0, label: "Research stool" });
+  for (const dz of [-0.4, 0.4]) seats.push({ id: `moon-gh-bench-${dz > 0 ? 1 : 0}`, position: [GH_BENCH.x, 0, GH_BENCH.z + dz], rotationY: -Math.PI / 2, label: "Greenhouse bench" });
   BUNKS.forEach((a, i) => {
     const b = bunk(a);
     // Feet toward the bunk's far end: an avatar at yaw y faces (−sin y, −cos y).

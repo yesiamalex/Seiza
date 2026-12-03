@@ -52,7 +52,7 @@ import {
 } from "./plan";
 import { coin, doorChime, furin, gull, omikujiShake, startFridges, startKitchen, steamWand, suzu, tonbi, type Loop } from "./sounds";
 import { FURIN_AT, Town } from "./Town";
-import { crossingOn, Transit } from "./Transit";
+import { busNear, crossingOn, Transit } from "./Transit";
 import { TemizuyaRite } from "./TemizuyaRite";
 import { clock } from "./vehicles";
 import { Sitter, Steam } from "./Extras";
@@ -212,7 +212,10 @@ const onCrossing = (x: number, z: number) => x > TRACK.bed0 - 0.7 && x < TRACK.b
  *  the seconds before they come down, so none is ever on it when they do
  *  (they used to walk clear under them as you waited, which looked wrong).
  *  Anyone somehow on it still walks off. */
-const mayStep = (x0: number, z0: number, x1: number, z1: number) => onCrossing(x0, z0) || !onCrossing(x1, z1) || (!crossingOn(clock()) && !crossingOn(clock() + 6));
+const mayStep = (x0: number, z0: number, x1: number, z1: number) =>
+  (onCrossing(x0, z0) || !onCrossing(x1, z1) || (!crossingOn(clock()) && !crossingOn(clock() + 6))) &&
+  // Nor into a bus's way: they wait at the kerb for it to pass (they walked through it).
+  (busNear(x0, z0, clock(), 0, 0) || !busNear(x1, z1, clock()));
 
 export function Scene({ warp, getSelfPosition, sit, occupiedSeatId, playGesture, faceToward, worldState, players, selfId, sendWorldMessage }: WorldSceneProps) {
   useLang();
@@ -332,7 +335,7 @@ export function Scene({ warp, getSelfPosition, sit, occupiedSeatId, playGesture,
   // Steam: over the café's cups and its machine, the kitchen's pots, the temple's incense.
   const kitchenSteam = useMemo<[number, number, number][]>(() => {
     const kz = frontOf(FAMIRESU).back + 0.55;
-    return [...[0, 1, 2].map((i): [number, number, number] => [PASS.x0 + 1.4 + i * 2.0, Y + 1.2, kz]), ...DINER_TABLES.map(([x, z]): [number, number, number] => [x + 0.28, Y + 0.85, z - 0.12])];
+    return [...[0, 1, 2].map((i): [number, number, number] => [PASS.x0 + 1.4 + i * 2.0, Y + 1.2, kz]), ...DINER_TABLES.map(([x, z]): [number, number, number] => [x + 0.25, Y + 0.85, z - 0.17])];
   }, []);
   const incense = useMemo<[number, number, number][]>(() => [[TEMPLE.burnerX, floorHeightAt(TEMPLE.burnerX, TEMPLE.burnerZ) + 1.0, TEMPLE.burnerZ]], []);
 

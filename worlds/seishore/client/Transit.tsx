@@ -468,6 +468,27 @@ const BUS_LINES: BusLine[] = [
   },
 ];
 
+/** Whether any bus is on (x, z), with `margin` metres round it, at any
+ *  moment from `t` to `t + ahead` seconds: so the townspeople don't step
+ *  out in front of one, or stand in the road as it comes. */
+export function busNear(x: number, z: number, t: number, ahead = 3, margin = 0.8): boolean {
+  for (const line of BUS_LINES) {
+    // Asked every frame for everyone walking: a bus nowhere near is one look.
+    const now = line.poseAt(t);
+    if (Math.hypot(x - now.x, z - now.z) > 45) continue;
+    for (let dt = 0; dt <= ahead; dt += 0.5) {
+      const p = line.poseAt(t + dt);
+      const dx = x - p.x;
+      const dz = z - p.z;
+      // Into the bus's own frame: across it, and along it.
+      const across = dx * Math.cos(p.heading) - dz * Math.sin(p.heading);
+      const along = dx * Math.sin(p.heading) + dz * Math.cos(p.heading);
+      if (Math.abs(across) < BUS.width / 2 + margin && Math.abs(along) < BUS.length / 2 + margin) return true;
+    }
+  }
+  return false;
+}
+
 const BUS_TOP = 2.85;
 
 function buildBus(seats: RideSeat[], livery: string) {
