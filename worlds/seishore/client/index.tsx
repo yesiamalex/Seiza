@@ -53,6 +53,7 @@ import {
 import { coin, doorChime, furin, gull, omikujiShake, startFridges, startKitchen, steamWand, suzu, tonbi, type Loop } from "./sounds";
 import { FURIN_AT, Town } from "./Town";
 import { crossingOn, Transit } from "./Transit";
+import { TemizuyaRite } from "./TemizuyaRite";
 import { clock } from "./vehicles";
 import { Sitter, Steam } from "./Extras";
 import { showCaption, useCaption } from "./caption";
@@ -336,6 +337,7 @@ export function Scene({ warp, getSelfPosition, sit, occupiedSeatId, playGesture,
     <>
       <Town onVending={buy} onShrine={atShrine} onTemple={atTemple} onOmikuji={drawFortune} />
       {transitShown && <Transit sit={sit} fixed={fixed} floors={floors} getSelfPosition={getSelfPosition} />}
+      <TemizuyaRite warp={warp} faceToward={faceToward} />
       {transitShown && <Lift sit={sit} />}
       <TownSounds getSelfPosition={getSelfPosition} />
       <ShopsScene />

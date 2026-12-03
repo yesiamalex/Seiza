@@ -1,7 +1,7 @@
 // The chairlift up Mt. Makiling (lift.ts, the plan; this, what you see): its two stations, three towers,
 // the cable, and its chairs, each with a safety bar and footrest that come
-// down once it leaves a station. Click a seat on a chair while it creeps
-// through a station to ride; stand up to get off at the other end.
+// down once it leaves a station. Click a seat on any chair to ride it,
+// wherever it is; stand up to get off (you step off where its seat says).
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
@@ -278,8 +278,8 @@ export function Lift({ sit }: { sit?: (seat: Seat) => void }) {
         seat.rotationY = p.heading + Math.PI;
         seat.exit = exit;
       });
-      // Only clickable while it creeps through a station, within reach.
-      for (const spot of c.spots) if (spot) spot.raycast = p.boarding ? THREE.Mesh.prototype.raycast : noRaycast;
+      // Any chair can be clicked, like any seat that moves (a train's, a
+      // ride's): you're seated in it wherever it is on the line.
     }
   }, -0.5);
 

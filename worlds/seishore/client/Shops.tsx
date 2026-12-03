@@ -404,11 +404,91 @@ function atmGeometry(w: number, d: number) {
   return b.build();
 }
 
-/** The family restaurant's order tablet, in its stand. Front +x (along the table). */
+/** The family restaurant's order tablet's stand: a weighted foot. Front +x (along the table). */
 function tabletGeometry() {
   const b = new Builder();
-  b.box([0.1, 0.012, 0.12], [0, 0.006, 0], "#2b2d30");
-  b.box([0.014, 0.16, 0.2], [0.02, 0.08, 0], "#2b2d30", [0, 0, 0.45]);
+  b.box([0.11, 0.014, 0.13], [0, 0.007, 0], "#2b2d30");
+  b.box([0.03, 0.04, 0.06], [-0.01, 0.03, 0], "#2b2d30");
+  return b.build();
+}
+/** Its screen's body: a slab standing on the hinge (TabletScreen tilts it back). */
+function tabletSlab() {
+  const b = new Builder();
+  b.box([0.014, 0.15, 0.21], [0, 0.075, 0], "#1f2124");
+  return b.build();
+}
+
+/**
+ * The drink bar, as Japanese family restaurants have them: a wood cabinet
+ * and counter; a steel soda fountain with a lit panel of its drinks, each
+ * with its nozzle over a slatted drip tray; a coffee machine; an ice bin;
+ * cups and glasses stacked by them. Its front faces +x (into the room).
+ */
+const DRINKS: [string, string, string][] = [
+  ["コーラ", "Cola", "#5a2b1c"],
+  ["メロン", "Melon soda", "#4fbf4a"],
+  ["オレンジ", "Orange", "#f29a2e"],
+  ["ジンジャー", "Ginger ale", "#d9b45a"],
+  ["ウーロン茶", "Oolong", "#8a5a2a"],
+  ["カルピス", "Calpis", "#e8eef2"],
+];
+function drinkPanel() {
+  return canvasTexture(512, 192, (ctx, w, h) => {
+    ctx.fillStyle = "#0d1b2a";
+    ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = "#ffffff";
+    ctx.font = `800 22px ${"system-ui, sans-serif"}`;
+    ctx.textAlign = "center";
+    ctx.fillText("ドリンクバー  DRINK BAR", w / 2, 28);
+    DRINKS.forEach(([ja, en, color], i) => {
+      const x = 12 + i * ((w - 24) / 6);
+      const bw = (w - 24) / 6 - 8;
+      ctx.fillStyle = color;
+      ctx.fillRect(x, 44, bw, 92);
+      ctx.fillStyle = "rgba(255,255,255,0.35)";
+      ctx.fillRect(x, 44, bw, 10);
+      ctx.fillStyle = color === "#e8eef2" ? "#1d2433" : "#ffffff";
+      // As large as fits its tile: the longer names come down a size or two.
+      let size = 17;
+      do ctx.font = `800 ${size--}px system-ui, sans-serif`;
+      while (size > 9 && ctx.measureText(ja).width > bw - 6);
+      ctx.fillText(ja, x + bw / 2, 100);
+      ctx.fillStyle = "#cfe3f2";
+      ctx.font = `600 12px system-ui, sans-serif`;
+      ctx.fillText(en, x + bw / 2, 160);
+    });
+  });
+}
+function drinkBarGeometry() {
+  const d = DRINK_BAR;
+  const b = new Builder();
+  const cx = (d.x0 + d.x1) / 2;
+  const cz = (d.z0 + d.z1) / 2;
+  const len = d.z1 - d.z0;
+  const depth = d.x1 - d.x0;
+  // The cabinet, its doors' lines, and the counter on it.
+  b.box([depth, 0.86, len], [cx, Y + 0.43, cz], "#6b4a33");
+  for (let k = 1; k < 3; k++) b.box([0.005, 0.7, 0.01], [d.x1 + 0.002, Y + 0.45, d.z0 + (k * len) / 3], "#4a3324");
+  b.box([depth + 0.06, 0.04, len + 0.06], [cx, Y + 0.88, cz], "#d9d4cc");
+  // The soda fountain: a steel body, the drip tray and its slats, a nozzle for each drink.
+  const fz0 = d.z0 + 0.1;
+  const fl = len * 0.6;
+  const fz = fz0 + fl / 2;
+  b.box([depth - 0.06, 0.62, fl], [cx - 0.02, Y + 0.9 + 0.31, fz], "#c8ccd1");
+  b.box([0.18, 0.03, fl - 0.1], [d.x1 - 0.06, Y + 0.92, fz], "#3a3d42");
+  for (let k = 0; k < 10; k++) b.box([0.16, 0.006, 0.006], [d.x1 - 0.06, Y + 0.94, fz - (fl - 0.12) / 2 + (k * (fl - 0.12)) / 9], "#9aa0a6");
+  for (let i = 0; i < DRINKS.length; i++) {
+    const z = fz - fl / 2 + 0.08 + i * ((fl - 0.16) / (DRINKS.length - 1));
+    b.cylinder(0.012, 0.016, 0.06, [d.x1 - 0.08, Y + 1.12, z], "#2b2d30", undefined, 8);
+    b.box([0.04, 0.03, 0.05], [d.x1 - 0.05, Y + 1.2, z], DRINKS[i][2]);
+  }
+  // The coffee machine, black, its spout and cup plate; the ice bin by it.
+  const cz2 = fz0 + fl + 0.22;
+  b.box([depth - 0.1, 0.52, 0.3], [cx - 0.03, Y + 0.9 + 0.26, cz2], "#1f2124");
+  b.box([0.08, 0.02, 0.14], [d.x1 - 0.07, Y + 0.94, cz2], "#55595e");
+  b.cylinder(0.01, 0.01, 0.05, [d.x1 - 0.08, Y + 1.1, cz2], "#c8ccd1", undefined, 6);
+  // Cups stacked upside down, and glasses on a tray, at the counter's far end.
+  for (let i = 0; i < 3; i++) for (let k = 0; k < 4; k++) b.cylinder(0.035, 0.03, 0.09, [d.x1 - 0.1 - (i % 2) * 0.08, Y + 0.95 + k * 0.025, d.z1 - 0.12 - i * 0.08], "#f2f4f6", undefined, 10);
   return b.build();
 }
 
@@ -560,7 +640,7 @@ export function ShopsScene() {
     if (purchase("konbini", ware)) setBasket(null);
   };
 
-  const geo = useMemo(() => ({ food: foodGeometry(), cup: cupGeometry(), plate: plateGeometry(), tray: trayGeometry(), atm: atmGeometry(ATM.x1 - ATM.x0, ATM.z1 - ATM.z0), tablet: tabletGeometry() }), []);
+  const geo = useMemo(() => ({ food: foodGeometry(), cup: cupGeometry(), plate: plateGeometry(), tray: trayGeometry(), atm: atmGeometry(ATM.x1 - ATM.x0, ATM.z1 - ATM.z0), tablet: tabletGeometry(), slab: tabletSlab(), drinkBar: drinkBarGeometry() }), []);
   const m = useMemo(
     () => ({
       coffee: new THREE.MeshLambertMaterial({ color: "#3b2416" }),
@@ -568,6 +648,7 @@ export function ShopsScene() {
       atm: paint(),
       header: new THREE.MeshBasicMaterial({ map: panelTexture([["ATM", 64], ["24時間 · 24 hours", 22]], "#1d3f7a", "#ffffff"), toneMapped: false }),
       screen: new THREE.MeshBasicMaterial({ map: panelTexture([["お引出し", 40], ["Withdraw ¥5,000", 24], ["カードを入れてください", 18]], "#bfeaf5", "#0f3a5a"), toneMapped: false }),
+      drinks: new THREE.MeshBasicMaterial({ map: drinkPanel(), toneMapped: false }),
       order: new THREE.MeshBasicMaterial({ map: panelTexture([["ご注文", 44], ["Order here", 26]], "#ffffff", "#c2523d", 192, 128), toneMapped: false }),
     }),
     []
@@ -611,13 +692,21 @@ export function ShopsScene() {
         <group key={i}>
           <group position={[x - 0.5, Y + 0.765, z]}>
             <mesh geometry={geo.tablet} material={m.food} />
-            <mesh position={[0.026, 0.085, 0]} rotation={[0, Math.PI / 2, 0.45]} material={m.order}>
-              <planeGeometry args={[0.18, 0.13]} />
-            </mesh>
+            {/* The screen and its body tilt back together on the hinge: they were tilted round different axes, through each other. */}
+            <group position={[-0.01, 0.045, 0]} rotation={[0, 0, 0.35]}>
+              <mesh geometry={geo.slab} material={m.food} />
+              <mesh position={[0.0075, 0.078, 0]} rotation={[0, Math.PI / 2, 0]} material={m.order}>
+                <planeGeometry args={[0.19, 0.13]} />
+              </mesh>
+            </group>
           </group>
           <Spot at={[x - 0.48, Y + 0.87, z]} size={[0.24, 0.3, 0.26]} onClick={() => shop("famiresu")} label={["ご注文", "Order from the tablet"]} />
         </group>
       ))}
+      <mesh geometry={geo.drinkBar} material={m.food} castShadow receiveShadow />
+      <mesh position={[DRINK_BAR.x1 - 0.02, Y + 1.38, DRINK_BAR.z0 + 0.1 + (DRINK_BAR.z1 - DRINK_BAR.z0) * 0.3]} rotation={[0, Math.PI / 2, 0]} material={m.drinks} raycast={noRaycast} userData={{ navIgnore: true }}>
+        <planeGeometry args={[(DRINK_BAR.z1 - DRINK_BAR.z0) * 0.58, 0.3]} />
+      </mesh>
       <Spot at={[(DRINK_BAR.x0 + DRINK_BAR.x1) / 2, Y + 1.2, (DRINK_BAR.z0 + DRINK_BAR.z1) / 2]} size={[0.6, 0.45, 1.9]} onClick={drinkBar} label={["ドリンクバー", "Drink bar"]} />
       {/* The ATM, in the konbini's back corner, its screen to the room. */}
       <group position={atmAt}>

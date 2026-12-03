@@ -676,6 +676,10 @@ function musicShop(inside: Builder, lit: Builder) {
     inside.box([0.03, 2.2, s.depth - 1.0], [x, G + 1.5, (f.z0 + f.z1) / 2], "#d9cdb5");
     for (let k = 0; k < 9; k++) inside.bar([x, G + 2.15, f.z0 + 0.8 + k * ((s.depth - 1.6) / 8)], [x + inward * 0.1, G + 2.17, f.z0 + 0.8 + k * ((s.depth - 1.6) / 8)], 0.008, "#7d7f82");
   }
+  // The back wall, panelled in warm wood slats (it was the shop's dark
+  // outside colour, and the guitars against it read as black shapes).
+  inside.box([s.x1 - s.x0 - 0.5, 2.5, 0.03], [(s.x0 + s.x1) / 2, G + 1.3, f.z0 + 0.23], "#b8885a");
+  for (let k = 0; k < 10; k++) inside.box([s.x1 - s.x0 - 0.5, 0.012, 0.035], [(s.x0 + s.x1) / 2, G + 0.2 + k * 0.24, f.z0 + 0.24], "#8a6240");
   // The violin's display: a board on the wall, its bracket, a little lit label.
   const v = MUSIC_WALL.find((w) => w.instrument === "violin")!;
   inside.box([0.05, 0.95, 0.5], [v.x - 0.05, G + 1.6, v.z], "#5a3a22");
@@ -977,7 +981,9 @@ export function NishiScene({
     const worn = MUSIC_WALL.map((w) => {
       const g = upright(w.instrument);
       g.rotation.y = w.facing;
-      g.position.set(w.x - Math.sin(w.facing) * 0.06, G + (w.instrument === "violin" ? 1.6 : 1.5), w.z);
+      // Out from the wall it hangs on (into the room), clear of it: nudged
+      // the other way, they hung half inside the wall.
+      g.position.set(w.x + Math.sin(w.facing) * 0.12, G + (w.instrument === "violin" ? 1.6 : 1.5), w.z);
       return { g, w };
     });
     const stands = MUSIC_STANDS.map(([x, z, kind]) => {

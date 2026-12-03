@@ -327,11 +327,7 @@ function addFamiresu(h: Building, b: Builder, panes: Builder, inside: Builder, l
   const kz = back - out * 0.55;
   inside.box([PASS.x1 - PASS.x0, 0.9, 0.7], [(PASS.x0 + PASS.x1) / 2, Y + 0.45, kz], "#8f9598");
   for (let i = 0; i < 3; i++) inside.cylinder(0.2, 0.18, 0.28, [PASS.x0 + 1.4 + i * 2.0, Y + 1.04, kz], "#c9ccd0", undefined, 14);
-  // The drink bar: its machine, cups, the glow of its panel.
-  const d = DRINK_BAR;
-  inside.box([d.x1 - d.x0, 1.0, d.z1 - d.z0], [(d.x0 + d.x1) / 2, Y + 0.5, (d.z0 + d.z1) / 2], "#3a3d42");
-  lit.box([0.03, 0.5, 1.4], [d.x1 + 0.005, Y + 1.3, (d.z0 + d.z1) / 2], "#7fd3e6");
-  for (let i = 0; i < 4; i++) inside.cylinder(0.04, 0.035, 0.1, [d.x1 - 0.1, Y + 1.06, d.z0 + 0.3 + i * 0.35], "#e9f3f7", undefined, 8);
+  // (The drink bar is its own: DrinkBar in Shops.tsx.)
 }
 
 /**

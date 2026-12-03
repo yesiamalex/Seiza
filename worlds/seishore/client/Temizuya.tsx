@@ -1,16 +1,15 @@
 // The shrine's temizuya: where you rinse your hands and mouth before you
 // pray. A stone basin of clear water on a stone footing, a bamboo spout
 // running into it, three ladles resting on a bamboo rack across it, under
-// a small timber pavilion with a gabled roof of dark tiles. Click it to
-// rinse your hands: the water, and a word on how it's done.
+// a small timber pavilion with a gabled roof of dark tiles. Click it and
+// your avatar does the rite, step by step (TemizuyaRite.tsx).
 import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
-import { playWaterRipple } from "../../../src/audio/sfx";
 import { track } from "../../../src/analytics/track";
 import { Builder, Clickable, noRaycast, paint } from "../../seisugbo/client/kit";
-import { showCaption } from "./caption";
 import { TEMIZUYA, Y } from "./plan";
+import { beginRite } from "./TemizuyaRite";
 
 const STONE = "#9c988f";
 const STONE_DARK = "#7f7b73";
@@ -95,10 +94,10 @@ export function Temizuya() {
   useFrame(({ clock }) => {
     if (surface.current) surface.current.position.y = 0.12 + 0.48 + 0.004 * Math.sin(clock.elapsedTime * 6);
   });
+  // Your avatar does the rite, step by step (TemizuyaRite.tsx).
   const rinse = () => {
-    playWaterRipple(0.9);
     track("shrine.temizuya", "Rinsed hands at the temizuya");
-    showCaption("左手、右手、口をすすいで、柄を清めます", "Rinse the left hand, the right, your mouth, then the ladle's handle", 4.5);
+    beginRite();
   };
   return (
     <group position={[TEMIZUYA.x, Y, TEMIZUYA.z]} rotation-y={TEMIZUYA.yaw}>
