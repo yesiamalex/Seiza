@@ -400,7 +400,6 @@ export function EditToolbar({
             </small>
           )}
           <small style={{ opacity: 0.8 }}>{L("Click an object to select it, then use Move or Rotate.", "オブジェクトをクリックして選び、「移動」か「回転」を使います。")}</small>
-          <small style={{ opacity: 0.7 }}>{L("Only upload models you have permission to use. Seiza does not review or take responsibility for user-provided assets.", "使用許可のあるモデルだけをアップロードしてください。Seizaはユーザーが提供したアセットを審査せず、責任も負いません。")}</small>
           {/* Everything that acts on the selected object, in one place.
               Move and Rotate used to sit here while Snap, Delete and
               Deselect sat below the whole spawn list and asset library,
@@ -533,6 +532,22 @@ export function EditToolbar({
             )}
           </small>
 
+          {/* Your own 3D models: their own section, beside the objects above.
+              (The upload sat under the Skybox section, with no heading, and
+              read as part of it.) */}
+          <div style={{ display: "flex", flexDirection: "column", gap: 5, borderTop: "1px solid rgba(255,255,255,0.12)", paddingTop: 8 }}>
+            <strong>{L("3D models", "3Dモデル")}</strong>
+            <label style={{ display: "flex", flexDirection: "column", gap: 5 }}>
+              {L("Upload model (.glb or .gltf, max 24MB)", "モデルをアップロード(.glb か .gltf、最大24MB)")}
+              <input type="file" accept=".glb,.gltf,model/gltf-binary,model/gltf+json" disabled={!connected || assetUploading} onChange={(event) => { const file = event.target.files?.[0]; if (file) void uploadAsset(file); event.currentTarget.value = ""; }} />
+            </label>
+            <label style={{ display: "flex", gap: 6, alignItems: "center", fontSize: 12, opacity: 0.8 }}>
+              <input type="checkbox" checked={optimizeAsset} onChange={(event) => setOptimizeAsset(event.target.checked)} />
+              {L("Optimize large binary models before upload", "大きなバイナリモデルはアップロード前に最適化する")}
+            </label>
+            <small style={{ opacity: 0.7 }}>{L("Only upload models you have permission to use. Seiza does not review or take responsibility for user-provided assets.", "使用許可のあるモデルだけをアップロードしてください。Seizaはユーザーが提供したアセットを審査せず、責任も負いません。")}</small>
+          </div>
+
           <div style={{ display: "flex", flexDirection: "column", gap: 5, borderTop: "1px solid rgba(255,255,255,0.12)", paddingTop: 8 }}>
             <strong>{L("Pictures and video", "写真と動画")}</strong>
             <label style={{ display: "flex", flexDirection: "column", gap: 5 }}>
@@ -662,14 +677,6 @@ export function EditToolbar({
               )}
             </div>
           </div>
-          <label style={{ display: "flex", flexDirection: "column", gap: 5 }}>
-            {L("Upload model (.glb or .gltf, max 24MB)", "モデルをアップロード(.glb か .gltf、最大24MB)")}
-            <input type="file" accept=".glb,.gltf,model/gltf-binary,model/gltf+json" disabled={!connected || assetUploading} onChange={(event) => { const file = event.target.files?.[0]; if (file) void uploadAsset(file); event.currentTarget.value = ""; }} />
-          </label>
-          <label style={{ display: "flex", gap: 6, alignItems: "center", fontSize: 12, opacity: 0.8 }}>
-            <input type="checkbox" checked={optimizeAsset} onChange={(event) => setOptimizeAsset(event.target.checked)} />
-            {L("Optimize large binary models before upload", "大きなバイナリモデルはアップロード前に最適化する")}
-          </label>
           {assetMessage && <small style={{ color: /uploaded|アップロードして/.test(assetMessage) ? "#7CFF9E" : "#ffb347" }}>{assetMessage}</small>}
           {assets.length > 0 && (
             <div style={{ display: "flex", flexDirection: "column", gap: 5, borderTop: "1px solid rgba(255,255,255,0.12)", paddingTop: 8 }}>

@@ -13,6 +13,7 @@ import { selfLift, takeSelfPush } from "./selfPush";
 import {
   CAMERA_RADIUS,
   ceilingHeightAt,
+  jumpCeilingAt,
   clampToRooms,
   constrainWalker,
   takePlatformCarry,
@@ -1315,6 +1316,14 @@ export function PlayerRig({
     } else {
       verticalVelocityRef.current -= GRAVITY * gravityScale * delta;
       vcam.position.y += verticalVelocityRef.current * delta;
+      // A roof overhead stops the jump, your head just under it (eyes 0.15 m
+      // below the top of it); never lower than standing, so it can't press
+      // you into the floor where a roof curves down to meet its wall.
+      const roofEye = Math.max(jumpCeilingAt(vcam.position.x, vcam.position.z) - 0.15, groundEyeY);
+      if (vcam.position.y > roofEye) {
+        vcam.position.y = roofEye;
+        verticalVelocityRef.current = Math.min(0, verticalVelocityRef.current);
+      }
       if (vcam.position.y <= groundEyeY) {
         vcam.position.y = groundEyeY;
         verticalVelocityRef.current = 0;

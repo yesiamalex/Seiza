@@ -205,10 +205,16 @@ export function ExerLayer({ selfId, players, getSelfPosition, selfSeated }: { se
     if (mine.driver && mine.seat && mine.kind) {
       const h = holders.get(mine.driver);
       const spot = BEHIND[mine.kind];
-      if (!h?.prop || h.vehicle !== mine.kind || !spot) {
+      // The driver gone (left the page, dropped out): off, where you are.
+      // Their moped was being taken down with them, and a seat worked out
+      // from it for that last frame landed at the world's origin, which
+      // carried you there (onto Seisugbo's tatami) before you got off.
+      const driverHere = !!playersRef.current[mine.driver];
+      if (h?.prop) h.prop.localToWorld(seatAt.set(spot?.x ?? 0, spot?.y ?? 0, spot?.z ?? 0));
+      const jumped = Math.hypot(seatAt.x - mine.seat.position[0], seatAt.z - mine.seat.position[2]) > 4;
+      if (!driverHere || !h?.prop || !h.prop.parent || h.vehicle !== mine.kind || !spot || jumped) {
         getOffBehind();
       } else {
-        h.prop.localToWorld(seatAt.set(spot.x, spot.y, spot.z));
         const yaw = new THREE.Euler().setFromQuaternion(h.prop.getWorldQuaternion(seatQ), "YXZ").y;
         mine.seat.position[0] = seatAt.x;
         mine.seat.position[1] = seatAt.y - SEAT_HEIGHT;

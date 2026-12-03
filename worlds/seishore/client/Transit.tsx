@@ -334,7 +334,10 @@ function buildTrain() {
     wall(inside, { normal: "z", at: pz, inward: -end, from: -side, to: side, bottom: F, top: TRAIN_TOP, holes: [{ a: -0.75, b: 0.75, y0: F + 1.0, y1: F + 1.8, frame: true }], bands: [[Infinity, "#d9d4c8"]] });
     glass.box([1.5, 0.8, 0.015], [0, F + 1.4, pz], "#ffffff");
     inside.box([W - 0.3, 0.9, 0.45], [0, F + 0.45, ez - end * 0.3], "#3a3d42");
-    inside.box([0.5, 0.45, 0.5], [-0.45, F + 0.225, ez - end * 1.05], "#3a3d42");
+    // The driver's seat base, in the cab: measured from the partition. (From
+    // the cab's end it reached back through the partition, a dark box by
+    // the passengers' front seat.)
+    inside.box([0.5, 0.45, 0.45], [-0.45, F + 0.225, pz + end * 0.33], "#3a3d42");
     // The gangway end: a way through to the other car.
     const gz = cz - end * (half - WALL);
     wall(body, { normal: "z", at: gz, inward: end, from: -W / 2, to: W / 2, bottom: 0.18, top: TRAIN_TOP, holes: [{ a: -GANGWAY, b: GANGWAY, y0: F, y1: F + 1.95 }], bands, lining: LINING, liningFrom: F });

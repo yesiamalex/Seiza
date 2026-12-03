@@ -272,11 +272,7 @@ function buildBase() {
     band.rotateX(Math.PI / 2);
     band.translate(dome.x, 0.55, dome.z);
     if (dome.id === "habitat") b.raw(band, ORANGE);
-    // A ring of light round the top inside.
-    const ring = new THREE.TorusGeometry(dome.r * 0.32, 0.05, 6, 32);
-    ring.rotateX(Math.PI / 2);
-    ring.translate(dome.x, dome.r * 0.94, dome.z);
-    lit.raw(ring, "#fff3d6");
+    // (Its ring of light round the top inside is MoonLights', to switch.)
     // The airlock: a tube out from the doorway (seen from inside too), its
     // floor, a ring at each end, and the pockets the doors slide into.
     const [ax, az] = domePoint(dome, dome.door, dome.r + AIRLOCK.length / 2 - 0.2);
@@ -314,6 +310,9 @@ function buildBase() {
     }
     b.bar([ax - Math.sin(dome.door) * (AIRLOCK.length / 2), 1.1 + AIRLOCK.radius + 0.01, az - Math.cos(dome.door) * (AIRLOCK.length / 2)], [ax + Math.sin(dome.door) * (AIRLOCK.length / 2), 1.1 + AIRLOCK.radius + 0.01, az + Math.cos(dome.door) * (AIRLOCK.length / 2)], 0.04, STEEL);
     b.box([AIRLOCK.radius * 2, 0.1, AIRLOCK.length], [ax, 0.05, az], "#9a9ea4", [0, dome.door, 0]);
+    // Kick plates along the foot of its glass walls, steel, so the glass
+    // stands on something instead of meeting the floor's edge.
+    for (const side of [-1, 1]) b.box([0.06, 0.14, AIRLOCK.length], [ax + Math.cos(dome.door) * side * (AIRLOCK.radius - 0.03), 0.17, az - Math.sin(dome.door) * side * (AIRLOCK.radius - 0.03)], STEEL, [0, dome.door, 0]);
     // A walkway stripe down the middle, and lights along the ceiling.
     b.box([0.12, 0.012, AIRLOCK.length - 0.3], [ax, 0.106, az], "#e8c13a", [0, dome.door, 0]);
     lit.box([0.1, 0.04, AIRLOCK.length - 0.6], [ax, 2.36, az], "#d6f0ff", [0, dome.door, 0]);
@@ -404,16 +403,74 @@ function buildBase() {
     lit.box([0.04, 0.02, 0.01], [mx - Math.sin(a) * 0.03 + Math.cos(a) * 0.42, 1.1, mz - Math.cos(a) * 0.03 - Math.sin(a) * 0.42], screens[i], [0, a, 0]);
     for (let k = 0; k < 6; k++) lit.box([0.05, 0.02, 0.05], [x + Math.cos(a) * (-0.4 + k * 0.16), 0.95, z - Math.sin(a) * (-0.4 + k * 0.16)], k % 2 ? "#ff6b5a" : "#7cff9e", [0, a, 0]);
   });
-  // The galley: a counter, a water dispenser, cupboards above.
+  // A swivel chair at each console: a padded seat and back on a gas post,
+  // a five-spoke base on casters (moonSeats sits you in it, facing the screen).
+  HAB_CONSOLES.forEach((a) => {
+    const [x, z] = domePoint(hab, a, hab.r - 1.75);
+    const out = [Math.sin(a), Math.cos(a)];
+    b.cylinder(0.22, 0.22, 0.07, [x, 0.46, z], "#5d7a9a", undefined, 16);
+    b.box([0.4, 0.42, 0.06], [x - out[0] * 0.21, 0.74, z - out[1] * 0.21], "#5d7a9a", [0, a, 0]);
+    b.bar([x - out[0] * 0.18, 0.46, z - out[1] * 0.18], [x - out[0] * 0.2, 0.56, z - out[1] * 0.2], 0.02, STEEL);
+    b.bar([x, 0.08, z], [x, 0.43, z], 0.025, STEEL);
+    for (let k = 0; k < 5; k++) {
+      const s = a + (k / 5) * Math.PI * 2;
+      const fx = x + Math.sin(s) * 0.26;
+      const fz = z + Math.cos(s) * 0.26;
+      b.bar([x, 0.07, z], [fx, 0.05, fz], 0.016, STEEL);
+      b.raw(new THREE.SphereGeometry(0.025, 8, 6).translate(fx, 0.025, fz), DARK);
+    }
+    // The armrests.
+    for (const side of [-1, 1]) {
+      const ax = x + Math.cos(a) * side * 0.22;
+      const az = z - Math.sin(a) * side * 0.22;
+      b.box([0.05, 0.03, 0.26], [ax, 0.66, az], DARK, [0, a, 0]);
+      b.bar([ax, 0.5, az], [ax, 0.65, az], 0.012, STEEL);
+    }
+  });
+  // The galley: a counter with a steel top, a sink and its tap, a kettle and
+  // mugs, a cutting board; a water cooler with its bottle, two taps and a
+  // drip tray; cupboards above with handles; a backsplash.
   {
     const a = GALLEY_ANGLE;
     const [x, z] = domePoint(hab, a, hab.r - 0.9);
-    b.box([1.6, 0.92, 0.6], [x, 0.46, z], "#d9d6cf", [0, a, 0]);
-    b.box([1.6, 0.04, 0.62], [x, 0.94, z], "#9aa0a6", [0, a, 0]);
-    b.box([1.4, 0.5, 0.35], [x - Math.sin(a) * 0.12, 1.9, z - Math.cos(a) * 0.12], "#d9d6cf", [0, a, 0]);
-    const [wx, wz] = [x + Math.cos(a) * 0.5, z - Math.sin(a) * 0.5];
-    b.cylinder(0.12, 0.12, 0.4, [wx, 1.16, wz], "#9cc7da", undefined, 14);
-    lit.box([0.04, 0.04, 0.02], [wx - Math.sin(a) * 0.13, 1.0, wz - Math.cos(a) * 0.13], "#4fd8ff", [0, a, 0]);
+    const sa = Math.sin(a);
+    const ca = Math.cos(a);
+    // Along the counter (across the dome's radius), and into the room.
+    const at = (side: number, inward: number, y: number): [number, number, number] => [x + ca * side - sa * inward, y, z - sa * side - ca * inward];
+    b.box([1.6, 0.88, 0.6], [x, 0.44, z], "#d9d6cf", [0, a, 0]);
+    for (const side of [-0.4, 0.4]) b.box([0.7, 0.8, 0.01], at(side, 0.301, 0.46), "#c9c5bc", [0, a, 0]);
+    for (const side of [-0.12, 0.12]) b.box([0.012, 0.012, 0.14], at(side, 0.31, 0.75), STEEL, [0, a, Math.PI / 2]);
+    b.box([1.62, 0.04, 0.64], [x, 0.9, z], "#b9bec2", [0, a, 0]);
+    b.box([1.6, 0.3, 0.02], at(0, -0.3, 1.07), "#e8ecef", [0, a, 0]);
+    // The sink: its basin let into the top, the water standing in it, the tap.
+    b.box([0.42, 0.015, 0.34], at(-0.35, 0.02, 0.92), "#7f858c", [0, a, 0]);
+    b.box([0.38, 0.004, 0.3], at(-0.35, 0.02, 0.925), "#6f9aa3", [0, a, 0]);
+    b.bar(at(-0.35, -0.2, 0.92), at(-0.35, -0.2, 1.12), 0.015, STEEL);
+    b.bar(at(-0.35, -0.2, 1.12), at(-0.35, -0.05, 1.1), 0.012, STEEL);
+    b.box([0.06, 0.02, 0.02], at(-0.27, -0.2, 0.96), STEEL, [0, a, 0]);
+    // The kettle, two mugs, a cutting board with a knife.
+    b.cylinder(0.07, 0.08, 0.17, at(0.05, -0.08, 1.005), "#c8402f", undefined, 14);
+    b.cylinder(0.02, 0.02, 0.03, at(0.05, -0.08, 1.105), "#2b2d30", undefined, 8);
+    b.bar(at(0.05, -0.15, 1.05), at(0.05, -0.15, 1.12), 0.01, "#2b2d30");
+    for (const k of [0, 1]) b.cylinder(0.035, 0.032, 0.09, at(0.2 + k * 0.1, 0.12, 0.965), k ? "#f4f2ec" : "#2f6fd0", undefined, 12);
+    b.box([0.32, 0.02, 0.22], at(0.2, -0.08, 0.93), "#c9a46a", [0, a, 0]);
+    b.box([0.18, 0.005, 0.025], at(0.2, -0.06, 0.943), STEEL, [0, a + 0.3, 0]);
+    // The cupboards above, two doors with handles.
+    b.box([1.4, 0.5, 0.35], at(0, -0.12, 1.9), "#d9d6cf", [0, a, 0]);
+    for (const side of [-0.35, 0.35]) {
+      b.box([0.66, 0.46, 0.01], at(side, 0.056, 1.9), "#e6e3dc", [0, a, 0]);
+      b.box([0.012, 0.1, 0.02], at(side + (side < 0 ? 0.28 : -0.28), 0.07, 1.8), STEEL, [0, a, 0]);
+    }
+    // The water cooler, beside the counter: a pale base, a blue bottle
+    // upside down on it, a cold tap and a hot one, a drip tray.
+    const cool = (inward: number, y: number) => at(0.98, inward, y);
+    b.box([0.3, 1.0, 0.3], cool(0, 0.5), "#e6e8ea", [0, a, 0]);
+    b.cylinder(0.12, 0.12, 0.34, cool(0, 1.19), "#7fc4e0", undefined, 16);
+    b.cylinder(0.05, 0.12, 0.06, cool(0, 1.03), "#7fc4e0", undefined, 16);
+    b.cylinder(0.04, 0.04, 0.03, cool(0, 1.375), "#2f6fd0", undefined, 12);
+    for (const [k, color] of [[-0.07, "#2f6fd0"], [0.07, "#d9362b"]] as const) b.box([0.04, 0.05, 0.05], [cool(0.17, 0.78)[0] + ca * k, 0.78, cool(0.17, 0.78)[2] - sa * k], color, [0, a, 0]);
+    b.box([0.22, 0.02, 0.1], cool(0.19, 0.62), "#9da3a8", [0, a, 0]);
+    lit.box([0.04, 0.04, 0.02], cool(0.155, 0.9), "#4fd8ff", [0, a, 0]);
   }
   // Lockers by the galley, each with a vent and a name tag.
   LOCKER_ANGLES.forEach((a, k) => {
@@ -528,12 +585,45 @@ function buildBase() {
     b.box([1.3, 0.05, 0.75], [x, 0.78, z], "#eef1f4");
     for (const [dx, dz] of [[-0.6, -0.32], [0.6, -0.32], [-0.6, 0.32], [0.6, 0.32]]) b.box([0.05, 0.76, 0.05], [x + dx, 0.38, z + dz], STEEL);
     b.box([1.2, 0.03, 0.65], [x, 0.2, z], STEEL);
-    // The microscope: its foot, arm, stage, tube and eyepiece.
-    b.box([0.16, 0.03, 0.2], [x - 0.35, 0.82, z - 0.05], "#2c3038");
-    b.box([0.04, 0.26, 0.05], [x - 0.35, 0.95, z - 0.13], "#2c3038");
-    b.box([0.14, 0.015, 0.12], [x - 0.35, 0.9, z - 0.02], "#2c3038");
-    b.bar([x - 0.35, 0.94, z - 0.02], [x - 0.35, 1.1, z - 0.08], 0.025, "#e8e8ea");
-    b.bar([x - 0.35, 1.1, z - 0.08], [x - 0.35, 1.15, z + 0.0], 0.016, "#2c3038");
+    // The microscope: a heavy foot, its curved arm, the stage with its clips
+    // and a slide on it, the light under the stage, the nosepiece and its
+    // three objectives, the body tube, two eyepieces angled toward the stool,
+    // and the focus knobs either side.
+    {
+      const mx = x - 0.35;
+      const mz = z - 0.05;
+      const ink = "#2c3038";
+      b.box([0.16, 0.03, 0.2], [mx, 0.82, mz], ink);
+      b.box([0.14, 0.012, 0.18], [mx, 0.838, mz], "#3a3f47");
+      b.bar([mx, 0.84, mz - 0.08], [mx, 1.0, mz - 0.09], 0.022, ink);
+      b.bar([mx, 1.0, mz - 0.09], [mx, 1.12, mz - 0.04], 0.02, ink);
+      b.box([0.14, 0.012, 0.12], [mx, 0.91, mz + 0.01], ink);
+      lit.raw(new THREE.CylinderGeometry(0.012, 0.012, 0.004, 12).translate(mx, 0.918, mz + 0.01), "#fff6d6");
+      b.box([0.075, 0.002, 0.026], [mx, 0.918, mz + 0.01], "#dff3ff");
+      lit.box([0.01, 0.003, 0.01], [mx, 0.9205, mz + 0.01], "#c79bff");
+      for (const side of [-1, 1]) b.bar([mx + side * 0.035, 0.919, mz - 0.02], [mx + side * 0.03, 0.919, mz + 0.03], 0.003, STEEL);
+      b.cylinder(0.025, 0.025, 0.03, [mx, 0.88, mz + 0.01], "#3a3f47", undefined, 10);
+      lit.raw(new THREE.CylinderGeometry(0.01, 0.01, 0.004, 10).translate(mx, 0.896, mz + 0.01), "#fff6d6");
+      for (const side of [-1, 1]) b.cylinder(0.022, 0.022, 0.015, [mx + side * 0.03, 0.97, mz - 0.075], "#4a4f58", [0, 0, Math.PI / 2], 12);
+      b.cylinder(0.033, 0.03, 0.025, [mx, 1.06, mz + 0.01], "#e8e8ea", undefined, 14);
+      for (let k = 0; k < 3; k++) {
+        const s = (k / 3) * Math.PI * 2;
+        b.bar([mx + Math.sin(s) * 0.018, 1.048, mz + 0.01 + Math.cos(s) * 0.018], [mx + Math.sin(s) * 0.02, 1.0, mz + 0.01 + Math.cos(s) * 0.02], 0.007, k === 0 ? "#e8c13a" : "#c9ccd0");
+      }
+      b.bar([mx, 1.07, mz + 0.0], [mx, 1.14, mz - 0.02], 0.022, "#e8e8ea");
+      for (const side of [-1, 1]) b.bar([mx + side * 0.018, 1.14, mz - 0.02], [mx + side * 0.024, 1.19, mz + 0.03], 0.011, ink);
+    }
+    // Lab glass along the back of the bench: a beaker, a flask, a rack of
+    // test tubes, a pipette, a notebook and pen.
+    b.cylinder(0.035, 0.035, 0.09, [x + 0.52, 0.85, z - 0.28], "#dff3ff", undefined, 12);
+    b.cylinder(0.033, 0.033, 0.04, [x + 0.52, 0.825, z - 0.28], "#9fe07a", undefined, 12);
+    b.cylinder(0.012, 0.045, 0.1, [x + 0.42, 0.855, z - 0.28], "#dff3ff", undefined, 12);
+    b.box([0.16, 0.05, 0.05], [x + 0.25, 0.83, z - 0.3], STEEL);
+    for (let i = 0; i < 5; i++) b.cylinder(0.007, 0.007, 0.09, [x + 0.19 + i * 0.03, 0.855, z - 0.3], ["#e94f3d", "#9fe07a", "#8fd3ff", "#f2c94c", "#c79bff"][i], undefined, 6);
+    b.bar([x + 0.05, 0.81, z + 0.05], [x + 0.18, 0.81, z + 0.15], 0.004, "#f4f2ec");
+    b.box([0.2, 0.012, 0.26], [x - 0.08, 0.81, z + 0.1], "#2f5fa8", [0, 0.2, 0]);
+    b.box([0.18, 0.002, 0.24], [x - 0.08, 0.817, z + 0.1], "#f4f2ec", [0, 0.2, 0]);
+    b.bar([x + 0.04, 0.82, z + 0.12], [x + 0.03, 0.82, z + 0.25], 0.004, "#2b2d30");
     // Seedling trays, their sprouts.
     for (const k of [0, 1]) {
       const tx = x + 0.12 + k * 0.3;
@@ -769,13 +859,16 @@ function buildBase() {
         b.box((along === "z" ? [d, bar, len] : [len, bar, d]) as [number, number, number], [x + (along === "x" ? off : 0), y + dy, z + (along === "z" ? off : 0)], STEEL);
       const upright = (off: number) =>
         b.box((along === "z" ? [d, h + bar * 2, bar] : [bar, h + bar * 2, d]) as [number, number, number], [x + (along === "x" ? off : 0), y, z + (along === "z" ? off : 0)], STEEL);
-      across(w + bar * 2, 0, h / 2 + bar / 2);
-      across(w + bar * 2, 0, -h / 2 - bar / 2);
-      upright(-w / 2 - bar / 2);
-      upright(w / 2 + bar / 2);
+      // A centimetre into the opening: flush with its edge, the frame's face
+      // and the wall's cut face fought over the same plane and flickered.
+      across(w + bar * 2, 0, h / 2 + bar / 2 - 0.01);
+      across(w + bar * 2, 0, -h / 2 - bar / 2 + 0.01);
+      upright(-w / 2 - bar / 2 + 0.01);
+      upright(w / 2 + bar / 2 - 0.01);
     }
     b.box([H.w + 0.2, 0.14, H.d + 0.2], [H.x, fl + H.h + 0.07, H.z], PANEL);
-    b.box([H.w + 0.24, 0.1, 0.1], [H.x, fl + H.h - 0.3, front + 0.01], ORANGE);
+    // Above the door's lintel, not across it (it ran through the lintel).
+    b.box([H.w + 0.24, 0.1, 0.1], [H.x, fl + H.h - 0.1, front + 0.01], ORANGE);
     b.bar([H.x + 1.0, fl + H.h + 0.14, H.z - 1.0], [H.x + 1.0, fl + H.h + 1.5, H.z - 1.0], 0.02, STEEL);
     lit.box([0.06, 0.06, 0.06], [H.x + 1.0, fl + H.h + 1.53, H.z - 1.0], "#ff3b2f");
     // Inside: the console along the north wall, a keyboard, a headset; three
@@ -854,9 +947,9 @@ function AirlockGlass({ material }: { material: THREE.Material }) {
       // The arch springs from 1.1 m up: glass walls below it, down to the
       // floor (they were open, a window onto the regolith either side).
       const sides = [-1, 1].map((side) => {
-        const wall = new THREE.PlaneGeometry(AIRLOCK.length, 1.1);
+        const wall = new THREE.PlaneGeometry(AIRLOCK.length, 0.86);
         wall.rotateY(Math.PI / 2 + dome.door);
-        wall.translate(ax + Math.cos(dome.door) * side * AIRLOCK.radius, 0.55, az - Math.sin(dome.door) * side * AIRLOCK.radius);
+        wall.translate(ax + Math.cos(dome.door) * side * AIRLOCK.radius, 0.24 + 0.43, az - Math.sin(dome.door) * side * AIRLOCK.radius);
         return wall;
       });
       return [tube, ...sides];
@@ -906,7 +999,9 @@ function HutDoor({ people }: { people: () => [number, number][] }) {
       wants.current = want;
       const [sx, sz] = near[0] ?? [0, 0];
       const d = Math.hypot(sx - HUT.x, sz - front);
-      if (d < 12) playDoorSlide(0.45, d);
+      // A sealed door, like the airlocks': its latches, then the air evening out
+      // (the plain slide it had was too faint to hear).
+      if (d < 14) playAirlock(want, d);
     }
     open.current += ((want ? 1 : 0) - open.current) * (1 - Math.exp(-7 * dt));
     HUT_DOOR_OBSTACLE.disabled = open.current > 0.5;

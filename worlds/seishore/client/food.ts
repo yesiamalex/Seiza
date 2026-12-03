@@ -13,25 +13,49 @@ export function plate(b: Builder, x: number, y: number, z: number, r = 0.1) {
   b.cylinder(r, r * 0.82, 0.014, [x, y + 0.007, z], PLATE, undefined, 18);
 }
 
-/** A wedge of cake on a little plate: sponge, cream between, a topping. */
+/** A wedge of cake on a little plate: sponge, cream between, a topping.
+ *  Each layer is a solid wedge (a pie-slice shape stood up), so its cut
+ *  faces show: as a slice of a cylinder it had no sides, and read as thin
+ *  slivers floating over the plate. */
 export function cakeSlice(b: Builder, x: number, y: number, z: number, kind: "short" | "choco" | "cheese" | "matcha", yaw = 0) {
-  plate(b, x, y, z, 0.065);
+  plate(b, x, y, z, 0.075);
   const sponge = { short: "#f3dca8", choco: "#4a2a1c", cheese: "#f2df9a", matcha: "#8fb35a" }[kind];
   const cream = { short: "#fbf8f2", choco: "#6b3a26", cheese: "#f6ecc8", matcha: "#eef2df" }[kind];
-  const wedge = (h: number, y0: number, color: string) =>
-    b.raw(new THREE.CylinderGeometry(0.055, 0.055, h, 10, 1, false, 0, 0.85).rotateY(yaw).translate(x - 0.01, y + 0.014 + y0 + h / 2, z), color);
-  wedge(0.022, 0, sponge);
-  wedge(0.008, 0.022, cream);
-  wedge(0.022, 0.03, sponge);
-  wedge(0.009, 0.052, cream);
-  if (kind === "cheese") wedge(0.008, -0.006, "#8a5a33");
-  // The topping: a strawberry, a chocolate curl, a dusting, a cream rosette.
-  const tx = x - 0.01 + Math.sin(yaw + 0.42) * 0.03;
-  const tz = z + Math.cos(yaw + 0.42) * 0.03;
-  const ty = y + 0.014 + 0.061;
-  if (kind === "short") b.raw(new THREE.ConeGeometry(0.011, 0.022, 8).translate(tx, ty + 0.012, tz), "#d9362b");
-  else if (kind === "choco") b.raw(new THREE.CylinderGeometry(0.006, 0.006, 0.03, 6).rotateZ(Math.PI / 2).translate(tx, ty + 0.006, tz), "#2a160e");
-  else b.raw(new THREE.SphereGeometry(0.009, 8, 6).translate(tx, ty + 0.006, tz), cream);
+  const R = 0.085;
+  const SPREAD = 0.62;
+  const sector = new THREE.Shape();
+  sector.moveTo(0, 0);
+  sector.absarc(0, 0, R, -SPREAD / 2, SPREAD / 2, false);
+  sector.lineTo(0, 0);
+  // Its point toward the plate's middle, the wedge centred on the plate.
+  const back = -R * 0.55;
+  const layer = (h: number, y0: number, color: string, inset = 0) => {
+    const g = new THREE.ExtrudeGeometry(sector, { depth: h, bevelEnabled: false, curveSegments: 8 });
+    g.rotateX(-Math.PI / 2);
+    if (inset) g.scale(1 - inset, 1, 1 - inset);
+    g.translate(back, 0, 0);
+    g.rotateY(yaw);
+    g.translate(x, y + 0.014 + y0, z);
+    b.raw(g, color);
+  };
+  let h = 0;
+  if (kind === "cheese") {
+    layer(0.01, 0, "#8a5a33");
+    h = 0.01;
+  }
+  layer(0.022, h, sponge);
+  layer(0.007, h + 0.022, cream);
+  layer(0.022, h + 0.029, sponge);
+  layer(0.008, h + 0.051, cream);
+  const top = y + 0.014 + h + 0.059;
+  // The topping, on the slice's broad end: a strawberry, a chocolate curl,
+  // a rosette of cream, a dusting of matcha.
+  const along = back + R * 0.75;
+  const tx = x + Math.cos(-yaw) * along;
+  const tz = z + Math.sin(-yaw) * along;
+  if (kind === "short") b.raw(new THREE.ConeGeometry(0.012, 0.024, 8).translate(tx, top + 0.012, tz), "#d9362b");
+  else if (kind === "choco") b.raw(new THREE.CylinderGeometry(0.006, 0.006, 0.035, 6).rotateZ(Math.PI / 2).rotateY(yaw).translate(tx, top + 0.006, tz), "#2a160e");
+  else b.raw(new THREE.SphereGeometry(0.01, 8, 6).translate(tx, top + 0.006, tz), kind === "matcha" ? "#6f9a3a" : cream);
 }
 
 /** A finished plate at the pass: omurice under its ketchup, or the hamburg

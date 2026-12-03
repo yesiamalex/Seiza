@@ -93,10 +93,45 @@ function useFitLabels(active: boolean) {
     const bar = ref.current;
     if (!active || !bar) return;
     let frame = 0;
+    // In the row, not floating over it: a panel open from a button (the
+    // chat, the gestures) is positioned out of the flow, and counting the
+    // buttons inside it, or its width, made a roomy bar on a PC think it
+    // was full and drop its labels.
+    const inFlow = (el: HTMLElement) => {
+      for (let e: HTMLElement | null = el; e && e !== bar; e = e.parentElement) {
+        const position = getComputedStyle(e).position;
+        if (position === "absolute" || position === "fixed") return false;
+      }
+      return el.offsetParent !== null;
+    };
+    const px = (v: string) => parseFloat(v) || 0;
     const check = () => {
       frame = 0;
-      bar.removeAttribute("data-tight");
-      if (bar.scrollWidth > bar.clientWidth + 1) bar.setAttribute("data-tight", "");
+      const parent = bar.parentElement;
+      if (!parent) return;
+      // What the row needs with every label shown in full, measured as it is
+      // (labels mid-animation included) without changing anything: no
+      // flicker, and the labels can ease in and out.
+      const style = getComputedStyle(bar);
+      let need = px(style.paddingLeft) + px(style.paddingRight) + px(style.borderLeftWidth) + px(style.borderRightWidth) + 6;
+      let items = 0;
+      for (const el of bar.querySelectorAll<HTMLElement>("button, .seiza-bar-divider")) {
+        if (!inFlow(el)) continue;
+        items++;
+        need += el.offsetWidth;
+        const label = el.querySelector<HTMLElement>(".seiza-bar-label");
+        if (label && label.offsetParent !== null) need += label.scrollWidth - label.offsetWidth - Math.min(0, px(getComputedStyle(label).marginLeft));
+      }
+      need += px(style.columnGap) * Math.max(0, items - 1);
+      // The room: the row it sits in, less anything beside it there (the
+      // landscape bar's menu button).
+      const row = getComputedStyle(parent);
+      let room = parent.clientWidth - px(row.paddingLeft) - px(row.paddingRight);
+      for (const sibling of Array.from(parent.children) as HTMLElement[]) if (sibling !== bar && inFlow(sibling)) room -= sibling.offsetWidth + px(row.columnGap);
+      // A little give either way, so a bar right at the edge doesn't flip.
+      const tight = bar.hasAttribute("data-tight");
+      const next = tight ? need > room - 12 : need > room;
+      if (next !== tight) bar.toggleAttribute("data-tight", next);
     };
     const soon = () => {
       if (!frame) frame = requestAnimationFrame(check);
@@ -363,10 +398,23 @@ export function HUD({ connectionState, worldName, topRight, topLeft, touchContro
         }
         /* Collapse to icons before the row ever has to wrap. The button
            keeps its accessible name from aria-label/title. */
-        @media (max-width: 960px) {
-          .seiza-bar-label { display: none; }
+        /* Labels fold away to icons only when the bar can't fit them (useFitLabels
+           measures it), on any screen, easing shut and open rather than
+           popping. (A fixed 960px cut-off dropped them on a PC window with
+           plenty of room.) The negative margin takes back the icon's gap. */
+        .seiza-bar-label {
+          display: inline-block;
+          max-width: 14em;
+          overflow: hidden;
+          white-space: nowrap;
+          vertical-align: middle;
+          opacity: 1;
+          transition: max-width 260ms var(--seiza-ease, ease-out), opacity 200ms var(--seiza-ease, ease-out), margin-left 260ms var(--seiza-ease, ease-out);
         }
-        .seiza-control-bar[data-tight] .seiza-bar-label { display: none; }
+        .seiza-control-bar[data-tight] .seiza-bar-label { max-width: 0; opacity: 0; margin-left: -7px; }
+        /* The portrait drawer stays a column of icons, as it was. */
+        .seiza-control-bar--drawer .seiza-bar-label { display: none; }
+        @media (prefers-reduced-motion: reduce) { .seiza-bar-label { transition: none; } }
         /* A landscape phone's bar sits between the pad and the jump
            button, where every pixel counts: icon buttons a little tighter. */
         @media (max-height: 520px) {

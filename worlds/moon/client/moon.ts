@@ -90,6 +90,21 @@ export class MoonGround implements Ground {
     // Floors laid over the ground: a dome's decking, an airlock's, the hut's.
     return Math.max(ground, floorOver(x, z));
   }
+  /** The roof over (x, z): a dome's shell (a sphere, lower toward its
+   *  wall), an airlock's arch, the hut's ceiling. In a sixth of Earth's
+   *  gravity a jump goes over seven metres up, out through all of them. */
+  ceilingAt(x: number, z: number): number {
+    if (Math.abs(x - HUT.x) < HUT.w / 2 && Math.abs(z - HUT.z) < HUT.d / 2) return HUT_FLOOR + HUT.h - 0.05;
+    for (const dome of DOMES) {
+      const d = Math.hypot(x - dome.x, z - dome.z);
+      if (d < dome.r) return Math.sqrt(dome.r * dome.r - d * d) - 0.12;
+      const along = (x - dome.x) * Math.sin(dome.door) + (z - dome.z) * Math.cos(dome.door);
+      const across = (x - dome.x) * Math.cos(dome.door) - (z - dome.z) * Math.sin(dome.door);
+      if (along > dome.r - 0.3 && along < dome.r + AIRLOCK.length && Math.abs(across) < AIRLOCK.radius)
+        return 1.1 + Math.sqrt(Math.max(0, AIRLOCK.radius * AIRLOCK.radius - across * across)) - 0.08;
+    }
+    return Infinity;
+  }
   constrain(position: THREE.Vector3): number {
     const r = Math.hypot(position.x, position.z);
     if (r > WALK_R) {
@@ -126,6 +141,27 @@ export class MoonGround implements Ground {
         const keep = wasIn ? dome.r - 0.45 : dome.r + 0.35;
         position.x = dome.x + (dx / d) * keep;
         position.z = dome.z + (dz / d) * keep;
+      }
+    }
+    // An airlock's tube, the same: in it, you stay in it but through its
+    // ends; outside, you don't come in through its sides. Its side walls are
+    // thin, and a running jump could clear one's middle in a frame.
+    if (this.last && Math.hypot(position.x - this.last[0], position.z - this.last[1]) < 2.5) {
+      for (const dome of DOMES) {
+        const frame = (px: number, pz: number) => ({
+          along: (px - dome.x) * Math.sin(dome.door) + (pz - dome.z) * Math.cos(dome.door),
+          across: (px - dome.x) * Math.cos(dome.door) - (pz - dome.z) * Math.sin(dome.door),
+        });
+        const was = frame(this.last[0], this.last[1]);
+        const now = frame(position.x, position.z);
+        const inTube = (f: { along: number; across: number }) => f.along > dome.r - 0.2 && f.along < dome.r + AIRLOCK.length - 0.2;
+        if (!inTube(was) || !inTube(now)) continue;
+        const wasIn = Math.abs(was.across) < AIRLOCK.radius;
+        const isIn = Math.abs(now.across) < AIRLOCK.radius;
+        if (wasIn === isIn) continue;
+        const keep = Math.sign(now.across) * (wasIn ? AIRLOCK.radius - 0.35 : AIRLOCK.radius + 0.35);
+        position.x = dome.x + Math.sin(dome.door) * now.along + Math.cos(dome.door) * keep;
+        position.z = dome.z + Math.cos(dome.door) * now.along - Math.sin(dome.door) * keep;
       }
     }
     // A rover doesn't fit through an airlock, into a dome, or up a ladder:
@@ -337,6 +373,11 @@ export function moonSeats(): Seat[] {
     return { id: `moon-table-${i}`, position: [x, 0, z] as [number, number, number], rotationY: a, label: "Habitat seat" };
   });
   seats.push({ id: "moon-hut-chair", position: [HUT_CHAIR.x, 0, HUT_CHAIR.z], rotationY: 0, label: "Control seat" });
+  // A swivel chair at each of the habitat's consoles, facing it (outward).
+  HAB_CONSOLES.forEach((a, i) => {
+    const [x, z] = domePoint(DOMES[0], a, DOMES[0].r - 1.75);
+    seats.push({ id: `moon-console-${i}`, position: [x, 0, z], rotationY: a + Math.PI, label: "Console chair" });
+  });
   // The greenhouse: two stools at the research bench (facing it, north), two
   // places on the bench facing the beds (east, +x).
   for (const dx of [-0.35, 0.35]) seats.push({ id: `moon-gh-stool-${dx > 0 ? 1 : 0}`, position: [GH_TABLE.x + dx, 0, GH_TABLE.z + 0.75], rotationY: 0, label: "Research stool" });

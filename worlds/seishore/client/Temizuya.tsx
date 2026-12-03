@@ -33,8 +33,11 @@ function build() {
   b.box([L, H - 0.12, wall], [0, 0.12 + 0.12 + (H - 0.12) / 2, -W / 2 + wall / 2], STONE);
   b.box([wall, H - 0.12, W - wall * 2], [L / 2 - wall / 2, 0.12 + 0.12 + (H - 0.12) / 2, 0], STONE);
   b.box([wall, H - 0.12, W - wall * 2], [-L / 2 + wall / 2, 0.12 + 0.12 + (H - 0.12) / 2, 0], STONE);
-  // A carved rim round its top, a little proud.
-  b.box([L + 0.04, 0.04, W + 0.04], [0, top + 0.0, 0], "#aaa69c");
+  // A carved rim round its top, a little proud: round the edge only. (It was
+  // one solid slab over the whole top, a lid over the water.)
+  const rim = 0.12;
+  for (const z of [-1, 1]) b.box([L + 0.04, 0.04, rim], [0, top, z * (W / 2 + 0.02 - rim / 2)], "#aaa69c");
+  for (const x of [-1, 1]) b.box([rim, 0.04, W + 0.04 - rim * 2], [x * (L / 2 + 0.02 - rim / 2), top, 0], "#aaa69c");
   // The spout: bamboo from a post at the back, sloping down over the water.
   b.bar([L / 2 + 0.18, 0.12, -0.05], [L / 2 + 0.18, top + 0.45, -0.05], 0.05, BAMBOO);
   b.bar([L / 2 + 0.18, top + 0.4, -0.05], [L / 2 - 0.25, top + 0.22, -0.05], 0.03, BAMBOO);

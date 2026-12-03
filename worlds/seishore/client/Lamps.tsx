@@ -110,6 +110,49 @@ export function FacadeLamps({ spots }: { spots: LampSpot[] }) {
   );
 }
 
+/**
+ * Light for lamps already drawn with their scenery (a park lamp's globe, a
+ * bracket lamp over the street, a canopy's light): a soft round on the
+ * ground under each, and a light from the shared pool, so only the lamps
+ * nearest you cost anything. Lit at dusk, with the outdoor-lights switch,
+ * as the shop-front lamps are.
+ */
+export function LampLight({ at }: { at: { x: number; y: number; z: number; floor: number }[] }) {
+  const material = useMemo(() => new THREE.MeshBasicMaterial({ map: groundPool(), color: WARM, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2 }), []);
+  const pools = useMemo(() => {
+    const mesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), material, at.length);
+    const m = new THREE.Matrix4();
+    at.forEach((p, i) => mesh.setMatrixAt(i, m.compose(new THREE.Vector3(p.x, p.floor + 0.02, p.z), new THREE.Quaternion(), new THREE.Vector3(POOL_SIZE, 1, POOL_SIZE))));
+    mesh.frustumCulled = false;
+    mesh.userData.navIgnore = true;
+    mesh.raycast = noRaycast;
+    return mesh;
+  }, [at, material]);
+  useEffect(
+    () => () => {
+      pools.geometry.dispose();
+      material.dispose();
+    },
+    [pools, material]
+  );
+  const level = useRef(0);
+  const intensity = useRef(0);
+  useFrame((_, delta) => {
+    const target = roomLights.pond ? lampNeed() : 0;
+    level.current += (target - level.current) * (1 - Math.exp(-delta / 0.3));
+    material.opacity = 0.3 * level.current;
+    intensity.current = 5 * level.current;
+  });
+  return (
+    <>
+      <primitive object={pools} />
+      {at.map((p, i) => (
+        <PooledLight key={i} position={[p.x, p.y - 0.1, p.z]} color="#ffe2b0" intensityRef={intensity} distance={9} />
+      ))}
+    </>
+  );
+}
+
 /** A room's ceiling light: where (its middle, under the ceiling), and how far it reaches. */
 export interface RoomLight {
   at: [number, number, number];

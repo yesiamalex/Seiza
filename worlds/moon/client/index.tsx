@@ -18,6 +18,7 @@ import { Helmets, setHelmetWearer } from "./Helmets";
 import { Rover } from "./Rover";
 import { setWorldVehicles } from "../../../src/addons/exer/vehicles";
 import { MIRA, moonKnowledge } from "./knowledge";
+import { MoonLights } from "./MoonLights";
 import { DOMES, MoonGround, moonObstacles, moonSeats } from "./moon";
 
 const MIRA_LOOK = encodeAvatarSpec({
@@ -49,7 +50,7 @@ function Hud() {
   return <GuideHud tagline={L("Tonight we Seiza Moon! · talks in English and Japanese", "今夜は月でセイザ!· 日本語と英語で話せます")} />;
 }
 
-export function Scene({ warp, faceToward, getSelfPosition, sit, occupiedSeatId, players, selfId }: WorldSceneProps) {
+export function Scene({ warp, faceToward, getSelfPosition, sit, occupiedSeatId, players, selfId, sendWorldMessage }: WorldSceneProps) {
   useLang();
   useEffect(() => {
     setGround(new MoonGround());
@@ -81,6 +82,7 @@ export function Scene({ warp, faceToward, getSelfPosition, sit, occupiedSeatId, 
   return (
     <>
       <MoonScene people={people} />
+      <MoonLights others={others} sendWorldMessage={sendWorldMessage} />
       <Helmets ids={others} />
       <Rover warp={warp} faceToward={faceToward} />
       {sit && seats.map((seat) => <SeatPad key={seat.id} seat={seat} onSit={sit} occupied={occupiedSeatId === seat.id} />)}

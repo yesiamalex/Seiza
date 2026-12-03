@@ -36,7 +36,7 @@ import { facing, feetAndEye, rigFor } from "../../../src/addons/rig";
 import { track } from "../../../src/analytics/track";
 import { Sitter, Steam } from "./Extras";
 import { G, LANE } from "./plan";
-import { FacadeLamps, LanternGlow, RoomLights, type LampSpot, type RoomLight } from "./Lamps";
+import { FacadeLamps, LampLight, LanternGlow, RoomLights, type LampSpot, type RoomLight } from "./Lamps";
 import { burgerTray, creamSoda, pudding, toast } from "./food";
 import {
   ARCH,
@@ -614,6 +614,8 @@ function buildQuarter() {
   b.box([0.08, 0.6, 2.4], [BIKE_RACK.x + 0.35, G + 0.3, (BIKE_RACK.zs[0] + BIKE_RACK.zs[2]) / 2], "#9da3a8");
   roofs.box([1.4, 0.06, 2.8], [BIKE_RACK.x, G + 2.1, (BIKE_RACK.zs[0] + BIKE_RACK.zs[2]) / 2], "#3f4652");
   for (const dz of [-1.2, 1.2]) b.box([0.06, 2.1, 0.06], [BIKE_RACK.x + 0.6, G + 1.05, (BIKE_RACK.zs[0] + BIKE_RACK.zs[2]) / 2 + dz], "#7d7f82");
+  // A strip light under the canopy, so the bikes can be found after dark.
+  lit.box([0.12, 0.03, 1.6], [BIKE_RACK.x, G + 2.05, (BIKE_RACK.zs[0] + BIKE_RACK.zs[2]) / 2], "#fff3d6");
 
   return {
     painted: b.build(),
@@ -937,7 +939,7 @@ function bikeGeometry() {
 const BIKE_RETURN_SECONDS = 45;
 
 /** A lamp over each shop's door on the west street, and a light in each shop (Lamps.tsx). */
-function nishiLights(): { lamps: LampSpot[]; rooms: RoomLight[]; lanterns: [number, number, number][]; steam: [number, number, number][] } {
+function nishiLights(): { lamps: LampSpot[]; rooms: RoomLight[]; lanterns: [number, number, number][]; steam: [number, number, number][]; poles: { x: number; y: number; z: number; floor: number }[] } {
   const lamps: LampSpot[] = [];
   const rooms: RoomLight[] = [];
   // The yokochō: a warm light in each stall over its counter; the alley's
@@ -956,7 +958,15 @@ function nishiLights(): { lamps: LampSpot[]; rooms: RoomLight[]; lanterns: [numb
     const inside = floorHeightAt((shop.x0 + shop.x1) / 2, (f.z0 + f.z1) / 2);
     rooms.push({ at: [(shop.x0 + shop.x1) / 2, inside + ROOM_H - 0.35, (f.z0 + f.z1) / 2], reach: 7.5 });
   }
-  return { lamps, rooms, lanterns, steam };
+  // The lamps drawn with the street: on brackets over the shotengai, the
+  // park's two on poles, the bike rack's under its canopy. They glowed but lit
+  // nothing; now they light the ground under them (from the shared pool).
+  const { z0: sz0, z1: sz1 } = NISHI_STREET;
+  const poles: { x: number; y: number; z: number; floor: number }[] = [];
+  for (const x of [-33.6, -41.4, -50.2, -60.8]) for (const [zz, out] of [[sz0, 1], [sz1, -1]] as [number, number][]) poles.push({ x, y: G + 2.72, z: zz + out * 0.55, floor: G });
+  for (const x of [PARK.x0 + 4.5, PARK.x1 - 4.5]) poles.push({ x, y: G + 3.3, z: 43.2, floor: G });
+  poles.push({ x: BIKE_RACK.x, y: G + 2.05, z: (BIKE_RACK.zs[0] + BIKE_RACK.zs[2]) / 2, floor: G });
+  return { lamps, rooms, lanterns, steam, poles };
 }
 
 export function NishiScene({
@@ -1033,10 +1043,14 @@ export function NishiScene({
         if ((o as THREE.Mesh).isMesh && m && !Array.isArray(m) && (m.metalness ?? 0) >= 0.5) strings.expandByObject(o);
       });
       const toward = strings.isEmpty() ? new THREE.Vector3(0, 0, 1) : strings.getCenter(new THREE.Vector3()).sub(mid);
-      if (!onWall) {
-        // On a stand, as it always stood.
-      } else if (size.x < size.z) turn.rotation.y = toward.x >= 0 ? -Math.PI / 2 : Math.PI / 2;
-      else if (toward.z < 0) turn.rotation.y = Math.PI;
+      // The models are built face forward (along z, as worn): which way, front
+      // or back, is all there is to decide, by the side its strings are on.
+      // (Judging the thinnest side as well turned the bass, with its long
+      // neck, to the wall.)
+      // On the wall facing the room; on a stand facing the door (+z), the way a
+      // customer comes in (they stood with their backs to it).
+      if (toward.z < 0) turn.rotation.y = Math.PI;
+      void size;
       turn.updateMatrixWorld(true);
       const centre = new THREE.Box3().setFromObject(turn).getCenter(new THREE.Vector3());
       turn.position.sub(centre);
@@ -1197,6 +1211,7 @@ export function NishiScene({
   return (
     <group ref={area}>
       <FacadeLamps spots={lights.lamps} />
+      <LampLight at={lights.poles} />
       <RoomLights rooms={lights.rooms} />
       <LanternGlow at={lights.lanterns} floor={G} />
       <Steam at={lights.steam} rise={0.9} size={0.16} color="#e8e4dc" opacity={0.26} rate={0.8} />

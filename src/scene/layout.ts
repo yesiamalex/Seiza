@@ -931,6 +931,10 @@ export interface Ground {
   /** Whether (x, z) is under cover at about height `y`: a floor or a roof
    *  above it. For keeping rain out of buildings. */
   covered?(x: number, y: number, z: number): boolean;
+  /** The height of the roof over (x, z), if there is one: a jump stops
+   *  under it (the Moon's domes, whose curved roofs a low-gravity jump
+   *  used to sail straight out through). */
+  ceilingAt?(x: number, z: number): number;
   /** For a ground that remembers the walker (where they last stood, which
    *  level, whether they're up a ladder): a copy of that, as a function that
    *  puts it back. probeWalker uses it so a check isn't a step. */
@@ -1207,6 +1211,11 @@ export function roofedAt(x: number, z: number): boolean {
   if (ground) return false;
   if (worldCeilings.some((c) => contains(c.rect, x, z))) return true;
   return contains(HALL, x, z) || contains(CLASSROOM, x, z) || contains(CORRIDOR, x, z);
+}
+
+/** How high a jump may take your head at (x, z): a world's ground's roof, or no limit. */
+export function jumpCeilingAt(x: number, z: number): number {
+  return ground?.ceilingAt?.(x, z) ?? Infinity;
 }
 
 export function ceilingHeightAt(x: number, z: number): number {
