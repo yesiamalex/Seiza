@@ -123,7 +123,7 @@ export function ParticipantRoster({
         <span aria-hidden title={statusLabel} style={{ width: 8, height: 8, borderRadius: "50%", background: statusColor, flexShrink: 0 }} />
         <WorldTitle name={worldName} />
         {/* The dot says "connected" by itself; words only when it isn't. */}
-        {connectionState !== "connected" && <span style={{ opacity: 0.65, fontSize: 11, whiteSpace: "nowrap" }}>{statusLabel}</span>}
+        {connectionState !== "connected" && <span data-seiza-statuslabel style={{ opacity: 0.65, fontSize: 11, whiteSpace: "nowrap" }}>{statusLabel}</span>}
         <span
           style={{
             display: "inline-flex",

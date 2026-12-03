@@ -68,6 +68,7 @@ export function Toast({ message, tone = "info", onDismiss, durationMs, bottom = 
   return (
     <div
       role="alert"
+      data-seiza-toast
       style={{
         position: "absolute",
         left: "50%",
@@ -91,7 +92,7 @@ export function Toast({ message, tone = "info", onDismiss, durationMs, bottom = 
         boxShadow: "0 10px 30px rgba(0,0,0,0.38)",
       }}
     >
-      <span style={{ flex: 1, minWidth: 0 }}>{message}</span>
+      <span data-seiza-clamp style={{ flex: 1, minWidth: 0 }}>{message}</span>
       <button
         type="button"
         onClick={dismissNow}

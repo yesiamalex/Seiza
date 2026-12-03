@@ -74,7 +74,7 @@ function Hud() {
       <ShopMenu />
       <BookReader />
       {c && (
-        <div role="status" style={{ position: "fixed", left: "50%", bottom: 120, transform: "translateX(-50%)", zIndex: 30, padding: "10px 18px", borderRadius: 14, background: "rgba(16,18,24,0.78)", color: "#fff", textAlign: "center", fontFamily: "system-ui, 'Hiragino Sans', 'Noto Sans CJK JP', sans-serif", maxWidth: "calc(100vw - 32px)", pointerEvents: "none" }}>
+        <div role="status" data-seiza-caption style={{ position: "fixed", left: "50%", bottom: 120, transform: "translateX(-50%)", zIndex: 30, padding: "10px 18px", borderRadius: 14, background: "rgba(16,18,24,0.78)", color: "#fff", textAlign: "center", fontFamily: "system-ui, 'Hiragino Sans', 'Noto Sans CJK JP', sans-serif", maxWidth: "calc(100vw - 32px)", pointerEvents: "none" }}>
           <div style={{ fontSize: 20, fontWeight: 700 }}>{c.ja}</div>
           <div style={{ fontSize: 14, opacity: 0.8, marginTop: 2 }}>{c.en}</div>
         </div>

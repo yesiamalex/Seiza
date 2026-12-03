@@ -96,6 +96,25 @@ const CSS = `
   .seiza-swatch { transition: transform var(--seiza-fast) var(--seiza-ease), box-shadow var(--seiza-mid) var(--seiza-ease); }
   .seiza-swatch:hover { transform: scale(1.14); }
 
+  /* A phone: the room is the point, and the overlays share what's left of
+     the screen with the touch controls. Each keeps everything it does, but
+     takes less: panels cap their height and scroll, the statuses and
+     notices shrink, the top bar scrolls sideways instead of running off the
+     edge, and nothing two lines long becomes four. */
+  @media (max-width: 600px), (max-height: 480px) {
+    .seiza-popover { max-height: min(58svh, 520px) !important; font-size: 13px; }
+    #seiza-status-dock { transform: translateX(-50%) scale(0.86) !important; transform-origin: top center; max-height: 24svh; overflow: hidden; }
+    [data-seiza-guidecard] { max-height: min(46svh, 420px) !important; font-size: 13px !important; }
+    [data-seiza-toast] { font-size: 12.5px !important; padding: 7px 8px 7px 11px !important; max-width: calc(100vw - 32px) !important; }
+    [data-seiza-toast] [data-seiza-clamp] { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+    [data-seiza-caption] { bottom: 96px !important; padding: 6px 12px !important; }
+    [data-seiza-caption] > :first-child { font-size: 15px !important; }
+    [data-seiza-caption] > :last-child { font-size: 11.5px !important; }
+    [data-seiza-statuslabel] { display: none !important; }
+    [data-seiza-topright] { min-width: 0; overflow-x: auto; scrollbar-width: none; }
+    [data-seiza-topright]::-webkit-scrollbar { display: none; }
+  }
+
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after {
       animation-duration: 1ms !important;

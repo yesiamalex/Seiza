@@ -363,11 +363,11 @@ export function HUD({ connectionState, worldName, topRight, topLeft, touchContro
             <WorldTitle name={worldName} />
             <span style={{ display: "inline-flex", alignItems: "center", gap: 4, opacity: 0.85, flexShrink: 0 }}>
               {connected ? <SignalIcon size={14} /> : <SignalOffIcon size={14} />}
-              {STATUS_LABEL[connectionState]}
+              <span data-seiza-statuslabel>{STATUS_LABEL[connectionState]}</span>
             </span>
           </div>
         )}
-        {topRight}
+        {topRight && <div data-seiza-topright style={{ display: "flex", minWidth: 0 }}>{topRight}</div>}
       </div>
 
       {isCompact ? (

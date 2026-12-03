@@ -161,6 +161,7 @@ function Chat({
   return (
     <div
       role="dialog"
+      data-seiza-guidecard
       aria-label={L(`Chat with ${name}`, `${name}とのチャット`)}
       style={{
         ...panelStyle,
