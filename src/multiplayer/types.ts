@@ -424,10 +424,24 @@ export const MAX_ADDON_EVENT_CHARS = 512;
 /** Places with a light switch in the built-in world. */
 /** `camp` is the campfire on the meadow: a light switch too, so it's lit
  *  or out for everyone in the room. */
-export type LightZone = "hall" | "classroom" | "pond" | "camp";
-export const LIGHT_ZONES: readonly LightZone[] = ["hall", "classroom", "pond", "camp"];
-/** Every light starts on, for a new room and for anything a stored state lacks. */
+export type BuiltInLightZone = "hall" | "classroom" | "pond" | "camp";
+/** A world's own light switch (a dome's, a shop's): "w." and a short name.
+ *  Kept by the room server exactly as the built-in ones are, so a room
+ *  remembers it and someone arriving later sees it as it was left. */
+export type WorldLightZone = `w.${string}`;
+export type LightZone = BuiltInLightZone | WorldLightZone;
+export const LIGHT_ZONES: readonly BuiltInLightZone[] = ["hall", "classroom", "pond", "camp"];
+/** How many world switches one room keeps, at most. */
+export const MAX_WORLD_LIGHTS = 24;
+/** A built-in zone, or a world's: "w." then 1 to 24 of a-z, 0-9 and "-". */
+export function isLightZone(zone: unknown): zone is LightZone {
+  return typeof zone === "string" && ((LIGHT_ZONES as readonly string[]).includes(zone) || /^w.[a-z0-9-]{1,24}$/.test(zone));
+}
+/** Every light starts on, for a new room and for anything a stored state
+ *  lacks; a world's switch nobody has touched reads as on too (lightOn). */
 export const DEFAULT_LIGHTS: Readonly<Record<LightZone, boolean>> = { hall: true, classroom: true, pond: true, camp: true };
+/** Whether a zone's lights are on: on unless someone switched them off. */
+export const lightOn = (lights: Partial<Record<LightZone, boolean>>, zone: LightZone) => lights[zone] !== false;
 
 /** Weather choices for a room sky. "auto" follows the shared schedule. */
 export const ROOM_SKY_WEATHER = ["auto", "clear", "partly", "overcast", "rain", "typhoon"] as const;

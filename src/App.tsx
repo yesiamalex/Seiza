@@ -1720,6 +1720,7 @@ export default function App() {
               worldState={worldState}
               setWorldState={setWorldState}
               lights={lights}
+              setLight={setLight}
               selfId={selfId}
               players={players}
               getSelfPosition={getSelfPosition}

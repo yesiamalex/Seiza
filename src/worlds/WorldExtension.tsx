@@ -32,6 +32,9 @@ export interface WorldSceneProps {
   /** The room's light switches (hall, classroom, garden), so a world's own
    *  fittings can switch with the room's lamps. Read-only. */
   lights: Record<LightZone, boolean>;
+  /** Flips one of the world's own switches (a "w." zone) for everyone in
+   *  the room; the room server keeps it, as it keeps the classroom's. */
+  setLight: (zone: LightZone, on: boolean) => void;
   /** This visitor's id, or null before joining. */
   selfId: string | null;
   /** Everyone in the room, this visitor included. Read-only. */

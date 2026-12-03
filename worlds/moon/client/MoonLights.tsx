@@ -1,19 +1,20 @@
 // The base's lights, and a switch for each space: the habitat, the
 // greenhouse, the control hut. A switch by the door inside, a rocker you
 // click; the ring of light round each dome's top and the hut's ceiling
-// panel go dark with it, and so does the room. Everyone in the room sees
-// the same: flipping one tells the others (a world message, as the
-// temizuya's rite does). Someone arriving later finds them all on.
-import { useEffect, useMemo, useState } from "react";
+// panel go dark with it, and so does the room. They're the room's own
+// light switches, kept by the room server as the classroom's are (world
+// zones, "w.moon-…"): everyone sees the same, and whoever comes later finds
+// them as they were left.
+import { useEffect, useMemo } from "react";
 import * as THREE from "three";
 import { Clickable, noRaycast } from "../../seisugbo/client/kit";
-import { onWorldMessage } from "../../../src/worlds/WorldExtension";
+import { lightOn, type LightZone } from "../../../src/multiplayer/types";
 import { playDoorSlide } from "../../../src/audio/sfx";
 import { DOMES, HUT, HUT_FLOOR, domePoint, doorHalf } from "./moon";
 
 type Space = "habitat" | "greenhouse" | "hut";
 const SPACES: Space[] = ["habitat", "greenhouse", "hut"];
-const MESSAGE = "moon-light";
+const zoneOf = (space: Space): LightZone => `w.moon-${space}`;
 const nav = { navIgnore: true };
 
 /** Where each space's switch is (by its door, inside) and which way it faces. */
@@ -60,23 +61,11 @@ function Switch({ space, on, onToggle }: { space: Space; on: boolean; onToggle: 
   );
 }
 
-export function MoonLights({ others, sendWorldMessage }: { others: string[]; sendWorldMessage?: (to: string, data: unknown) => void }) {
-  const [lights, setLights] = useState<Record<Space, boolean>>({ habitat: true, greenhouse: true, hut: true });
-  // Someone else flipping one.
-  useEffect(
-    () =>
-      onWorldMessage((_from, data) => {
-        const d = data as { k?: string; s?: string; on?: boolean } | null;
-        if (!d || d.k !== MESSAGE || !SPACES.includes(d.s as Space)) return;
-        setLights((was) => ({ ...was, [d.s as Space]: !!d.on }));
-      }),
-    []
-  );
+export function MoonLights({ roomLights, setLight }: { roomLights: Partial<Record<LightZone, boolean>>; setLight?: (zone: LightZone, on: boolean) => void }) {
+  const lights = Object.fromEntries(SPACES.map((s) => [s, lightOn(roomLights, zoneOf(s))])) as Record<Space, boolean>;
   const toggle = (space: Space) => {
-    const on = !lights[space];
-    setLights((was) => ({ ...was, [space]: on }));
     playDoorSlide(0.06);
-    if (sendWorldMessage) for (const id of others) sendWorldMessage(id, { k: MESSAGE, s: space, on });
+    setLight?.(zoneOf(space), !lights[space]);
   };
   // The fittings: each dome's ring of light, the hut's ceiling panel. Their
   // glow is a plain colour, lit or dark; the light they cast is a point
@@ -94,7 +83,7 @@ export function MoonLights({ others, sendWorldMessage }: { others: string[]; sen
             <mesh geometry={ring[i]} position={[d.x, d.r * 0.94, d.z]} raycast={noRaycast} userData={nav}>
               <meshBasicMaterial color={glow(on)} toneMapped={false} />
             </mesh>
-            <pointLight position={[d.x, d.r * 0.8, d.z]} color="#fff1dc" intensity={on ? 9 : 0} distance={d.r * 2.4} decay={1.4} />
+            <pointLight position={[d.x, d.r * 0.8, d.z]} color="#fff1dc" intensity={on ? 14 : 0} distance={d.r * 2.4} decay={1.4} />
             <Switch space={d.id as Space} on={on} onToggle={() => toggle(d.id as Space)} />
           </group>
         );

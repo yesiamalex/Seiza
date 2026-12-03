@@ -7,7 +7,8 @@ import {
   ADDON_MODES,
   addonModeKey,
   MAX_ADDON_EVENT_CHARS,
-  LIGHT_ZONES,
+  isLightZone,
+  MAX_WORLD_LIGHTS,
   MAX_OBJECT_TEXT_LENGTH,
   WORLD_OBJECT_KINDS,
   GRABBABLE_BY_ANYONE,
@@ -916,7 +917,9 @@ export class SeizaRoom extends DurableObject<Env> {
       }
       case "setLight": {
         if (!attachment.player) return;
-        if (!LIGHT_ZONES.includes(message.zone) || typeof message.on !== "boolean") return;
+        if (!isLightZone(message.zone) || typeof message.on !== "boolean") return;
+        // A world's switches, a few per room: a new one past the limit is refused.
+        if (message.zone.startsWith("w.") && !(message.zone in this.lights) && Object.keys(this.lights).filter((z) => z.startsWith("w.")).length >= MAX_WORLD_LIGHTS) return;
         const now = Date.now();
         if (attachment.lastLightAt && now - attachment.lastLightAt < LIGHT_MIN_INTERVAL_MS) return;
         attachment.lastLightAt = now;

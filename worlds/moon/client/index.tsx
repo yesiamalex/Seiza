@@ -50,7 +50,7 @@ function Hud() {
   return <GuideHud tagline={L("Tonight we Seiza Moon! · talks in English and Japanese", "今夜は月でセイザ!· 日本語と英語で話せます")} />;
 }
 
-export function Scene({ warp, faceToward, getSelfPosition, sit, occupiedSeatId, players, selfId, sendWorldMessage }: WorldSceneProps) {
+export function Scene({ warp, faceToward, getSelfPosition, sit, occupiedSeatId, players, selfId, lights, setLight }: WorldSceneProps) {
   useLang();
   useEffect(() => {
     setGround(new MoonGround());
@@ -82,7 +82,7 @@ export function Scene({ warp, faceToward, getSelfPosition, sit, occupiedSeatId, 
   return (
     <>
       <MoonScene people={people} />
-      <MoonLights others={others} sendWorldMessage={sendWorldMessage} />
+      <MoonLights roomLights={lights} setLight={setLight} />
       <Helmets ids={others} />
       <Rover warp={warp} faceToward={faceToward} />
       {sit && seats.map((seat) => <SeatPad key={seat.id} seat={seat} onSit={sit} occupied={occupiedSeatId === seat.id} />)}
