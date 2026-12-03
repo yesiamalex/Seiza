@@ -18,15 +18,15 @@ import { createBrain } from "../../../src/guides/brain";
 import { Guide } from "../../../src/guides/Guide";
 import { GuideHud } from "../../../src/guides/GuideHud";
 import { openGuide, registerGuides, setGuideWarp } from "../../../src/guides/store";
-import { setWorldObstacles } from "../../../src/scene/layout";
+import { setWorldCeilings, setWorldObstacles } from "../../../src/scene/layout";
 import { showWorldOverlay, type WorldSceneProps } from "../../../src/worlds/WorldExtension";
 import { boardObstacles, Boards } from "./Boards";
-import { Court, courtObstacles } from "./Court";
+import { Court, COURT_EAVE, courtObstacles } from "./Court";
 import { findPath, TALA, TALA_AVATAR, TALA_FACES, TALA_ROUTE } from "./guide";
 import { SeisugboHud } from "./Hud";
 import { cardTitle, seisugboKnowledge, TOUR_IDS } from "./knowledge";
 import { Lane, laneObstacles } from "./Lane";
-import { seisugboSeats } from "./plan";
+import { COURT, seisugboSeats, Y } from "./plan";
 import { openPiece } from "./viewer";
 import { XrViewer } from "./Xr";
 
@@ -52,12 +52,15 @@ export function Scene({ warp, getSelfPosition, sit, occupiedSeatId }: WorldScene
     registerGuides([{ id: "tala", name: TALA.name, brain: createBrain(seisugboKnowledge(), TALA) }]);
     showWorldOverlay(<Hud />);
     setWorldObstacles([...laneObstacles(), ...courtObstacles(), ...boardObstacles()]);
+    // The covered court: its roof keeps the rain and snow off the art.
+    setWorldCeilings([{ rect: { minX: COURT.x0, maxX: COURT.x1, minZ: COURT.z0, maxZ: COURT.z1 }, height: Y + COURT_EAVE }]);
     return () => {
       openPiece(null);
       openGuide(null);
       registerGuides(null);
       showWorldOverlay(null);
       setWorldObstacles([]);
+      setWorldCeilings([]);
     };
   }, []);
   useEffect(() => {

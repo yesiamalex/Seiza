@@ -12,8 +12,8 @@
 // so everyone sees the same chair in the same place with nothing sent. The
 // chairs slow right down through each station (as a real detachable lift's
 // do) so there's time to sit in one; you can only get on there.
-import { SEAT_HEIGHT, type Obstacle, type Rect, type WorldFloor } from "../../../src/scene/layout";
-import { MOUNTAIN, mountainHeight } from "../../../src/scene/mountainShape";
+import { SEAT_HEIGHT, type Obstacle, type Rect, type WorldFloor } from "../layout";
+import { MOUNTAIN, mountainHeight } from "../mountainShape";
 
 /** The ground's height, off the meadow: the outer ground, or the mountain's slope. */
 export const groundAt = (x: number, z: number) => MOUNTAIN.y + mountainHeight(x, z);
@@ -209,9 +209,25 @@ export function stationPosts(end: "bottom" | "top"): [number, number][] {
 
 const box = (x: number, z: number, half: number): Obstacle => ({ x, z, halfX: half, halfZ: half, rotationY: 0 });
 
-/** Its collision: each wheel's column, the roofs' posts, the towers. */
+/** The line's heading (three.js rotation.y): its +z uphill. */
+export const HEADING = Math.atan2(DIR[0], DIR[1]);
+/** Where the attendant's booth stands by the bottom station: along the line, and across it. */
+export const BOOTH = { s: -0.5, side: -(WHEEL + 1.9 + 0.9), size: 1.4 };
+
+/** Its collision: each wheel's column, the roofs' posts, the towers, the
+ *  railings down each deck's sides (you board from its ends), the booth. */
 export function liftObstacles(): Obstacle[] {
+  const along = (s: number, side: number, halfX: number, halfZ: number): Obstacle => {
+    const [x, z] = linePoint(s, side);
+    return { x, z, halfX, halfZ, rotationY: HEADING };
+  };
+  const rails = (["bottom", "top"] as const).flatMap((end) => {
+    const [s0, s1] = DECK_SPANS[end];
+    return [-1, 1].map((side) => along((s0 + s1) / 2, side * (DECK_HALF - 0.08), 0.06, (s1 - s0 - 0.6) / 2));
+  });
   return [
+    ...rails,
+    along(BOOTH.s, BOOTH.side, BOOTH.size / 2, BOOTH.size / 2),
     box(...linePoint(0), 0.32),
     box(...linePoint(LENGTH), 0.32),
     ...stationPosts("bottom").map(([x, z]) => box(x, z, 0.12)),

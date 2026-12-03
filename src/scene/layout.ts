@@ -267,7 +267,8 @@ export function setTreeClearings(next: Rect[]): void {
   treeClearingsVersion++;
   treeClearingListeners.forEach((l) => l());
 }
-export const inTreeClearing = (x: number, z: number, margin = 0) => treeClearings.some((r) => contains(inset(r, -margin), x, z));
+export const inTreeClearing = (x: number, z: number, margin = 0) =>
+  treeClearings.some((r) => contains(inset(r, -margin), x, z)) || sharedClearings.some((r) => contains(inset(r, -margin), x, z));
 export function onTreeClearings(listener: () => void): () => void {
   treeClearingListeners.add(listener);
   return () => treeClearingListeners.delete(listener);
@@ -830,6 +831,21 @@ export function setSceneryObstacles(next: Obstacle[]): void {
   sceneryObstacles = next;
 }
 
+/** What the built-in worlds share beyond their rooms, kept apart from a
+ *  world's own so neither replaces the other: the chairlift up Mt.
+ *  Makiling (src/scene/lift), wherever the mountain stands. Its collision,
+ *  the floors of its stations, and the trees kept off its line. */
+let sharedObstacles: Obstacle[] = [];
+let sharedFloors: WorldFloor[] = [];
+let sharedClearings: Rect[] = [];
+export function setSharedScenery(next: { obstacles: Obstacle[]; floors: WorldFloor[]; clearings: Rect[] } | null): void {
+  sharedObstacles = next?.obstacles ?? [];
+  sharedFloors = next?.floors ?? [];
+  sharedClearings = next?.clearings ?? [];
+  treeClearingsVersion++;
+  treeClearingListeners.forEach((l) => l());
+}
+
 /** Furniture people placed in the room (src/edit/WorldObjects.tsx): only
  *  tables, each on its own floor. See placedObstacles in App.tsx. */
 let placedObstacles: Obstacle[] = [];
@@ -898,6 +914,7 @@ export function resolveObstacles(position: THREE.Vector3, radius = PLAYER_RADIUS
     pushOutOf(activeObstacles, position, radius);
     pushOutOf(sceneryObstacles, position, radius);
     pushOutOf(treeObstacles, position, radius);
+    pushOutOf(sharedObstacles, position, radius);
   }
   pushOutOf(worldObstacles, position, radius);
   pushOutOf(placedObstacles, position, radius, ground ? undefined : floorHeightAt(position.x, position.z));
@@ -1150,6 +1167,7 @@ export function getWorldFloors(): readonly WorldFloor[] {
 export function floorHeightAt(x: number, z: number): number {
   if (ground) return ground.floorAt(x, z);
   for (const w of worldFloors) if (contains(w.rect, x, z) && (!w.holds || w.holds(x, z))) return typeof w.height === "number" ? w.height : w.height(x, z);
+  for (const w of sharedFloors) if (contains(w.rect, x, z) && (!w.holds || w.holds(x, z))) return typeof w.height === "number" ? w.height : w.height(x, z);
   if (contains(TATAMI, x, z)) return TATAMI.height;
   // The steps walk as an even slope from the deck to the meadow, which
   // their noses sit on, so going down them is smooth rather than a jolt
@@ -1193,12 +1211,33 @@ export function surfaceAt(x: number, z: number): FloorSurface {
  * roof its ground knows about.
  */
 export function sheltered(x: number, y: number, z: number): boolean {
-  if (ground) return ground.covered?.(x, y, z) ?? false;
-  return contains(HALL, x, z) || contains(CORRIDOR, x, z) || contains(CLASSROOM, x, z);
+  if (ground) return (ground.covered?.(x, y, z) ?? false) || underWorldRoof(x, y, z);
+  if (contains(HALL, x, z) || contains(CORRIDOR, x, z) || contains(CLASSROOM, x, z)) return true;
+  return underWorldRoof(x, y, z);
+}
+
+function underWorldRoof(x: number, y: number, z: number): boolean {
+  // A world's own roofs (a shop, a hall, a covered court), as the classroom
+  // is: rain and snow stopped at them, and the storm heard from inside.
+  // A model world registers the roofs its own code builds (its model
+  // knows only the floors you can walk on, not a pitched roof).
+  for (const c of worldCeilings) if (contains(c.rect, x, z) && y < c.height + 1.5) return true;
+  return false;
+}
+
+/** A world's roofs that move (a train, a bus): asked fresh each time, never
+ *  remembered, since where they are changes every frame. Built-in worlds only. */
+let movingShelter: ((x: number, y: number, z: number) => boolean) | null = null;
+export function setMovingShelter(test: ((x: number, y: number, z: number) => boolean) | null): void {
+  movingShelter = test;
+}
+export function movingSheltered(x: number, y: number, z: number): boolean {
+  return movingShelter !== null && movingShelter(x, y, z);
 }
 
 /** A world's own roofed rooms (a shop you walk into): their ceilings, for
- *  the camera, and their shade. Built-in worlds only. */
+ *  the camera, their shade, and shelter from rain and snow. Built-in worlds
+ *  only. */
 let worldCeilings: { rect: Rect; height: number }[] = [];
 export function setWorldCeilings(next: { rect: Rect; height: number }[]): void {
   worldCeilings = next;

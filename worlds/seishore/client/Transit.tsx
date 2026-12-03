@@ -471,6 +471,31 @@ const BUS_LINES: BusLine[] = [
   },
 ];
 
+/** Whether (x, y, z) is inside the train or a bus right now: their roofs
+ *  keep the rain and snow off whoever rides (see setMovingShelter). */
+export function inVehicle(x: number, y: number, z: number): boolean {
+  // Asked for every raindrop, every frame: where the train and the buses
+  // are is worked out once a frame and kept.
+  const t = clock();
+  if (Math.abs(t - shelterPoses.t) > 0.03) {
+    shelterPoses.t = t;
+    shelterPoses.train = trainAt(t);
+    shelterPoses.buses = BUS_LINES.map((line) => line.poseAt(t));
+  }
+  const inside = (pose: Pose | null, halfLength: number, halfWidth: number, top: number) => {
+    if (!pose || y > G + top + 1) return false;
+    const dx = x - pose.x;
+    const dz = z - pose.z;
+    // Along and across its heading (0 faces +z).
+    const along = dx * Math.sin(pose.heading) + dz * Math.cos(pose.heading);
+    const across = dx * Math.cos(pose.heading) - dz * Math.sin(pose.heading);
+    return Math.abs(along) < halfLength && Math.abs(across) < halfWidth;
+  };
+  if (inside(shelterPoses.train, TRAIN_LENGTH / 2, CAR.width / 2, CAR.height)) return true;
+  return shelterPoses.buses.some((pose) => inside(pose, BUS.length / 2, BUS.width / 2, BUS.height));
+}
+const shelterPoses: { t: number; train: Pose | null; buses: Pose[] } = { t: -Infinity, train: null, buses: [] };
+
 /** Whether any bus is on (x, z), with `margin` metres round it, at any
  *  moment from `t` to `t + ahead` seconds: so the townspeople don't step
  *  out in front of one, or stand in the road as it comes. */

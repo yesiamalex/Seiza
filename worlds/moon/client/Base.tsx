@@ -842,7 +842,9 @@ function buildBase() {
     b.box([H.w, H.h, t], [H.x, wy, H.z - H.d / 2 + t / 2], WHITE);
     holed("x", H.x - H.w / 2 + side / 2, front - t / 2, side);
     holed("x", H.x + H.w / 2 - side / 2, front - t / 2, side);
-    b.box([H.door, H.h - 2.15, t], [H.x, fl + 2.15 + (H.h - 2.15) / 2, front - t / 2], WHITE);
+    // The wall over the doorway starts inside the lintel: level with the
+    // lintel underside, the two undersides fought over one plane and flickered.
+    b.box([H.door, H.h - 2.2, t], [H.x, fl + 2.2 + (H.h - 2.2) / 2, front - t / 2], WHITE);
     for (const dx of [-H.door / 2, H.door / 2]) b.box([0.08, 2.15, t + 0.06], [H.x + dx, fl + 1.08, front - t / 2], STEEL);
     b.box([H.door + 0.16, 0.08, t + 0.06], [H.x, fl + 2.19, front - t / 2], STEEL);
     // The step up to the door, its edge striped.
@@ -962,6 +964,9 @@ function AirlockGlass({ material }: { material: THREE.Material }) {
   return <mesh geometry={geometry} material={material} renderOrder={1} raycast={noRaycast} userData={nav} />;
 }
 
+/** How far the hut door slides into its wall: its far edge stays inside the east wall. */
+const HUT_DOOR_SLIDE = HUT.w / 2 - 0.08 - (HUT.door - 0.04) / 2;
+
 /** How near someone must come for the hut's door to open, metres. */
 const HUT_DOOR_REACH = 1.9;
 
@@ -1005,10 +1010,13 @@ function HutDoor({ people }: { people: () => [number, number][] }) {
     }
     open.current += ((want ? 1 : 0) - open.current) * (1 - Math.exp(-7 * dt));
     HUT_DOOR_OBSTACLE.disabled = open.current > 0.5;
-    if (leaf.current) leaf.current.position.x = HUT.x + open.current * (HUT.door - 0.1);
+    // Into the wall, not out through its east side (a full door width did).
+    if (leaf.current) leaf.current.position.x = HUT.x + open.current * HUT_DOOR_SLIDE;
   });
   return (
-    <group ref={leaf} position={[HUT.x, HUT_FLOOR, front - 0.03]}>
+    // In the middle of the wall: nearer its inside face, the handle stood
+    // out of the wall once the door was open.
+    <group ref={leaf} position={[HUT.x, HUT_FLOOR, front]}>
       <mesh geometry={built.solid} material={materials.solid} castShadow receiveShadow userData={nav} />
       <mesh geometry={built.lit} material={materials.lit} raycast={noRaycast} userData={nav} />
     </group>

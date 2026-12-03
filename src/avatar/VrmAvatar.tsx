@@ -288,9 +288,11 @@ export function VrmAvatar({ url, position = [0, 0, 0], rotationY = 0, onLoaded, 
 
   if (!vrm) {
     // No avatar URL, or it failed to load — a neutral stand-in rather than
-    // an invisible player.
+    // an invisible player. A person too, to a mirror: drawn live there, and
+    // left out of its still of the room (unmarked, the still kept the
+    // capsule you arrived as, standing in the mirror after you'd loaded).
     return (
-      <group position={position} rotation={[0, rotationY, 0]}>
+      <group position={position} rotation={[0, rotationY, 0]} ref={(g) => g && markForMirrors(g)}>
         <mesh position={[0, 0.9, 0]} castShadow>
           <capsuleGeometry args={[0.28, 1.0, 6, 12]} />
           <meshStandardMaterial color="#9aa0aa" roughness={0.7} />

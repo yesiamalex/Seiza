@@ -532,8 +532,12 @@ export function Arrival({
     scene.add(lamp);
     const wallMaterial = lambert("#ece7da");
     const H = 2.4;
-    box([16, 0.04, 3.4], [0, -0.02, 0.5], lambert("#8e8374"));
-    box([16, 0.06, 3.4], [0, H, 0.5], basic("#e9e5da"));
+    // Longer and deeper than the camera can see past, a wide phone's view
+    // included: at 16 m by 3.4 its ends and its near edge showed.
+    const LONG = 28;
+    box([LONG, 0.04, 5.6], [0, -0.02, 1.6], lambert("#8e8374"));
+    box([LONG, 0.06, 5.6], [0, H, 1.6], basic("#e9e5da"));
+    for (const end of [-1, 1]) box([0.08, H, 5.6], [end * LONG / 2, H / 2, 1.6], wallMaterial);
     for (const x of [-4, 0, 4]) box([0.16, 0.03, 2.2], [x, H - 0.05, 0.5], basic("#ffffff"));
     // The window wall: big windows, the door, the panels between.
     const openings: { x0: number; x1: number; y0: number; y1: number; door?: boolean }[] = [
@@ -542,7 +546,7 @@ export function Arrival({
       { x0: DOOR_X - 0.6, x1: DOOR_X + 0.6, y0: 0, y1: 2.05, door: true },
       { x0: 3.8, x1: 5.8, y0: 0.95, y1: 1.95 },
     ];
-    let x = -8;
+    let x = -LONG / 2;
     for (const o of openings) {
       if (o.x0 > x) box([o.x0 - x, H, 0.08], [(x + o.x0) / 2, H / 2, WALL_Z], wallMaterial);
       if (o.y0 > 0) box([o.x1 - o.x0, o.y0, 0.08], [(o.x0 + o.x1) / 2, o.y0 / 2, WALL_Z], wallMaterial);
@@ -550,11 +554,22 @@ export function Arrival({
       if (!o.door) for (const y of [o.y0, o.y1]) box([o.x1 - o.x0, 0.04, 0.12], [(o.x0 + o.x1) / 2, y, WALL_Z], lambert("#9da3a8"));
       x = o.x1;
     }
-    box([8 - x, H, 0.08], [(x + 8) / 2, H / 2, WALL_Z], wallMaterial);
+    box([LONG / 2 - x, H, 0.08], [(x + LONG / 2) / 2, H / 2, WALL_Z], wallMaterial);
     // The door's leaves, sliding apart on arrival.
     const leafMaterial = lambert("#c9ccd0");
-    const leaves = [-1, 1].map((s) => box([0.6, 2.05, 0.04], [DOOR_X + s * 0.3, 1.025, WALL_Z + 0.03], leafMaterial));
-    for (const leaf of leaves) box([0.36, 0.7, 0.01], [0, 0.35, 0.025], basic("#1a2140"), leaf);
+    // Each leaf a frame round its window, and glass in it: the night and
+    // the platform show through, as through the windows.
+    const doorGlass = basic("#bcd3ea", { transparent: true, opacity: 0.12, depthWrite: false });
+    const leaves = [-1, 1].map((s) => {
+      const leaf = new THREE.Group();
+      leaf.position.set(DOOR_X + s * 0.3, 1.025, WALL_Z + 0.03);
+      scene.add(leaf);
+      box([0.6, 1.025, 0.04], [0, -0.5125, 0], leafMaterial, leaf);
+      box([0.6, 0.325, 0.04], [0, 0.8625, 0], leafMaterial, leaf);
+      for (const side of [-1, 1]) box([0.12, 0.7, 0.04], [side * 0.24, 0.35, 0], leafMaterial, leaf);
+      add(new THREE.PlaneGeometry(0.36, 0.7), doorGlass, [0, 0.35, 0], leaf);
+      return leaf;
+    });
     // Seats like a Gran Class car's: a row of big single wing-backs down
     // the window side, cream leather, a walnut shell behind each, wooden
     // armrests, a footrest, every one facing forward (the way the train

@@ -19,7 +19,9 @@ import { openPiece } from "./viewer";
 import { L, useLang } from "../../../src/i18n/lang";
 import { wrapLines } from "../../../src/ui/wrapLines";
 
-const EAVE = 5.4;
+/** The roof eaves over the court floor (index.tsx shelters what is under them). */
+export const COURT_EAVE = 5.4;
+const EAVE = COURT_EAVE;
 const RIDGE = 7.0;
 const POST_X = [6.2, 10.8, 15.4, 19.8];
 const POST_Z = [COURT.z0 + 0.25, COURT.z1 - 0.25];

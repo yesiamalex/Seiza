@@ -1,15 +1,21 @@
-// The chairlift up Mt. Makiling (lift.ts, the plan; this, what you see): its two stations, three towers,
+// The chairlift up Mt. Makiling (plan.ts, the plan; this, what you see): its two stations, three towers,
 // the cable, and its chairs, each with a safety bar and footrest that come
 // down once it leaves a station. Click a seat on any chair to ride it,
 // wherever it is; stand up to get off (you step off where its seat says).
+// In every built-in world the mountain stands in (Scene.tsx), with its
+// collision, its stations' floors and its clearing through the forest
+// (layout's shared scenery). After dark its stations are lit, and a string
+// of fairy lights runs the cable and up each tower: one mesh, no lights.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
-import { SEAT_HEIGHT, type Seat } from "../../../src/scene/layout";
-import { addMovingSeats } from "../../../src/scene/movingSeats";
-import { track } from "../../../src/analytics/track";
-import { Builder, canvasTexture, FONT, noRaycast, paint, useDrawDistance, type Vec3 } from "../../seisugbo/client/kit";
+import { SEAT_HEIGHT, setSharedScenery, type Seat } from "../layout";
+import { PooledLight } from "../LightPool";
+import { addMovingSeats } from "../movingSeats";
+import { track } from "../../analytics/track";
+import { Builder, canvasTexture, FONT, lampNeed, noRaycast, paint, useDrawDistance, type Vec3 } from "../kit";
 import {
+  BOOTH,
   chairAt,
   CHAIRS,
   DECK_HALF,
@@ -19,7 +25,11 @@ import {
   exitFor,
   groundAt,
   HANG,
+  HEADING,
   LENGTH,
+  liftClearings,
+  liftFloors,
+  liftObstacles,
   linePoint,
   LOOP,
   poseAtDistance,
@@ -28,16 +38,14 @@ import {
   stationPosts,
   TOWERS,
   WHEEL,
-} from "./lift";
-import { clock } from "./vehicles";
+} from "./plan";
+import { clock, frameClock } from "../rideClock";
 
 const STEEL = "#5e6b74";
 const DARK = "#2c323b";
 const CONCRETE = "#a7a39a";
 const CUSHION = "#d9682c";
 const RAIL = "#c9cdd2";
-/** The line's heading (three.js rotation.y): its +z uphill. */
-const HEADING = Math.atan2(DIR[0], DIR[1]);
 /** Where the safety bar turns, above and behind the seat. */
 const PIVOT: Vec3 = [0, 1.15, -0.3];
 /** Raised in a station: swung up over the riders' heads. */
@@ -88,9 +96,9 @@ function buildLine() {
     }
   }
   // The attendant's booth by the bottom station.
-  b.box([1.4, 2.3, 1.4], at(-0.5, -(DECK_HALF + 0.9), DECKS.bottom + 1.15), "#e9e2d3", [0, HEADING, 0]);
-  b.box([1.6, 0.12, 1.6], at(-0.5, -(DECK_HALF + 0.9), DECKS.bottom + 2.36), "#3d5a6e", [0, HEADING, 0]);
-  b.box([1.0, 0.7, 0.02], at(-0.5 + 0.71, -(DECK_HALF + 0.9), DECKS.bottom + 1.5), "#9cc7da", [0, HEADING, 0]);
+  b.box([BOOTH.size, 2.3, BOOTH.size], at(BOOTH.s, BOOTH.side, DECKS.bottom + 1.15), "#e9e2d3", [0, HEADING, 0]);
+  b.box([BOOTH.size + 0.2, 0.12, BOOTH.size + 0.2], at(BOOTH.s, BOOTH.side, DECKS.bottom + 2.36), "#3d5a6e", [0, HEADING, 0]);
+  b.box([1.0, 0.7, 0.02], at(BOOTH.s + BOOTH.size / 2 + 0.01, BOOTH.side, DECKS.bottom + 1.5), "#9cc7da", [0, HEADING, 0]);
   // The towers: a column, a crossarm, a train of sheaves under each cable.
   for (const t of TOWERS) {
     const cable = seatHeight(t.s) + HANG;
@@ -114,6 +122,39 @@ function buildLine() {
     prev = point;
   }
   return b.build();
+}
+
+/** Where each station's lamps hang: under its roof, either side of the wheel. */
+const STATION_LAMPS: Vec3[] = (["bottom", "top"] as const).flatMap((end) => {
+  const roof = DECKS[end] + SEAT_HEIGHT + HANG + 1.15;
+  const mid = end === "bottom" ? 1.6 : LENGTH - 1.6;
+  return [-1, 1].map((side) => at(mid, side * (WHEEL + 0.9), roof - 0.035));
+});
+
+/** What glows after dark: the stations' lamps, and fairy lights along the
+ *  cable and spiralling each tower, in two sets that twinkle in turn. */
+function buildGlow() {
+  const lamps = new Builder();
+  for (const p of STATION_LAMPS) lamps.box([0.9, 0.05, 0.22], p, "#fff3d6", [0, HEADING, 0]);
+  const sets = [new Builder(), new Builder()];
+  const colors = ["#ff4d4d", "#ffd34d", "#4dff88", "#4db8ff", "#ffffff"];
+  let n = 0;
+  const bulb = (p: Vec3) => {
+    sets[n % 2].box([0.07, 0.07, 0.07], p, colors[n % colors.length]);
+    n++;
+  };
+  for (let d = 0; d < LOOP; d += 1.4) {
+    const p = poseAtDistance(d);
+    bulb([p.x, p.y + HANG - 0.05, p.z]);
+  }
+  for (const t of TOWERS) {
+    const cable = seatHeight(t.s) + HANG;
+    const ground = groundAt(...linePoint(t.s));
+    const [x, z] = linePoint(t.s);
+    for (let y = ground + 0.5, a = 0; y < cable; y += 0.12, a += 0.7) bulb([x + Math.cos(a) * 0.24, y, z + Math.sin(a) * 0.24]);
+    for (let k = -4; k <= 4; k++) bulb(at(t.s, k * ((WHEEL + 0.4) / 4), cable + 0.55));
+  }
+  return { lamps: lamps.build(), sets: sets.map((b) => b.build()) };
 }
 
 /** A chair: seat for two, backrest, armrests, its hanger and grip. Origin at the seat's middle, facing +z. */
@@ -177,7 +218,7 @@ function Chair({ index, chairGeometry, barGeometry, material, sit, register }: {
   const bar = useRef<THREE.Group>(null);
   const spots = useRef<(THREE.Mesh | null)[]>([]);
   const [hover, setHover] = useState(-1);
-  const seats = useMemo<ChairSeats>(() => ({ seats: SEAT_OFFSETS.map((_, k) => ({ id: `seishore-lift-${index}-${k}`, position: [0, 0, 0], rotationY: 0, label: "Chairlift", moving: true })) }), [index]);
+  const seats = useMemo<ChairSeats>(() => ({ seats: SEAT_OFFSETS.map((_, k) => ({ id: `makiling-lift-${index}-${k}`, position: [0, 0, 0], rotationY: 0, label: "Chairlift", moving: true })) }), [index]);
   useEffect(() => {
     if (group.current && bar.current) register(index, group.current, bar.current, spots.current, seats);
   }, [index, register, seats]);
@@ -235,7 +276,18 @@ export function Lift({ sit }: { sit?: (seat: Seat) => void }) {
   const chairGeometry = useMemo(buildChair, []);
   const barGeometry = useMemo(buildBar, []);
   const material = useMemo(() => paint(), []);
-  const signs = useMemo(() => ({ bottom: signTexture("マキリンリフト", "Makiling chairlift · up to the summit"), top: signTexture("星ショア方面", "Down to Seishore · the chairlift") }), []);
+  const signs = useMemo(() => ({ bottom: signTexture("マキリンリフト", "Makiling chairlift · up to the summit"), top: signTexture("ふもと方面", "Down to the meadow · the chairlift") }), []);
+  const glow = useMemo(buildGlow, []);
+  const glowMaterials = useMemo(() => [0, 1, 2].map(() => new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false })), []);
+  // Its collision, floors and clearing, while it's here.
+  useEffect(() => {
+    setSharedScenery({ obstacles: liftObstacles(), floors: liftFloors(), clearings: liftClearings() });
+    return () => setSharedScenery(null);
+  }, []);
+  // One reading of the ride clock a frame, before anyone reads a seat
+  // (the train and buses of a world that has them share it).
+  useFrame(() => frameClock(true), -1000);
+  useEffect(() => () => frameClock(false), []);
   useEffect(
     () => () => {
       line.dispose();
@@ -244,8 +296,11 @@ export function Lift({ sit }: { sit?: (seat: Seat) => void }) {
       material.dispose();
       signs.bottom.dispose();
       signs.top.dispose();
+      glow.lamps.dispose();
+      glow.sets.forEach((g) => g.dispose());
+      glowMaterials.forEach((m) => m.dispose());
     },
-    [line, chairGeometry, barGeometry, material, signs]
+    [line, chairGeometry, barGeometry, material, signs, glow, glowMaterials]
   );
 
   // Each chair's parts, filled in as they mount, moved every frame.
@@ -259,9 +314,17 @@ export function Lift({ sit }: { sit?: (seat: Seat) => void }) {
   // Its seats move: others sat in them are drawn in them (movingSeats.ts).
   useEffect(() => addMovingSeats(() => chairs.current.flatMap((c) => (c ? c.seats.seats : []))), []);
   // Before the player's rig reads its seat (priority 0), so a rider and their chair move together.
-  useFrame(({ clock: frameClock }) => {
+  const lampLevel = useRef(0);
+  useFrame(({ clock: frames }) => {
     const now = clock();
-    const sway = frameClock.elapsedTime;
+    const sway = frames.elapsedTime;
+    // Lit after dark: the lamps full, the fairy lights in turn, slowly; by day dim.
+    const night = lampNeed();
+    lampLevel.current = 6 * night;
+    glowMaterials[0].color.setScalar(0.35 + 0.65 * night);
+    const twinkle = 0.5 + 0.5 * Math.sin(sway * 1.3);
+    glowMaterials[1].color.setScalar(0.25 + night * (0.35 + 0.65 * twinkle));
+    glowMaterials[2].color.setScalar(0.25 + night * (1 - 0.65 * twinkle));
     for (let i = 0; i < CHAIRS; i++) {
       const c = chairs.current[i];
       if (!c) continue;
@@ -297,6 +360,13 @@ export function Lift({ sit }: { sit?: (seat: Seat) => void }) {
   return (
     <group ref={area}>
       <mesh geometry={line} material={material} castShadow receiveShadow raycast={noRaycast} userData={{ navIgnore: true, overheadWhole: true }} />
+      <mesh geometry={glow.lamps} material={glowMaterials[0]} raycast={noRaycast} userData={{ navIgnore: true }} />
+      {glow.sets.map((g, i) => (
+        <mesh key={i} geometry={g} material={glowMaterials[i + 1]} raycast={noRaycast} userData={{ navIgnore: true }} />
+      ))}
+      {STATION_LAMPS.filter((_, i) => i % 2 === 0).map((p, i) => (
+        <PooledLight key={i} position={[p[0], p[1] - 0.3, p[2]]} color="#fff1d8" intensityRef={lampLevel} distance={10} />
+      ))}
       {(["bottom", "top"] as const).map((end) => {
         const sign = signAt(end);
         return (

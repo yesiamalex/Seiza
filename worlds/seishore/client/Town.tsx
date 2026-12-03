@@ -8,7 +8,7 @@ import { useMemo, useRef, useEffect } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { PooledLight } from "../../../src/scene/LightPool";
-import { FacadeLamps, RoomLights, type LampSpot, type RoomLight } from "./Lamps";
+import { FacadeLamps, LanternGlow, RoomLights, type LampSpot, type RoomLight } from "./Lamps";
 import { Temizuya } from "./Temizuya";
 import { KonbiniDressing } from "./Interiors";
 import { roomLights } from "../../../src/scene/roomLights";
@@ -777,6 +777,9 @@ function pole(b: Builder, x: number, z: number, base: number, lampToward: [numbe
   return [x, base + 7.25, z];
 }
 
+/** The shrine's two stone lanterns, either side of its path: where their fire boxes glow. */
+const SHRINE_LANTERNS: Vec3[] = [-1.7, 1.7].map((dx) => [SHRINE.x + dx, Y + 0.97, SHRINE.hokoraZ - 1.45]);
+
 function buildTown() {
   // Parts with a surface to them (surfaces.ts), sorted out by their colour:
   // wood grain and plaster outside, and inside the floors, the booths, the
@@ -908,6 +911,11 @@ function buildTown() {
     b.box([0.45, 0.12, 0.45], [SHRINE.x + dx, Y + 0.06, lz], "#9d9a92");
     b.cylinder(0.08, 0.1, 0.7, [SHRINE.x + dx, Y + 0.47, lz], "#9d9a92", undefined, 8);
     b.box([0.38, 0.3, 0.38], [SHRINE.x + dx, Y + 0.97, lz], "#a5a29a");
+    // Its fire box's windows, lit (SHRINE_LANTERNS: their glow after dark).
+    for (const side of [-1, 1]) {
+      lit.box([0.2, 0.14, 0.012], [SHRINE.x + dx, Y + 0.97, lz + side * 0.192], "#ffb35a");
+      lit.box([0.012, 0.14, 0.2], [SHRINE.x + dx + side * 0.192, Y + 0.97, lz], "#ffb35a");
+    }
     b.cylinder(0.0, 0.32, 0.25, [SHRINE.x + dx, Y + 1.25, lz], "#8e8b84", undefined, 4);
   }
   b.box([2.2, 0.5, 1.9], [SHRINE.x, Y + 0.25, hz + 0.05], "#9d9a92");
@@ -1388,6 +1396,7 @@ export function Town({ onVending, onShrine, onTemple, onOmikuji }: TownActions) 
       <Temizuya />
       <KonbiniDressing />
       <FacadeLamps spots={TOWN_LAMPS} />
+      <LanternGlow at={SHRINE_LANTERNS} floor={Y} color="#ffb35a" />
       <RoomLights rooms={TOWN_ROOMS} />
       {/* Lights: the street's lamps, the konbini's, the lantern's. */}
       {POLES.map(([x, z], i) => (

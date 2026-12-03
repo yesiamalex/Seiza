@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { SEAT_HEIGHT } from "../../../src/scene/layout";
-import { chairAt, CHAIRS, DECKS, exitFor, groundAt, HANG, LENGTH, linePoint, LOOP, poseAtDistance, ROUND, seatHeight, STATION, WHEEL } from "./lift";
+import { SEAT_HEIGHT } from "../layout";
+import { chairAt, CHAIRS, DECKS, exitFor, groundAt, HANG, LENGTH, linePoint, LOOP, poseAtDistance, ROUND, seatHeight, STATION, WHEEL } from "./plan";
 
 describe("the chairlift", () => {
   it("climbs from the meadow's end to near the summit", () => {

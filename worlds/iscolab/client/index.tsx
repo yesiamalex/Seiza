@@ -12,17 +12,22 @@
 //   plan.ts      where everything is (the bake reads it too)
 import { useEffect, useMemo } from "react";
 import type { WorldSceneProps } from "../../../src/worlds/WorldExtension";
-import { setWorldObstacles } from "../../../src/scene/layout";
+import { setWorldCeilings, setWorldObstacles } from "../../../src/scene/layout";
 import { SeatPad } from "../../../src/scene/SeatPad";
 import { Barrier } from "./Barrier";
 import { Kubo } from "./Kubo";
 import { iscolabObstacles, iscolabSeats } from "./grounds";
-import { UNDER_CONSTRUCTION } from "./plan";
+import { KUBO, UNDER_CONSTRUCTION } from "./plan";
 
 export function Scene({ sit, occupiedSeatId }: WorldSceneProps) {
   useEffect(() => {
     setWorldObstacles(iscolabObstacles());
-    return () => setWorldObstacles([]);
+    // The kubo: rain and snow stop at its thatch (the lab model has its own floors).
+    setWorldCeilings([{ rect: { minX: KUBO.x0, maxX: KUBO.x1, minZ: KUBO.z0, maxZ: KUBO.z1 }, height: KUBO.eave }]);
+    return () => {
+      setWorldObstacles([]);
+      setWorldCeilings([]);
+    };
   }, []);
   const seats = useMemo(iscolabSeats, []);
   return (

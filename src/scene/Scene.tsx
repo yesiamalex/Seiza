@@ -15,6 +15,7 @@ import { LightPool } from "./LightPool";
 import { SkyDriver } from "../sky/SkyDriver";
 import { MEADOW_TREE_AT, MeadowTree, Seasons } from "./Seasons";
 import { ModelMountain, Mountain } from "./Mountain";
+import { Lift } from "./lift/Lift";
 import { setMountain } from "./layout";
 
 /** A world without the mountain: its ground isn't walkable either. */
@@ -322,6 +323,8 @@ export const Scene = memo(function Scene({
       {builtin && <Beach />}
       {builtin && treeAt && <MeadowTree at={treeAt} />}
       {builtin && mountain !== false && <Mountain />}
+      {/* The chairlift up it, wherever it stands. */}
+      {builtin && mountain !== false && <Lift sit={onSit} />}
       {builtin && mountain === false && <NoMountain />}
       {!builtin && typeof mountain === "object" && <ModelMountain at={mountain} onSit={onSit} occupiedSeatId={occupiedSeatId} />}
       {/* Warm sky above, warmer bounce off the wooden floor below. A big

@@ -433,6 +433,11 @@ export function Station(props: StationProps) {
 }
 
 /** What visitors bump into, in world space. */
+/** The roof over the station floor, for rain and snow (index.tsx). */
+export function stationRoof(): { rect: { minX: number; maxX: number; minZ: number; maxZ: number }; height: number } {
+  return { rect: { minX: STATION.x - W / 2, maxX: STATION.x + W / 2, minZ: STATION.z - D / 2, maxZ: STATION.z + D / 2 }, height: STATION.y + FRONT_H };
+}
+
 export function stationObstacles(): Obstacle[] {
   const at = (x: number, z: number, halfX: number, halfZ: number, rotationY = 0): Obstacle => ({ x: STATION.x + x, z: STATION.z + z, halfX, halfZ, rotationY });
   return [

@@ -167,21 +167,77 @@ function fridgeTexture() {
   });
 }
 
-/** The magazine rack's covers. */
-function magazineTexture() {
-  return canvasTexture(1024, 128, (ctx: Ctx, w, h) => {
-    const r = seeded(5);
-    const n = 12;
-    for (let i = 0; i < n; i++) {
-      const x = (i * w) / n + 3;
-      const cw = w / n - 6;
-      ctx.fillStyle = ["#e94f3d", "#3d8fd9", "#f2c14e", "#1d1d1d", "#ff8ac0", "#57b36a"][Math.floor(r() * 6)];
-      ctx.fillRect(x, 4, cw, h - 8);
+/** The magazine rack's covers, a row of them side by side: a masthead,
+ *  a cover picture (a figure against a colour), cover lines, the price
+ *  and a barcode. `back` draws the other faces, the ones the window sees:
+ *  back-cover ads and the spines' colours. */
+function magazineTexture(seed: number, back = false) {
+  return canvasTexture(1024, 160, (ctx: Ctx, w, h) => {
+    const r = seeded(seed);
+    const n = 11;
+    const titles = ["週刊", "MONTH", "旅", "JUMP", "食", "CAR", "ゲーム", "FASHION", "釣り", "SPORTS"];
+    const colors = ["#e94f3d", "#3d8fd9", "#f2c14e", "#1d1d1d", "#ff8ac0", "#57b36a", "#8a5cd0", "#f08a3c"];
+    ctx.fillStyle = "#cfd2d0";
+    ctx.fillRect(0, 0, w, h);
+    for (let k = 0; k < n; k++) {
+      const x = (k * w) / n + 4;
+      const cw = w / n - 8;
+      const color = colors[Math.floor(r() * colors.length)];
+      const y0 = 6 + Math.floor(r() * 6);
+      const ch = h - y0 - 4;
+      // A thinner one behind, peeking out: the stack has depth.
+      ctx.fillStyle = colors[Math.floor(r() * colors.length)];
+      ctx.fillRect(x + 3, y0 - 4, cw, ch);
+      if (back) {
+        // A back cover: an ad, a product on white, a logo strip.
+        ctx.fillStyle = "#f7f5ef";
+        ctx.fillRect(x, y0, cw, ch);
+        ctx.fillStyle = color;
+        ctx.fillRect(x, y0 + ch - 22, cw, 22);
+        ctx.beginPath();
+        ctx.arc(x + cw / 2, y0 + ch * 0.42, cw * 0.26, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#ffffff";
+        ctx.font = `800 11px ${FONT}`;
+        ctx.fillText(["NEW", "SALE", "¥980", "ドリンク", "CM"][k % 5], x + 6, y0 + ch - 7);
+        continue;
+      }
+      const sky = ctx.createLinearGradient(0, y0, 0, y0 + ch);
+      sky.addColorStop(0, `hsl(${Math.floor(r() * 360)}, 55%, 72%)`);
+      sky.addColorStop(1, `hsl(${Math.floor(r() * 360)}, 45%, 48%)`);
+      ctx.fillStyle = sky;
+      ctx.fillRect(x, y0, cw, ch);
+      // The cover star: a head and shoulders.
+      ctx.fillStyle = ["#f3d2b5", "#d9a982", "#ffe0c8"][k % 3];
+      ctx.beginPath();
+      ctx.arc(x + cw * 0.55, y0 + ch * 0.5, cw * 0.17, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = colors[(k + 3) % colors.length];
+      ctx.beginPath();
+      ctx.ellipse(x + cw * 0.55, y0 + ch * 0.95, cw * 0.36, ch * 0.3, 0, Math.PI, 0);
+      ctx.fill();
+      ctx.fillStyle = "#2a1d17";
+      ctx.beginPath();
+      ctx.arc(x + cw * 0.55, y0 + ch * 0.45, cw * 0.18, Math.PI, 0);
+      ctx.fill();
+      // The masthead, across the top.
+      ctx.fillStyle = color;
+      ctx.fillRect(x, y0, cw, 26);
       ctx.fillStyle = "#ffffff";
-      ctx.font = `900 16px ${FONT}`;
-      ctx.fillText(["週刊", "MONTH", "旅", "JUMP", "食", "CAR"][i % 6], x + 6, 24);
-      ctx.fillStyle = `hsl(${Math.floor(r() * 360)}, 50%, 70%)`;
-      ctx.fillRect(x + cw * 0.15, 34, cw * 0.7, h - 56);
+      ctx.font = `900 17px ${FONT}`;
+      ctx.fillText(titles[k % titles.length], x + 5, y0 + 20);
+      // Cover lines down the side, the price and a barcode at the foot.
+      for (let l = 0; l < 3; l++) {
+        ctx.fillStyle = l === 1 ? "#ffe14d" : "#ffffff";
+        ctx.fillRect(x + 5, y0 + 34 + l * 14, cw * (0.25 + r() * 0.2), 6);
+      }
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(x + cw - 30, y0 + ch - 18, 26, 14);
+      ctx.fillStyle = "#1d1d1d";
+      for (let b = 0; b < 9; b++) ctx.fillRect(x + cw - 28 + b * 2.6, y0 + ch - 16, b % 3 ? 1 : 1.8, 10);
+      ctx.fillStyle = "#c8302b";
+      ctx.font = `800 10px ${FONT}`;
+      ctx.fillText(`¥${[390, 480, 550, 680][Math.floor(r() * 4)]}`, x + 5, y0 + ch - 6);
     }
   });
 }
@@ -226,7 +282,8 @@ export function KonbiniDressing() {
     () => ({
       shelves: [0, 1, 2, 3].map(shelfTexture),
       fridge: fridgeTexture(),
-      mags: magazineTexture(),
+      mags: [magazineTexture(5), magazineTexture(23)],
+      backs: magazineTexture(41, true),
       stripe: stripeTexture(),
       posters: [posterTexture("おにぎり", "¥100", "#e94f3d"), posterTexture("からあげ", "¥198", "#f08a3c"), posterTexture("新発売", "NEW", "#2f6fd0")],
     }),
@@ -237,7 +294,9 @@ export function KonbiniDressing() {
       shelves: tex.shelves.map((t) => new THREE.MeshLambertMaterial({ map: t })),
       fridge: new THREE.MeshBasicMaterial({ map: tex.fridge, toneMapped: false }),
       glass: new THREE.MeshPhongMaterial({ color: "#dff4ff", transparent: true, opacity: 0.18, shininess: 100, depthWrite: false }),
-      mags: new THREE.MeshLambertMaterial({ map: tex.mags }),
+      mags: tex.mags.map((t) => new THREE.MeshLambertMaterial({ map: t })),
+      backs: new THREE.MeshLambertMaterial({ map: tex.backs }),
+      ledge: new THREE.MeshLambertMaterial({ color: "#b9bdbf" }),
       stripe: new THREE.MeshLambertMaterial({ map: tex.stripe }),
       posters: tex.posters.map((t) => new THREE.MeshLambertMaterial({ map: t })),
       frame: new THREE.MeshLambertMaterial({ color: "#9aa3aa" }),
@@ -248,7 +307,7 @@ export function KonbiniDressing() {
   );
   useEffect(
     () => () => {
-      [...tex.shelves, tex.fridge, tex.mags, tex.stripe, ...tex.posters].forEach((t) => t.dispose());
+      [...tex.shelves, tex.fridge, ...tex.mags, tex.backs, tex.stripe, ...tex.posters].forEach((t) => t.dispose());
       Object.values(mats).flat().forEach((m) => (m as THREE.Material).dispose());
     },
     [tex, mats]
@@ -285,9 +344,24 @@ export function KonbiniDressing() {
           <boxGeometry args={[0.04, 1.86, 0.03]} />
         </mesh>
       ))}
-      {/* The magazines' covers, along the window. */}
-      <mesh position={[(MAGAZINES.x0 + MAGAZINES.x1) / 2, Y + 1.05, MAGAZINES.z0 - 0.01]} rotation={[-0.35, Math.PI, 0]} material={mats.mags} raycast={noRaycast} userData={nav}>
-        <planeGeometry args={[MAGAZINES.x1 - MAGAZINES.x0 - 0.1, 0.32]} />
+      {/* The magazines, along the window: two tiers of covers facing the
+          shop, each on its ledge, and their backs to the glass, so the
+          rack is dressed from the street too. */}
+      {[
+        { y: 1.05, z: MAGAZINES.z0 - 0.01, mat: mats.mags[0] },
+        { y: 0.6, z: MAGAZINES.z0 - 0.04, mat: mats.mags[1] },
+      ].map(({ y, z, mat }) => (
+        <group key={y}>
+          <mesh position={[(MAGAZINES.x0 + MAGAZINES.x1) / 2, Y + y, z]} rotation={[-0.35, Math.PI, 0]} material={mat} raycast={noRaycast} userData={nav}>
+            <planeGeometry args={[MAGAZINES.x1 - MAGAZINES.x0 - 0.1, 0.34]} />
+          </mesh>
+          <mesh position={[(MAGAZINES.x0 + MAGAZINES.x1) / 2, Y + y - 0.17, z - 0.04]} material={mats.ledge} raycast={noRaycast} userData={nav}>
+            <boxGeometry args={[MAGAZINES.x1 - MAGAZINES.x0 - 0.04, 0.03, 0.07]} />
+          </mesh>
+        </group>
+      ))}
+      <mesh position={[(MAGAZINES.x0 + MAGAZINES.x1) / 2, Y + 0.72, MAGAZINES.z1 + 0.006]} material={mats.backs} raycast={noRaycast} userData={nav}>
+        <planeGeometry args={[MAGAZINES.x1 - MAGAZINES.x0 - 0.1, 0.5]} />
       </mesh>
       {/* The brand's stripes round the walls, under the ceiling, and three posters. */}
       <mesh position={[(KONBINI.x0 + KONBINI.x1) / 2, Y + KONBINI_HEIGHT - 0.85, f.back + 0.21]} material={mats.stripe} raycast={noRaycast} userData={nav}>

@@ -45,13 +45,13 @@ signs are its own; it imitates no real business.
   place, tells you how a gig night goes in Japan (the drink ticket, OPEN and
   START). Click anything on the stage to try it; with band mode on, it's
   yours to play. Its own place: no real venue's name, look, or people.
-- **The chairlift** (`client/lift.ts`, `client/LiftScene.tsx`): from past the
+- **The chairlift** (the base world's now, `src/scene/lift/`, in every built-in world the mountain stands in): from past the
   meadow's north end up Mt. Makiling, nearly to the summit, over three
   towers. Open chairs for two; they slow right down through each station,
   so click a seat as one creeps past, and the safety bar and footrest come
   down once you're out, your feet hanging over the slope. Stand up to get
   off at the other end. Like the train, it runs off the clock, so everyone
-  sees the same chairs.
+  sees the same chairs. Lit after dark, with fairy lights down its cable.
 - **The shrine** by the campsite: click its offering box and you throw a
   coin, ring the bell, bow twice, clap twice, pray, and bow (captions show
   each step); a fortune box (omikuji) beside it. **The temple**, Seikai-ji, by

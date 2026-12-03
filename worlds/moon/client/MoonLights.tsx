@@ -7,9 +7,9 @@
 // them as they were left.
 import { useEffect, useMemo } from "react";
 import * as THREE from "three";
-import { Clickable, noRaycast } from "../../seisugbo/client/kit";
+import { noRaycast } from "../../seisugbo/client/kit";
 import { lightOn, type LightZone } from "../../../src/multiplayer/types";
-import { playDoorSlide } from "../../../src/audio/sfx";
+import { LightSwitch } from "../../../src/scene/LightSwitch";
 import { DOMES, HUT, HUT_FLOOR, domePoint, doorHalf } from "./moon";
 
 type Space = "habitat" | "greenhouse" | "hut";
@@ -28,45 +28,25 @@ const SWITCHES: Record<Space, { at: [number, number, number]; yaw: number }> = (
   return {
     habitat: dome("habitat"),
     greenhouse: dome("greenhouse"),
-    // The hut's door is on its south (+z) wall: the switch beside it, facing in (−z).
-    hut: { at: [HUT.x - HUT.door / 2 - 0.3, HUT_FLOOR + 1.25, HUT.z + HUT.d / 2 - 0.135], yaw: Math.PI },
+    // The hut's door is on its south (+z) wall: the switch beside it, facing
+    // in (−z), close by the door frame and below the window beside the door.
+    hut: { at: [HUT.x - HUT.door / 2 - 0.13, HUT_FLOOR + 1.05, HUT.z + HUT.d / 2 - 0.132], yaw: Math.PI },
   };
 })();
 
-function Switch({ space, on, onToggle }: { space: Space; on: boolean; onToggle: () => void }) {
+/** The classroom switch (src/scene/LightSwitch.tsx): it looks, glows in the dark and clicks the same. */
+function Switch({ space, on, onToggle }: { space: Space; on: boolean; onToggle: (on: boolean) => void }) {
   const { at, yaw } = SWITCHES[space];
   return (
-    <group position={at} rotation-y={yaw}>
-      <mesh raycast={noRaycast} userData={nav}>
-        <boxGeometry args={[0.1, 0.15, 0.015]} />
-        <meshLambertMaterial color="#eceff1" />
-      </mesh>
-      {/* The rocker: tipped up for on, down for off. */}
-      <mesh position={[0, 0, 0.012]} rotation-x={on ? -0.25 : 0.25} raycast={noRaycast} userData={nav}>
-        <boxGeometry args={[0.04, 0.07, 0.015]} />
-        <meshLambertMaterial color="#c9ccd0" />
-      </mesh>
-      {/* A little light that says which. */}
-      <mesh position={[0, 0.055, 0.009]} raycast={noRaycast} userData={nav}>
-        <boxGeometry args={[0.012, 0.012, 0.004]} />
-        <meshBasicMaterial color={on ? "#7cff9e" : "#ff6b5a"} toneMapped={false} />
-      </mesh>
-      <Clickable onClick={onToggle}>
-        <mesh position={[0, 0, 0.03]} visible={false} userData={nav}>
-          <boxGeometry args={[0.22, 0.26, 0.08]} />
-          <meshBasicMaterial />
-        </mesh>
-      </Clickable>
+    <group position={at} rotation-y={yaw} onDoubleClick={(event) => event.stopPropagation()}>
+      <LightSwitch on={on} onToggle={onToggle} />
     </group>
   );
 }
 
 export function MoonLights({ roomLights, setLight }: { roomLights: Partial<Record<LightZone, boolean>>; setLight?: (zone: LightZone, on: boolean) => void }) {
   const lights = Object.fromEntries(SPACES.map((s) => [s, lightOn(roomLights, zoneOf(s))])) as Record<Space, boolean>;
-  const toggle = (space: Space) => {
-    playDoorSlide(0.06);
-    setLight?.(zoneOf(space), !lights[space]);
-  };
+  const toggle = (space: Space) => (on: boolean) => setLight?.(zoneOf(space), on);
   // The fittings: each dome's ring of light, the hut's ceiling panel. Their
   // glow is a plain colour, lit or dark; the light they cast is a point
   // light kept in the scene either way, its intensity turned to nothing when
@@ -84,7 +64,7 @@ export function MoonLights({ roomLights, setLight }: { roomLights: Partial<Recor
               <meshBasicMaterial color={glow(on)} toneMapped={false} />
             </mesh>
             <pointLight position={[d.x, d.r * 0.8, d.z]} color="#fff1dc" intensity={on ? 14 : 0} distance={d.r * 2.4} decay={1.4} />
-            <Switch space={d.id as Space} on={on} onToggle={() => toggle(d.id as Space)} />
+            <Switch space={d.id as Space} on={on} onToggle={toggle(d.id as Space)} />
           </group>
         );
       })}
@@ -93,7 +73,7 @@ export function MoonLights({ roomLights, setLight }: { roomLights: Partial<Recor
         <meshBasicMaterial color={glow(lights.hut)} toneMapped={false} />
       </mesh>
       <pointLight position={[HUT.x, HUT_FLOOR + HUT.h - 0.3, HUT.z]} color="#fff1dc" intensity={lights.hut ? 4 : 0} distance={5} decay={1.4} />
-      <Switch space="hut" on={lights.hut} onToggle={() => toggle("hut")} />
+      <Switch space="hut" on={lights.hut} onToggle={toggle("hut")} />
     </>
   );
 }

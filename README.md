@@ -68,7 +68,7 @@ For the full guide, see [DOCS.md](DOCS.md).
   guitars you can strum or pick a melody on, a bass, a shaker, and light
   sticks, and the whole room hears and sees what you play. In a headset,
   both are in the wrist menu, where an editor can switch them on too.
-- **Go outside.** Climb Mt. Makiling past the meadow, its real shape
+- **Go outside.** Climb Mt. Makiling past the meadow (or ride its chairlift), its real shape
   scaled down so its slopes are true, to a flag, a summit marker, benches,
   and a tree that turns with the seasons. Wade into the sea and swim out
   past the shallows. On a hot afternoon a long walk slows you down and

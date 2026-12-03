@@ -23,7 +23,7 @@ import * as THREE from "three";
 import { seasonWeight, skyState } from "../sky/skyState";
 import { flashLevel, strikeAt } from "../sky/lightning";
 import { playThunder, setRainAmbience } from "../audio/sfx";
-import { floorHeightAt, sheltered } from "./layout";
+import { floorHeightAt, movingSheltered, sheltered } from "./layout";
 import { viewerPosition } from "../xr/viewer";
 import { softDotTexture } from "./softDot";
 
@@ -56,6 +56,8 @@ function cellKey(x: number, y: number, z: number): number {
   return (cx * 65536 + cz) * 64 + (Math.round(y / 2.5) & 63);
 }
 function shelteredCell(x: number, y: number, z: number): boolean {
+  // A train or a bus moves under the cells, so it's asked fresh.
+  if (movingSheltered(x, y, z)) return true;
   const cx = Math.floor(x / CELL) + 32768;
   const cz = Math.floor(z / CELL) + 32768;
   const key = cellKey(x, y, z);

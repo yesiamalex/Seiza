@@ -29,6 +29,8 @@ export interface LampSpot {
 }
 
 const POOL_SIZE = 5;
+/** Over the ground it lights: at 2 cm it lay level with the park's grass (a 2 cm mat) and the two flickered. */
+const POOL_LIFT = 0.045;
 let poolTexture: THREE.CanvasTexture | null = null;
 /** A soft, warm round of light on the ground. */
 function groundPool(): THREE.CanvasTexture | null {
@@ -66,14 +68,14 @@ export function FacadeLamps({ spots }: { spots: LampSpot[] }) {
     () => ({
       fittings: paint(),
       heads: new THREE.MeshBasicMaterial({ vertexColors: true, color: DIM.clone(), toneMapped: false }),
-      pools: new THREE.MeshBasicMaterial({ map: groundPool(), color: WARM, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2 }),
+      pools: new THREE.MeshBasicMaterial({ map: groundPool(), color: WARM, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }),
     }),
     []
   );
   const pools = useMemo(() => {
     const mesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), materials.pools, spots.length);
     const m = new THREE.Matrix4();
-    spots.forEach((s, i) => mesh.setMatrixAt(i, m.compose(new THREE.Vector3(s.x, s.floor + 0.02, s.z + s.out * 1.1), new THREE.Quaternion(), new THREE.Vector3(POOL_SIZE, 1, POOL_SIZE))));
+    spots.forEach((s, i) => mesh.setMatrixAt(i, m.compose(new THREE.Vector3(s.x, s.floor + POOL_LIFT, s.z + s.out * 1.1), new THREE.Quaternion(), new THREE.Vector3(POOL_SIZE, 1, POOL_SIZE))));
     mesh.frustumCulled = false;
     mesh.userData.navIgnore = true;
     mesh.raycast = noRaycast;
@@ -118,11 +120,11 @@ export function FacadeLamps({ spots }: { spots: LampSpot[] }) {
  * as the shop-front lamps are.
  */
 export function LampLight({ at }: { at: { x: number; y: number; z: number; floor: number }[] }) {
-  const material = useMemo(() => new THREE.MeshBasicMaterial({ map: groundPool(), color: WARM, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2 }), []);
+  const material = useMemo(() => new THREE.MeshBasicMaterial({ map: groundPool(), color: WARM, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }), []);
   const pools = useMemo(() => {
     const mesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), material, at.length);
     const m = new THREE.Matrix4();
-    at.forEach((p, i) => mesh.setMatrixAt(i, m.compose(new THREE.Vector3(p.x, p.floor + 0.02, p.z), new THREE.Quaternion(), new THREE.Vector3(POOL_SIZE, 1, POOL_SIZE))));
+    at.forEach((p, i) => mesh.setMatrixAt(i, m.compose(new THREE.Vector3(p.x, p.floor + POOL_LIFT, p.z), new THREE.Quaternion(), new THREE.Vector3(POOL_SIZE, 1, POOL_SIZE))));
     mesh.frustumCulled = false;
     mesh.userData.navIgnore = true;
     mesh.raycast = noRaycast;
@@ -207,7 +209,7 @@ export function LanternGlow({ at, floor, color = "#ffb070" }: { at: [number, num
   const pools = useMemo(() => {
     const mesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), materials.pools, at.length);
     const m = new THREE.Matrix4();
-    at.forEach(([x, , z], i) => mesh.setMatrixAt(i, m.compose(new THREE.Vector3(x, floor + 0.02, z), new THREE.Quaternion(), new THREE.Vector3(2.6, 1, 2.6))));
+    at.forEach(([x, , z], i) => mesh.setMatrixAt(i, m.compose(new THREE.Vector3(x, floor + POOL_LIFT, z), new THREE.Quaternion(), new THREE.Vector3(2.6, 1, 2.6))));
     mesh.frustumCulled = false;
     mesh.userData.navIgnore = true;
     mesh.raycast = noRaycast;

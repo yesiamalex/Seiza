@@ -17,11 +17,11 @@ import { CardHost, cardTitle, openCard, type CardKey } from "./cards";
 import { Futures, KIOSK_AT } from "./Imagined";
 import { futuresObstacles, LAYER_KEY, layerOn, LAYERS, WALKWAY_MWP } from "./futures";
 import { CAMPUS, ROOFTOP_MWP } from "./plant";
-import { Station, stationObstacles } from "./Station";
+import { Station, stationObstacles, stationRoof } from "./Station";
 import { controlsFrom, live } from "./live";
 import { seinagKnowledge } from "./knowledge";
 import { stepLive } from "./live";
-import { setWorldObstacles } from "../../../src/scene/layout";
+import { setWorldCeilings, setWorldObstacles } from "../../../src/scene/layout";
 import { Panels } from "./Panels";
 import { L, useLang } from "../../../src/i18n/lang";
 
@@ -50,7 +50,12 @@ export function Scene({ warp, getSelfPosition, findPath, canEdit, connected, roo
       ...futuresObstacles(worldState),
       { x: KIOSK_AT[0], z: KIOSK_AT[2], halfX: 0.08, halfZ: 0.7, rotationY: 0 },
     ]);
-    return () => setWorldObstacles([]);
+    // The station roof keeps the rain and snow off its floor.
+    setWorldCeilings([stationRoof()]);
+    return () => {
+      setWorldObstacles([]);
+      setWorldCeilings([]);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [layers]);
   useEffect(() => {

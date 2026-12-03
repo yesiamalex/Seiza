@@ -10,17 +10,30 @@
 //   plan.ts     where all of it is, its seats, and its collision
 import { useEffect, useMemo } from "react";
 import type { WorldSceneProps } from "../../../src/worlds/WorldExtension";
-import { setWorldObstacles } from "../../../src/scene/layout";
+import { setWorldCeilings, setWorldObstacles } from "../../../src/scene/layout";
 import { SeatPad } from "../../../src/scene/SeatPad";
 import { Kubos } from "./Kubo";
 import { Palms } from "./Palms";
 import { Fiesta } from "./Fiesta";
-import { tulayObstacles, tulaySeats } from "./plan";
+import { COTTAGE, COTTAGES, HALL, shoreGround, tulayObstacles, tulaySeats, Y } from "./plan";
 
 export function Scene({ sit, occupiedSeatId }: WorldSceneProps) {
   useEffect(() => {
     setWorldObstacles(tulayObstacles());
-    return () => setWorldObstacles([]);
+    // The kubo hall and the cottages: rain and snow stop at their thatch,
+    // as at the classroom roof, and it is shade.
+    const half = COTTAGE.size / 2;
+    setWorldCeilings([
+      { rect: { minX: HALL.x0, maxX: HALL.x1, minZ: HALL.z0, maxZ: HALL.z1 }, height: Y + HALL.eave },
+      ...COTTAGES.map((c) => ({
+        rect: { minX: c.x - half, maxX: c.x + half, minZ: c.z - half, maxZ: c.z + half },
+        height: shoreGround(c.x, c.z) + COTTAGE.eave,
+      })),
+    ]);
+    return () => {
+      setWorldObstacles([]);
+      setWorldCeilings([]);
+    };
   }, []);
   const seats = useMemo(tulaySeats, []);
   return (
