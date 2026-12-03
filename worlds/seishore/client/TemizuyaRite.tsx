@@ -110,20 +110,42 @@ const STEPS: [number, string, string][] = [
   [9.7, "柄杓を元に戻します", "Put the ladle back"],
 ];
 
+/** Whether two keys are the same pose (a hold between them). */
+const same = (a: Key, b: Key) => a.curl === b.curl && [0, 1, 2].every((c) => a.pos[c] === b.pos[c] && a.blade[c] === b.blade[c] && a.fingers[c] === b.fingers[c]);
+
+/**
+ * The hand's target at `t`: a smooth curve through the keys (cubic Hermite,
+ * timed to them), not an ease in and out of each. Easing every key stopped
+ * the hand dead at each one, so the rite went in jerks, pose to pose; now a
+ * movement flows on through the keys along its way, and only comes to rest
+ * where it's held (two keys alike), so the holds stay exactly still.
+ */
 function sample(keys: Key[], t: number, out: HandTarget) {
   let i = 0;
   while (i < keys.length - 2 && t > keys[i + 1].at) i++;
   const a = keys[i];
   const b = keys[Math.min(i + 1, keys.length - 1)];
-  const span = Math.max(1e-6, b.at - a.at);
-  const u = Math.min(1, Math.max(0, (t - a.at) / span));
-  const e = u * u * (3 - 2 * u);
+  const h = Math.max(1e-6, b.at - a.at);
+  const s = Math.min(1, Math.max(0, (t - a.at) / h));
+  const s2 = s * s;
+  const s3 = s2 * s;
+  const h00 = 2 * s3 - 3 * s2 + 1;
+  const h10 = s3 - 2 * s2 + s;
+  const h01 = -2 * s3 + 3 * s2;
+  const h11 = s3 - s2;
+  // A key's velocity: zero at either end, and beside a hold; elsewhere the
+  // slope from the key before it to the key after.
+  const moving = (j: number) => j > 0 && j < keys.length - 1 && !same(keys[j - 1], keys[j]) && !same(keys[j], keys[j + 1]);
+  const ia = i;
+  const ib = Math.min(i + 1, keys.length - 1);
+  const slope = (j: number, get: (k: Key) => number) => (moving(j) ? (get(keys[j + 1]) - get(keys[j - 1])) / Math.max(1e-6, keys[j + 1].at - keys[j - 1].at) : 0);
+  const curve = (get: (k: Key) => number) => h00 * get(a) + h10 * h * slope(ia, get) + h01 * get(b) + h11 * h * slope(ib, get);
   for (let c = 0; c < 3; c++) {
-    out.pos[c] = a.pos[c] + (b.pos[c] - a.pos[c]) * e;
-    out.blade[c] = a.blade[c] + (b.blade[c] - a.blade[c]) * e;
-    out.fingers[c] = a.fingers[c] + (b.fingers[c] - a.fingers[c]) * e;
+    out.pos[c] = curve((k) => k.pos[c]);
+    out.blade[c] = curve((k) => k.blade[c]);
+    out.fingers[c] = curve((k) => k.fingers[c]);
   }
-  out.curl = a.curl + (b.curl - a.curl) * e;
+  out.curl = Math.min(1, Math.max(0, curve((k) => k.curl)));
   return out;
 }
 
