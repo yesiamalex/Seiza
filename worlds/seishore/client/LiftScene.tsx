@@ -6,6 +6,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { SEAT_HEIGHT, type Seat } from "../../../src/scene/layout";
+import { addMovingSeats } from "../../../src/scene/movingSeats";
 import { track } from "../../../src/analytics/track";
 import { Builder, canvasTexture, FONT, noRaycast, paint, useDrawDistance, type Vec3 } from "../../seisugbo/client/kit";
 import {
@@ -255,6 +256,8 @@ export function Lift({ sit }: { sit?: (seat: Seat) => void }) {
     },
     []
   );
+  // Its seats move: others sat in them are drawn in them (movingSeats.ts).
+  useEffect(() => addMovingSeats(() => chairs.current.flatMap((c) => (c ? c.seats.seats : []))), []);
   // Before the player's rig reads its seat (priority 0), so a rider and their chair move together.
   useFrame(({ clock: frameClock }) => {
     const now = clock();

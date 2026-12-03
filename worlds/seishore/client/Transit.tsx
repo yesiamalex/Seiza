@@ -21,6 +21,7 @@ import { BENCHES, BUS_DOORS, BUS_DRIVER, BUS_WHEELS, busCabin, CAB, CARS, GANGWA
 import { busDoors, crossingBell, railJoint, startDiesel, startMotor, trainDoors, type Loop } from "./sounds";
 import { Sitter } from "./Extras";
 import { PooledLight } from "../../../src/scene/LightPool";
+import { addMovingSeats } from "../../../src/scene/movingSeats";
 import { ALWAYS_ON } from "./Lamps";
 
 const LINE = "#1c6f86";
@@ -761,6 +762,8 @@ export function Transit({ sit, fixed, floors, getSelfPosition }: { sit?: (seat: 
       }),
     []
   );
+  // Every seat that moves, so others sat in them are drawn in them (movingSeats.ts).
+  useEffect(() => addMovingSeats(() => [...train.map((r) => r.seat), ...buses.flatMap((bus) => bus.seats.map((r) => r.seat))]), [train, buses]);
   const state = useRef({
     trainStop: null as string | null,
     busStops: new Map<string, string | null>(),

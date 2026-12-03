@@ -129,3 +129,69 @@ export function RoomLights({ rooms }: { rooms: RoomLight[] }) {
     </>
   );
 }
+
+let haloTexture: THREE.CanvasTexture | null = null;
+/** A lantern's glow round it: warm at the middle, gone at the edge. */
+function halo(): THREE.CanvasTexture | null {
+  if (haloTexture || typeof document === "undefined") return haloTexture;
+  const c = document.createElement("canvas");
+  c.width = c.height = 64;
+  const ctx = c.getContext("2d")!;
+  const g = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+  g.addColorStop(0, "rgba(255,255,255,0.85)");
+  g.addColorStop(0.35, "rgba(255,255,255,0.3)");
+  g.addColorStop(1, "rgba(255,255,255,0)");
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 64, 64);
+  haloTexture = new THREE.CanvasTexture(c);
+  return haloTexture;
+}
+
+/**
+ * Paper lanterns that glow: a soft halo round each, a warm pool on the
+ * ground under it, and a real light from the near ones (the pool), stronger
+ * after dark, faint by day. For the yokochō's alley.
+ */
+export function LanternGlow({ at, floor, color = "#ffb070" }: { at: [number, number, number][]; floor: number; color?: string }) {
+  const tint = useMemo(() => new THREE.Color(color), [color]);
+  const materials = useMemo(
+    () => ({
+      halo: new THREE.SpriteMaterial({ map: halo(), color: tint, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.3, toneMapped: false }),
+      pools: new THREE.MeshBasicMaterial({ map: groundPool(), color: tint, transparent: true, opacity: 0.1, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2 }),
+    }),
+    [tint]
+  );
+  const pools = useMemo(() => {
+    const mesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), materials.pools, at.length);
+    const m = new THREE.Matrix4();
+    at.forEach(([x, , z], i) => mesh.setMatrixAt(i, m.compose(new THREE.Vector3(x, floor + 0.02, z), new THREE.Quaternion(), new THREE.Vector3(2.6, 1, 2.6))));
+    mesh.frustumCulled = false;
+    mesh.userData.navIgnore = true;
+    mesh.raycast = noRaycast;
+    return mesh;
+  }, [at, floor, materials]);
+  useEffect(
+    () => () => {
+      pools.geometry.dispose();
+      materials.halo.dispose();
+      materials.pools.dispose();
+    },
+    [pools, materials]
+  );
+  const intensity = useRef(0);
+  useFrame(() => {
+    const night = lampNeed();
+    materials.halo.opacity = 0.18 + 0.5 * night;
+    materials.pools.opacity = 0.06 + 0.3 * night;
+    intensity.current = 1 + 3.5 * night;
+  });
+  return (
+    <>
+      {at.map((p, i) => (
+        <sprite key={i} position={p} scale={[0.9, 0.9, 1]} material={materials.halo} raycast={noRaycast} userData={{ navIgnore: true }} />
+      ))}
+      <primitive object={pools} />
+      {at.map((p, i) => (i % 2 === 0 ? <PooledLight key={`l${i}`} position={[p[0], p[1] - 0.2, p[2]]} color={color} intensityRef={intensity} distance={6} /> : null))}
+    </>
+  );
+}

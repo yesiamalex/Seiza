@@ -13,7 +13,7 @@
 // handlebars or a weapon's swing pose them; the water pours as a stream
 // with its sound; a caption names each step.
 import { useEffect, useMemo, useRef } from "react";
-import { useFrame } from "@react-three/fiber";
+import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import { getAddonAvatar, LOCAL_AVATAR } from "../../../src/addons/avatars";
 import { holdInHand, poseHands, rigFor, toTrackedHand, newTrackedHand, type HandTarget, type Vec3 } from "../../../src/addons/rig";
@@ -21,13 +21,14 @@ import { sharedOverlay } from "../../../src/xr/body/bodyIk";
 import { playWaterRipple } from "../../../src/audio/sfx";
 import { showCaption } from "./caption";
 import { TEMIZUYA } from "./plan";
+import type { PlayerState } from "../../../src/multiplayer/types";
+import { onWorldMessage } from "../../../src/worlds/WorldExtension";
 
 /** The rite, once begun: when (performance.now() seconds), or -1. */
-const rite = { start: -1, placed: false };
+const rite = { start: -1 };
 export function beginRite() {
   if (rite.start >= 0 && performance.now() / 1000 - rite.start < DURATION) return;
   rite.start = performance.now() / 1000;
-  rite.placed = false;
 }
 
 // In development, a way to start it without a click (for checking it).
@@ -141,82 +142,150 @@ function buildLadle() {
   return g;
 }
 
-export function TemizuyaRite({ warp, faceToward }: { warp: (p: [number, number, number]) => void; faceToward: (x: number, z: number) => void }) {
-  const ladle = useMemo(buildLadle, []);
-  const stream = useMemo(() => new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.01, 1, 6), new THREE.MeshBasicMaterial({ color: "#d8f2ff", transparent: true, opacity: 0.6, depthWrite: false })), []);
+/** One person doing the rite: when they began, their ladle and its stream, which hand holds it. */
+interface Performer {
+  start: number;
+  ladle: THREE.Group;
+  stream: THREE.Mesh;
+  held: { side: "left" | "right" | null; detach: () => void };
+  step: number;
+  pouring: number;
+  targets: { right: HandTarget; left: HandTarget; tr: ReturnType<typeof newTrackedHand>; tl: ReturnType<typeof newTrackedHand> };
+}
+
+function newPerformer(start: number): Performer {
+  const stream = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.01, 1, 6), new THREE.MeshBasicMaterial({ color: "#d8f2ff", transparent: true, opacity: 0.6, depthWrite: false }));
+  stream.visible = false;
+  stream.userData.navIgnore = true;
+  const hand = (): HandTarget => ({ pos: [0, 0, 0], blade: [0, 0, 0], fingers: [0, 0, 0], curl: 1 });
+  return { start, ladle: buildLadle(), stream, held: { side: null, detach: () => {} }, step: -1, pouring: -1, targets: { right: hand(), left: hand(), tr: newTrackedHand(), tl: newTrackedHand() } };
+}
+
+function release(p: Performer) {
+  p.held.detach();
+  p.stream.removeFromParent();
+  p.ladle.traverse((o) => {
+    const m = o as THREE.Mesh;
+    m.geometry?.dispose();
+    (m.material as THREE.Material | undefined)?.dispose?.();
+  });
+  p.stream.geometry.dispose();
+  (p.stream.material as THREE.Material).dispose();
+}
+
+/** What a rite's message to the others says (a world message, src/worlds/WorldExtension.tsx). */
+const RITE_MESSAGE = "temizuya";
+
+/**
+ * Everyone's rites: yours, and anyone else's at the basin, played on their
+ * avatar here from the word they send when they begin (as a gesture is seen
+ * by all). Yours brings you to the basin first and names each step.
+ */
+export function TemizuyaRite({
+  warp,
+  faceToward,
+  players,
+  selfId,
+  sendWorldMessage,
+  getSelfPosition,
+}: {
+  warp: (p: [number, number, number]) => void;
+  faceToward: (x: number, z: number) => void;
+  players: Record<string, PlayerState>;
+  selfId: string | null;
+  sendWorldMessage: (to: string, data: unknown) => void;
+  getSelfPosition: () => [number, number, number];
+}) {
+  const scene = useThree((s) => s.scene);
+  const performers = useMemo(() => new Map<string, Performer>(), []);
+  const playersRef = useRef(players);
+  playersRef.current = players;
+  const tip = useMemo(() => new THREE.Vector3(), []);
+  const placed = useRef(false);
+
+  // Someone else beginning theirs, at the basin (not a word from across town).
+  useEffect(
+    () =>
+      onWorldMessage((from, data) => {
+        if ((data as { k?: unknown } | null)?.k !== RITE_MESSAGE || from === selfId) return;
+        const p = playersRef.current[from];
+        if (!p || Math.hypot(p.position[0] - RITE_SPOT[0], p.position[2] - RITE_SPOT[1]) > 4) return;
+        const was = performers.get(from);
+        if (was) release(was);
+        performers.set(from, newPerformer(performance.now() / 1000));
+      }),
+    [performers, selfId]
+  );
   useEffect(
     () => () => {
-      ladle.traverse((o) => {
-        const m = o as THREE.Mesh;
-        m.geometry?.dispose();
-        (m.material as THREE.Material | undefined)?.dispose?.();
-      });
-      stream.geometry.dispose();
-      (stream.material as THREE.Material).dispose();
+      for (const p of performers.values()) release(p);
+      performers.clear();
     },
-    [ladle, stream]
+    [performers]
   );
-  const held = useRef<{ side: "left" | "right" | null; detach: () => void }>({ side: null, detach: () => {} });
-  const step = useRef(-1);
-  const pouring = useRef(-1);
-  const targets = useMemo(() => ({ right: { pos: [0, 0, 0] as Vec3, blade: [0, 0, 0] as Vec3, fingers: [0, 0, 0] as Vec3, curl: 1 }, left: { pos: [0, 0, 0] as Vec3, blade: [0, 0, 0] as Vec3, fingers: [0, 0, 0] as Vec3, curl: 1 }, tr: newTrackedHand(), tl: newTrackedHand() }), []);
-  const tip = useMemo(() => new THREE.Vector3(), []);
-  const let_go = () => {
-    held.current.detach();
-    held.current = { side: null, detach: () => {} };
-  };
-  useEffect(() => () => let_go(), []); // eslint-disable-line react-hooks/exhaustive-deps
 
   useFrame((state) => {
-    const t = rite.start < 0 ? Infinity : performance.now() / 1000 - rite.start;
-    const vrm = getAddonAvatar(LOCAL_AVATAR);
-    if (!vrm || t > DURATION) {
-      if (held.current.side) let_go();
-      stream.visible = false;
-      step.current = -1;
-      if (t > DURATION) rite.start = -1;
-      return;
+    const now = performance.now() / 1000;
+    // Yours, begun by a click: tell the others, and step up to the basin.
+    if (rite.start >= 0 && !performers.has(LOCAL_AVATAR)) {
+      performers.set(LOCAL_AVATAR, newPerformer(rite.start));
+      placed.current = false;
+      for (const id of Object.keys(playersRef.current)) if (id !== selfId) sendWorldMessage(id, { k: RITE_MESSAGE });
     }
-    // First, to the basin, facing it.
-    if (!rite.placed) {
-      rite.placed = true;
-      warp([RITE_SPOT[0], 0, RITE_SPOT[1]]);
-      faceToward(TEMIZUYA.x, TEMIZUYA.z);
-    }
-    // The captions, a step at a time.
-    let at = -1;
-    for (let i = 0; i < STEPS.length; i++) if (t >= STEPS[i][0]) at = i;
-    if (at !== step.current) {
-      step.current = at;
-      if (at >= 0) showCaption(STEPS[at][1], STEPS[at][2], 2.6);
-    }
-    // The ladle in the hand that holds it now.
-    const side: "left" | "right" | null = t < 0.6 || t > 10.0 ? null : t >= LADLE_LEFT[0] && t < LADLE_LEFT[1] ? "left" : "right";
-    if (side !== held.current.side) {
-      held.current.detach();
-      held.current = { side, detach: side ? holdInHand(vrm, side, ladle) : () => {} };
-    }
-    // The hands, eased in and out of the rite.
-    const rig = rigFor(vrm);
-    if (rig) {
-      const weight = Math.min(1, t / 0.5, (DURATION - t) / 0.5);
-      sample(RIGHT, t, targets.right);
-      sample(LEFT, t, targets.left);
-      poseHands(rig, sharedOverlay(vrm, state.clock.elapsedTime), toTrackedHand("right", targets.right, targets.tr), toTrackedHand("left", targets.left, targets.tl), weight);
-    }
-    // The water, poured from the ladle's cup straight down.
-    const pour = POURS.findIndex(([a, b]) => t >= a && t <= b);
-    stream.visible = pour >= 0 && held.current.side !== null;
-    if (stream.visible) {
-      ladle.getObjectByName("tip")!.getWorldPosition(tip);
-      const fall = 0.32;
-      stream.position.set(tip.x, tip.y - fall / 2, tip.z);
-      stream.scale.set(1, fall, 1);
-    }
-    if (pour !== pouring.current) {
-      pouring.current = pour;
-      if (pour >= 0) playWaterRipple(0.7);
+    const [sx, , sz] = getSelfPosition();
+    for (const [key, p] of performers) {
+      const t = now - p.start;
+      const vrm = getAddonAvatar(key);
+      if (!vrm || t > DURATION) {
+        release(p);
+        performers.delete(key);
+        if (key === LOCAL_AVATAR) rite.start = -1;
+        continue;
+      }
+      if (!p.stream.parent) scene.add(p.stream);
+      const mine = key === LOCAL_AVATAR;
+      if (mine && !placed.current) {
+        placed.current = true;
+        warp([RITE_SPOT[0], 0, RITE_SPOT[1]]);
+        faceToward(TEMIZUYA.x, TEMIZUYA.z);
+      }
+      // Your own steps named as you go.
+      if (mine) {
+        let at = -1;
+        for (let i = 0; i < STEPS.length; i++) if (t >= STEPS[i][0]) at = i;
+        if (at !== p.step) {
+          p.step = at;
+          if (at >= 0) showCaption(STEPS[at][1], STEPS[at][2], 2.6);
+        }
+      }
+      // The ladle in the hand that holds it now.
+      const side: "left" | "right" | null = t < 0.6 || t > 10.0 ? null : t >= LADLE_LEFT[0] && t < LADLE_LEFT[1] ? "left" : "right";
+      if (side !== p.held.side) {
+        p.held.detach();
+        p.held = { side, detach: side ? holdInHand(vrm, side, p.ladle) : () => {} };
+      }
+      // The hands, eased in and out of the rite.
+      const rig = rigFor(vrm);
+      if (rig) {
+        const weight = Math.min(1, t / 0.5, (DURATION - t) / 0.5);
+        sample(RIGHT, t, p.targets.right);
+        sample(LEFT, t, p.targets.left);
+        poseHands(rig, sharedOverlay(vrm, state.clock.elapsedTime), toTrackedHand("right", p.targets.right, p.targets.tr), toTrackedHand("left", p.targets.left, p.targets.tl), weight);
+      }
+      // The water, poured from the ladle's cup straight down, heard nearby.
+      const pour = POURS.findIndex(([a, b]) => t >= a && t <= b);
+      p.stream.visible = pour >= 0 && p.held.side !== null;
+      if (p.stream.visible) {
+        p.ladle.getObjectByName("tip")!.getWorldPosition(tip);
+        const fall = 0.32;
+        p.stream.position.set(tip.x, tip.y - fall / 2, tip.z);
+        p.stream.scale.set(1, fall, 1);
+      }
+      if (pour !== p.pouring) {
+        p.pouring = pour;
+        if (pour >= 0) playWaterRipple(0.7, mine ? undefined : Math.hypot(sx - RITE_SPOT[0], sz - RITE_SPOT[1]));
+      }
     }
   }, -0.4);
-  return <primitive object={stream} />;
+  return null;
 }

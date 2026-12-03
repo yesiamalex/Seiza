@@ -10,6 +10,7 @@ import * as THREE from "three";
 import { PooledLight } from "../../../src/scene/LightPool";
 import { FacadeLamps, RoomLights, type LampSpot, type RoomLight } from "./Lamps";
 import { Temizuya } from "./Temizuya";
+import { KonbiniDressing } from "./Interiors";
 import { roomLights } from "../../../src/scene/roomLights";
 import { floorHeightAt, OUTER_GROUND_Y } from "../../../src/scene/layout";
 import { skyState } from "../../../src/sky/skyState";
@@ -703,24 +704,20 @@ function addKonbini(h: Building, b: Builder, glass: Builder, inside: Builder, li
     const gx = (g.x0 + g.x1) / 2;
     const gz = (g.z0 + g.z1) / 2;
     inside.box([g.x1 - g.x0, 1.4, g.z1 - g.z0], [gx, Y + 0.7, gz], "#f1f2f0");
-    for (let row = 0; row < 4; row++)
-      for (let i = 0; i < 9; i++)
-        for (const side of [-1, 1]) {
-          const z = g.z0 + 0.2 + i * ((g.z1 - g.z0 - 0.4) / 8);
-          inside.box([0.06, 0.2, 0.26], [gx + side * ((g.x1 - g.x0) / 2 + 0.03), Y + 0.3 + row * 0.3, z], goods[k++ % goods.length]);
-        }
+    // Its goods are drawn on its faces (KonbiniDressing, Interiors.tsx); here, its top and end caps.
+    inside.box([g.x1 - g.x0 + 0.04, 0.03, g.z1 - g.z0 + 0.04], [gx, Y + 1.415, gz], "#d9dbd8");
+    k++;
   }
   // Fridges along the back wall, lit, cans and bottles behind the glass.
   inside.box([FRIDGES.x1 - FRIDGES.x0, 2.1, FRIDGES.z1 - FRIDGES.z0], [(FRIDGES.x0 + FRIDGES.x1) / 2, Y + 1.05, (FRIDGES.z0 + FRIDGES.z1) / 2], "#cfd3d6");
-  for (let row = 0; row < 5; row++)
-    for (let i = 0; i < 20; i++) lit.box([0.11, 0.24, 0.05], [FRIDGES.x0 + 0.15 + i * 0.2, Y + 0.4 + row * 0.34, FRIDGES.z1 + 0.01], goods[(i + row * 3) % goods.length]);
+  // (Its drinks and glass doors: KonbiniDressing.)
   // The counter, its register, the hot case.
   inside.box([COUNTER.x1 - COUNTER.x0, 1.0, COUNTER.z1 - COUNTER.z0], [(COUNTER.x0 + COUNTER.x1) / 2, Y + 0.5, (COUNTER.z0 + COUNTER.z1) / 2], "#f3f1ec");
   inside.box([COUNTER.x1 - COUNTER.x0 + 0.06, 0.05, COUNTER.z1 - COUNTER.z0 + 0.06], [(COUNTER.x0 + COUNTER.x1) / 2, Y + 1.02, (COUNTER.z0 + COUNTER.z1) / 2], "#b88c5d");
   glass.box([0.5, 0.32, 0.6], [COUNTER.x0 + 0.3, Y + 1.21, COUNTER.z0 + 0.7], "#ffffff");
   // Magazines by the window, the way every konbini has them.
   inside.box([MAGAZINES.x1 - MAGAZINES.x0, 1.0, MAGAZINES.z1 - MAGAZINES.z0], [(MAGAZINES.x0 + MAGAZINES.x1) / 2, Y + 0.5, (MAGAZINES.z0 + MAGAZINES.z1) / 2], "#e7e8e5");
-  for (let i = 0; i < 12; i++) inside.box([0.2, 0.28, 0.02], [MAGAZINES.x0 + 0.15 + i * 0.21, Y + 1.05, MAGAZINES.z0 + 0.1], goods[(i * 5) % goods.length], [-0.4, 0, 0]);
+  // (Its covers: KonbiniDressing.)
   // A red post box outside, and a bicycle.
   b.cylinder(0.22, 0.22, 1.0, [h.x0 + 0.6, Y + 0.5, front + 0.45], "#d1302b", undefined, 14);
   b.cylinder(0.25, 0.25, 0.08, [h.x0 + 0.6, Y + 1.03, front + 0.45], "#a8231f", undefined, 14);
@@ -1373,6 +1370,7 @@ export function Town({ onVending, onShrine, onTemple, onOmikuji }: TownActions) 
       ))}
       <Furin at={FURIN_AT} />
       <Temizuya />
+      <KonbiniDressing />
       <FacadeLamps spots={TOWN_LAMPS} />
       <RoomLights rooms={TOWN_ROOMS} />
       {/* Lights: the street's lamps, the konbini's, the lantern's. */}

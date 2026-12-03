@@ -18,6 +18,8 @@ import { isPlayerHidden } from "./playerFilter";
 import type { PlayerState } from "./types";
 import { RemoteMotion } from "./remoteMotion";
 import { remotePin } from "./remotePins";
+import { hasMovingSeats, nearestMovingSeat } from "../scene/movingSeats";
+import type { Seat } from "../scene/layout";
 import { viewerPosition } from "../xr/viewer";
 import { setAddonAvatar } from "../addons/avatars";
 import { ridingNow } from "../addons";
@@ -184,6 +186,7 @@ function RemotePlayerAvatar({
   const lastSample = useRef<[number, number, number] | null>(null);
   const predicted = useRef<[number, number, number]>([0, 0, 0]).current;
   const yaw = useRef(player.rotationY);
+  const seatRef = useRef<Seat | null>(null);
   const layerWeightsRef = useRef<AnimatorLayerWeights>({ gesture: 0, posture: 0 });
   const tooClose = useRef(false);
 
@@ -214,7 +217,20 @@ function RemotePlayerAvatar({
       smoothed.current.set(pin.x, pin.y, pin.z);
       yaw.current = pin.yaw;
       motion.reset();
-    }
+      seatRef.current = null;
+    } else if (target.posture && hasMovingSeats()) {
+      // Sat in a seat that moves (a train's, a bus's, a chairlift's): in it,
+      // where this screen draws it, every frame (movingSeats.ts). The seat is
+      // matched once, as they sit, and kept while it's within reach of their
+      // (late) position, so a fast train doesn't hop them a row back.
+      const seat = nearestMovingSeat(target.position[0], target.position[1], target.position[2], 1.6, seatRef.current, 8);
+      seatRef.current = seat;
+      if (seat) {
+        smoothed.current.set(seat.position[0], seat.position[1], seat.position[2]);
+        yaw.current = seat.rotationY;
+        motion.reset();
+      }
+    } else seatRef.current = null;
     group.position.copy(smoothed.current);
     group.rotation.y = yaw.current;
 

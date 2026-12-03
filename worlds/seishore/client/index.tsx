@@ -208,10 +208,13 @@ const inNishi = (v: THREE.Vector3) => v.x < NISHI.maxX && v.z > NISHI.minZ;
 const findWay = (from: THREE.Vector3, to: THREE.Vector3) => (inNishi(from) || inNishi(to) ? null : findPath(from, to));
 /** On the level crossing (its road over the rails, and a step either side). */
 const onCrossing = (x: number, z: number) => x > TRACK.bed0 - 0.7 && x < TRACK.bed1 + 0.7 && z > CROSSING.z0 - 0.3 && z < CROSSING.z1 + 0.3;
-/** People wait at the crossing while its barriers are down; anyone already on it walks clear. */
-const mayStep = (x0: number, z0: number, x1: number, z1: number) => onCrossing(x0, z0) || !onCrossing(x1, z1) || !crossingOn(clock());
+/** People don't step onto the crossing while its barriers are down, nor in
+ *  the seconds before they come down, so none is ever on it when they do
+ *  (they used to walk clear under them as you waited, which looked wrong).
+ *  Anyone somehow on it still walks off. */
+const mayStep = (x0: number, z0: number, x1: number, z1: number) => onCrossing(x0, z0) || !onCrossing(x1, z1) || (!crossingOn(clock()) && !crossingOn(clock() + 6));
 
-export function Scene({ warp, getSelfPosition, sit, occupiedSeatId, playGesture, faceToward, worldState, players, selfId }: WorldSceneProps) {
+export function Scene({ warp, getSelfPosition, sit, occupiedSeatId, playGesture, faceToward, worldState, players, selfId, sendWorldMessage }: WorldSceneProps) {
   useLang();
   // The ground the railway needs, before anything is drawn on it; and Nishi-machi's, out west.
   const [floors] = useState(() => {
@@ -337,7 +340,7 @@ export function Scene({ warp, getSelfPosition, sit, occupiedSeatId, playGesture,
     <>
       <Town onVending={buy} onShrine={atShrine} onTemple={atTemple} onOmikuji={drawFortune} />
       {transitShown && <Transit sit={sit} fixed={fixed} floors={floors} getSelfPosition={getSelfPosition} />}
-      <TemizuyaRite warp={warp} faceToward={faceToward} />
+      <TemizuyaRite warp={warp} faceToward={faceToward} players={players} selfId={selfId} sendWorldMessage={sendWorldMessage} getSelfPosition={getSelfPosition} />
       {transitShown && <Lift sit={sit} />}
       <TownSounds getSelfPosition={getSelfPosition} />
       <ShopsScene />

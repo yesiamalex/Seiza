@@ -34,9 +34,9 @@ import { openBook, useBookOpen } from "./BookReader";
 import { getAddonAvatar, LOCAL_AVATAR } from "../../../src/addons/avatars";
 import { facing, feetAndEye, rigFor } from "../../../src/addons/rig";
 import { track } from "../../../src/analytics/track";
-import { Sitter } from "./Extras";
+import { Sitter, Steam } from "./Extras";
 import { G, LANE } from "./plan";
-import { FacadeLamps, RoomLights, type LampSpot, type RoomLight } from "./Lamps";
+import { FacadeLamps, LanternGlow, RoomLights, type LampSpot, type RoomLight } from "./Lamps";
 import {
   ARCH,
   BIKE_RACK,
@@ -905,9 +905,17 @@ function bikeGeometry() {
 const BIKE_RETURN_SECONDS = 45;
 
 /** A lamp over each shop's door on the west street, and a light in each shop (Lamps.tsx). */
-function nishiLights(): { lamps: LampSpot[]; rooms: RoomLight[] } {
+function nishiLights(): { lamps: LampSpot[]; rooms: RoomLight[]; lanterns: [number, number, number][]; steam: [number, number, number][] } {
   const lamps: LampSpot[] = [];
   const rooms: RoomLight[] = [];
+  // The yokochō: a warm light in each stall over its counter; the alley's
+  // lanterns glowing; smoke off the yakitori grill and the takoyaki plate.
+  for (const st of STALLS) rooms.push({ at: [(st.x0 + st.x1) / 2, G + 2.0, YOKOCHO.z1 + 0.6], reach: 5, color: "#ffc285" });
+  const lanterns: [number, number, number][] = [
+    ...ALLEY_LANTERNS.map((x): [number, number, number] => [x, G + 2.7, (YOKOCHO.z0 + YOKOCHO.z1) / 2]),
+    ...STALLS.map((st): [number, number, number] => [st.x1 - 0.02, G + 1.82, YOKOCHO.z1 - 0.3]),
+  ];
+  const steam: [number, number, number][] = STALLS.filter((st) => st.en === "Yakitori" || st.en === "Takoyaki").map((st) => [(st.x0 + st.x1) / 2, G + 1.25, YOKOCHO.z1 + 0.55]);
   for (const shop of NISHI_SHOPS) {
     const f = shopFront(shop);
     const x = shop.door ? (shop.door[0] + shop.door[1]) / 2 : (shop.x0 + shop.x1) / 2;
@@ -916,7 +924,7 @@ function nishiLights(): { lamps: LampSpot[]; rooms: RoomLight[] } {
     const inside = floorHeightAt((shop.x0 + shop.x1) / 2, (f.z0 + f.z1) / 2);
     rooms.push({ at: [(shop.x0 + shop.x1) / 2, inside + ROOM_H - 0.35, (f.z0 + f.z1) / 2], reach: 7.5 });
   }
-  return { lamps, rooms };
+  return { lamps, rooms, lanterns, steam };
 }
 
 export function NishiScene({
@@ -1132,6 +1140,8 @@ export function NishiScene({
     <group ref={area}>
       <FacadeLamps spots={lights.lamps} />
       <RoomLights rooms={lights.rooms} />
+      <LanternGlow at={lights.lanterns} floor={G} />
+      <Steam at={lights.steam} rise={0.9} size={0.16} color="#e8e4dc" opacity={0.26} rate={0.8} />
       <mesh geometry={geometry.painted} material={m.painted} castShadow receiveShadow />
       <mesh geometry={geometry.walls} material={m.walls} castShadow receiveShadow />
       <mesh geometry={geometry.grain} material={m.grain} castShadow receiveShadow />
