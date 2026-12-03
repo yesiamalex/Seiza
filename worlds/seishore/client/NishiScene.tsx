@@ -37,6 +37,7 @@ import { track } from "../../../src/analytics/track";
 import { Sitter, Steam } from "./Extras";
 import { G, LANE } from "./plan";
 import { FacadeLamps, LanternGlow, RoomLights, type LampSpot, type RoomLight } from "./Lamps";
+import { burgerTray, creamSoda, pudding, toast } from "./food";
 import {
   ARCH,
   BIKE_RACK,
@@ -731,6 +732,9 @@ function burgerShop(inside: Builder, lit: Builder, b: Builder) {
   inside.box([c.x1 - c.x0 + 0.01, 0.12, c.z1 - c.z0 + 0.01], [cx, G + 0.7, cz], "#f2c94c");
   inside.box([c.x1 - c.x0 + 0.04, 0.03, c.z1 - c.z0 + 0.04], [cx, G + 1.06, cz], "#c9ccd0");
   for (let i = 0; i < 5; i++) inside.box([0.34, 0.012, 0.26], [c.x0 + 0.3, G + 1.08 + i * 0.014, cz], "#c8402f");
+  // Two orders up on the counter.
+  burgerTray(inside, cx - 0.2, G + 1.075, cz);
+  burgerTray(inside, cx + 0.45, G + 1.075, cz);
   // The kitchen behind: the fryers, the grill, the drinks fountain, the warming shelf.
   const k = BURGER.kitchen;
   inside.box([k.x1 - k.x0, 0.95, 0.7], [(k.x0 + k.x1) / 2, G + 0.48, k.z0 + 0.5], "#b9bec2");
@@ -809,6 +813,13 @@ function kissaten(inside: Builder, lit: Builder) {
     inside.cylinder(0.08, 0.06, 0.16, [x, G + 1.13, (c.z0 + c.z1) / 2], "#cfe6ee", undefined, 12);
     inside.raw(new THREE.SphereGeometry(0.07, 10, 8).translate(x, G + 1.3, (c.z0 + c.z1) / 2), "#3a2416");
     inside.cylinder(0.01, 0.01, 0.3, [x, G + 1.2, (c.z0 + c.z1) / 2 + 0.12], "#2b2d30", undefined, 6);
+  }
+  // Down the counter, what a kissa is known for: a cream soda, a pudding, thick toast.
+  {
+    const zc = (c.z0 + c.z1) / 2;
+    creamSoda(inside, null, c.x1 - 0.55, G + 1.045, zc);
+    pudding(inside, c.x1 - 0.85, G + 1.045, zc);
+    toast(inside, c.x1 - 1.2, G + 1.045, zc);
   }
   // The counter's stools: a red seat on a post, a footring, a heavy foot.
   for (let i = 0; i < 4; i++) {

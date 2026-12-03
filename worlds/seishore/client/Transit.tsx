@@ -15,7 +15,7 @@ import { speak } from "../../../src/guides/speech";
 import { Builder, canvasTexture, FONT, noRaycast, paint } from "../../seisugbo/client/kit";
 import { CROSSING, G, STATIONS, TRACK } from "./plan";
 import { DRIVER, PASSENGERS } from "./people";
-import { busAt, BUS, CAR, clock, timeline, trainAt, TRAIN_LENGTH, type Pose } from "./vehicles";
+import { busAt, BUS, CAR, clock, frameClock, timeline, trainAt, TRAIN_LENGTH, type Pose } from "./vehicles";
 import { LOOP_STOPS, loopLegs } from "./nishi";
 import { BENCHES, BUS_DOORS, BUS_DRIVER, BUS_WHEELS, busCabin, CAB, CARS, GANGWAY, TRAIN_DOOR_WIDTH, TRAIN_DOORS, trainCabin, WALL, type Block, type Cabin, type CabinSeat } from "./cabins";
 import { busDoors, crossingBell, railJoint, startDiesel, startMotor, trainDoors, type Loop } from "./sounds";
@@ -768,6 +768,11 @@ const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
  * whoever stands inside.
  */
 export function Transit({ sit, fixed, floors, getSelfPosition }: { sit?: (seat: Seat) => void; fixed: Obstacle[]; floors: WorldFloor[]; getSelfPosition?: () => [number, number, number] }) {
+  // One reading of the clock per frame, taken before anything moves (the
+  // most negative priority runs first; a negative one never takes over the
+  // drawing): the trains, the buses and whoever rides them all agree on it.
+  useFrame(() => frameClock(true), -1000);
+  useEffect(() => () => frameClock(false), []);
   /** Caught on the crossing as its barriers came down: they let you off it. */
   const caught = useRef(false);
   const trainRoom = useMemo(trainCabin, []);

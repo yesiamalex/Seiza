@@ -131,4 +131,18 @@ export const busAt = timeline([
 ]);
 
 /** The timetable's clock: seconds, the same in every browser (as their clocks are). */
-export const clock = () => Date.now() / 1000;
+/**
+ * The town's clock: wall time, so every client runs the same timetable,
+ * but held to one reading per frame (frameClock). Read fresh at each call,
+ * the train was drawn at one instant and you, riding in it, carried to where
+ * it was a few milliseconds later, a different gap every frame: at speed,
+ * centimetres, so the whole carriage shook round your head like a cheek on
+ * the window. Between frames (and before the first) it reads the time now.
+ */
+const EPOCH = Date.now() / 1000 - performance.now() / 1000;
+let frameAt: number | null = null;
+export const clock = () => frameAt ?? EPOCH + performance.now() / 1000;
+/** Takes this frame's reading (first thing each frame), or lets go of it (null). */
+export function frameClock(on: boolean) {
+  frameAt = on ? EPOCH + performance.now() / 1000 : null;
+}

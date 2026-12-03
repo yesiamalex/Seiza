@@ -16,6 +16,7 @@ import { floorHeightAt, OUTER_GROUND_Y } from "../../../src/scene/layout";
 import { skyState } from "../../../src/sky/skyState";
 import { RoutedBuilder, surfaceMaterial } from "./surfaces";
 import { Builder, canvasTexture, Clickable, FONT, lampNeed, noRaycast, ON_TOP, paint, useDrawDistance, useNight, washed, type Vec3 } from "../../seisugbo/client/kit";
+import { cakeSlice, meal, nikumanSteamer, odenPot } from "./food";
 import {
   BOATS,
   BUILDINGS,
@@ -266,7 +267,14 @@ function addCafe(h: Building, b: Builder, panes: Builder, inside: Builder, lit: 
   inside.box([0.62, 0.46, 0.45], [c.x0 + 0.55, Y + 1.27, (c.z0 + c.z1) / 2], "#c9ccd0");
   inside.box([0.5, 0.06, 0.2], [c.x0 + 0.55, Y + 1.12, c.z1 - 0.06], "#2b2d30");
   panes.box([0.9, 0.4, 0.5], [c.x1 - 0.7, Y + 1.25, (c.z0 + c.z1) / 2], "#ffffff");
-  for (let i = 0; i < 4; i++) inside.box([0.14, 0.1, 0.14], [c.x1 - 1.0 + i * 0.2, Y + 1.12, (c.z0 + c.z1) / 2], ["#f4e1c1", "#7a3e2a", "#f2c9d2", "#e8d29a"][i]);
+  // In the case: slices of cake on two tiers, a glass shelf between.
+  {
+    const kinds = ["short", "choco", "cheese", "matcha"] as const;
+    const zc = (c.z0 + c.z1) / 2;
+    for (let i = 0; i < 4; i++) cakeSlice(inside, c.x1 - 1.04 + i * 0.2, Y + 1.05, zc + 0.05, kinds[i], 2.6);
+    panes.box([0.86, 0.008, 0.46], [c.x1 - 0.7, Y + 1.24, zc], "#ffffff");
+    for (let i = 0; i < 3; i++) cakeSlice(inside, c.x1 - 0.98 + i * 0.26, Y + 1.245, zc + 0.04, kinds[(i + 2) % 4], 2.6);
+  }
   inside.cylinder(0.09, 0.11, 0.3, [c.x0 + 1.25, Y + 1.2, (c.z0 + c.z1) / 2], "#3a2c22", undefined, 10);
   // Shelves of beans and cups on the back wall.
   for (const y of [1.45, 1.85]) inside.box([3.0, 0.04, 0.24], [(c.x0 + c.x1) / 2, Y + y, c.z0 - 0.72], "#8a6545");
@@ -327,6 +335,8 @@ function addFamiresu(h: Building, b: Builder, panes: Builder, inside: Builder, l
   inside.box([PASS.x1 - PASS.x0, 1.05, PASS.z1 - PASS.z0], [(PASS.x0 + PASS.x1) / 2, Y + 0.52, (PASS.z0 + PASS.z1) / 2], "#cfd3d6");
   inside.box([PASS.x1 - PASS.x0, 0.04, 0.4], [(PASS.x0 + PASS.x1) / 2, Y + 1.4, (PASS.z0 + PASS.z1) / 2], "#b9bec2");
   for (let i = 0; i < 4; i++) lit.box([0.3, 0.05, 0.12], [PASS.x0 + 0.8 + i * 1.7, Y + 1.36, (PASS.z0 + PASS.z1) / 2], "#ffb36b");
+  // Plates up, waiting under the heat lamps for the waiter.
+  for (let i = 0; i < 4; i++) if (i !== 2) meal(inside, PASS.x0 + 0.8 + i * 1.7, Y + 1.05, (PASS.z0 + PASS.z1) / 2, i % 2 ? "hamburg" : "omurice");
   // The stoves and pots behind the pass.
   const kz = back - out * 0.55;
   inside.box([PASS.x1 - PASS.x0, 0.9, 0.7], [(PASS.x0 + PASS.x1) / 2, Y + 0.45, kz], "#8f9598");
@@ -718,6 +728,9 @@ function addKonbini(h: Building, b: Builder, glass: Builder, inside: Builder, li
   inside.box([COUNTER.x1 - COUNTER.x0, 1.0, COUNTER.z1 - COUNTER.z0], [(COUNTER.x0 + COUNTER.x1) / 2, Y + 0.5, (COUNTER.z0 + COUNTER.z1) / 2], "#f3f1ec");
   inside.box([COUNTER.x1 - COUNTER.x0 + 0.06, 0.05, COUNTER.z1 - COUNTER.z0 + 0.06], [(COUNTER.x0 + COUNTER.x1) / 2, Y + 1.02, (COUNTER.z0 + COUNTER.z1) / 2], "#b88c5d");
   glass.box([0.5, 0.32, 0.6], [COUNTER.x0 + 0.3, Y + 1.21, COUNTER.z0 + 0.7], "#ffffff");
+  // Beside the hot case, the nikuman steamer and the oden pot, as at any konbini till in winter.
+  nikumanSteamer(inside, glass, COUNTER.x0 + 0.3, Y + 1.045, COUNTER.z0 + 1.35);
+  odenPot(inside, COUNTER.x0 + 0.3, Y + 1.045, COUNTER.z0 + 1.95);
   // Magazines by the window, the way every konbini has them.
   inside.box([MAGAZINES.x1 - MAGAZINES.x0, 1.0, MAGAZINES.z1 - MAGAZINES.z0], [(MAGAZINES.x0 + MAGAZINES.x1) / 2, Y + 0.5, (MAGAZINES.z0 + MAGAZINES.z1) / 2], "#e7e8e5");
   // (Its covers: KonbiniDressing.)
