@@ -277,14 +277,185 @@ export function buildVehicle(kind: Vehicle): Built {
  * their right; a passenger rides in the right one (ExerLayer's BEHIND).
  */
 export const ROVER_MID = 0.42;
+
+/** The rover's surfaces, drawn once on small canvases and shared. */
+const roverTextures = new Map<string, THREE.Texture | null>();
+function roverTexture(name: string, size: number, draw: (ctx: CanvasRenderingContext2D, s: number) => void, repeat: [number, number] = [1, 1]) {
+  if (roverTextures.has(name)) return roverTextures.get(name)!;
+  if (typeof document === "undefined") return null;
+  const c = document.createElement("canvas");
+  c.width = c.height = size;
+  const ctx = c.getContext("2d")!;
+  draw(ctx, size);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(...repeat);
+  roverTextures.set(name, t);
+  return t;
+}
+const roverRand = (seed: number) => () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+/** Solar cells: dark blue squares, silver lines between and across them. */
+const solarCells = () =>
+  roverTexture("cells", 256, (ctx, n) => {
+    ctx.fillStyle = "#c9ced6";
+    ctx.fillRect(0, 0, n, n);
+    const cell = n / 4;
+    for (let i = 0; i < 4; i++)
+      for (let j = 0; j < 4; j++) {
+        const g = ctx.createLinearGradient(i * cell, j * cell, (i + 1) * cell, (j + 1) * cell);
+        g.addColorStop(0, "#1d3f86");
+        g.addColorStop(1, "#13285a");
+        ctx.fillStyle = g;
+        ctx.fillRect(i * cell + 3, j * cell + 3, cell - 6, cell - 6);
+        ctx.strokeStyle = "rgba(200,210,230,0.45)";
+        ctx.lineWidth = 1.5;
+        for (let k = 1; k < 4; k++) {
+          ctx.beginPath();
+          ctx.moveTo(i * cell + (k * cell) / 4, j * cell + 3);
+          ctx.lineTo(i * cell + (k * cell) / 4, (j + 1) * cell - 3);
+          ctx.stroke();
+        }
+      }
+  }, [3, 2]);
+/** Gold foil, crinkled: patches of brighter and darker gold. */
+const goldFoil = () =>
+  roverTexture("foil", 256, (ctx, n) => {
+    ctx.fillStyle = "#c9a640";
+    ctx.fillRect(0, 0, n, n);
+    const r = roverRand(5);
+    for (let i = 0; i < 90; i++) {
+      const x = r() * n, y = r() * n, w = 10 + r() * 40, h = 10 + r() * 40;
+      ctx.fillStyle = r() < 0.5 ? `rgba(255,236,150,${0.15 + r() * 0.35})` : `rgba(110,80,20,${0.15 + r() * 0.3})`;
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x + w, y + r() * h * 0.4);
+      ctx.lineTo(x + w * 0.7, y + h);
+      ctx.lineTo(x - w * 0.2, y + h * 0.6);
+      ctx.fill();
+    }
+  });
+/** The chassis' plating: panels with seams, bolts at their corners. */
+const plating = () =>
+  roverTexture("plating", 256, (ctx, n) => {
+    ctx.fillStyle = "#8a9098";
+    ctx.fillRect(0, 0, n, n);
+    ctx.strokeStyle = "#5c6168";
+    ctx.lineWidth = 3;
+    for (const v of [n / 3, (2 * n) / 3]) {
+      ctx.beginPath();
+      ctx.moveTo(v, 0);
+      ctx.lineTo(v, n);
+      ctx.stroke();
+    }
+    ctx.beginPath();
+    ctx.moveTo(0, n / 2);
+    ctx.lineTo(n, n / 2);
+    ctx.stroke();
+    ctx.fillStyle = "#b8bec6";
+    for (const x of [8, n / 3 - 8, n / 3 + 8, (2 * n) / 3 - 8, (2 * n) / 3 + 8, n - 8])
+      for (const y of [8, n / 2 - 8, n / 2 + 8, n - 8]) {
+        ctx.beginPath();
+        ctx.arc(x, y, 3, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    const r = roverRand(9);
+    for (let i = 0; i < 260; i++) {
+      ctx.fillStyle = `rgba(0,0,0,${r() * 0.08})`;
+      ctx.fillRect(r() * n, r() * n, 2 + r() * 6, 1);
+    }
+  }, [2, 3]);
+/** Seat fabric: a woven blue. */
+const weave = () =>
+  roverTexture("weave", 64, (ctx, n) => {
+    ctx.fillStyle = "#3a5a8a";
+    ctx.fillRect(0, 0, n, n);
+    for (let i = 0; i < n; i += 4) {
+      ctx.fillStyle = i % 8 ? "rgba(255,255,255,0.06)" : "rgba(0,0,0,0.12)";
+      ctx.fillRect(i, 0, 2, n);
+      ctx.fillRect(0, i, n, 2);
+    }
+  }, [4, 4]);
+/** The tool bin's side: white, hazard stripes along its foot, its name. */
+const binSide = () =>
+  roverTexture("bin", 256, (ctx, n) => {
+    ctx.fillStyle = "#e9e7e2";
+    ctx.fillRect(0, 0, n, n);
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, n * 0.78, n, n * 0.22);
+    ctx.clip();
+    for (let x = -n; x < n * 2; x += 28) {
+      ctx.fillStyle = "#e8c13a";
+      ctx.beginPath();
+      ctx.moveTo(x, n);
+      ctx.lineTo(x + 14, n);
+      ctx.lineTo(x + 14 + n * 0.22, n * 0.78);
+      ctx.lineTo(x + n * 0.22, n * 0.78);
+      ctx.fill();
+    }
+    ctx.restore();
+    ctx.fillStyle = "#2c3038";
+    ctx.font = "bold 30px sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("SEIZA ROVER", n / 2, n * 0.38);
+    ctx.font = "bold 26px sans-serif";
+    ctx.fillText("月面ローバー", n / 2, n * 0.6);
+    ctx.strokeStyle = "#e07a3f";
+    ctx.lineWidth = 6;
+    ctx.strokeRect(10, 10, n - 20, n * 0.66);
+  });
+/** The dashboard's screens: a map with the route, and the battery and speed. */
+const screenTexture = (which: "map" | "gauges") =>
+  roverTexture(`screen-${which}`, 128, (ctx, n) => {
+    ctx.fillStyle = "#06121c";
+    ctx.fillRect(0, 0, n, n);
+    if (which === "map") {
+      ctx.strokeStyle = "rgba(124,255,158,0.25)";
+      for (let i = 0; i < n; i += 16) {
+        ctx.beginPath();
+        ctx.moveTo(i, 0);
+        ctx.lineTo(i, n);
+        ctx.moveTo(0, i);
+        ctx.lineTo(n, i);
+        ctx.stroke();
+      }
+      ctx.strokeStyle = "#7cff9e";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(14, 110);
+      ctx.bezierCurveTo(40, 60, 80, 100, 112, 22);
+      ctx.stroke();
+      ctx.fillStyle = "#ffcf5a";
+      ctx.beginPath();
+      ctx.arc(62, 80, 6, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      ctx.fillStyle = "#4fd8ff";
+      ctx.font = "bold 18px sans-serif";
+      ctx.fillText("BATT", 10, 26);
+      ctx.fillStyle = "rgba(79,216,255,0.25)";
+      ctx.fillRect(10, 34, 108, 14);
+      ctx.fillStyle = "#4fd8ff";
+      ctx.fillRect(10, 34, 82, 14);
+      ctx.fillText("18 km/h", 10, 82);
+      ctx.strokeStyle = "#4fd8ff";
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.arc(96, 104, 16, Math.PI, Math.PI * 1.7);
+      ctx.stroke();
+    }
+  });
 function buildRover(root: THREE.Group, wheels: THREE.Object3D[]) {
   const x = ROVER_MID;
   const steel = material("#7d838a", { metalness: 0.55, roughness: 0.4 });
   const dark = material("#2c3038", { roughness: 0.6 });
   const orange = material("#e07a3f", { roughness: 0.5 });
-  const seatBlue = material("#3a5a8a", { roughness: 0.7 });
+  const seatBlue = material("#ffffff", { roughness: 0.85, map: weave() });
   const white = material("#e9e7e2", { roughness: 0.45 });
-  const gold = material("#c9a640", { metalness: 0.7, roughness: 0.35 });
+  const gold = material("#ffffff", { metalness: 0.7, roughness: 0.32, map: goldFoil() });
+  const plated = material("#ffffff", { metalness: 0.45, roughness: 0.5, map: plating() });
+  const bin = material("#ffffff", { roughness: 0.5, map: binSide() });
   for (const side of [-1, 1])
     for (const z of [-1.1, 0, 1.1]) {
       const w = new THREE.Group();
@@ -301,7 +472,8 @@ function buildRover(root: THREE.Group, wheels: THREE.Object3D[]) {
     }
   const arms: THREE.BufferGeometry[] = [];
   for (const side of [-1, 1]) for (const z of [-1.1, 0, 1.1]) arms.push(new THREE.BoxGeometry(0.22, 0.12, 0.2).translate(x + side * 0.88, 0.4, z));
-  root.add(mesh([rounded(1.8, 0.16, 3.0, 0.15).translate(x, 0.48, 0), ...arms], steel));
+  root.add(mesh([rounded(1.8, 0.16, 3.0, 0.15).translate(x, 0.48, 0)], plated));
+  root.add(mesh(arms, steel));
   const fenders: THREE.BufferGeometry[] = [];
   for (const side of [-1, 1]) for (const z of [-1.1, 0, 1.1]) fenders.push(new THREE.BoxGeometry(0.3, 0.035, 0.82).translate(x + side * 1.0, 0.78, z));
   root.add(mesh(fenders, orange));
@@ -323,11 +495,8 @@ function buildRover(root: THREE.Group, wheels: THREE.Object3D[]) {
   root.add(mesh(frame, steel));
   // The console ahead, and two lit screens on it.
   root.add(mesh([rounded(1.1, 0.3, 0.26, 0.3).translate(x, 0.82, -0.98)], dark));
-  for (const [dx, color] of [
-    [-0.26, "#7cff9e"],
-    [0.26, "#4fd8ff"],
-  ] as const) {
-    const screen = new THREE.Mesh(new THREE.PlaneGeometry(0.34, 0.18), new THREE.MeshBasicMaterial({ color, toneMapped: false }));
+  for (const dx of [-0.26, 0.26]) {
+    const screen = new THREE.Mesh(new THREE.PlaneGeometry(0.34, 0.18), new THREE.MeshBasicMaterial({ map: screenTexture(dx < 0 ? "map" : "gauges"), toneMapped: false }));
     screen.position.set(x + dx, 0.9, -0.84);
     screen.rotation.x = -0.35;
     screen.userData.navIgnore = true;
@@ -337,8 +506,10 @@ function buildRover(root: THREE.Group, wheels: THREE.Object3D[]) {
   root.add(mesh([tube(0.03, v(x - 0.55, 0.56, -1.2), v(x - 0.55, 1.75, -1.2)), tube(0.012, v(x + 0.6, 0.56, -1.25), v(x + 0.6, 1.35, -1.25))], steel));
   root.add(mesh([new THREE.SphereGeometry(0.34, 18, 8, 0, Math.PI * 2, 0, 0.75).rotateX(-Math.PI / 2 - 0.35).translate(x - 0.55, 1.82, -1.1)], white));
   root.add(mesh([new THREE.CylinderGeometry(0.03, 0.03, 0.18, 8).rotateX(-0.35).translate(x - 0.55, 1.86, -1.25)], gold));
-  root.add(mesh([new THREE.BoxGeometry(1.2, 0.03, 0.62).rotateX(0.12).translate(x, 0.84, 1.3)], material("#1d3a6e", { metalness: 0.4, roughness: 0.35 })));
-  root.add(mesh([rounded(1.15, 0.24, 0.5, 0.25).translate(x, 0.68, 0.98)], white));
+  root.add(mesh([new THREE.BoxGeometry(1.2, 0.03, 0.62).rotateX(0.12).translate(x, 0.84, 1.3)], material("#ffffff", { metalness: 0.4, roughness: 0.3, map: solarCells() })));
+  // The wing's silver frame.
+  root.add(mesh([new THREE.BoxGeometry(1.26, 0.035, 0.04).rotateX(0.12).translate(x, 0.845, 1.0), new THREE.BoxGeometry(1.26, 0.035, 0.04).rotateX(0.12).translate(x, 0.82, 1.6), new THREE.BoxGeometry(0.04, 0.035, 0.66).rotateX(0.12).translate(x - 0.62, 0.84, 1.3), new THREE.BoxGeometry(0.04, 0.035, 0.66).rotateX(0.12).translate(x + 0.62, 0.84, 1.3)], steel));
+  root.add(mesh([new THREE.BoxGeometry(1.15, 0.24, 0.5).translate(x, 0.68, 0.98)], bin));
   root.add(mesh([tube(0.015, v(x - 0.3, 0.8, 1.0), v(x - 0.36, 1.02, 1.06)), tube(0.015, v(x + 0.2, 0.8, 1.0), v(x + 0.32, 0.98, 0.98))], orange));
   // Its shadow on the ground, soft, one draw: a ridden rover casts no real one.
   const footprint = new THREE.Mesh(

@@ -176,6 +176,25 @@ function build(kind: Pet) {
 export const coatTint = (coat: string) => new THREE.Color(coat).multiplyScalar(1 / COAT_GREY);
 
 /** A new pet, its own skeleton over the kind's shared shape, in its coat. */
+/**
+ * The pets in the scene now, by their head bone: for a world that dresses
+ * them (the Moon's helmets). PetLayer keeps it.
+ */
+export const petHeads = new Map<THREE.Bone, Pet>();
+
+/**
+ * Where a pet's head is, from its head bone (which sits at the neck), and
+ * how big a bubble takes it in, snout and ears and all, in the pet's metres.
+ */
+export function petHeadBubble(kind: Pet): { centre: THREE.Vector3; radius: number; neck: number } {
+  const s = SHAPES[kind];
+  const snout = s.snout ? s.snout[2] : 0;
+  const centre = new THREE.Vector3(0, s.headUp * 0.4 + s.head[1] * 0.06, -s.head[2] * 0.15 - 0.04 - snout * 0.35);
+  const ears = s.ears === "point" ? 0.03 : s.ears === "flop" ? 0.015 : 0;
+  const radius = Math.max(s.head[0], s.head[1] + ears * 2, s.head[2] + snout) * 0.6 + 0.02;
+  return { centre, radius, neck: Math.max(s.head[0], s.width * 0.7) * 0.55 };
+}
+
 export function buildPet(kind: Pet, coat = SHAPES[kind].coat): BuiltPet {
   let made = geometries.get(kind);
   if (!made) geometries.set(kind, (made = build(kind)));

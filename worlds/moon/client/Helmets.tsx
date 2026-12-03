@@ -10,6 +10,7 @@ import type { VRM } from "@pixiv/three-vrm";
 import { getAddonAvatar, LOCAL_AVATAR } from "../../../src/addons/avatars";
 import { MIRROR_LAYER } from "../../../src/scene/Mirror";
 import { insideDome } from "./moon";
+import { petHeadBubble, petHeads } from "../../../src/addons/pet/pets";
 
 /** Mira's avatar, handed over when it loads (Guide's onAvatar). */
 const extra = new Map<string, VRM>();
@@ -123,6 +124,27 @@ function helmetMaterials() {
   };
 }
 
+/** A pet's helmet: a bubble round its head, a collar at its neck (petHeadBubble). */
+function buildPetHelmet(materials: ReturnType<typeof helmetMaterials>, kind: Parameters<typeof petHeadBubble>[0]) {
+  const { centre, radius, neck } = petHeadBubble(kind);
+  const helmet = new THREE.Group();
+  helmet.name = "moon-pet-helmet";
+  const bubble = new THREE.Mesh(new THREE.SphereGeometry(radius, 24, 16), materials.glass);
+  bubble.position.copy(centre);
+  bubble.renderOrder = 2;
+  const collar = new THREE.Mesh(new THREE.TorusGeometry(neck, 0.018, 8, 24), materials.collar);
+  collar.rotation.x = Math.PI / 2 - 0.5;
+  collar.position.set(0, 0, 0.01);
+  for (const part of [bubble, collar]) {
+    part.userData.navIgnore = true;
+    part.raycast = () => {};
+    part.castShadow = false;
+    part.layers.enable(MIRROR_LAYER);
+    helmet.add(part);
+  }
+  return helmet;
+}
+
 export function Helmets({ ids }: { ids: string[] }) {
   const materials = useMemo(helmetMaterials, []);
   const worn = useMemo(() => new Map<VRM, { helmet: THREE.Group; head: THREE.Object3D }>(), []);
@@ -138,9 +160,37 @@ export function Helmets({ ids }: { ids: string[] }) {
     [materials, worn]
   );
   const at = useMemo(() => new THREE.Vector3(), []);
+  const petWorn = useMemo(() => new Map<THREE.Object3D, THREE.Group>(), []);
+  useEffect(
+    () => () => {
+      for (const [head, helmet] of petWorn) {
+        head.remove(helmet);
+        helmet.traverse((o) => (o as THREE.Mesh).geometry?.dispose());
+      }
+      petWorn.clear();
+    },
+    [petWorn]
+  );
   const scale = useMemo(() => new THREE.Vector3(), []);
   const sceneScale = useMemo(() => new THREE.Vector3(), []);
   useFrame(() => {
+    // The pets too: a bubble on each, off in the domes like everyone's.
+    for (const [head, helmet] of petWorn) {
+      if (petHeads.has(head as THREE.Bone)) continue;
+      head.remove(helmet);
+      helmet.traverse((o) => (o as THREE.Mesh).geometry?.dispose());
+      petWorn.delete(head);
+    }
+    for (const [head, kind] of petHeads) {
+      let helmet = petWorn.get(head);
+      if (!helmet) {
+        helmet = buildPetHelmet(materials, kind);
+        head.add(helmet);
+        petWorn.set(head, helmet);
+      }
+      head.getWorldPosition(at);
+      helmet.visible = !insideDome(at.x, at.z);
+    }
     const wearers = new Set<VRM>();
     for (const id of [LOCAL_AVATAR, ...ids]) {
       const vrm = getAddonAvatar(id);

@@ -17,7 +17,7 @@ import { feetAndEye, newTrackedHand, poseHands, rigFor, toTrackedHand, type Hand
 import { useStore } from "../store";
 import { setFaceCue, type FaceCue } from "../../avatar/useFacialExpressions";
 import { L } from "../../i18n/lang";
-import { announcePet, preloadBarks, BODY, buildPet, disposePets, HEAD, LEGS, nearPet, parsePetEvent, pet, PET_LABELS, patPet, patted, petName, petSound, remotePets, SHAPES, TAIL, type BuiltPet, type PetLook } from "./pets";
+import { announcePet, preloadBarks, BODY, buildPet, disposePets, HEAD, LEGS, nearPet, parsePetEvent, pet, PET_LABELS, patPet, patted, petName, petSound, remotePets, SHAPES, TAIL, type BuiltPet, type PetLook, petHeads } from "./pets";
 
 /**
  * Every pet in the room, each following its owner: along the trail the
@@ -227,6 +227,7 @@ export function PetLayer({ selfId, players, selfSeated }: { selfId: string | nul
   );
 
   const drop = (f: Follower) => {
+    if (f.built) petHeads.delete(f.built.bones[HEAD]);
     f.root?.removeFromParent();
     if (f.built) (f.built.mesh.material as THREE.Material).dispose();
     f.custom?.mixer?.stopAllAction();
@@ -238,6 +239,7 @@ export function PetLayer({ selfId, players, selfSeated }: { selfId: string | nul
     if (!f.look.model) {
       f.built = buildPet(f.look.kind, f.look.coat);
       f.built.mesh.scale.setScalar(f.look.size);
+      petHeads.set(f.built.bones[HEAD], f.look.kind);
       f.root = f.built.mesh;
       scene.add(f.root);
       markForMirrors(f.root);
