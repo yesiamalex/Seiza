@@ -175,6 +175,8 @@ export const OFFERING_AT: [number, number] = [SHRINE.x, SHRINE.hokoraZ - 1.3];
 export const PRAY_AT: [number, number] = [SHRINE.x, SHRINE.hokoraZ - 2.15];
 export const OMIKUJI_AT: [number, number] = [SHRINE.x - 1.05, SHRINE.hokoraZ - 2.45];
 export const SHRINE_BENCH = { x: -12.2, z: 65.4 };
+/** The temizuya, where you rinse your hands before praying: on the west side, just inside the torii, its long side to the path. */
+export const TEMIZUYA = { x: SHRINE.x - 2.45, z: SHRINE.toriiZ + 1.4, yaw: Math.PI / 2 };
 /** The temple, Seikai-ji, at the mountain's foot west of the second station:
  *  its gate, the incense burner, the main hall, and its offering box. */
 /** The temple along x: the gate (east), the incense burner on the path, the
@@ -345,6 +347,9 @@ export function seishoreObstacles(): Obstacle[] {
   for (const dx of [-1.7, 1.7]) list.push(o(SHRINE.x + dx - 0.25, SHRINE.x + dx + 0.25, SHRINE.hokoraZ - 1.7, SHRINE.hokoraZ - 1.2));
   list.push(o(OMIKUJI_AT[0] - 0.25, OMIKUJI_AT[0] + 0.25, OMIKUJI_AT[1] - 0.2, OMIKUJI_AT[1] + 0.2));
   list.push(o(SHRINE_BENCH.x - 0.2, SHRINE_BENCH.x + 0.2, SHRINE_BENCH.z - 0.9, SHRINE_BENCH.z + 0.9));
+  // The temizuya: its basin (turned a quarter, so its long side runs along z), and its posts.
+  list.push(o(TEMIZUYA.x - 0.3, TEMIZUYA.x + 0.3, TEMIZUYA.z - 0.55, TEMIZUYA.z + 0.55));
+  for (const dx of [-0.6, 0.6]) for (const dz of [-0.85, 0.85]) list.push(o(TEMIZUYA.x + dx - 0.07, TEMIZUYA.x + dx + 0.07, TEMIZUYA.z + dz - 0.07, TEMIZUYA.z + dz + 0.07));
   // The temple.
   for (const dz of [-1.5, 1.5]) list.push(o(TEMPLE.gateX - 0.2, TEMPLE.gateX + 0.2, TEMPLE.z + dz - 0.2, TEMPLE.z + dz + 0.2));
   list.push(o(TEMPLE.hallX - 2.6, TEMPLE.hallX + 2.15, TEMPLE.z - 2.6, TEMPLE.z + 2.6));

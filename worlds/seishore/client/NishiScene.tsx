@@ -36,6 +36,7 @@ import { facing, feetAndEye, rigFor } from "../../../src/addons/rig";
 import { track } from "../../../src/analytics/track";
 import { Sitter } from "./Extras";
 import { G, LANE } from "./plan";
+import { FacadeLamps, RoomLights, type LampSpot, type RoomLight } from "./Lamps";
 import {
   ARCH,
   BIKE_RACK,
@@ -899,6 +900,21 @@ function bikeGeometry() {
 /** How long a bike waits after its rider is done before it's back in the rack (nobody watching it). */
 const BIKE_RETURN_SECONDS = 45;
 
+/** A lamp over each shop's door on the west street, and a light in each shop (Lamps.tsx). */
+function nishiLights(): { lamps: LampSpot[]; rooms: RoomLight[] } {
+  const lamps: LampSpot[] = [];
+  const rooms: RoomLight[] = [];
+  for (const shop of NISHI_SHOPS) {
+    const f = shopFront(shop);
+    const x = shop.door ? (shop.door[0] + shop.door[1]) / 2 : (shop.x0 + shop.x1) / 2;
+    const floor = floorHeightAt(x, f.front + f.out * 0.8);
+    lamps.push({ x, z: f.front + f.out * 0.02, y: floor + 2.75, out: f.out, floor });
+    const inside = floorHeightAt((shop.x0 + shop.x1) / 2, (f.z0 + f.z1) / 2);
+    rooms.push({ at: [(shop.x0 + shop.x1) / 2, inside + ROOM_H - 0.35, (f.z0 + f.z1) / 2], reach: 7.5 });
+  }
+  return { lamps, rooms };
+}
+
 export function NishiScene({
   worldState,
   getSelfPosition,
@@ -1105,8 +1121,11 @@ export function NishiScene({
   const burgerAt: [number, number, number] = [(BURGER.counter.x0 + BURGER.counter.x1) / 2, G + 1.15, (BURGER.counter.z0 + BURGER.counter.z1) / 2];
   const kissaAt: [number, number, number] = [(KISSA.counter.x0 + KISSA.counter.x1) / 2, G + 1.15, (KISSA.counter.z0 + KISSA.counter.z1) / 2];
   const dojo = shopById("dojo");
+  const lights = useMemo(nishiLights, []);
   return (
     <group ref={area}>
+      <FacadeLamps spots={lights.lamps} />
+      <RoomLights rooms={lights.rooms} />
       <mesh geometry={geometry.painted} material={m.painted} castShadow receiveShadow />
       <mesh geometry={geometry.walls} material={m.walls} castShadow receiveShadow />
       <mesh geometry={geometry.grain} material={m.grain} castShadow receiveShadow />

@@ -20,6 +20,8 @@ import { LOOP_STOPS, loopLegs } from "./nishi";
 import { BENCHES, BUS_DOORS, BUS_DRIVER, BUS_WHEELS, busCabin, CAB, CARS, GANGWAY, TRAIN_DOOR_WIDTH, TRAIN_DOORS, trainCabin, WALL, type Block, type Cabin, type CabinSeat } from "./cabins";
 import { busDoors, crossingBell, railJoint, startDiesel, startMotor, trainDoors, type Loop } from "./sounds";
 import { Sitter } from "./Extras";
+import { PooledLight } from "../../../src/scene/LightPool";
+import { ALWAYS_ON } from "./Lamps";
 
 const LINE = "#1c6f86";
 const STRIPE = "#ff9e7a";
@@ -431,6 +433,10 @@ function Train({ sit, seats }: { sit?: (seat: Seat) => void; seats: RideSeat[] }
         <Sitter key={end} avatar={DRIVER} position={[-0.45, CAR.floor + 0.45 - SEAT_HEIGHT, cz + end * (CAR.length / 2 - 1.05)]} rotationY={end > 0 ? Math.PI : 0} />
       ))}
       <Riders seats={seats} sit={sit} />
+      {/* Each car's own light inside, going with it. */}
+      {CARS.map(({ cz }) => (
+        <PooledLight key={cz} position={[0, CAR.floor + 2.0, cz]} color="#f4f8ff" intensityRef={ALWAYS_ON} distance={8} />
+      ))}
     </group>
   );
 }
@@ -632,6 +638,8 @@ function Bus({ sit, seats, line }: { sit?: (seat: Seat) => void; seats: RideSeat
       </mesh>
       <Sitter avatar={DRIVER} position={[BUS_DRIVER.x, BUS.floor + 0.45 - SEAT_HEIGHT, 3.3]} rotationY={Math.PI} />
       <Riders seats={seats} sit={sit} />
+      {/* Its own light inside, going with it. */}
+      <PooledLight position={[0, BUS.floor + 2.0, 0]} color="#f4f8ff" intensityRef={ALWAYS_ON} distance={6} />
     </group>
   );
 }
@@ -737,7 +745,9 @@ const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
  * with the town's own (handed in as `fixed` and `floors`); and carrying
  * whoever stands inside.
  */
-export function Transit({ sit, fixed, floors }: { sit?: (seat: Seat) => void; fixed: Obstacle[]; floors: WorldFloor[] }) {
+export function Transit({ sit, fixed, floors, getSelfPosition }: { sit?: (seat: Seat) => void; fixed: Obstacle[]; floors: WorldFloor[]; getSelfPosition?: () => [number, number, number] }) {
+  /** Caught on the crossing as its barriers came down: they let you off it. */
+  const caught = useRef(false);
   const trainRoom = useMemo(trainCabin, []);
   const train = useMemo(() => rideSeats(trainRoom, "Train seat"), [trainRoom]);
   // Each bus its own seats (the coast bus's ids as they always were).
@@ -788,8 +798,17 @@ export function Transit({ sit, fixed, floors }: { sit?: (seat: Seat) => void; fi
         Object.assign(busFloors[i].rect, { minX: b.pose.x - r, maxX: b.pose.x + r, minZ: b.pose.z - r, maxZ: b.pose.z + r });
         placeSeats(b.seats, b.pose, true);
       });
+      // Down, the barriers keep you from going onto the crossing, never from
+      // getting off it: caught on it as they fall, you walk clear (ducking
+      // under, as anyone would), as the townspeople do. They were walls
+      // either side, and anyone on the crossing was shut in on the rails.
       const down = crossingOn(at);
-      for (const o of barriers) o.disabled = !down;
+      const [px, , pz] = getSelfPosition?.() ?? [0, 0, 0];
+      const onIt = px > TRACK.bed0 - 0.4 && px < TRACK.bed1 + 0.4 && pz > CROSSING.z0 - 0.4 && pz < CROSSING.z1 + 0.4;
+      if (!down) caught.current = false;
+      else if (onIt) caught.current = true;
+      else if (caught.current && !onIt) caught.current = false;
+      for (const o of barriers) o.disabled = !down || caught.current;
       trainFloor.rect.minZ = now.t.z - TRAIN_LENGTH / 2;
       trainFloor.rect.maxZ = now.t.z + TRAIN_LENGTH / 2;
       placeSeats(train, now.t, false);

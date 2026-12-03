@@ -8,6 +8,8 @@ import { useMemo, useRef, useEffect } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { PooledLight } from "../../../src/scene/LightPool";
+import { FacadeLamps, RoomLights, type LampSpot, type RoomLight } from "./Lamps";
+import { Temizuya } from "./Temizuya";
 import { roomLights } from "../../../src/scene/roomLights";
 import { floorHeightAt, OUTER_GROUND_Y } from "../../../src/scene/layout";
 import { skyState } from "../../../src/sky/skyState";
@@ -914,7 +916,8 @@ function buildTown() {
   for (const [dx, dz, s] of [
     [-3.2, 1.2, 1],
     [3.0, 0.4, 0.85],
-    [-2.6, -3.4, 0.75],
+    // (Moved west of the temizuya, which stands where it was.)
+    [-4.6, -3.6, 0.75],
   ] as [number, number, number][]) {
     const x = SHRINE.x + dx;
     const z = hz + dz;
@@ -1200,6 +1203,22 @@ const templeSign = () =>
     ctx.fillText("Seikai-ji · temple of the sea and stars", w / 2, 130);
   });
 
+/** A lamp over each front on the street (over its door, if it has one), and a light in each shop. */
+const TOWN_LAMPS: LampSpot[] = BUILDINGS.map((b) => {
+  const f = frontOf(b);
+  const door = (b as { door?: [number, number] }).door;
+  return { x: door ? (door[0] + door[1]) / 2 : (b.x0 + b.x1) / 2, z: f.front + f.out * 0.02, y: Y + 2.75, out: f.out, floor: Y };
+});
+const TOWN_ROOMS: RoomLight[] = BUILDINGS.filter((b) => b.kind !== "house" && b.kind !== "konbini").flatMap((b) => {
+  const f = frontOf(b);
+  const z = (f.front + f.back) / 2;
+  const y = Y + ROOM_HEIGHT - 0.35;
+  // A long room gets two.
+  return b.x1 - b.x0 > 7
+    ? [{ at: [b.x0 + (b.x1 - b.x0) * 0.28, y, z] as [number, number, number], reach: 7 }, { at: [b.x0 + (b.x1 - b.x0) * 0.72, y, z] as [number, number, number], reach: 7 }]
+    : [{ at: [(b.x0 + b.x1) / 2, y, z] as [number, number, number], reach: 7 }];
+});
+
 export function Town({ onVending, onShrine, onTemple, onOmikuji }: TownActions) {
   const area = useRef<THREE.Group>(null);
   useDrawDistance(area, [12, 55], 90);
@@ -1357,6 +1376,9 @@ export function Town({ onVending, onShrine, onTemple, onOmikuji }: TownActions) 
         </Clickable>
       ))}
       <Furin at={FURIN_AT} />
+      <Temizuya />
+      <FacadeLamps spots={TOWN_LAMPS} />
+      <RoomLights rooms={TOWN_ROOMS} />
       {/* Lights: the street's lamps, the konbini's, the lantern's. */}
       {POLES.map(([x, z], i) => (
         <PooledLight key={i} position={i < 3 ? [x, Y + 5.2, z + 1.1] : [x - 1.1, G + 5.2, z]} color="#fff1d8" intensityRef={lamp} distance={12} />

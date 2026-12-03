@@ -335,7 +335,7 @@ export function Scene({ warp, getSelfPosition, sit, occupiedSeatId, playGesture,
   return (
     <>
       <Town onVending={buy} onShrine={atShrine} onTemple={atTemple} onOmikuji={drawFortune} />
-      {transitShown && <Transit sit={sit} fixed={fixed} floors={floors} />}
+      {transitShown && <Transit sit={sit} fixed={fixed} floors={floors} getSelfPosition={getSelfPosition} />}
       {transitShown && <Lift sit={sit} />}
       <TownSounds getSelfPosition={getSelfPosition} />
       <ShopsScene />

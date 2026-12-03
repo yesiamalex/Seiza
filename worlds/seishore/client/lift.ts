@@ -173,12 +173,15 @@ export function poseAtDistance(d: number): ChairPose {
     const da = out * Math.cos(angle);
     const vx = ACROSS[0] * ds + DIR[0] * da;
     const vz = ACROSS[1] * ds + DIR[1] * da;
-    return { x, y: p.arc === "top" ? TOP_DECK + SEAT_HEIGHT : BOTTOM_DECK + SEAT_HEIGHT, z, heading: Math.atan2(vx, vz), bar: 0, boarding: null };
+    // Swinging round a station's wheel: in the station, so you can get on it.
+    return { x, y: p.arc === "top" ? TOP_DECK + SEAT_HEIGHT : BOTTOM_DECK + SEAT_HEIGHT, z, heading: Math.atan2(vx, vz), bar: 0, boarding: p.arc };
   }
   const [x, z] = linePoint(p.s, p.side * WHEEL);
   const heading = p.side > 0 ? Math.atan2(DIR[0], DIR[1]) : Math.atan2(-DIR[0], -DIR[1]);
-  // On at the bottom going up, or at the top going down: the stretch just past each wheel.
-  const boarding = p.side > 0 && p.s > 0.3 && p.s < STATION - 0.5 ? "bottom" : p.side < 0 && p.s < LENGTH - 0.3 && p.s > LENGTH - STATION + 0.5 ? "top" : null;
+  // On anywhere in a station: coming in, round the wheel, or going out. Only
+  // the stretch just past each wheel used to take riders, and a chair
+  // right there in the station, coming in, wouldn't.
+  const boarding = p.s < STATION - 0.3 ? "bottom" : p.s > LENGTH - STATION + 0.3 ? "top" : null;
   return { x, y: seatHeight(p.s), z, heading, bar, boarding };
 }
 
