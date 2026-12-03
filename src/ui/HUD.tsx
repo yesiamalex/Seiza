@@ -78,6 +78,47 @@ const LAUNCHER_EDITING_STYLE: React.CSSProperties = {
   color: "#c8ffd6",
 };
 
+/**
+ * Drops the bar's labels whenever its buttons don't fit on one row, at any
+ * screen width. The 960px media query alone missed wide-but-crowded bars
+ * (a Quest browser window, a tablet with voice, megaphone and "Stand up"
+ * all showing), where the row outgrew the bar and the text ran out past
+ * its edge. Each check takes the labels back out of hiding, reads the
+ * natural width and re-hides them in the same frame, so it never flickers
+ * and the labels return as soon as there is room again.
+ */
+function useFitLabels(active: boolean) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const bar = ref.current;
+    if (!active || !bar) return;
+    let frame = 0;
+    const check = () => {
+      frame = 0;
+      bar.removeAttribute("data-tight");
+      if (bar.scrollWidth > bar.clientWidth + 1) bar.setAttribute("data-tight", "");
+    };
+    const soon = () => {
+      if (!frame) frame = requestAnimationFrame(check);
+    };
+    check();
+    const resize = new ResizeObserver(soon);
+    resize.observe(bar);
+    if (bar.parentElement) resize.observe(bar.parentElement);
+    // Buttons appear, disappear and change their text (Voice → Mute…).
+    const mutate = new MutationObserver(soon);
+    mutate.observe(bar, { childList: true, subtree: true, characterData: true });
+    window.addEventListener("resize", soon);
+    return () => {
+      if (frame) cancelAnimationFrame(frame);
+      resize.disconnect();
+      mutate.disconnect();
+      window.removeEventListener("resize", soon);
+    };
+  }, [active]);
+  return ref;
+}
+
 /** How long the landscape bar takes to fold away before it is hidden. */
 const BAR_CONCEAL_MS = 200;
 
@@ -100,6 +141,9 @@ export function HUD({ connectionState, worldName, topRight, topLeft, touchContro
   const bottomDrawer = Boolean(touchControlsVisible) && !isCompact && isShort;
   const [drawerOpen, setDrawerOpenState] = useState(false);
   const [drawerWidth, setDrawerWidth] = useState(0);
+  // Whichever bottom bar is on screen keeps its labels only while they fit.
+  const barRef = useFitLabels(!isCompact && !bottomDrawer);
+  const landscapeBarRef = useFitLabels(!isCompact && bottomDrawer);
   // Collapsing a drawer takes its panels with it, rather than leaving a
   // chat or gesture panel floating with nothing it belongs to.
   const setDrawerOpen = useCallback((open: boolean) => {
@@ -322,6 +366,7 @@ export function HUD({ connectionState, worldName, topRight, topLeft, touchContro
         @media (max-width: 960px) {
           .seiza-bar-label { display: none; }
         }
+        .seiza-control-bar[data-tight] .seiza-bar-label { display: none; }
         /* A landscape phone's bar sits between the pad and the jump
            button, where every pixel counts: icon buttons a little tighter. */
         @media (max-height: 520px) {
@@ -380,6 +425,7 @@ export function HUD({ connectionState, worldName, topRight, topLeft, touchContro
         <div style={bottomRowStyle}>
         <div style={{ display: "flex", alignItems: "center", gap: 8, maxWidth: "100%", minWidth: 0 }}>
           <div
+            ref={landscapeBarRef}
             className={`seiza-control-bar ${drawerOpen ? "seiza-bar-reveal" : "seiza-bar-conceal"}`}
             role="group"
             aria-label={L("World controls", "ワールドの操作")}
@@ -410,6 +456,7 @@ export function HUD({ connectionState, worldName, topRight, topLeft, touchContro
       ) : (
         <div style={bottomRowStyle}>
         <div
+          ref={barRef}
           className="seiza-control-bar"
           style={{
             pointerEvents: "auto",
