@@ -334,9 +334,9 @@ NISHI_PEOPLE.push(
       inviteJa: "ライブハウスのこと、バンドのこと、ライブの日の流れ、何でも聞いて。",
     },
     // A live house owner of the cool, unbothered kind: tall and slim, long
-    // straight golden hair, fair, in black from top to boots; blunt, and
+    // straight golden hair, a little of it tied up at the side, fair, in black from top to boots; blunt, and
     // kinder than she lets on.
-    avatar: look({ skin: "#f8e0cf", hairStyle: "long", hairColor: "#f0cf6a", eyeColor: "#8c2f39", top: "longsleeve", topColor: "#17171a", bottom: "pants", bottomColor: "#22252e", shoeColor: "#111113", accessories: [], height: 1.1, build: 0.88, shoulders: 0.94, waist: 0.84 }),
+    avatar: look({ skin: "#f8e0cf", hairStyle: "sidetail", hairColor: "#f0cf6a", eyeColor: "#8c2f39", top: "longsleeve", topColor: "#17171a", bottom: "pants", bottomColor: "#22252e", shoeColor: "#111113", accessories: [], height: 1.1, build: 0.88, shoulders: 0.94, waist: 0.84 }),
     ...behind(SEINA),
     chatter: [
       { ja: "…いらっしゃい。ドリンク代、600円。", en: "...Hey. Drink's 600 yen." },
@@ -363,7 +363,7 @@ NISHI_PEOPLE.push(
       inviteJa: "リハのこと、モニターのこと、小さいハコでいい音を出すコツ、何でも。",
     },
     // Sleepy-eyed, long dark hair over one eye, all black, the headphones always on.
-    avatar: look({ skin: "#f1d3bf", hairStyle: "long", hairColor: "#24202a", eyeColor: "#222222", top: "hoodie", topColor: "#1c1c20", bottom: "pants", bottomColor: "#1c1c20", shoeColor: "#111113", accessories: ["headphones"], accessoryColor: "#3a3d42", height: 1.02, build: 0.9, shoulders: 0.9, waist: 0.84 }),
+    avatar: look({ skin: "#f1d3bf", hairStyle: "hime", hairColor: "#24202a", eyeColor: "#222222", top: "hoodie", topColor: "#1c1c20", bottom: "pants", bottomColor: "#1c1c20", shoeColor: "#111113", accessories: ["headphones", "earrings"], accessoryColor: "#3a3d42", height: 1.02, build: 0.9, shoulders: 0.9, waist: 0.84 }),
     // At the desk, then up to the stage's front to check a monitor, and back.
     stops: [
       { at: [PA_DESK.x1 + 0.4, FLOOR_Y, (PA_DESK.z0 + PA_DESK.z1) / 2], wait: 90 },
@@ -390,7 +390,7 @@ NISHI_PEOPLE.push(
       invite: "Ask me about the band, starting one, or our next gig!",
       inviteJa: "バンドのこと、バンドの始め方、次のライブのこと、何でも聞いて!",
     },
-    avatar: look({ skin: "#f4d2bb", hairStyle: "ponytail", hairColor: "#e9c46a", eyeColor: "#7a5230", top: "tshirt", topColor: "#f2f0eb", bottom: "shorts", bottomColor: "#2f3b52", shoeColor: "#e8c37a", accessories: [], height: 0.93, build: 0.94, shoulders: 0.9, waist: 0.84 }),
+    avatar: look({ skin: "#f4d2bb", hairStyle: "sidetail", hairColor: "#e9c46a", eyeColor: "#7a5230", top: "tshirt", topColor: "#f2f0eb", bottom: "shorts", bottomColor: "#2f3b52", shoeColor: "#e8c37a", accessories: ["ribbon"], accessoryColor: "#c8302b", height: 0.93, build: 0.94, shoulders: 0.9, waist: 0.84 }),
     // Round the stage, by her kit, never off it for long.
     stops: [
       { at: [-60.6, STAGE_Y, 84.2], wait: 60 },
@@ -419,7 +419,7 @@ NISHI_PEOPLE.push(
     },
     // Shy: by the amp, facing it, not the room; now and then out along the
     // stage's front, then round behind the keys to the mango box in the corner.
-    avatar: look({ skin: "#f6d7c3", hairStyle: "long", hairColor: "#b9a3d6", eyeColor: "#3e6fb0", top: "hoodie", topColor: "#8f8fa8", bottom: "skirt", bottomColor: "#2f2f33", shoeColor: "#f2f0eb", accessories: [], height: 0.95, build: 0.9, shoulders: 0.86, waist: 0.82 }),
+    avatar: look({ skin: "#f6d7c3", hairStyle: "long", hairColor: "#b9a3d6", eyeColor: "#3e6fb0", top: "hoodie", topColor: "#8f8fa8", bottom: "skirt", bottomColor: "#2f2f33", shoeColor: "#f2f0eb", accessories: ["hairclip"], accessoryColor: "#3e6fb0", height: 0.95, build: 0.9, shoulders: 0.86, waist: 0.82 }),
     stops: [
       { at: [-55.65, STAGE_Y, 84.0], wait: 60 },
       { at: [-56.2, STAGE_Y, 83.45], wait: 8 },
@@ -451,7 +451,7 @@ NISHI_PEOPLE.push(
       invite: "Ask about bass. Or lend me 500 yen.",
       inviteJa: "ベースのこと聞いて。あと500円貸して。",
     },
-    avatar: look({ skin: "#f2d6c4", hairStyle: "bob", hairColor: "#4d6fbf", eyeColor: "#c8a227", top: "longsleeve", topColor: "#1d2433", bottom: "pants", bottomColor: "#2f2f33", shoeColor: "#1f1f1f", accessories: [], height: 1.02, build: 0.88, shoulders: 0.9, waist: 0.82 }),
+    avatar: look({ skin: "#f2d6c4", hairStyle: "shaggy", hairColor: "#4d6fbf", eyeColor: "#c8a227", top: "longsleeve", topColor: "#1d2433", bottom: "pants", bottomColor: "#2f2f33", shoeColor: "#1f1f1f", accessories: ["hairclip", "earrings"], accessoryColor: "#e8c37a", height: 1.02, build: 0.88, shoulders: 0.9, waist: 0.82 }),
     // Leaning on the pillar; over to the bar to see if anyone's buying.
     stops: [
       { at: [-58.7, FLOOR_Y, 81.25], wait: 60 },
@@ -477,7 +477,7 @@ NISHI_PEOPLE.push(
       invite: "Ask me anything! The band, singing, the best crepe in town!",
       inviteJa: "何でも聞いて!バンドのこと、歌のこと、町で一番のクレープ屋さんも!",
     },
-    avatar: look({ skin: "#f6d7c3", hairStyle: "bob", hairColor: "#c8402f", eyeColor: "#c8a227", top: "tshirt", topColor: "#e993b8", bottom: "skirt", bottomColor: "#1d2433", shoeColor: "#f2f0eb", accessories: [], height: 0.96, build: 0.92, shoulders: 0.88, waist: 0.82 }),
+    avatar: look({ skin: "#f6d7c3", hairStyle: "twintails", hairColor: "#c8402f", eyeColor: "#c8a227", top: "tshirt", topColor: "#e993b8", bottom: "skirt", bottomColor: "#1d2433", shoeColor: "#f2f0eb", accessories: [], accessoryColor: "#f2f0eb", height: 0.96, build: 0.92, shoulders: 0.88, waist: 0.82 }),
     // Everywhere: the front of the stage, the stair's foot to greet people, the floor.
     stops: [
       { at: [-61.5, FLOOR_Y, 82.4], wait: 40 },
@@ -505,7 +505,7 @@ NISHI_PEOPLE.push(
       inviteJa: "ツアーのこと、ベースのこと、打ち上げの店、何でも聞いて〜",
     },
     // A touring musician: long dark red hair, a worn jacket, a little unsteady.
-    avatar: look({ skin: "#f0cbb4", hairStyle: "long", hairColor: "#7a2f3a", eyeColor: "#6b4aa0", top: "blazer", topColor: "#7a6a4a", bottom: "skirt", bottomColor: "#2b2b2e", shoeColor: "#3a2a20", accessories: [], height: 1.03, build: 0.9, shoulders: 0.9, waist: 0.84 }),
+    avatar: look({ skin: "#f0cbb4", hairStyle: "long", hairColor: "#7a2f3a", eyeColor: "#6b4aa0", top: "blazer", topColor: "#7a6a4a", bottom: "skirt", bottomColor: "#2b2b2e", shoeColor: "#3a2a20", accessories: ["earrings"], accessoryColor: "#c9a227", height: 1.03, build: 0.9, shoulders: 0.9, waist: 0.84 }),
     stops: [
       { at: [-54.1, FLOOR_Y, 81.7], wait: 45 },
       { at: [-56.3, FLOOR_Y, 82.8], wait: 20 },

@@ -113,6 +113,17 @@ For the full guide, see [DOCS.md](DOCS.md).
     <td align="center"><sub>Seiza Moon: a jump in a sixth of Earth's gravity</sub></td>
     <td align="center"><sub>Mira, the base's caretaker, in her helmet at the airlock</sub></td>
   </tr>
+  <tr>
+    <td width="50%"><img src="docs/media/seishore-livehouse.jpg" alt="Night in Seishore's west quarter: a live house's black front with SEILTER lit over the door in a different colour per letter, a corner sign, a lit case of gig posters, and a vintage clothes shop's bright window."></td>
+    <td width="50%"><img src="docs/media/seishore-livehouse-hall.jpg" alt="Inside Seilter's basement hall: a black-and-white checkered floor and stage under coloured beams, a mirror ball over a pillar papered in flyers, a big round clock, and the house band."></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>Seilter, Seishore's live house, at night</sub></td>
+    <td align="center"><sub>Down in its hall: the checker, the house band, a mirror ball</sub></td>
+  </tr>
+  <tr>
+    <td colspan="2" align="center"><img src="docs/media/chairlift-lights.jpg" width="480" alt="At night, the chairlift's bottom station glows under its roof, fairy lights in every colour along its eaves and the cable, a Christmas tree lit beside it."><br><sub>The chairlift at Christmas</sub></td>
+  </tr>
 </table>
 
 <details open>

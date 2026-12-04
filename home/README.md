@@ -1,8 +1,23 @@
 # home.seiza.cc
 
 Seiza's homepage: what Seiza is, the worlds, what's new, and how to host
-your own. It's a static page in `public/`, served by an assets-only Worker
-with no code of its own.
+your own. It's a static page in `public/`, served straight from storage; a
+small Worker (`worker.mjs`) wakes only for `/api/…`.
+
+## Counts
+
+Plain counts of visits to this page, in a Durable Object: each visit
+counts once, by its country (Cloudflare's two letters), the site it came
+from (host name only), phone or computer, and the hour; and each world
+opened from the page. No ids or tokens, nothing that tells one visitor from
+another, and nothing sent from a browser with Do Not Track or Global
+Privacy Control on. The page shows every visit so far by country
+(`/api/visitors`, under the worlds); admin.seiza.cc reads the days
+(`/api/stats`, only with the token). Three years are kept.
+
+For admin to read them, set the token once: `npx wrangler secret put
+SEIZA_STATS_TOKEN --config home/wrangler.jsonc` (the same one the worlds and
+the admin page have). The page's own count needs no token.
 
 ## How it stays current
 

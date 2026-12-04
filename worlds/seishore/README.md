@@ -7,6 +7,8 @@ with the people who live there. It's built on Seiza's own grounds (the
 meadow, the coast, the beach) at `seishore.seiza.cc`. Its shop names and
 signs are its own; it imitates no real business.
 
+<img src="../../docs/media/seishore-livehouse.jpg" width="720" alt="Night in Seishore's west quarter: Seilter, the live house, its name lit over the door a letter to a colour, beside a vintage clothes shop's bright window.">
+
 ## What's in it
 
 - **The street** (`client/Town.tsx`, laid out in `client/plan.ts`): a

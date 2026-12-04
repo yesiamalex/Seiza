@@ -5,7 +5,7 @@ import { buildDesignerExpressions, type DesignerFaceParts } from "./designerExpr
 import { chainWeights, sampleProfile, sweepGeometry, type ProfileKey } from "./designerBody";
 import { decalMaterial, faceDecalGeometry, paintBlush, paintBrow, paintClosedEye, paintEye, paintMouth, raycastFaceSurface, sculptedHeadGeometry } from "./designerFace";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { HEAD_OFFSET, hairLock, SCALP, scalpLock } from "./designerHair";
+import { HEAD_OFFSET, hairLock, SCALP, scalpLock, scalpPoint } from "./designerHair";
 import { mergeParts, OUTLINE_WIDTH, outlineMaterial, rigidPart, torsoPanel } from "./designerMesh";
 
 /**
@@ -478,8 +478,40 @@ export function buildDesignerVrm(spec: AvatarSpec): VRM {
     add("head", cap(radius, thetaLength), hair, [0, headY + 0.008, -0.01], [-HALF_PI, 0, 0], [1, 1.02, 1.07]);
   const lock = (points: THREE.Vector3[], width: number, thickness: number, widest?: number, blunt?: number) =>
     body(hairLock({ points, width, thickness, widest, blunt, bone: boneIndex.head, h }), hair);
-  // Under a cap the fringe would poke out below its brim.
-  const capped = spec.accessories.includes("cap");
+  // Under a cap or a beanie the fringe would poke out below its brim.
+  const capped = spec.accessories.includes("cap") || spec.accessories.includes("beanie");
+  /** A scalp point (pre-height, as the locks use) as an offset from the head bone, for add(). */
+  const onHead = (p: THREE.Vector3): [number, number, number] => [p.x, p.y - 1.48, p.z];
+  /** A tail tied at `az` round the head, `el` down from the crown: a tie, then
+   *  two strands out from it and falling `length`, thick at the top. */
+  const tail = (az: number, el: number, length: number, width = 0.03) => {
+    const tie = scalpPoint(az, el, 0.07);
+    const away = new THREE.Vector3(tie.x - SCALP.center.x, 0, tie.z - SCALP.center.z).normalize();
+    add("head", sphere(0.022), accessory, onHead(tie));
+    const across = new THREE.Vector3(-away.z, 0, away.x);
+    for (const k of [-1, 1]) {
+      const o = across.clone().multiplyScalar(k * 0.01);
+      lock(
+        [
+          tie.clone().add(o.clone().multiplyScalar(0.5)),
+          tie.clone().add(o).addScaledVector(away, 0.05).add(new THREE.Vector3(0, -0.02, 0)),
+          tie.clone().add(o).addScaledVector(away, 0.075).add(new THREE.Vector3(0, -length * 0.45, 0)),
+          tie.clone().add(o).addScaledVector(away, 0.06).add(new THREE.Vector3(0, -length, 0)),
+        ],
+        width,
+        0.02,
+        0.3
+      );
+    }
+  };
+  /** A blunt, even fringe straight across, as a hime cut has. */
+  const bluntFringe = () => {
+    if (capped) return;
+    for (let i = 0; i < 13; i++) {
+      const t = (i - 6) / 6;
+      lock(scalpLock(t * 0.95, 0.12 * PI, 0.4 * PI), 0.028, 0.007, 0.45, 1);
+    }
+  };
   const PI = Math.PI;
   /** Across the forehead, overlapping, with softly rounded tips at
    *  slightly uneven lengths, shorter toward the temples, every tip above
@@ -558,6 +590,43 @@ export function buildDesignerVrm(spec: AvatarSpec): VRM {
       add("head", sphere(0.062, 20, 14), hair, [0, headY + 0.13, -0.05]);
       add("head", new THREE.TorusGeometry(0.05, 0.011, 8, 22), accessory, [0, headY + 0.1, -0.035], [HALF_PI - 0.35, 0, 0]);
       break;
+    case "sidetail":
+      // Long, and a little of it gathered into a tail high on the left.
+      hairTop(0.14, PI * 0.38);
+      hairBack(0.142, PI * 0.55);
+      fringe();
+      frame(0.16);
+      back(9, 0.3, 0.032, 0.004, 0.05, 0.58);
+      tail(1.75, 0.3 * PI, 0.2, 0.026);
+      break;
+    case "twintails":
+      hairTop(0.137, PI * 0.38);
+      hairBack(0.139, PI * 0.52);
+      fringe();
+      frame(0.08);
+      back(7, 0.02, 0.006, 0.01, 0.045);
+      tail(1.9, 0.34 * PI, 0.38);
+      tail(-1.9, 0.34 * PI, 0.38);
+      break;
+    case "hime":
+      // Straight and long, the fringe cut blunt, the side locks cut at the jaw.
+      hairTop(0.14, PI * 0.38);
+      hairBack(0.142, PI * 0.55);
+      bluntFringe();
+      for (const side of [1, -1]) {
+        lock(scalpLock(1.12 * side, 0.24 * PI, 0.5 * PI, 0.09, 0.002, 0.004), 0.04, 0.009, 0.5, 1);
+        lock(scalpLock(1.36 * side, 0.26 * PI, 0.52 * PI, 0.08, 0.004, 0.004), 0.036, 0.009, 0.5, 1);
+      }
+      back(9, 0.36, 0.03, 0.0, 0.052, 0.58);
+      break;
+    case "shaggy":
+      // Layered, the ends flicking out at the nape.
+      hairTop(0.138, PI * 0.38);
+      hairBack(0.14, PI * 0.52);
+      fringe(9, 0.9);
+      frame(0.11);
+      back(11, 0.12, 0.05, -0.012, 0.04, 0.56);
+      break;
     case "none":
       break;
   }
@@ -571,6 +640,28 @@ export function buildDesignerVrm(spec: AvatarSpec): VRM {
   if (spec.accessories.includes("cap")) {
     add("head", cap(0.143, Math.PI * 0.46), accessory, [0, headY + 0.018, -0.005], [0, 0, 0], [1, 1, 1.03]);
     add("head", new THREE.CylinderGeometry(0.11, 0.11, 0.012, 24, 1, false, -HALF_PI, Math.PI), accessory, [0, headY + 0.085, 0.07], [-0.12, 0, 0], [1, 1, 1.1]);
+  }
+  if (spec.accessories.includes("hairclip")) {
+    // Two clips crossing over the fringe's left side.
+    const at = scalpPoint(0.62, 0.34 * Math.PI, 0.095);
+    add("head", new THREE.BoxGeometry(0.04, 0.008, 0.006), accessory, onHead(at), [0, 0.6, 0.55]);
+    add("head", new THREE.BoxGeometry(0.04, 0.008, 0.006), accessory, onHead(at.clone().add(new THREE.Vector3(0.006, -0.014, 0.002))), [0, 0.6, -0.4]);
+  }
+  if (spec.accessories.includes("ribbon")) {
+    // A bow at the back of the head: two loops and the knot.
+    const at = onHead(scalpPoint(Math.PI, 0.34 * Math.PI, 0.1));
+    for (const side of [1, -1]) add("head", sphere(0.04, 14, 10), accessory, [at[0] + 0.042 * side, at[1], at[2]], [0, 0, 0.35 * side], [1.3, 0.75, 0.4]);
+    add("head", sphere(0.018, 10, 8), accessory, at);
+  }
+  if (spec.accessories.includes("earrings")) {
+    for (const side of [1, -1]) {
+      const ear = scalpPoint((Math.PI / 2) * side, 0.66 * Math.PI, 0.03);
+      add("head", new THREE.TorusGeometry(0.009, 0.0022, 6, 14), accessory, onHead(ear.add(new THREE.Vector3(0, -0.03, 0))), [0, Math.PI / 2, 0]);
+    }
+  }
+  if (spec.accessories.includes("beanie") && !spec.accessories.includes("cap")) {
+    add("head", cap(0.15, Math.PI * 0.44), accessory, [0, headY + 0.02, -0.006], [0, 0, 0], [1, 1.12, 1.04]);
+    add("head", new THREE.TorusGeometry(0.142, 0.016, 8, 30), accessory, [0, headY + 0.045, -0.006], [Math.PI / 2 - 0.08, 0, 0], [1, 1.03, 1]);
   }
   if (spec.accessories.includes("headphones")) {
     add("head", new THREE.TorusGeometry(0.148, 0.012, 8, 28, Math.PI), accessory, [0, headY + 0.01, 0]);

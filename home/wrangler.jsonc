@@ -1,13 +1,22 @@
 {
-  // home.seiza.cc: Seiza's homepage, a static site. Assets only, no Worker
-  // code, so it costs nothing to serve. Deploy with
-  // `npx wrangler deploy --config home/wrangler.jsonc`.
+  // home.seiza.cc: Seiza's homepage. The page and its files are served
+  // straight from storage, free; worker.mjs wakes only for /api/… (plain
+  // counts of visits to this page) and for an address that isn't a file.
+  // Deploy with `npx wrangler deploy --config home/wrangler.jsonc`.
   "name": "seiza-home",
+  "main": "worker.mjs",
   "compatibility_date": "2026-01-01",
   "assets": {
     "directory": "./public",
-    "not_found_handling": "single-page-application"
+    "binding": "ASSETS"
   },
+  // The homepage's own counts: one small Durable Object, SQLite-backed (free plan).
+  "durable_objects": { "bindings": [{ "name": "HOME_STATS", "class_name": "HomeStats" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["HomeStats"] }],
+  "keep_vars": true,
+  // And one secret, for admin.seiza.cc to read the counts (the same one every
+  // world and the admin page have):
+  // npx wrangler secret put SEIZA_STATS_TOKEN --config home/wrangler.jsonc
   // The custom domain is attached on deploy, provided seiza.cc is a zone on
   // the same Cloudflare account.
   "routes": [{ "pattern": "home.seiza.cc", "custom_domain": true }]

@@ -15,10 +15,10 @@
 
 export const DESIGNER_AVATAR_PREFIX = "seiza-avatar:v1:";
 
-export const HAIR_STYLES = ["short", "bob", "long", "ponytail", "bun", "buzz", "none"] as const;
+export const HAIR_STYLES = ["short", "bob", "long", "ponytail", "bun", "buzz", "sidetail", "twintails", "hime", "shaggy", "none"] as const;
 export const TOP_STYLES = ["tshirt", "longsleeve", "hoodie", "blazer", "dress"] as const;
 export const BOTTOM_STYLES = ["pants", "shorts", "skirt"] as const;
-export const ACCESSORIES = ["glasses", "cap", "headphones", "tie"] as const;
+export const ACCESSORIES = ["glasses", "cap", "headphones", "tie", "hairclip", "ribbon", "earrings", "beanie"] as const;
 
 export type HairStyle = (typeof HAIR_STYLES)[number];
 export type TopStyle = (typeof TOP_STYLES)[number];
@@ -264,7 +264,8 @@ export function decodeAvatarSpec(url: string): AvatarSpec | null {
 
 export function randomAvatarSpec(): AvatarSpec {
   const any = <T>(list: readonly T[]) => list[Math.floor(Math.random() * list.length)];
-  const accessories = ACCESSORIES.filter(() => Math.random() < 0.22);
+  // A hat at most: a cap or a beanie, not both.
+  const accessories = ACCESSORIES.filter(() => Math.random() < 0.18).filter((a, _, all) => !(a === "beanie" && all.includes("cap")));
   return sanitizeAvatarSpec({
     skin: any(SKIN_TONES),
     hairStyle: any(HAIR_STYLES),

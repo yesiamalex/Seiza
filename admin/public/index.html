@@ -58,6 +58,7 @@
   .insights b { color: var(--lantern); font-weight: 700; }
   .groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px 22px; }
   .groups h3 { margin: 0 0 6px; font: 700 15px Georgia, serif; }
+  #home-section h3 { margin: 14px 0 6px; font: 700 15px Georgia, serif; }
   .groups .bar { grid-template-columns: minmax(90px, 140px) 1fr 76px; font-size: 13px; }
   .chart.stacked div { background: none; display: flex; flex-direction: column-reverse; }
   .chart.stacked div i { display: block; width: 100%; }
@@ -89,6 +90,16 @@
   <p class="note" id="country-note" hidden></p>
   <section><h2>What people chose and used</h2><p>The rides they took, the instruments and weapons they picked, what they ate and drank, picked up, placed, and did together: of the visitors, how many, and how often.</p><div class="groups" id="groups"></div></section>
   <section id="compare"><h2>The worlds compared</h2><p>Each world over the days chosen.</p><table><thead><tr><th>World</th><th class="n">Visits</th><th class="n">Visitors</th><th class="n">Hours</th><th class="n">Average stay</th><th class="n">Near someone</th><th class="n">Talked (mic)</th><th>Most done</th></tr></thead><tbody id="compare-rows"></tbody></table></section>
+  <section id="home-section"><h2>The homepage</h2><p>home.seiza.cc, over the days chosen (the world and country pickers don't apply): plain visits to the page (each one counted, no ids), where they came from, and which worlds were opened from it. Nothing from a browser that asks not to be tracked.</p>
+    <p class="note" id="home-note" hidden></p>
+    <div class="cards" id="home-cards"></div>
+    <div class="two" style="margin-top:12px">
+      <div><h3>Countries</h3><table><thead><tr><th>Country</th><th class="n">Visits</th></tr></thead><tbody id="home-countries"></tbody></table></div>
+      <div><h3>Came from</h3><table><thead><tr><th>Site</th><th class="n">Visits</th></tr></thead><tbody id="home-referrers"></tbody></table>
+        <h3>Worlds opened from the page</h3><table><thead><tr><th>World</th><th class="n">Times</th></tr></thead><tbody id="home-go"></tbody></table></div>
+    </div>
+    <h3>When</h3><div class="chart" id="home-hours"></div><div class="axis"><span>00</span><span>06</span><span>12</span><span>18</span><span>23</span></div>
+  </section>
   <section><h2>Exhibits and a world's own things</h2><p>What each world reports for itself: Seisugbo's artworks, Seinag's cards, and Seishore's shops (what was bought, card or cash), books read, prayers, fortunes, instruments tried, bikes, the dojo's bouts.</p><table><thead><tr><th>World</th><th>What</th><th class="n">People</th><th class="n">Times</th></tr></thead><tbody id="exhibits"></tbody></table></section>
   <div class="two">
     <section><h2>When</h2><p>Time spent in the worlds by hour of the day, Manila time.</p><div class="chart" id="hours"></div><div class="axis"><span>00</span><span>06</span><span>12</span><span>18</span><span>23</span></div></section>
@@ -390,6 +401,40 @@
     axis.replaceChildren(...(dayKeys.length ? [el("span", dayKeys[0].slice(5)), el("span", dayKeys[dayKeys.length - 1].slice(5))] : []));
 
     renderWhere(list);
+    renderHome();
+  }
+
+  /** The homepage's own counts over the days chosen. */
+  function renderHome() {
+    const home = data.home;
+    const note = $("home-note");
+    note.hidden = !!home?.days;
+    if (!home?.days) { note.textContent = home?.note ?? "No homepage counts in this summary."; for (const id of ["home-cards", "home-countries", "home-referrers", "home-go"]) $(id).replaceChildren(); return; }
+    const since = new Date(Date.now() + 8 * 3600e3 - (Number($("range").value) - 1) * 86400e3).toISOString().slice(0, 10);
+    const list = home.days.filter((d) => d.day >= since);
+    const add = (into, from) => { for (const [k, v] of Object.entries(from ?? {})) into[k] = (into[k] ?? 0) + v; return into; };
+    const views = list.reduce((a, d) => a + (d.visits ?? 0), 0);
+    const devices = list.reduce((a, d) => add(a, d.devices), {});
+    const referrers = list.reduce((a, d) => add(a, d.referrers), {});
+    const go = list.reduce((a, d) => add(a, d.go), {});
+    const countries = {};
+    for (const d of list) for (const [cc, v] of Object.entries(d.countries ?? {})) countries[cc] = (countries[cc] ?? 0) + v;
+    const opened = Object.values(go).reduce((a, n) => a + n, 0);
+    const card = (big, small) => { const c = el("div", undefined, "card"); c.append(el("b", big), el("span", small)); return c; };
+    $("home-cards").replaceChildren(
+      card(String(views), "visits"),
+      card(views ? pct(devices.phone ?? 0, views) : "–", "on a phone"),
+      card(String(opened), `worlds opened from the page${views ? ` (${pct(opened, views)} of visits)` : ""}`),
+      card(String(Object.keys(countries).length), "countries")
+    );
+    const rowsOf = (target, entries, cells) => { const body = $(target); body.replaceChildren(); for (const e of entries) { const tr = el("tr"); tr.append(...cells(e)); body.append(tr); } if (!entries.length) { const tr = el("tr"); tr.append(el("td", "None yet")); body.append(tr); } };
+    rowsOf("home-countries", Object.entries(countries).sort((a, b) => b[1] - a[1]), ([cc, v]) => { const name = el("td"); name.append(el("span", flag(cc), "flag"), document.createTextNode(countryName(cc))); return [name, el("td", String(v), "n")]; });
+    rowsOf("home-referrers", Object.entries(referrers).sort((a, b) => b[1] - a[1]).slice(0, 20), ([site, n]) => [el("td", site === "direct" ? "Direct, or a link that doesn't say" : site), el("td", String(n), "n")]);
+    const worldName = (id) => data.worlds.find((w) => w.id === id)?.name ?? id;
+    rowsOf("home-go", Object.entries(go).sort((a, b) => b[1] - a[1]), ([id, n]) => [el("td", worldName(id)), el("td", String(n), "n")]);
+    const hours = new Array(24).fill(0);
+    for (const d of list) d.hours.forEach((v, h) => (hours[h] += v));
+    chart("home-hours", hours, hours.map((_, h) => `${String(h).padStart(2, "0")}:00 visits`));
   }
 
   function chart(target, values, titles) {

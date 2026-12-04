@@ -26,7 +26,9 @@ When a world's ground changes, run `node scripts/capture-maps.mjs <world>`
 only to a request carrying its `SEIZA_STATS_TOKEN`; without it the address
 says "Not found". This dashboard is a small Worker of its own
 (`worker.mjs`) that serves one page (`public/index.html`) and, at
-`/api/summary`, asks each world in turn. It stores nothing.
+`/api/summary`, asks each world in turn, and the homepage (home.seiza.cc,
+or `SEIZA_HOME`) for its own plain visit counts (countries, referring sites, worlds opened
+from it), shown in its own section. It stores nothing.
 
 **How it's protected.** Two locks, both required:
 

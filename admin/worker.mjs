@@ -6,7 +6,8 @@
 // keys, the audience, the issuer, and the expiry, so even a request that
 // somehow skipped Access gets nothing. Then it serves the page, and
 // /api/summary, which asks each world for its counts (worker/stats.ts)
-// with the shared SEIZA_STATS_TOKEN. Nothing is stored here.
+// with the shared SEIZA_STATS_TOKEN, and the homepage (home/worker.mjs) for
+// its own counts, with the same token. Nothing is stored here.
 
 export default {
   async fetch(request, env) {
@@ -84,5 +85,21 @@ async function summary(env, days) {
       }
     })
   );
-  return Response.json({ worlds: results, at: new Date().toISOString() }, { headers: { "cache-control": "no-store" } });
+  const home = await homepage(env, range, token);
+  return Response.json({ worlds: results, home, at: new Date().toISOString() }, { headers: { "cache-control": "no-store" } });
+}
+
+/** The homepage's own counts (visits, countries, where from, worlds opened), its days as it gave them. */
+async function homepage(env, range, token) {
+  const url = env.SEIZA_HOME || "https://home.seiza.cc";
+  if (token.length < 12) return { url, days: null, note: "This admin page has no SEIZA_STATS_TOKEN secret." };
+  try {
+    const response = await fetch(new URL(`/api/stats?days=${range}`, url), { headers: { authorization: `Bearer ${token}` }, redirect: "manual" });
+    if (response.status === 401) return { url, days: null, note: "The homepage's SEIZA_STATS_TOKEN isn't the same as this page's." };
+    if (response.status === 404 && response.headers.get("x-seiza-stats")) return { url, days: null, note: "Counting is off on the homepage: it has no SEIZA_STATS_TOKEN secret." };
+    if (!response.ok || !(response.headers.get("content-type") ?? "").includes("json")) return { url, days: null, note: "The homepage isn't counting yet: deploy home/ with its worker.mjs." };
+    return { url, days: await response.json() };
+  } catch {
+    return { url, days: null, note: "The homepage didn't answer." };
+  }
 }
