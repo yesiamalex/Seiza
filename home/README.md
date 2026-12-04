@@ -4,6 +4,24 @@ Seiza's homepage: what Seiza is, the worlds, what's new, and how to host
 your own. It's a static page in `public/`, served straight from storage; a
 small Worker (`worker.mjs`) wakes only for `/api/…`.
 
+## English and Japanese
+
+The language button in the bar (日本語 ⇄ EN) works like the worlds' own
+(`src/i18n/lang.ts`): each visitor's choice, remembered on their device
+under the same `seiza.lang` key, and Japanese by default on a browser set
+to Japanese. The English stays in the HTML, so search engines and visitors
+without JavaScript get the whole page. Each element's Japanese sits beside
+it: `data-ja` holds its markup, `data-ja-label` its `aria-label`. Text the
+page's script writes asks `SeizaLang.L(en, ja)` and redraws on
+`SeizaLang.on(...)`.
+
+When you add text to `index.html`, give it a `data-ja`. The worlds'
+Japanese names and blurbs come from `labelJa` and `blurbJa` in
+`public/worlds/default/world.json`, and the gallery's from `titleJa` and
+`captionJa` in `build.mjs`. The changelog's items stay in English, since
+they're made from commit messages; their months, counts, and tags are in
+both.
+
 ## Counts
 
 Plain counts of visits to this page, in a Durable Object: each visit

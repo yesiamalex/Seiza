@@ -29,6 +29,7 @@ const worlds = [
     url: "https://seiza.cc",
     color: "#e8c37a",
     blurb: "The home world: a hall, a classroom, a pond, a meadow with a campsite, and the beach.",
+    blurbJa: "ホームのワールド。広間、教室、池、キャンプ場のある草原、そして浜辺。",
   },
   ...portals.worlds.map((w) => ({
     name: w.label,
@@ -36,6 +37,7 @@ const worlds = [
     url: w.url ?? portals.urlPattern.replace("{id}", w.id),
     color: w.color,
     blurb: w.blurb,
+    blurbJa: w.blurbJa ?? w.blurb,
   })),
 ];
 
@@ -84,16 +86,18 @@ const SITE = "https://home.seiza.cc/";
 const esc = (text) => String(text).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 const TAGS = { new: "New", world: "World", better: "Better" };
+// The same in Japanese, for the page's language switch.
+const TAGS_JA = { new: "新機能", world: "ワールド", better: "改善" };
 
 const worldCards = worlds
   .map(
-    (w, i) => `      <a class="world" href="${esc(w.url)}" style="--c: ${esc(w.color)}" aria-label="${esc(`${w.name}: ${w.blurb}`)}">
+    (w, i) => `      <a class="world" href="${esc(w.url)}" style="--c: ${esc(w.color)}" aria-label="${esc(`${w.name}: ${w.blurb}`)}" data-ja-label="${esc(`${w.name}: ${w.blurbJa}`)}">
         <span class="board">
           <span class="head" aria-hidden="true"><span class="ja">星環線 発車案内</span><span class="en">Seikansen departures</span><span class="clock" data-in="0">--:--</span></span>
           <span class="row"><span class="time" data-in="${(i + 1) * 3}" aria-hidden="true">--:--</span><span class="kind" aria-hidden="true">星環線</span><h3><span class="ja" aria-hidden="true">${esc(w.nameJa)} 行き</span><span class="en">${esc(w.name)}</span></h3><span class="plat" aria-hidden="true">${i + 1}</span></span>
           <span class="stripe" aria-hidden="true"></span>
         </span>
-        <p>${esc(w.blurb)}</p>
+        <p data-ja="${esc(esc(w.blurbJa))}">${esc(w.blurb)}</p>
         <span class="go">${esc(w.url.replace("https://", ""))}</span>
       </a>`
   )
@@ -137,7 +141,7 @@ ${worlds.map((w) => `            <li style="--c: ${esc(w.color)}"><a href="${esc
           </ol>
         </div>
       </div>
-      <figcaption>The Seikansen <span lang="ja">星環線</span>: every world of the EcoSeiztem on one line. A station in each takes you to the rest.</figcaption>
+      <figcaption data-ja="${esc("<span lang=\"ja\">星環線</span>(Seikansen):EcoSeiztemのすべてのワールドがひとつの線に。どのワールドの駅からも、ほかのワールドへ行けます。")}">The Seikansen <span lang="ja">星環線</span>: every world of the EcoSeiztem on one line. A station in each takes you to the rest.</figcaption>
     </figure>`;
 
 /** How many of a month's items show before its "Show all" (the page's
@@ -147,7 +151,7 @@ const changes = months
   .map(({ month, summary, items }, index) => {
     const [y, m] = month.split("-").map(Number);
     const list = items
-      .map((i, k) => `          <li data-tag="${esc(i.tag)}"${k >= MONTH_PREVIEW ? ' class="extra"' : ""}><span class="tag ${esc(i.tag)}">${esc(TAGS[i.tag] ?? i.tag)}</span><span>${esc(i.text)}</span></li>`)
+      .map((i, k) => `          <li data-tag="${esc(i.tag)}"${k >= MONTH_PREVIEW ? ' class="extra"' : ""}><span class="tag ${esc(i.tag)}" data-ja="${esc(TAGS_JA[i.tag] ?? TAGS[i.tag] ?? i.tag)}">${esc(TAGS[i.tag] ?? i.tag)}</span><span>${esc(i.text)}</span></li>`)
       .join("\n");
     // "17 changes · 9 new · 2 worlds · 6 better", under the month's name.
     const kinds = Object.keys(TAGS)
@@ -155,8 +159,12 @@ const changes = months
       .filter(([, n]) => n > 0)
       .map(([tag, n]) => `${n} ${tag === "world" ? (n === 1 ? "world" : "worlds") : TAGS[tag].toLowerCase()}`);
     const counts = [`${items.length} change${items.length === 1 ? "" : "s"}`, ...kinds].join(" · ");
+    const countsJa = [`${items.length}件の変更`, ...Object.keys(TAGS)
+      .map((tag) => [tag, items.filter((i) => i.tag === tag).length])
+      .filter(([, n]) => n > 0)
+      .map(([tag, n]) => `${TAGS_JA[tag]}${n}`)].join(" · ");
     return `      <div class="month">
-        <h3><time datetime="${esc(month)}">${MONTH_NAMES[m - 1]} ${y}</time>${index === 0 ? ' <span class="latest">Latest</span>' : ""}<small>${esc(counts)}</small></h3>
+        <h3><time datetime="${esc(month)}" data-ja="${y}年${m}月">${MONTH_NAMES[m - 1]} ${y}</time>${index === 0 ? ' <span class="latest" data-ja="最新">Latest</span>' : ""}<small data-ja="${esc(countsJa)}">${esc(counts)}</small></h3>
         <div>
 ${summary ? `          <p class="summary">${esc(summary)}</p>
 ` : ""}        <ul>
@@ -273,23 +281,23 @@ copyFileSync(here("news.mjs"), here("public/news.mjs"));
 // The gallery: pictures and clips from the README's own (docs/media),
 // copied in at build so they live in one place in the repository.
 const GALLERY = [
-  { file: "seishore-livehouse.jpg", title: "Seilter, at night", caption: "Seishore's live house, its name lit a letter to a colour", alt: "Night in Seishore's west quarter: a two-storey building, its ground floor a live house's black front with SEILTER lit over the door in a different colour per letter, a corner sign down its side, a lit case of gig posters, and a vintage clothes shop's bright window under a striped awning." },
-  { file: "seishore-livehouse-hall.jpg", title: "Down in the hall", caption: "a checkered floor, the house band, a mirror ball", alt: "Inside Seilter's basement hall: a black-and-white checkered floor and stage under coloured beams, a mirror ball over a pillar papered in flyers, a big round clock on the back wall, the house band about the stage, and SEILTER in neon by the bar." },
-  { file: "chairlift-lights.jpg", title: "The chairlift at Christmas", caption: "fairy lights along the cable, a tree by the station", alt: "At night, the chairlift's bottom station glows under its roof, fairy lights in every colour swagged along its eaves and the cable, a Christmas tree lit beside it." },
-  { file: "moon-jump.gif", title: "Seiza Moon", caption: "a jump in a sixth of Earth's gravity, over the base", alt: "On the Moon, a jump in a sixth of Earth's gravity: the view rises over the base (a white habitat dome, a glass greenhouse, a gold-foiled lander, a rover, a flag, a sign reading Tonight we Seiza Moon) and floats back down, the Earth hanging in a black, starry sky." },
-  { file: "moon-mira.jpg", title: "Mira, on the Moon", caption: "the base's caretaker, in her helmet at the airlock", alt: "Mira, the Moon base's caretaker, in a white suit and a clear space helmet, stands before the habitat's airlock, its sign reading 居住モジュール HABITAT; the lander and the Earth behind." },
-  { file: "moon-greenhouse.jpg", title: "The Moon's greenhouse", caption: "lettuce and tomatoes under grow lights", alt: "Inside the Moon base's glass greenhouse: frame ribs against a starry sky, beds of lettuce and tomatoes, and a hydroponic rack under pink grow lights." },
-  { file: "makiling-climb.gif", title: "Up Mt. Makiling", caption: "its real shape, with a dog along for the walk", alt: "An avatar walks up a dirt trail on a forested hill toward a flagpole and a summit marker, a dog trotting beside her." },
-  { file: "swim.gif", title: "Swimming", caption: "out past the shallows, beside a capybara", alt: "An avatar swims a breaststroke in the sea, her head above the water, a capybara paddling alongside." },
-  { file: "pets.gif", title: "Pets", caption: "a dog, a cat, or a capybara that sits when you stop", alt: "At golden hour on the mountain, an avatar stands with a sitting dog, a sitting cat, and a capybara lying in the grass." },
-  { file: "ride-night.gif", title: "Rides at night", caption: "a moped's headlight, and a bike with a basket", alt: "At night a rider on a moped and a rider on a bike roll along side by side, the moped's headlight lighting the ground ahead." },
-  { file: "fantasy.gif", title: "Fantasy mode", caption: "a katana against a necromancer", alt: "A fighter swings a katana and lets go a fire special while a necromancer casts a bolt and raises three small skeletons." },
-  { file: "band.gif", title: "Band mode", caption: "taiko, guitar, drums, keys, kulintang, and light sticks", alt: "A taiko player, a guitarist, a drummer at a kit, a keyboard player, and a kulintang player perform while two fans wave light sticks." },
-  { file: "together-consent.gif", title: "A hug", caption: "only after a yes", alt: "One avatar asks another for a hug; after Yes, they step close and hug." },
-  { file: "campsite.jpg", title: "The campsite", caption: "at night, by the fire", alt: "Night at the campsite: an avatar sits by a campfire under a starry sky, a tent to one side." },
-  { file: "classroom.jpg", title: "The classroom", caption: "a hand up, the teacher at the board", alt: "A classroom with students at desks, one raising a hand, the teacher at the board, and a screen." },
-  { file: "garden.jpg", title: "The garden", caption: "wading in the pond among the koi", alt: "The garden at dusk: an avatar wades in the pond among koi and lily pads." },
-  { file: "designer.jpg", title: "The avatar designer", caption: "in the browser, nothing to install", alt: "The avatar designer: a preview of a designed avatar beside controls for its look." },
+  { file: "seishore-livehouse.jpg", titleJa: "夜のSeilter", captionJa: "シーショアのライブハウス。名前の一文字ずつが違う色に灯る", title: "Seilter, at night", caption: "Seishore's live house, its name lit a letter to a colour", alt: "Night in Seishore's west quarter: a two-storey building, its ground floor a live house's black front with SEILTER lit over the door in a different colour per letter, a corner sign down its side, a lit case of gig posters, and a vintage clothes shop's bright window under a striped awning." },
+  { file: "seishore-livehouse-hall.jpg", titleJa: "地下のホール", captionJa: "市松模様の床、ハウスバンド、ミラーボール", title: "Down in the hall", caption: "a checkered floor, the house band, a mirror ball", alt: "Inside Seilter's basement hall: a black-and-white checkered floor and stage under coloured beams, a mirror ball over a pillar papered in flyers, a big round clock on the back wall, the house band about the stage, and SEILTER in neon by the bar." },
+  { file: "chairlift-lights.jpg", titleJa: "クリスマスのチェアリフト", captionJa: "ケーブルに沿ったイルミネーションと、駅のそばのツリー", title: "The chairlift at Christmas", caption: "fairy lights along the cable, a tree by the station", alt: "At night, the chairlift's bottom station glows under its roof, fairy lights in every colour swagged along its eaves and the cable, a Christmas tree lit beside it." },
+  { file: "moon-jump.gif", titleJa: "Seiza Moon", captionJa: "地球の6分の1の重力で、基地の上をジャンプ", title: "Seiza Moon", caption: "a jump in a sixth of Earth's gravity, over the base", alt: "On the Moon, a jump in a sixth of Earth's gravity: the view rises over the base (a white habitat dome, a glass greenhouse, a gold-foiled lander, a rover, a flag, a sign reading Tonight we Seiza Moon) and floats back down, the Earth hanging in a black, starry sky." },
+  { file: "moon-mira.jpg", titleJa: "月のミラ", captionJa: "基地の管理人。エアロックの前で、ヘルメット姿", title: "Mira, on the Moon", caption: "the base's caretaker, in her helmet at the airlock", alt: "Mira, the Moon base's caretaker, in a white suit and a clear space helmet, stands before the habitat's airlock, its sign reading 居住モジュール HABITAT; the lander and the Earth behind." },
+  { file: "moon-greenhouse.jpg", titleJa: "月の温室", captionJa: "育成ライトの下のレタスとトマト", title: "The Moon's greenhouse", caption: "lettuce and tomatoes under grow lights", alt: "Inside the Moon base's glass greenhouse: frame ribs against a starry sky, beds of lettuce and tomatoes, and a hydroponic rack under pink grow lights." },
+  { file: "makiling-climb.gif", titleJa: "マキリン山へ", captionJa: "実際の形の山を、犬と一緒に歩いて", title: "Up Mt. Makiling", caption: "its real shape, with a dog along for the walk", alt: "An avatar walks up a dirt trail on a forested hill toward a flagpole and a summit marker, a dog trotting beside her." },
+  { file: "swim.gif", titleJa: "泳ぐ", captionJa: "浅瀬の向こうへ、カピバラと並んで", title: "Swimming", caption: "out past the shallows, beside a capybara", alt: "An avatar swims a breaststroke in the sea, her head above the water, a capybara paddling alongside." },
+  { file: "pets.gif", titleJa: "ペット", captionJa: "止まるとおすわりする犬、猫、カピバラ", title: "Pets", caption: "a dog, a cat, or a capybara that sits when you stop", alt: "At golden hour on the mountain, an avatar stands with a sitting dog, a sitting cat, and a capybara lying in the grass." },
+  { file: "ride-night.gif", titleJa: "夜の乗り物", captionJa: "原付のヘッドライトと、かご付きの自転車", title: "Rides at night", caption: "a moped's headlight, and a bike with a basket", alt: "At night a rider on a moped and a rider on a bike roll along side by side, the moped's headlight lighting the ground ahead." },
+  { file: "fantasy.gif", titleJa: "ファンタジーモード", captionJa: "刀で死霊使いと戦う", title: "Fantasy mode", caption: "a katana against a necromancer", alt: "A fighter swings a katana and lets go a fire special while a necromancer casts a bolt and raises three small skeletons." },
+  { file: "band.gif", titleJa: "バンドモード", captionJa: "和太鼓、ギター、ドラム、キーボード、クリンタン、ペンライト", title: "Band mode", caption: "taiko, guitar, drums, keys, kulintang, and light sticks", alt: "A taiko player, a guitarist, a drummer at a kit, a keyboard player, and a kulintang player perform while two fans wave light sticks." },
+  { file: "together-consent.gif", titleJa: "ハグ", captionJa: "「はい」のあとだけ", title: "A hug", caption: "only after a yes", alt: "One avatar asks another for a hug; after Yes, they step close and hug." },
+  { file: "campsite.jpg", titleJa: "キャンプ場", captionJa: "夜、たき火のそばで", title: "The campsite", caption: "at night, by the fire", alt: "Night at the campsite: an avatar sits by a campfire under a starry sky, a tent to one side." },
+  { file: "classroom.jpg", titleJa: "教室", captionJa: "手を挙げる生徒と、黒板の前の先生", title: "The classroom", caption: "a hand up, the teacher at the board", alt: "A classroom with students at desks, one raising a hand, the teacher at the board, and a screen." },
+  { file: "garden.jpg", titleJa: "庭", captionJa: "鯉の泳ぐ池を歩いて", title: "The garden", caption: "wading in the pond among the koi", alt: "The garden at dusk: an avatar wades in the pond among koi and lily pads." },
+  { file: "designer.jpg", titleJa: "アバターデザイナー", captionJa: "ブラウザで、インストールなしで", title: "The avatar designer", caption: "in the browser, nothing to install", alt: "The avatar designer: a preview of a designed avatar beside controls for its look." },
 ];
 mkdirSync(here("public/media"), { recursive: true });
 // The hall's clip leads the hero; the rest run along the filmstrip, newest first.
@@ -297,7 +305,7 @@ for (const file of ["hero.gif", ...GALLERY.map((g) => g.file)]) copyFileSync(new
 const gallery = GALLERY.map(
   (g) => `        <figure class="shot">
           <a href="media/${esc(g.file)}"><img src="media/${esc(g.file)}" alt="${esc(g.alt)}" width="640" height="360" loading="lazy" decoding="async"></a>
-          <figcaption><b>${esc(g.title)}</b>, ${esc(g.caption)}</figcaption>
+          <figcaption data-ja="${esc(`<b>${esc(g.titleJa)}</b>、${esc(g.captionJa)}`)}"><b>${esc(g.title)}</b>, ${esc(g.caption)}</figcaption>
         </figure>`
 ).join("\n");
 

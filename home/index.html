@@ -87,6 +87,16 @@
   nav ul a { text-decoration: none; color: var(--muted); }
   nav ul a:hover, nav ul a.here { color: var(--ink); }
   nav ul a.enter { color: var(--night); background: var(--lantern); padding: 7px 14px; border-radius: 3px; font-weight: 700; }
+  /* English ⇄ 日本語: the same pill as the worlds' language button
+     (src/i18n/LangToggle.tsx), showing the language it switches to. */
+  nav li:has(.lang-switch) { display: flex; }
+  .lang-switch { background: rgba(255, 255, 255, 0.1); border: 1px solid rgba(255, 255, 255, 0.16); color: var(--ink); border-radius: 999px; padding: 6px 13px; font: 700 13px/1.2 var(--text); cursor: pointer; white-space: nowrap; }
+  .lang-switch:lang(ja) { font-family: var(--display); }
+  .lang-switch:hover { background: rgba(255, 255, 255, 0.18); }
+  .no-js .lang-switch { display: none; }
+  nav ul a, .brand { white-space: nowrap; }
+  /* A phone's bar: the name's kanji are in the hero just below, so the bar keeps to the name, the news, the switch, and the way in. */
+  @media (max-width: 640px) { .brand span { display: none; } nav .wrap, nav ul { gap: 12px; } }
   @media (max-width: 880px) { .sky-now { display: none; } }
   @media (max-width: 640px) { nav ul li.optional { display: none; } }
 
@@ -384,11 +394,12 @@
     <a class="brand" href="#top"><img src="favicon.svg" alt="">Seiza <span lang="ja">正座 星座</span></a>
     <p class="sky-now" id="sky-now" hidden></p>
     <ul>
-      <li class="optional"><a href="#worlds">Worlds</a></li>
-      <li class="optional"><a href="#inside">Inside</a></li>
-      <li><a href="#new">What's new</a></li>
-      <li class="optional"><a href="#host">Host your own</a></li>
-      <li><a class="enter" href="https://seiza.cc">Enter</a></li>
+      <li class="optional"><a href="#worlds" data-ja="ワールド">Worlds</a></li>
+      <li class="optional"><a href="#inside" data-ja="中の様子">Inside</a></li>
+      <li><a href="#new" data-ja="新着">What's new</a></li>
+      <li class="optional"><a href="#host" data-ja="自分で開く">Host your own</a></li>
+      <li><button type="button" class="lang-switch" id="lang-switch" lang="ja" title="日本語" aria-label="日本語に切り替える (Switch to Japanese)">日本語</button></li>
+      <li><a class="enter" href="https://seiza.cc" data-ja="入る">Enter</a></li>
     </ul>
   </div>
 </nav>
@@ -399,27 +410,27 @@
   <div class="wrap stage">
     <div>
       <h1>Seiza</h1>
-      <p class="eco">An <b>EcoSeiztem</b> of worlds, linked by the <b>Seikansen</b> <span lang="ja">星環線</span></p>
-      <ul class="meaning" aria-label="What the name means">
-        <li><b lang="ja">正座</b><span>to kneel, as at a lesson</span></li>
-        <li><b lang="ja">星座</b><span>a constellation</span></li>
+      <p class="eco" data-ja="<b>星環線</b>(Seikansen)でつながる、ワールドの<b>EcoSeiztem</b>">An <b>EcoSeiztem</b> of worlds, linked by the <b>Seikansen</b> <span lang="ja">星環線</span></p>
+      <ul class="meaning" aria-label="What the name means" data-ja-label="名前の意味">
+        <li><b lang="ja">正座</b><span data-ja="けいこのときのように、ひざをそろえて座ること">to kneel, as at a lesson</span></li>
+        <li><b lang="ja">星座</b><span data-ja="星のつながり、星座">a constellation</span></li>
       </ul>
-      <p class="claim">Rooms you own, for learning together.</p>
-      <p class="lede">Meet as avatars in shared 3D worlds. Talk, present, and explore from a phone, a laptop, or a VR headset, with nothing to install, on a server that belongs to you.</p>
+      <p class="claim" data-ja="みんなで学ぶための、自分のものになる部屋。">Rooms you own, for learning together.</p>
+      <p class="lede" data-ja="アバターになって、共有の3Dワールドで会いましょう。スマホでも、パソコンでも、VRヘッドセットでも、インストールなしで話し、発表し、探検できます。サーバーはあなたのものです。">Meet as avatars in shared 3D worlds. Talk, present, and explore from a phone, a laptop, or a VR headset, with nothing to install, on a server that belongs to you.</p>
       <div class="actions">
-        <a class="button primary" href="https://seiza.cc">Enter Seiza</a>
-        <a class="button" href="#worlds">See the worlds</a>
-        <a class="quiet" href="https://github.com/yesiamalex/Seiza">Read the source</a>
+        <a class="button primary" href="https://seiza.cc" data-ja="Seizaに入る">Enter Seiza</a>
+        <a class="button" href="#worlds" data-ja="ワールドを見る">See the worlds</a>
+        <a class="quiet" href="https://github.com/yesiamalex/Seiza" data-ja="ソースコードを読む">Read the source</a>
       </div>
     </div>
     <figure class="window">
       <img src="media/hero.gif" width="720" height="405" alt="In Seiza's hall, avatars wave, bow on the tatami, kneel in seiza and doze, and clap and cheer." fetchpriority="high">
-      <figcaption>The hall, where a bow can turn into a nap if you kneel long enough. The pink-haired avatar is a fan-made VRM by <a href="https://hub.vroid.com/en/users/42324143">@wawari_w</a>, shown from the maintainer's own copy; it isn't part of Seiza.</figcaption>
+      <figcaption data-ja="広間。長く正座していると、お辞儀がそのまま居眠りになることも。ピンクの髪のアバターは<a href=&quot;https://hub.vroid.com/en/users/42324143&quot;>@wawari_w</a>さんによるファンメイドのVRMで、メンテナーが持っているコピーを表示しています。Seizaには含まれていません。">The hall, where a bow can turn into a nap if you kneel long enough. The pink-haired avatar is a fan-made VRM by <a href="https://hub.vroid.com/en/users/42324143">@wawari_w</a>, shown from the maintainer's own copy; it isn't part of Seiza.</figcaption>
     </figure>
     <div class="poster" aria-hidden="true" lang="ja"><span>正座</span><span>星座</span></div>
   </div>
   <div class="wrap">
-    <p class="facts"><strong><!--WORLD_COUNT--> worlds</strong> open now, on a phone, a laptop, or a headset, in English or <span lang="ja">日本語</span>, with no account to make before you join.</p>
+    <p class="facts" data-ja="今ひらいている<strong><!--WORLD_COUNT-->のワールド</strong>。スマホ、パソコン、ヘッドセットから、英語でも日本語でも。参加する前にアカウントを作る必要はありません。"><strong><!--WORLD_COUNT--> worlds</strong> open now, on a phone, a laptop, or a headset, in English or <span lang="ja">日本語</span>, with no account to make before you join.</p>
   </div>
   <div class="shinkan" aria-hidden="true">
     <div class="rail"></div>
@@ -458,85 +469,85 @@
 
 <main class="wrap">
   <section id="why" aria-labelledby="why-title">
-    <h2 id="why-title">A room is a place to be with people.</h2>
-    <div class="intro"><p>For classes, workshops, exhibitions, campus tours, research, and play: groups that want to meet somewhere, not just on a call.</p></div>
+    <h2 id="why-title" data-ja="部屋は、人と一緒にいるための場所。">A room is a place to be with people.</h2>
+    <div class="intro"><p data-ja="授業、ワークショップ、展示、キャンパスツアー、研究、そして遊びに。通話だけでなく、どこかで会いたいグループのために。">For classes, workshops, exhibitions, campus tours, research, and play: groups that want to meet somewhere, not just on a call.</p></div>
     <ul class="reasons">
-      <li><h3>Yours to keep</h3><p>It runs on your own Cloudflare account, usually free for a class. No platform can close it, charge for it, or keep your data.</p></li>
-      <li><h3>Together, with consent</h3><p>Voices fade with distance, and screens and boards are shared. A hug or a handshake happens only when both people say yes.</p></li>
-      <li><h3>Open all the way down</h3><p>Open source under the AGPL. Fork it, fill a world with your own exhibits, or start one from your own 3D model.</p></li>
+      <li><h3 data-ja="ずっと自分のもの">Yours to keep</h3><p data-ja="自分のCloudflareアカウントで動き、授業ならたいてい無料。どのプラットフォームも、閉鎖したり、料金を取ったり、データを持っていったりできません。">It runs on your own Cloudflare account, usually free for a class. No platform can close it, charge for it, or keep your data.</p></li>
+      <li><h3 data-ja="同意があってこそ、一緒に">Together, with consent</h3><p data-ja="声は離れると小さくなり、画面やボードはみんなで共有。ハグや握手は、二人とも「はい」と言ったときだけ。">Voices fade with distance, and screens and boards are shared. A hug or a handshake happens only when both people say yes.</p></li>
+      <li><h3 data-ja="すみずみまでオープン">Open all the way down</h3><p data-ja="AGPLのオープンソース。フォークして、自分の展示でワールドを満たしたり、自分の3Dモデルから始めたり。">Open source under the AGPL. Fork it, fill a world with your own exhibits, or start one from your own 3D model.</p></li>
     </ul>
   </section>
 
   <section id="inside" aria-labelledby="inside-title">
-    <h2 id="inside-title">Inside a room</h2>
-    <div class="intro"><p>The same in every world, on every device.</p></div>
+    <h2 id="inside-title" data-ja="部屋の中">Inside a room</h2>
+    <div class="intro"><p data-ja="どのワールドでも、どの端末でも同じです。">The same in every world, on every device.</p></div>
     <dl class="features">
-      <div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3z"/><path d="M19 11a7 7 0 0 1-14 0M12 18v3"/></svg><dt>Voice like a real room</dt><dd>Voices fade with distance, so groups can talk side by side. Share your screen onto the wall.</dd></div>
-      <div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-8 8-8s8 3.6 8 8"/></svg><dt>An avatar of your own</dt><dd>Design one in the browser, bring a VRM, or make one from a photo.</dd></div>
-      <div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 11V6a2 2 0 0 1 4 0v5M11 10V4a2 2 0 0 1 4 0v6M15 10V6a2 2 0 0 1 4 0v8a7 7 0 0 1-7 7h-1a6 6 0 0 1-5-2.7L3.5 14a2 2 0 0 1 3.2-2.4L7 12"/></svg><dt>Gestures, with consent</dt><dd>Wave, bow, or raise a hand. A high five or a hug needs both people's yes.</dd></div>
-      <div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="7" width="20" height="10" rx="4"/><circle cx="8" cy="12" r="2"/><circle cx="16" cy="12" r="2"/></svg><dt>Your whole body in VR</dt><dd>Your avatar leans, reaches, and steps the way you do.</dd></div>
-      <div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg><dt>A sky that runs live</dt><dd>The sun, weather, and seasons follow Philippine time, and a hot afternoon slows a long walk.</dd></div>
-      <div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 20 6-10 4 6 3-4 5 8z"/><path d="M14 5v4M14 5l3 1-3 1"/></svg><dt>Out past the meadow</dt><dd>Climb Mt. Makiling, its real shape, to a flag and benches at the top, or swim out from the beach.</dd></div>
-      <div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="17" r="3.5"/><circle cx="18" cy="17" r="3.5"/><path d="M6 17l4-8h5l3 8M10 9 8.5 6H6.5M14.5 9l-3 8"/></svg><dt>Rides and pets</dt><dd>A bike, a skateboard, or a moped with a headlight, a friend on the back, and a dog, a cat, or a capybara that follows you.</dd></div>
-      <div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg><dt>Modes for play</dt><dd>Fantasy: weapons, elemental specials, and Uzu and Nen. Band: drums, taiko, keys, kulintang, guitars, and a violin.</dd></div>
-      <div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg><dt>Guides who answer</dt><dd>Ask a world's guide about it. A person wrote every answer, and your questions stay on your device.</dd></div>
-      <div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg><dt>Hosts stay in charge</dt><dd>Mute, remove, or gather people, or kneel everyone in a circle round you. Lock a room and filter rude words. Nothing is recorded.</dd></div>
+      <div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3z"/><path d="M19 11a7 7 0 0 1-14 0M12 18v3"/></svg><dt data-ja="本物の部屋のような声">Voice like a real room</dt><dd data-ja="声は離れると小さくなるので、グループが隣り合って話せます。画面を壁に共有することも。">Voices fade with distance, so groups can talk side by side. Share your screen onto the wall.</dd></div>
+      <div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-8 8-8s8 3.6 8 8"/></svg><dt data-ja="自分だけのアバター">An avatar of your own</dt><dd data-ja="ブラウザでデザインしたり、VRMを持ち込んだり、写真から作ったり。">Design one in the browser, bring a VRM, or make one from a photo.</dd></div>
+      <div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 11V6a2 2 0 0 1 4 0v5M11 10V4a2 2 0 0 1 4 0v6M15 10V6a2 2 0 0 1 4 0v8a7 7 0 0 1-7 7h-1a6 6 0 0 1-5-2.7L3.5 14a2 2 0 0 1 3.2-2.4L7 12"/></svg><dt data-ja="同意のあるジェスチャー">Gestures, with consent</dt><dd data-ja="手を振る、お辞儀する、手を挙げる。ハイタッチやハグには、二人の「はい」が必要です。">Wave, bow, or raise a hand. A high five or a hug needs both people's yes.</dd></div>
+      <div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="7" width="20" height="10" rx="4"/><circle cx="8" cy="12" r="2"/><circle cx="16" cy="12" r="2"/></svg><dt data-ja="VRで全身を">Your whole body in VR</dt><dd data-ja="アバターが、あなたと同じように体を傾け、手を伸ばし、足を踏み出します。">Your avatar leans, reaches, and steps the way you do.</dd></div>
+      <div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg><dt data-ja="ライブで動く空">A sky that runs live</dt><dd data-ja="太陽、天気、季節はフィリピン時間に合わせて動き、暑い午後は長い散歩がゆっくりになります。">The sun, weather, and seasons follow Philippine time, and a hot afternoon slows a long walk.</dd></div>
+      <div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 20 6-10 4 6 3-4 5 8z"/><path d="M14 5v4M14 5l3 1-3 1"/></svg><dt data-ja="草原の向こうへ">Out past the meadow</dt><dd data-ja="実際の形のマキリン山を、頂上の旗とベンチまで登ったり、浜辺から泳ぎ出したり。">Climb Mt. Makiling, its real shape, to a flag and benches at the top, or swim out from the beach.</dd></div>
+      <div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="17" r="3.5"/><circle cx="18" cy="17" r="3.5"/><path d="M6 17l4-8h5l3 8M10 9 8.5 6H6.5M14.5 9l-3 8"/></svg><dt data-ja="乗り物とペット">Rides and pets</dt><dd data-ja="自転車、スケートボード、ライト付きの原付。後ろに友だちを乗せて、犬、猫、カピバラがついてきます。">A bike, a skateboard, or a moped with a headlight, a friend on the back, and a dog, a cat, or a capybara that follows you.</dd></div>
+      <div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg><dt data-ja="遊びのモード">Modes for play</dt><dd data-ja="ファンタジー：武器、属性の必殺技、ウズとネン。バンド：ドラム、和太鼓、キーボード、クリンタン、ギター、バイオリン。">Fantasy: weapons, elemental specials, and Uzu and Nen. Band: drums, taiko, keys, kulintang, guitars, and a violin.</dd></div>
+      <div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg><dt data-ja="答えてくれるガイド">Guides who answer</dt><dd data-ja="ワールドのガイドに聞いてみましょう。答えはすべて人が書いたもので、質問はあなたの端末から出ません。">Ask a world's guide about it. A person wrote every answer, and your questions stay on your device.</dd></div>
+      <div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg><dt data-ja="ホストが仕切れる">Hosts stay in charge</dt><dd data-ja="ミュート、退出、集合、そして全員を自分のまわりに輪になって正座させることも。部屋のロックや、乱暴な言葉のフィルターも。録画は一切しません。">Mute, remove, or gather people, or kneel everyone in a circle round you. Lock a room and filter rude words. Nothing is recorded.</dd></div>
     </dl>
-    <div class="strip" aria-label="A look inside">
-      <div class="track" id="track" tabindex="0" aria-label="Clips from inside Seiza. Scroll sideways for more.">
+    <div class="strip" aria-label="A look inside" data-ja-label="中の様子">
+      <div class="track" id="track" tabindex="0" aria-label="Clips from inside Seiza. Scroll sideways for more." data-ja-label="Seizaの中のクリップ。横にスクロールすると続きがあります。">
 <!--GALLERY-->
       </div>
       <div class="strip-bar">
-        <button type="button" id="strip-prev" aria-label="Previous clip"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button>
-        <button type="button" id="strip-next" aria-label="Next clip"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
+        <button type="button" id="strip-prev" aria-label="Previous clip" data-ja-label="前のクリップ"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button>
+        <button type="button" id="strip-next" aria-label="Next clip" data-ja-label="次のクリップ"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
         <output id="strip-count" aria-live="polite"></output>
       </div>
     </div>
   </section>
 
   <section id="worlds" aria-labelledby="worlds-title">
-    <h2 id="worlds-title">The worlds</h2>
-    <div class="intro"><p>Each is its own room, open now. A Seikansen station in every one takes you to the rest.</p></div>
+    <h2 id="worlds-title" data-ja="ワールド">The worlds</h2>
+    <div class="intro"><p data-ja="それぞれが独立した部屋で、今ひらいています。どのワールドにも星環線の駅があり、ほかのワールドへ行けます。">Each is its own room, open now. A Seikansen station in every one takes you to the rest.</p></div>
 <!--LINEMAP-->
-    <figure class="constellation" id="constellation" hidden><svg viewBox="0 0 1000 420" role="group" aria-label="The worlds, as one constellation"></svg><figcaption>Point at a star to see the world; select it to go there.</figcaption></figure>
+    <figure class="constellation" id="constellation" hidden><svg viewBox="0 0 1000 420" role="group" aria-label="The worlds, as one constellation" data-ja-label="ひとつの星座としてのワールド"></svg><figcaption data-ja="星を指すとワールドが見え、選ぶとそこへ行けます。">Point at a star to see the world; select it to go there.</figcaption></figure>
     <div class="worlds" id="world-list">
 <!--WORLDS-->
     </div>
     <div class="visitors" id="visitors" aria-live="polite" hidden>
       <h3></h3>
-      <p>Visits to this page, by the country each came from. Just counts: no names, addresses, or anything that tells one visitor from another.</p>
+      <p data-ja="このページへの訪問を、来た国や地域ごとに。数だけです。名前、アドレス、訪問者を見分けられるものは何もありません。">Visits to this page, by the country each came from. Just counts: no names, addresses, or anything that tells one visitor from another.</p>
       <ol></ol>
     </div>
   </section>
 
   <section id="new" aria-labelledby="new-title">
-    <h2 id="new-title">What's new</h2>
-    <div class="intro"><p>The changes worth knowing, month by month. Every detail is in the <a href="https://github.com/yesiamalex/Seiza/commits/main">commit history</a>.</p></div>
+    <h2 id="new-title" data-ja="新着">What's new</h2>
+    <div class="intro"><p data-ja="知っておきたい変更を、月ごとに。詳しくは<a href=&quot;https://github.com/yesiamalex/Seiza/commits/main&quot;>コミット履歴</a>にあります。変更はコミットから作られるので、説明は英語のままです。">The changes worth knowing, month by month. Every detail is in the <a href="https://github.com/yesiamalex/Seiza/commits/main">commit history</a>.</p></div>
     <div class="live" id="live" data-since="<!--LIVE_SINCE-->" data-worlds="<!--WORLD_NAMES-->" aria-live="polite" hidden>
-      <h3>Just landed <small>since this page was last built</small></h3>
+      <h3 data-ja="届いたばかり <small>このページが最後に作られてから</small>">Just landed <small>since this page was last built</small></h3>
       <ul></ul>
     </div>
-    <div class="filters" id="filters" role="group" aria-label="Show changes" hidden></div>
+    <div class="filters" id="filters" role="group" aria-label="Show changes" data-ja-label="変更を絞り込む" hidden></div>
     <div class="changes" id="changes">
 <!--CHANGES-->
     </div>
   </section>
 
   <section id="host" aria-labelledby="host-title">
-    <h2 id="host-title">Host your own</h2>
-    <div class="intro"><p>On a free Cloudflare account, with no server to look after.</p></div>
+    <h2 id="host-title" data-ja="自分で開く">Host your own</h2>
+    <div class="intro"><p data-ja="無料のCloudflareアカウントで。面倒を見るサーバーはいりません。">On a free Cloudflare account, with no server to look after.</p></div>
     <ol class="flow">
       <li>
-        <h3>Deploy</h3>
-        <p>Press the button below, or run one command. The site and the room server go up together.</p>
+        <h3 data-ja="デプロイ">Deploy</h3>
+        <p data-ja="下のボタンを押すか、コマンドをひとつ実行。サイトと部屋のサーバーが一緒に立ち上がります。">Press the button below, or run one command. The site and the room server go up together.</p>
         <div class="shell" aria-label="A terminal"><span class="dim">$</span> npm run deploy
 <span class="ok">✓</span> Site uploaded
 <span class="ok">✓</span> Room server running
 <span class="dim">→ https://my-class.workers.dev</span></div>
       </li>
       <li>
-        <h3>Make it yours</h3>
-        <p>Name the world, pick its avatars, and set an admin key, all in one file.</p>
+        <h3 data-ja="自分のものに">Make it yours</h3>
+        <p data-ja="ワールドの名前、アバター、管理者キーを、ひとつのファイルで。">Name the world, pick its avatars, and set an admin key, all in one file.</p>
         <div class="shell" aria-label="world.json">{
   <span class="key">"displayName"</span>: <span class="str">"Bio 101"</span>,
   <span class="key">"maxOccupants"</span>: 30,
@@ -544,27 +555,86 @@
 }</div>
       </li>
       <li>
-        <h3>Share the link</h3>
-        <p>Your class picks a name and an avatar and they're in. No app, no sign-up.</p>
-        <div class="link-card"><span class="faces" aria-hidden="true"><i style="--c:#f2b84b"></i><i style="--c:#ff8f6b"></i><i style="--c:#8fd3ff"></i><i style="--c:#b48cff"></i></span><div><b>my-class.workers.dev</b><br><span>4 people in the hall</span></div></div>
+        <h3 data-ja="リンクを共有">Share the link</h3>
+        <p data-ja="クラスの人は名前とアバターを選べば、もう中に。アプリも登録もいりません。">Your class picks a name and an avatar and they're in. No app, no sign-up.</p>
+        <div class="link-card"><span class="faces" aria-hidden="true"><i style="--c:#f2b84b"></i><i style="--c:#ff8f6b"></i><i style="--c:#8fd3ff"></i><i style="--c:#b48cff"></i></span><div><b>my-class.workers.dev</b><br><span data-ja="広間に4人">4 people in the hall</span></div></div>
       </li>
     </ol>
-    <p class="cost"><b>Rather click than type?</b> All of it works from the browser: press <b>Deploy to Cloudflare</b>, sign in, and connect GitHub; edit <code>world.json</code> with the pencil on github.com and it redeploys itself; set an admin key under <b>Workers &amp; Pages › your Worker › Settings › Variables and Secrets</b>. The docs walk through it.</p>
-    <p class="cost">A class usually fits in Cloudflare's free plan. Nothing to install on anyone's device, and no server of your own to look after.</p>
+    <p class="cost" data-ja="<b>入力よりクリック派?</b> すべてブラウザでできます。<b>Deploy to Cloudflare</b>を押してサインインし、GitHubをつなぎます。github.comの鉛筆マークで<code>world.json</code>を編集すれば、自動で再デプロイ。管理者キーは<b>Workers &amp;amp; Pages › 自分のWorker › Settings › Variables and Secrets</b>で設定します。手順はドキュメント(英語)にあります。"><b>Rather click than type?</b> All of it works from the browser: press <b>Deploy to Cloudflare</b>, sign in, and connect GitHub; edit <code>world.json</code> with the pencil on github.com and it redeploys itself; set an admin key under <b>Workers &amp; Pages › your Worker › Settings › Variables and Secrets</b>. The docs walk through it.</p>
+    <p class="cost" data-ja="授業なら、たいていCloudflareの無料プランに収まります。誰の端末にもインストール不要で、自分で面倒を見るサーバーもいりません。">A class usually fits in Cloudflare's free plan. Nothing to install on anyone's device, and no server of your own to look after.</p>
     <div class="actions">
-      <a class="button primary" href="https://deploy.workers.cloudflare.com/?url=https://github.com/yesiamalex/Seiza">Deploy to Cloudflare</a>
-      <a class="button" href="https://github.com/yesiamalex/Seiza/blob/main/DOCS.md">Read the docs</a>
+      <a class="button primary" href="https://deploy.workers.cloudflare.com/?url=https://github.com/yesiamalex/Seiza" data-ja="Cloudflareにデプロイ">Deploy to Cloudflare</a>
+      <a class="button" href="https://github.com/yesiamalex/Seiza/blob/main/DOCS.md" data-ja="ドキュメントを読む(英語)">Read the docs</a>
     </div>
   </section>
 </main>
 
 <footer>
   <div class="wrap">
-    <span><span class="dawn">See you in the room.</span>Made in Cebu by <a href="https://zafigueroa.vercel.app">Ziedell Alexander Figueroa</a>, with UP Open University's ISCOLab.</span>
-    <nav aria-label="Elsewhere"><a href="https://github.com/yesiamalex/Seiza">GitHub</a><a href="https://github.com/sponsors/yesiamalex">Sponsor</a><span>AGPL-3.0</span></nav>
+    <span data-ja="<span class=&quot;dawn&quot;>部屋で会いましょう。</span>セブで、<a href=&quot;https://zafigueroa.vercel.app&quot;>Ziedell Alexander Figueroa</a>が、フィリピン大学オープン大学のISCOLabとともに作りました。"><span class="dawn">See you in the room.</span>Made in Cebu by <a href="https://zafigueroa.vercel.app">Ziedell Alexander Figueroa</a>, with UP Open University's ISCOLab.</span>
+    <nav aria-label="Elsewhere"><a href="https://github.com/yesiamalex/Seiza">GitHub</a><a href="https://github.com/sponsors/yesiamalex" data-ja="スポンサー">Sponsor</a><span>AGPL-3.0</span></nav>
   </div>
 </footer>
 
+<script>
+  // English or Japanese, the way the worlds do it (src/i18n/lang.ts): each
+  // visitor's own choice, remembered on this device under the same key, and
+  // Japanese by default on a browser set to Japanese. The English is in the
+  // HTML (for search engines, and without JavaScript); an element's
+  // Japanese is beside it, in data-ja (its markup) or data-ja-label (its
+  // aria-label). Text the page's script writes asks SeizaLang.L(en, ja) and
+  // redraws on SeizaLang.on(...).
+  window.SeizaLang = (() => {
+    const KEY = "seiza.lang";
+    const initial = () => {
+      try {
+        const saved = localStorage.getItem(KEY);
+        if (saved === "en" || saved === "ja") return saved;
+      } catch {
+        // Storage blocked (a private window): fall through to the browser.
+      }
+      return navigator.language?.toLowerCase().startsWith("ja") ? "ja" : "en";
+    };
+    let lang = initial();
+    const listeners = new Set();
+    const L = (en, ja) => (lang === "ja" ? ja : en);
+    const swap = (el, attr, store, value) => {
+      if (el.dataset[store] === undefined) el.dataset[store] = attr ? el.getAttribute(attr) ?? "" : el.innerHTML;
+      const next = lang === "ja" ? value : el.dataset[store];
+      if (attr) el.setAttribute(attr, next);
+      else if (el.innerHTML !== next) el.innerHTML = next;
+    };
+    const titles = { en: document.title, ja: "Seiza: オープンソースのWebXR教室とソーシャルVRワールド" };
+    const apply = () => {
+      document.documentElement.lang = lang;
+      document.title = titles[lang];
+      for (const el of document.querySelectorAll("[data-ja]")) swap(el, null, "en", el.dataset.ja);
+      for (const el of document.querySelectorAll("[data-ja-label]")) swap(el, "aria-label", "enLabel", el.dataset.jaLabel);
+      const button = document.getElementById("lang-switch");
+      if (button) {
+        const next = lang === "ja" ? "en" : "ja";
+        button.textContent = lang === "ja" ? "EN" : "日本語";
+        button.lang = next;
+        button.title = lang === "ja" ? "English" : "日本語";
+        button.setAttribute("aria-label", lang === "ja" ? "Switch to English" : "日本語に切り替える (Switch to Japanese)");
+      }
+    };
+    const set = (next) => {
+      if (next === lang) return;
+      lang = next;
+      try {
+        localStorage.setItem(KEY, next);
+      } catch {
+        // Not remembered, but still switched.
+      }
+      apply();
+      for (const fn of listeners) fn(lang);
+    };
+    document.getElementById("lang-switch")?.addEventListener("click", () => set(lang === "ja" ? "en" : "ja"));
+    if (lang !== "en") apply();
+    return { get: () => lang, L, set, on: (fn) => listeners.add(fn), apply };
+  })();
+</script>
 <script>
   document.documentElement.classList.remove("no-js");
   // The departure boards' clocks: now, and each world's train a few minutes on.
@@ -581,19 +651,20 @@
 
   // The sky in the rooms right now: they follow Philippine time.
   const skyNow = document.getElementById("sky-now");
-  const PHASES = [[5, "dawn", "#ff9f7a"], [7, "morning", "#ffd27a"], [11, "midday", "#fff1b8"], [14, "afternoon", "#ffd27a"], [17, "dusk", "#ff8f6b"], [19, "night", "#8fa8ff"]];
+  const PHASES = [[5, "dawn", "#ff9f7a", "夜明け"], [7, "morning", "#ffd27a", "朝"], [11, "midday", "#fff1b8", "昼"], [14, "afternoon", "#ffd27a", "午後"], [17, "dusk", "#ff8f6b", "夕暮れ"], [19, "night", "#8fa8ff", "夜"]];
   const showSky = () => {
     const now = new Date(Date.now() + 8 * 3600e3);
     const h = now.getUTCHours();
     const phase = [...PHASES].reverse().find(([from]) => h >= from) ?? PHASES[PHASES.length - 1];
     const time = `${String(h).padStart(2, "0")}:${String(now.getUTCMinutes()).padStart(2, "0")}`;
-    skyNow.textContent = `${time} in Manila, ${phase[1]} in the rooms`;
+    skyNow.textContent = SeizaLang.L(`${time} in Manila, ${phase[1]} in the rooms`, `マニラは${time}、部屋は${phase[3]}`);
     document.documentElement.dataset.phase = phase[1];
     skyNow.style.setProperty("--phase", phase[2]);
     skyNow.hidden = false;
   };
   showSky();
   setInterval(showSky, 30e3);
+  SeizaLang.on(showSky);
 
   // The night lightening toward dawn as the page goes down.
   let downQueued = false;
@@ -623,7 +694,7 @@
     const layout = () => {
       const width = figure.clientWidth || 1000;
       const tall = width < 640;
-      const key = `${tall}:${Math.round(width / 40)}`;
+      const key = `${tall}:${Math.round(width / 40)}:${SeizaLang.get()}`;
       if (key === laidFor || cards.length < 2) return;
       laidFor = key;
       const n = cards.length;
@@ -753,7 +824,9 @@
         label.textContent = name;
         const about = card.querySelector("p")?.textContent ?? "";
         const blurb = el("text", { class: "blurb", x: place.x, y: place.y + (tall ? 26 : place.y < 0 ? -20 : 20), "text-anchor": place.anchor });
-        blurb.textContent = about.length > 52 ? about.slice(0, 50).replace(/\s+\S*$/, "") + "…" : about;
+        // Japanese is about twice as wide a character: half as many.
+        const most = SeizaLang.get() === "ja" ? 26 : 52;
+        blurb.textContent = about.length > most ? about.slice(0, most - 2).replace(/\s+\S*$/, "") + "…" : about;
         g.append(label, blurb);
         link.append(g);
         svg.append(link);
@@ -778,6 +851,7 @@
       frame = requestAnimationFrame(loop);
     };
     layout();
+    SeizaLang.on(() => layout());
     if ("ResizeObserver" in window) new ResizeObserver(() => layout()).observe(figure);
     else addEventListener("resize", layout);
     if (!still && "IntersectionObserver" in window) {
@@ -846,7 +920,7 @@
   const current = () => Math.round(track.scrollLeft / Math.max(1, shots[0].offsetWidth + 14));
   const showCount = () => {
     const i = Math.min(shots.length - 1, current());
-    count.textContent = `${i + 1} of ${shots.length}`;
+    count.textContent = SeizaLang.L(`${i + 1} of ${shots.length}`, `${i + 1} / ${shots.length}`);
     prev.disabled = track.scrollLeft < 4;
     next.disabled = track.scrollLeft + track.clientWidth > track.scrollWidth - 4;
   };
@@ -859,6 +933,7 @@
   });
   track.addEventListener("scroll", showCount, { passive: true });
   showCount();
+  SeizaLang.on(showCount);
 
   // Older months fold away behind a button, and a long month shows its
   // first few changes with a "Show all" (everything stays in the HTML, for
@@ -875,7 +950,9 @@
     more = document.createElement("button");
     more.type = "button";
     more.className = "button small more-button";
-    more.textContent = `Show ${months.length - 2} earlier month${months.length - 2 === 1 ? "" : "s"}`;
+    const label = () => { if (more) more.textContent = SeizaLang.L(`Show ${months.length - 2} earlier month${months.length - 2 === 1 ? "" : "s"}`, `前の${months.length - 2}か月を表示`); };
+    label();
+    SeizaLang.on(label);
     more.addEventListener("click", unfoldMonths);
     document.getElementById("changes").after(more);
   }
@@ -885,7 +962,10 @@
     const button = document.createElement("button");
     button.type = "button";
     button.className = "button small";
-    button.textContent = `Show all ${month.querySelectorAll("li").length}`;
+    const all = month.querySelectorAll("li").length;
+    const label = () => (button.textContent = SeizaLang.L(`Show all ${all}`, `${all}件すべて表示`));
+    label();
+    SeizaLang.on(label);
     const row = document.createElement("li");
     row.className = "show-all-row";
     row.append(button);
@@ -901,13 +981,17 @@
   const filters = document.getElementById("filters");
   const items = [...document.querySelectorAll(".month li[data-tag]")];
   const buttons = [];
-  for (const [kind, label] of [["all", "All"], ["new", "New"], ["world", "Worlds"], ["better", "Better"]]) {
+  for (const [kind, label, labelJa] of [["all", "All", "すべて"], ["new", "New", "新機能"], ["world", "Worlds", "ワールド"], ["better", "Better", "改善"]]) {
     const n = kind === "all" ? items.length : items.filter((li) => li.dataset.tag === kind).length;
     if (!n) continue;
     const b = document.createElement("button");
     b.type = "button";
     b.setAttribute("aria-pressed", String(kind === "all"));
-    b.append(label, Object.assign(document.createElement("span"), { textContent: n }));
+    const name = document.createTextNode("");
+    const named = () => (name.textContent = SeizaLang.L(label, labelJa));
+    named();
+    SeizaLang.on(named);
+    b.append(name, Object.assign(document.createElement("span"), { textContent: n }));
     b.addEventListener("click", () => {
       for (const other of buttons) other.setAttribute("aria-pressed", String(other === b));
       if (kind !== "all") {
@@ -1010,18 +1094,26 @@
   // some: one request a visit. Not counting, the page just asks for them.
   (() => {
     const box = document.getElementById("visitors");
-    const names = (() => { try { return new Intl.DisplayNames(["en"], { type: "region" }); } catch { return null; } })();
-    const named = (cc) => { if (cc === "XX" || cc === "T1") return "Elsewhere"; try { return names?.of(cc) ?? cc; } catch { return cc; } };
+    const L = SeizaLang.L;
+    const regions = {};
+    const names = () => (regions[SeizaLang.get()] ??= (() => { try { return new Intl.DisplayNames([SeizaLang.get()], { type: "region" }); } catch { return null; } })());
+    const named = (cc) => { if (cc === "XX" || cc === "T1") return L("Elsewhere", "その他"); try { return names()?.of(cc) ?? cc; } catch { return cc; } };
     const flag = (cc) => (/^[A-Z]{2}$/.test(cc) && cc !== "XX" ? String.fromCodePoint(...[...cc].map((c) => 0x1f1e6 + c.charCodeAt(0) - 65)) : "🌐");
-    const n = (v) => v.toLocaleString("en");
+    const n = (v) => v.toLocaleString(SeizaLang.get());
+    let last = null;
+    SeizaLang.on(() => last && show(last));
     const show = (d) => {
       if (!d || !d.total || !Array.isArray(d.countries)) return;
+      last = d;
       const shown = d.countries.filter(([cc]) => cc !== "XX" && cc !== "T1");
       const h = box.querySelector("h3");
-      h.append(document.createElement("b"), " visits to this page, from ", document.createElement("b"), shown.length === 1 ? " country" : " countries");
+      h.replaceChildren();
+      if (SeizaLang.get() === "ja") h.append("このページへの訪問 ", document.createElement("b"), " 回、", document.createElement("b"), " の国と地域から");
+      else h.append(document.createElement("b"), " visits to this page, from ", document.createElement("b"), shown.length === 1 ? " country" : " countries");
       h.children[0].textContent = n(d.total);
       h.children[1].textContent = n(shown.length);
       const list = box.querySelector("ol");
+      list.replaceChildren();
       for (const [cc, v] of d.countries) {
         const li = document.createElement("li");
         const f = document.createElement("span");
@@ -1082,14 +1174,17 @@
       const li = document.createElement("li");
       const tag = document.createElement("span");
       tag.className = `tag ${entry.tag}`;
-      tag.textContent = entry.tag === "new" ? "New" : "Better";
+      const tagged = () => (tag.textContent = entry.tag === "new" ? SeizaLang.L("New", "新機能") : SeizaLang.L("Better", "改善"));
+      tagged();
       const text = document.createElement("span");
       text.textContent = entry.text;
       const date = document.createElement("a");
       date.href = `https://github.com/yesiamalex/Seiza/commit/${c.sha}`;
       const time = document.createElement("time");
       time.dateTime = when.toISOString();
-      time.textContent = when.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+      const dated = () => (time.textContent = when.toLocaleDateString(SeizaLang.get(), { month: "short", day: "numeric" }));
+      dated();
+      SeizaLang.on(() => { tagged(); dated(); });
       date.append(time);
       li.append(tag, text, date);
       list.append(li);
