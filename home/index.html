@@ -1003,14 +1003,18 @@
   if (!still) requestAnimationFrame(draw);
 </script>
 <script>
-  // Visits to this page by country (home/worker.mjs), shown once there are some.
+  // The page's own plain counts (home/worker.mjs): a visit, and a world
+  // opened from it; the site the visit came from, by its name only; phone or
+  // computer. No ids. Nothing at all if the browser asks not to be tracked.
+  // A visit's answer is every visit so far by country, shown once there are
+  // some: one request a visit. Not counting, the page just asks for them.
   (() => {
     const box = document.getElementById("visitors");
     const names = (() => { try { return new Intl.DisplayNames(["en"], { type: "region" }); } catch { return null; } })();
     const named = (cc) => { if (cc === "XX" || cc === "T1") return "Elsewhere"; try { return names?.of(cc) ?? cc; } catch { return cc; } };
     const flag = (cc) => (/^[A-Z]{2}$/.test(cc) && cc !== "XX" ? String.fromCodePoint(...[...cc].map((c) => 0x1f1e6 + c.charCodeAt(0) - 65)) : "🌐");
     const n = (v) => v.toLocaleString("en");
-    fetch("/api/visitors").then((r) => (r.ok ? r.json() : null)).then((d) => {
+    const show = (d) => {
       if (!d || !d.total || !Array.isArray(d.countries)) return;
       const shown = d.countries.filter(([cc]) => cc !== "XX" && cc !== "T1");
       const h = box.querySelector("h3");
@@ -1032,18 +1036,18 @@
         list.append(li);
       }
       box.hidden = false;
-    }).catch(() => {});
-  })();
-  // The page's own plain counts (home/worker.mjs): a visit, and a world
-  // opened from it; the site the visit came from, by its name only; phone or
-  // computer. No ids. Nothing at all if the browser asks not to be tracked.
-  (() => {
-    if (navigator.doNotTrack === "1" || window.doNotTrack === "1" || navigator.globalPrivacyControl) return;
-    if (!/(^|\.)seiza\.cc$|workers\.dev$/.test(location.hostname)) return;
-    const send = (body) => { try { const b = JSON.stringify(body); if (!navigator.sendBeacon?.("/api/hit", new Blob([b], { type: "text/plain" }))) fetch("/api/hit", { method: "POST", body: b, keepalive: true }); } catch {} };
+    };
+    const json = (r) => (r.ok ? r.json() : null);
+    const counting = !(navigator.doNotTrack === "1" || window.doNotTrack === "1" || navigator.globalPrivacyControl) && /(^|\.)seiza\.cc$|workers\.dev$/.test(location.hostname);
+    if (!counting) {
+      fetch("/api/visitors").then(json).then(show).catch(() => {});
+      return;
+    }
     let ref = "";
     try { const r = document.referrer ? new URL(document.referrer).hostname : ""; ref = r && r !== location.hostname ? r.replace(/^www\./, "") : ""; } catch {}
-    send({ ref, m: matchMedia("(pointer: coarse)").matches });
+    fetch("/api/hit", { method: "POST", body: JSON.stringify({ ref, m: matchMedia("(pointer: coarse)").matches }) }).then(json).then(show).catch(() => {});
+    // A world opened from the page: sent as the page goes, so it's a beacon.
+    const send = (body) => { try { const b = JSON.stringify(body); if (!navigator.sendBeacon?.("/api/hit", new Blob([b], { type: "text/plain" }))) fetch("/api/hit", { method: "POST", body: b, keepalive: true }); } catch {} };
     document.addEventListener("click", (e) => {
       const a = e.target.closest?.("a[href]");
       if (!a) return;

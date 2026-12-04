@@ -8,8 +8,11 @@
 // at all is sent from a browser asking not to be tracked (Do Not Track, or
 // Global Privacy Control).
 //
-// - POST /api/hit: a visit, or a world opened from the page.
-// - GET /api/visitors: public, for the page: every visit so far, by country.
+// - POST /api/hit: a visit, or a world opened from the page. A visit's
+//   answer is every visit so far, by country, for the page to show: one
+//   request per visit, and one write.
+// - GET /api/visitors: the same, without counting (for a browser that asked
+//   not to be tracked).
 // - GET /api/stats: the days, only with the SEIZA_STATS_TOKEN (the same
 //   secret every world has), for admin.seiza.cc. Three years are kept.
 
@@ -28,8 +31,8 @@ export default {
     if (url.pathname === "/api/hit" && request.method === "POST") {
       const body = (await request.text()).slice(0, 300);
       const country = request.cf?.country ?? request.headers.get("cf-ipcountry") ?? "XX";
-      await stub().fetch("https://home/hit", { method: "POST", body: JSON.stringify({ body, country }) });
-      return new Response(null, { status: 204 });
+      const answer = await stub().fetch("https://home/hit", { method: "POST", body: JSON.stringify({ body, country }) });
+      return new Response(answer.body, { status: answer.status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
     }
     if (url.pathname === "/api/stats" && request.method === "GET") {
       const token = (env.SEIZA_STATS_TOKEN ?? "").trim();
@@ -69,9 +72,12 @@ function bump(map, key) {
 export class HomeStats {
   constructor(ctx) {
     this.storage = ctx.storage;
+    // Today and the all-time countries are kept as one value, so a visit is
+    // one write. (Before, they were two: read once, then folded in.)
     this.ready = ctx.blockConcurrencyWhile(async () => {
-      this.today = (await this.storage.get("today")) ?? fresh(manilaDay());
-      this.total = (await this.storage.get("total")) ?? {};
+      const kept = (await this.storage.get("now")) ?? { today: await this.storage.get("today"), total: await this.storage.get("total") };
+      this.today = kept.today ?? fresh(manilaDay());
+      this.total = kept.total ?? {};
     });
   }
 
@@ -80,14 +86,17 @@ export class HomeStats {
     const url = new URL(request.url);
     if (url.pathname === "/hit") return this.hit(await request.json());
     if (url.pathname === "/stats") return json(await this.read(Number(url.searchParams.get("days")) || 30));
-    if (url.pathname === "/visitors") {
-      const countries = Object.entries(this.total).sort((a, b) => b[1] - a[1]);
-      return json({ total: countries.reduce((sum, [, n]) => sum + n, 0), countries });
-    }
+    if (url.pathname === "/visitors") return json(this.visitors());
     return new Response("Not found", { status: 404 });
   }
 
-  /** A visit to the page, or a world opened from it. */
+  /** Every visit so far, by country, most first. */
+  visitors() {
+    const countries = Object.entries(this.total).sort((a, b) => b[1] - a[1]);
+    return { total: countries.reduce((sum, [, n]) => sum + n, 0), countries };
+  }
+
+  /** A visit to the page (answered with visitors()), or a world opened from it. */
   async hit({ body, country }) {
     let hit;
     try {
@@ -110,8 +119,8 @@ export class HomeStats {
       const ref = typeof hit.ref === "string" ? hit.ref.toLowerCase().slice(0, 60) : "";
       bump(t.referrers, /^[a-z0-9.-]+$/.test(ref) ? ref : "direct");
     }
-    await this.storage.put({ today: t, total: this.total });
-    return new Response(null, { status: 204 });
+    await this.storage.put("now", { today: t, total: this.total });
+    return typeof hit.go === "string" ? new Response(null, { status: 204 }) : json(this.visitors());
   }
 
   /** A new day in Manila: yesterday kept, the oldest dropped. */
@@ -120,6 +129,7 @@ export class HomeStats {
     if (day === this.today.day) return;
     await this.storage.put(`day:${this.today.day}`, this.today);
     this.today = fresh(day);
+    await this.storage.delete(["today", "total"]);
     const old = await this.storage.list({ prefix: "day:", end: `day:${manilaDay(Date.now() - KEEP_DAYS * 86400_000)}` });
     if (old.size) await this.storage.delete([...old.keys()]);
   }

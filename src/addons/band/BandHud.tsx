@@ -4,10 +4,31 @@ import { panelStyle, pillButtonStyle } from "../../ui/styles";
 import { useStore } from "../store";
 import { Choices, Hint, MODE_ACCENTS, ModeButton, MusicIcon } from "../ui";
 import { band, fret, pick, play, release, setInstrument, setLightColor, setPair, setPlaying, setSlap, setWaving } from "./band";
+import { INSTRUMENT_MODELS, LICENSE_URLS } from "./instrumentModels";
 import { holds, INSTRUMENT_LABELS, INSTRUMENTS, isStand, isWorn, KEY_LAYOUT, KEYS_BASE, LIGHT_COLORS, noteName, PAD_COLUMNS, PADS, PICK_KEYS, pickedMidi, STRINGS, VIOLIN_SHARP, type Instrument } from "./instruments";
 
 const ACCENT = MODE_ACCENTS.band;
 const NONE = "none" as const;
+
+/** Who made the instrument's model, when it's one from outside (THIRD_PARTY_ASSETS.md). */
+function ModelCredit({ instrument }: { instrument: Instrument }) {
+  const credit = INSTRUMENT_MODELS[instrument]?.credit;
+  if (!credit) return null;
+  const link = { color: "inherit", textDecoration: "underline", textUnderlineOffset: 2 } as const;
+  return (
+    <small style={{ opacity: 0.55, fontSize: 11 }}>
+      {L("Model: ", "モデル:")}
+      <a href={credit.source} target="_blank" rel="noopener noreferrer" style={link}>
+        “{credit.title}”
+      </a>{" "}
+      {L("by", "作者")} {credit.author},{" "}
+      <a href={LICENSE_URLS[credit.license]} target="_blank" rel="noopener noreferrer" style={link}>
+        {credit.license}
+      </a>
+      {L(" (optimized for Seiza)", "(Seiza用に軽量化)")}
+    </small>
+  );
+}
 
 /** Band mode's button in the bar: pick an instrument or a light stick. */
 export function BandButton() {
@@ -66,6 +87,7 @@ export function BandButton() {
               )}
             </Hint>
           )}
+          <ModelCredit instrument={state.instrument} />
           {isStand(state.instrument) && (
             <Hint>{L("It stands where you set it up, so you stay at it: pick Nothing to walk again.", "置いた場所に立てたままなので、その場から動きません。歩くには「なし」を選んでください。")}</Hint>
           )}

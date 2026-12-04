@@ -22,6 +22,15 @@ own acceptance of that source's terms.
 | VRoid "HairSample_Male" | Same as above | CC0 1.0 | Yes | Same as above | `public/avatars/vroid/sample-male.vrm`. Same processing. |
 | Solo violin, bowed with vibrato (G3, C4, E4, A4, C5, soft) | [VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE) by Versilian Studios (Sam Gossner) | CC0 1.0 | Yes | Yes, committed | `public/audio/violin/*.wav`: each trimmed to 2.4 s from the bow's start, mixed to mono, resampled to 22.05 kHz 16-bit, loudness-matched, and given a crossfaded loop from 0.7 to 2.2 s. Loaded only when someone plays the violin (`src/addons/band/instruments.ts`). |
 | A dog's barks (four) | ["dog barking mono"](https://opengameart.org/content/dog-barking-mono) on OpenGameArt | CC0 1.0 (dual-licensed with OGA-BY 3.0; used under CC0) | Yes | Yes, committed | `public/audio/pets/bark1-4.wav`: the recording split into its four barks, mono 22.05 kHz 16-bit, each normalized with a short fade. Fetched only once there's a dog about (`src/addons/pet/pets.ts`). |
+| "Guitar" (the acoustic guitar) | [nudtanunStudent on Poly Pizza](https://poly.pizza/m/kcGY8EfXDO) | CC BY 3.0 | Yes, with credit | Yes, committed, with credit | `public/models/instruments/acoustic.glb`. Credited in the Band panel while it's picked. |
+| "Guitar" (the electric guitar) | [Quaternius on Poly Pizza](https://poly.pizza/m/5Fp8gpomrb) | CC0 1.0 | Yes | Yes, committed | `public/models/instruments/guitar.glb`. Mirrored in the app (it's modelled left-handed). Credited in the Band panel anyway. |
+| "Bass Guitar" | [Zsky on Poly Pizza](https://poly.pizza/m/ByBoHTCdYZ) | CC BY 3.0 | Yes, with credit | Yes, committed, with credit | `public/models/instruments/bass.glb`. Credited in the Band panel while it's picked. |
+
+The three instrument models are changed only by
+`scripts/optimize-instruments.mjs` (merged, welded, joined, quantized, and
+meshopt-compressed; any large texture to WebP at most 512 px), and fitted
+over Seiza's own instruments at runtime (`src/addons/band/instrumentModels.ts`).
+The ukulele and violin are still Seiza's own.
 
 ### About the VRoid samples
 

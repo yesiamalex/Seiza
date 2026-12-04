@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
+import { dressInstrument } from "./instrumentModels";
 import type { VRM } from "@pixiv/three-vrm";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { BodyRig } from "../../xr/body/bodyIk";
@@ -411,6 +412,15 @@ export function buildWorn(kind: Worn) {
     return new THREE.BoxGeometry(kind === "bass" ? 0.0022 : 0.0014, to - from, 0.0014).rotateZ(NECK_ANGLE).translate(at.x, at.y, b.z - 0.037);
   });
   group.add(merged(strings, material("#e9e4da", { metalness: 0.6, roughness: 0.35 })));
+  // A finer model over it, where there is one (instrumentModels.ts): from the
+  // lower bout's edge to the headstock's tip, along the neck, face forward.
+  const tailBack = 0.2 * k;
+  dressInstrument(kind, group, {
+    tail: b.clone().addScaledVector(NECK, -tailBack),
+    neck: NECK,
+    face: new THREE.Vector3(0, 0, -1),
+    length: tailBack + NECK_FROM + spec.length + 0.145 * hk,
+  });
   group.rotation.y = WORN_TURN;
   group.position.y = WORN_DROP;
   return group;
