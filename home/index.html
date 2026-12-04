@@ -94,6 +94,17 @@
   .lang-switch:lang(ja) { font-family: var(--display); }
   .lang-switch:hover { background: rgba(255, 255, 255, 0.18); }
   .no-js .lang-switch { display: none; }
+  .lang-switch { transition: background 160ms ease, transform 160ms ease; }
+  .lang-switch:active { transform: scale(0.94); }
+  /* Switching language: everything that changes eases out (a fade, a lift,
+     a little blur), swaps while it can't be seen, and settles back in.
+     Animations rather than transitions, so they win over the sections'
+     own rise-in styles while they run. */
+  html.lang-out :is([data-ja], #lang-switch, #sky-now, #visitors h3, #visitors ol, #filters, #strip-count, #constellation svg, #live ul, .more-button, .show-all-row button) { animation: lang-out 170ms cubic-bezier(0.4, 0, 1, 1) forwards; }
+  html.lang-in :is([data-ja], #lang-switch, #sky-now, #visitors h3, #visitors ol, #filters, #strip-count, #constellation svg, #live ul, .more-button, .show-all-row button) { animation: lang-in 340ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+  @keyframes lang-out { to { opacity: 0; transform: translateY(-4px); filter: blur(2px); } }
+  @keyframes lang-in { from { opacity: 0; transform: translateY(5px); filter: blur(2px); } }
+  @media (prefers-reduced-motion: reduce) { html.lang-out *, html.lang-in * { animation: none !important; } }
   nav ul a, .brand { white-space: nowrap; }
   /* A phone's bar: the name's kanji are in the hero just below, so the bar keeps to the name, the news, the switch, and the way in. */
   @media (max-width: 640px) { .brand span { display: none; } nav .wrap, nav ul { gap: 12px; } }
@@ -618,6 +629,18 @@
         button.setAttribute("aria-label", lang === "ja" ? "Switch to English" : "日本語に切り替える (Switch to Japanese)");
       }
     };
+    // The swap eases: what changes fades out (index.html's lang-out), is
+    // rewritten unseen, and fades back in (lang-in). At once for anyone who'd
+    // rather nothing moved.
+    const root = document.documentElement;
+    const still = matchMedia("(prefers-reduced-motion: reduce)");
+    const OUT_MS = 170;
+    const IN_MS = 340;
+    let timers = [];
+    const rewrite = () => {
+      apply();
+      for (const fn of listeners) fn(lang);
+    };
     const set = (next) => {
       if (next === lang) return;
       lang = next;
@@ -626,8 +649,21 @@
       } catch {
         // Not remembered, but still switched.
       }
-      apply();
-      for (const fn of listeners) fn(lang);
+      timers.forEach(clearTimeout);
+      root.classList.remove("lang-in");
+      if (still.matches) {
+        root.classList.remove("lang-out");
+        rewrite();
+        return;
+      }
+      root.classList.add("lang-out");
+      timers = [
+        setTimeout(() => {
+          rewrite();
+          root.classList.replace("lang-out", "lang-in");
+        }, OUT_MS),
+        setTimeout(() => root.classList.remove("lang-in"), OUT_MS + IN_MS + 40),
+      ];
     };
     document.getElementById("lang-switch")?.addEventListener("click", () => set(lang === "ja" ? "en" : "ja"));
     if (lang !== "en") apply();

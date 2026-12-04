@@ -87,6 +87,13 @@ const CSS = `
   .seiza-icon-btn { transition: background 160ms ease, color 160ms ease; }
   .seiza-icon-btn:hover { background: rgba(255,255,255,0.1) !important; color: white !important; }
 
+  /* The language button's label: the new language rises into place. */
+  .seiza-lang-label { display: inline-block; animation: seiza-lang-in var(--seiza-mid) var(--seiza-ease) both; }
+  @keyframes seiza-lang-in {
+    from { opacity: 0; transform: translateY(6px); filter: blur(2px); }
+    to { opacity: 1; transform: none; filter: none; }
+  }
+
   .seiza-fade-in { animation: seiza-fade-in 420ms ease both; }
   @keyframes seiza-fade-in {
     from { opacity: 0; }

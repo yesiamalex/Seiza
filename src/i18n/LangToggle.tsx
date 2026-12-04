@@ -15,7 +15,10 @@ export function LangToggle({ style }: { style?: CSSProperties }) {
       title={lang === "ja" ? "English" : "日本語"}
       lang={next}
     >
-      {lang === "ja" ? "EN" : "日本語"}
+      {/* Keyed by language, so each switch eases the new label in (GlobalStyles). */}
+      <span key={lang} className="seiza-lang-label">
+        {lang === "ja" ? "EN" : "日本語"}
+      </span>
     </button>
   );
 }
