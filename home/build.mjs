@@ -46,8 +46,16 @@ const worlds = [
 const log = read("changelog.json");
 // `through` is a day, or an exact time when a day was only partly written up.
 const since = log.through.includes("T") ? log.through : `${log.through}T23:59:59+08:00`;
+// Never waits on a person (no credential prompts) or long on the network:
+// a build that hangs here never deploys at all.
 const git = (...args) =>
-  execFileSync("git", args, { cwd: new URL(".", import.meta.url), encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
+  execFileSync("git", args, {
+    cwd: new URL(".", import.meta.url),
+    encoding: "utf8",
+    stdio: ["ignore", "pipe", "ignore"],
+    timeout: args[0] === "fetch" ? 90_000 : 20_000,
+    env: { ...process.env, GIT_TERMINAL_PROMPT: "0", GCM_INTERACTIVE: "never" },
+  }).trim();
 
 /**
  * Every commit since `through`, as [day, subject, sha], newest first. A
@@ -89,7 +97,10 @@ async function history() {
     const commits = [];
     for (let page = 1; page <= 5; page++) {
       const response = await fetch(`https://api.github.com/repos/yesiamalex/Seiza/commits?sha=main&per_page=100&page=${page}&since=${encodeURIComponent(since)}`, {
-        headers: { Accept: "application/vnd.github+json", "User-Agent": "seiza-home-build" },
+        // A GITHUB_TOKEN build variable, if set, lifts GitHub's 60-an-hour limit
+        // (shared by every build on the same machine); it isn't needed otherwise.
+        headers: { Accept: "application/vnd.github+json", "User-Agent": "seiza-home-build", ...(process.env.GITHUB_TOKEN ? { Authorization: `Bearer ${process.env.GITHUB_TOKEN}` } : {}) },
+        signal: AbortSignal.timeout(20_000),
       });
       if (!response.ok) break;
       const list = await response.json();

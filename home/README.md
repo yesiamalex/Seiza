@@ -106,7 +106,11 @@ latest commit. So the build deepens the clone back to `through` first
 (commits and trees, no file contents). If it can't reach the repository,
 it asks GitHub's public commit list instead. Its log line says which it
 used: `(from git)`, `(from GitHub)`, or `(from nowhere)`, when only the
-hand-written months show.
+hand-written months show. Neither step waits long: a build that hung here
+would never deploy. GitHub allows 60 requests an hour without a key, shared
+by every build on the same machine; a `GITHUB_TOKEN` build variable (a
+read-only token is enough) lifts that, but the git step usually makes it
+unnecessary.
 
 Preview it locally: `node home/build.mjs`, then any static server, for
 example `npx serve home/public`.
