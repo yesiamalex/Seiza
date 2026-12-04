@@ -4,7 +4,7 @@
 //
 // Commit messages are written for contributors, so each one is trimmed to
 // its first point, its world named, and the few technical words that turn
-// up swapped for everyday ones. Only features and fixes are news.
+// up swapped for everyday ones. Features, fixes, and speed-ups are news.
 
 export const PLAIN = [
   [/\bVRMs?\b/g, "avatars"],
@@ -27,13 +27,14 @@ const QUIET = /^(worker|deps|ci|build|test|docs|home)$/;
 
 /**
  * "feat(seiou): lifts on every floor; ..." → { tag: "new", text: "SeiOU: lifts on every floor." },
- * given the worlds' names by id. Anything else (a merge, a chore) → null.
+ * given the worlds' names by id. A fix or a speed-up (perf) is "better". Anything
+ * else (a merge, a chore, docs) → null.
  */
 export function item(subject, worldNames = {}) {
   const match = /^(\w+)(?:\(([^)]*)\))?!?:\s*(.+)$/.exec(subject);
   if (!match) return null;
   const [, type, scope = "", body] = match;
-  if (type !== "feat" && type !== "fix") return null;
+  if (type !== "feat" && type !== "fix" && type !== "perf") return null;
   if (QUIET.test(scope)) return null;
   // The first point only, without asides in brackets.
   let text = body.split(/;\s|\s—\s/)[0].replace(/\s*\([^)]*\)/g, "").trim();
@@ -42,7 +43,10 @@ export function item(subject, worldNames = {}) {
     .split(/,\s*/)
     .map((s) => worldNames[s] ?? AREAS[s])
     .filter(Boolean);
+  // "a new world, Seishore: a seaside town" says its name once: "Seishore: a seaside town".
+  text = text.replace(/^(a\s+)?new world[,:]?\s+/i, "");
+  const named = places.some((p) => text.toLowerCase().startsWith(p.toLowerCase()));
   text = text.charAt(0).toUpperCase() + text.slice(1);
-  if (places.length) text = `${places.join(" and ")}: ${text}`;
+  if (places.length && !named) text = `${places.join(" and ")}: ${text}`;
   return { tag: type === "feat" ? "new" : "better", text: /[.!?]$/.test(text) ? text : `${text}.` };
 }

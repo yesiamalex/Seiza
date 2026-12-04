@@ -1109,7 +1109,7 @@
       const h = box.querySelector("h3");
       h.replaceChildren();
       if (SeizaLang.get() === "ja") h.append("このページへの訪問 ", document.createElement("b"), " 回、", document.createElement("b"), " の国と地域から");
-      else h.append(document.createElement("b"), " visits to this page, from ", document.createElement("b"), shown.length === 1 ? " country" : " countries");
+      else h.append(document.createElement("b"), d.total === 1 ? " visit to this page, from " : " visits to this page, from ", document.createElement("b"), shown.length === 1 ? " country" : " countries");
       h.children[0].textContent = n(d.total);
       h.children[1].textContent = n(shown.length);
       const list = box.querySelector("ol");

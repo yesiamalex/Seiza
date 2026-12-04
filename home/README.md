@@ -51,8 +51,9 @@ the admin page have). The page's own count needs no token.
   `through` date is added on its own, reworded for visitors: only features
   and fixes, the world named instead of the code's scope, the first point
   of the message only, and a few technical words swapped for everyday ones
-  (see `item()` in `news.mjs`). Plain commit messages make a plain
-  changelog.
+  (see `item()` in `news.mjs`). Features, fixes, and speed-ups (`perf`)
+  count; a commit that adds a world's `world.json` is tagged **World**.
+  Plain commit messages make a plain changelog.
 - `public/news.mjs`: a copy of `news.mjs`, for the page itself.
 
 Between deploys, the page keeps up on its own: a "Just landed" strip
@@ -98,9 +99,12 @@ Create a Worker from the repository in the Cloudflare dashboard
 - **Non-production branch deploy command** (if shown):
   `npx wrangler versions upload`
 
-"What's new" needs the commit history. If a deploy from git shows only the
-hand-written months, the build cloned only the latest commit: deploy from
-your machine instead.
+"What's new" needs the commit history, and a deploy from git clones only the
+latest commit. So the build deepens the clone back to `through` first
+(commits and trees, no file contents). If it can't reach the repository,
+it asks GitHub's public commit list instead. Its log line says which it
+used: `(from git)`, `(from GitHub)`, or `(from nowhere)`, when only the
+hand-written months show.
 
 Preview it locally: `node home/build.mjs`, then any static server, for
 example `npx serve home/public`.

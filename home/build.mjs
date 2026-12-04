@@ -44,18 +44,79 @@ const worlds = [
 // --- what's new ---------------------------------------------------------------------
 
 const log = read("changelog.json");
-let commits = [];
+// `through` is a day, or an exact time when a day was only partly written up.
+const since = log.through.includes("T") ? log.through : `${log.through}T23:59:59+08:00`;
+const git = (...args) =>
+  execFileSync("git", args, { cwd: new URL(".", import.meta.url), encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
+
+/**
+ * Every commit since `through`, as [day, subject, sha], newest first. A
+ * deploy from git (Cloudflare's Workers Builds) clones only the latest
+ * commit, so a shallow clone is first deepened back to `through`: commits
+ * and trees only, no file contents, so it stays small. If that can't be done
+ * (no network to the remote), GitHub's public commit list stands in. With
+ * neither, the hand-written months stand alone.
+ */
+async function history() {
+  const read = () => {
+    const out = git("log", `--since=${since}`, "--no-merges", "--date=short", "--pretty=%ad%x09%s%x09%H");
+    return out ? out.split("\n").map((line) => line.split("\t")) : [];
+  };
+  // Complete when the clone isn't shallow, or its oldest commit is from before `through`.
+  const complete = () => {
+    if (git("rev-parse", "--is-shallow-repository") !== "true") return true;
+    const oldest = git("log", "--format=%cI", "--reverse", "--max-count=100000").split("\n")[0];
+    return Date.parse(oldest) <= Date.parse(since);
+  };
+  try {
+    if (!complete()) {
+      const day = new Date(Date.parse(since) - 2 * 86400_000).toISOString().slice(0, 10);
+      const head = git("rev-parse", "HEAD");
+      for (const filter of [["--filter=blob:none"], []]) {
+        try {
+          git("fetch", "--quiet", `--shallow-since=${day}`, ...filter, "origin", head);
+          break;
+        } catch {
+          // The remote won't filter (or fetch by commit): try plainly.
+        }
+      }
+    }
+    if (complete()) return { commits: read(), from: "git" };
+  } catch {
+    // No git here at all.
+  }
+  try {
+    const commits = [];
+    for (let page = 1; page <= 5; page++) {
+      const response = await fetch(`https://api.github.com/repos/yesiamalex/Seiza/commits?sha=main&per_page=100&page=${page}&since=${encodeURIComponent(since)}`, {
+        headers: { Accept: "application/vnd.github+json", "User-Agent": "seiza-home-build" },
+      });
+      if (!response.ok) break;
+      const list = await response.json();
+      for (const c of list) {
+        if ((c.parents?.length ?? 0) > 1) continue;
+        // The day in the Philippines, as git's own dates are on the maintainer's machine.
+        const day = new Date(Date.parse(c.commit.author.date) + 8 * 3600_000).toISOString().slice(0, 10);
+        commits.push([day, String(c.commit.message).split("\n")[0], c.sha]);
+      }
+      if (list.length < 100) break;
+    }
+    if (commits.length) return { commits, from: "GitHub" };
+  } catch {
+    // Offline: the hand-written months stand alone.
+  }
+  return { commits: [], from: "nowhere" };
+}
+const { commits, from } = await history();
+
+/** The commits that opened a world: each added a world's world.json. Tagged
+ *  "World" on the page. (From git only; GitHub's list doesn't say which
+ *  files a commit added.) */
+let openings = new Set();
 try {
-  // `through` is a day, or an exact time when a day was only partly written up.
-  const since = log.through.includes("T") ? log.through : `${log.through}T23:59:59`;
-  const out = execFileSync("git", ["log", `--since=${since}`, "--no-merges", "--date=short", "--pretty=%ad%x09%s"], {
-    cwd: new URL(".", import.meta.url),
-    encoding: "utf8",
-    stdio: ["ignore", "pipe", "ignore"],
-  });
-  commits = out.trim() ? out.trim().split("\n").map((line) => line.split("\t")) : [];
+  openings = new Set(git("log", `--since=${since}`, "--diff-filter=A", "--format=%H", "--", ":(top,glob)worlds/*/world/world.json", ":(top,glob)worlds/*/world.json").split("\n").filter(Boolean));
 } catch {
-  // No git, or no history: the hand-written changelog stands alone.
+  // No git: a world's commit reads as new, like any other.
 }
 
 // Plain words for visitors: news.mjs, which the page uses too, for commits
@@ -65,9 +126,10 @@ const WORLD_NAMES = Object.fromEntries(portals.worlds.map((w) => [w.id, w.label]
 const months = log.months.map((m) => ({ ...m, items: [...m.items] }));
 // A month written by hand can say what it was about in a line, shown above
 // its changes; one made only of commits has none.
-for (const [date, subject] of commits.reverse()) {
+for (const [date, subject, sha] of [...commits].reverse()) {
   const entry = item(subject, WORLD_NAMES);
   if (!entry) continue;
+  if (openings.has(sha)) entry.tag = "world";
   if (months.some((m) => m.items.some((i) => i.text === entry.text))) continue;
   const month = date.slice(0, 7);
   let block = months.find((m) => m.month === month);
@@ -333,4 +395,4 @@ ${worlds.map((w) => `  <url><loc>${esc(w.url.replace(/\/?$/, "/"))}</loc><change
 );
 
 
-console.log(`home: ${worlds.length} worlds, ${commits.length} new commit(s) since ${log.through}`);
+console.log(`home: ${worlds.length} worlds, ${commits.length} commit(s) since ${log.through} (from ${from}), ${openings.size} world(s) opened`);
