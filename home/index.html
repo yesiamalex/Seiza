@@ -1089,9 +1089,11 @@
 <script>
   // The page's own plain counts (home/worker.mjs): a visit, and a world
   // opened from it; the site the visit came from, by its name only; phone or
-  // computer. No ids. Nothing at all if the browser asks not to be tracked.
-  // A visit's answer is every visit so far by country, shown once there are
-  // some: one request a visit. Not counting, the page just asks for them.
+  // computer. No ids, no cookies, nothing kept in the browser. A browser that
+  // asks not to be tracked (Do Not Track, Global Privacy Control) counts as
+  // a visit from its country and nothing more: no site it came from, no
+  // device, no hour, and no worlds opened. A visit's answer is every visit
+  // so far by country, shown once there are some: one request a visit.
   (() => {
     const box = document.getElementById("visitors");
     const L = SeizaLang.L;
@@ -1130,9 +1132,13 @@
       box.hidden = false;
     };
     const json = (r) => (r.ok ? r.json() : null);
-    const counting = !(navigator.doNotTrack === "1" || window.doNotTrack === "1" || navigator.globalPrivacyControl) && /(^|\.)seiza\.cc$|workers\.dev$/.test(location.hostname);
-    if (!counting) {
+    const quiet = navigator.doNotTrack === "1" || window.doNotTrack === "1" || navigator.globalPrivacyControl === true;
+    if (!/(^|\.)seiza\.cc$|workers\.dev$/.test(location.hostname)) {
       fetch("/api/visitors").then(json).then(show).catch(() => {});
+      return;
+    }
+    if (quiet) {
+      fetch("/api/hit", { method: "POST", body: JSON.stringify({ quiet: true }) }).then(json).then(show).catch(() => {});
       return;
     }
     let ref = "";
