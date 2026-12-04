@@ -15,7 +15,7 @@ import { Guide } from "../../../src/guides/Guide";
 import { GuideHud } from "../../../src/guides/GuideHud";
 import { hush, speak } from "../../../src/guides/speech";
 import { openGuide, registerGuides, setGuideWarp } from "../../../src/guides/store";
-import { floorHeightAt, setMovingShelter, setTreeClearings, setWorldCeilings, setWorldFloors, setWorldGrounds, setWorldObstacles, setWorldSoundZones } from "../../../src/scene/layout";
+import { floorHeightAt, setGroundHoles, setMovingShelter, setTreeClearings, setWorldCeilings, setWorldFloors, setWorldGrounds, setWorldObstacles, setWorldSoundZones } from "../../../src/scene/layout";
 import type * as THREE from "three";
 import { SeatPad } from "../../../src/scene/SeatPad";
 import { skyState } from "../../../src/sky/skyState";
@@ -60,7 +60,7 @@ import { showCaption, useCaption } from "./caption";
 import { ShopMenu, ShopsScene, useShop } from "./Shops";
 import { BookReader } from "./BookReader";
 import { LiveHouseScene } from "./LiveHouseScene";
-import { liveHouseCeilings, liveHouseClearings, liveHouseFloors, liveHouseObstacles, liveHouseRoomAt } from "./livehouse";
+import { liveHouseCeilings, liveHouseClearings, liveHouseFloors, liveHouseHoles, liveHouseObstacles, liveHouseRoomAt } from "./livehouse";
 import { track } from "../../../src/analytics/track";
 
 function Hud() {
@@ -220,6 +220,8 @@ export function Scene({ warp, getSelfPosition, sit, occupiedSeatId, playGesture,
   // The ground the railway needs, before anything is drawn on it; and Nishi-machi's, out west.
   const [floors] = useState(() => {
     setWorldGrounds([NISHI]);
+    // The ground open over the live house's stair down.
+    setGroundHoles(liveHouseHoles());
     const ground = [...seishoreFloors(floorHeightAt), ...nishiFloors(), ...liveHouseFloors()];
     setWorldFloors(ground);
     return ground;
@@ -247,6 +249,7 @@ export function Scene({ warp, getSelfPosition, sit, occupiedSeatId, playGesture,
       setWorldSoundZones(null);
       setWorldFloors([]);
       setWorldGrounds([]);
+      setGroundHoles([]);
     };
   }, [people]);
   useEffect(() => {

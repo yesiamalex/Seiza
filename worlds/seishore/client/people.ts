@@ -10,7 +10,7 @@ import type { Stop } from "../../../src/guides/route";
 import { encodeAvatarSpec, type AvatarSpec } from "../../../src/avatar/designer/avatarSpec";
 import { at, G, type Node } from "./plan";
 import { STAFF } from "./nishi";
-import { SEINA } from "./livehouse";
+import { FLOOR_Y, PA_DESK, SEINA, STAGE_Y } from "./livehouse";
 
 export interface Townsperson {
   id: string;
@@ -312,8 +312,8 @@ export const NISHI_PEOPLE: Townsperson[] = [
 ];
 
 /** Someone who works behind a counter: there all day, facing the customers. */
-const behind = (spot: { at: [number, number]; face: [number, number] }): Pick<Townsperson, "stops" | "faceAt" | "speed"> => ({
-  stops: [{ at: [spot.at[0], G, spot.at[1]], wait: 600 }],
+const behind = (spot: { at: [number, number]; face: [number, number]; y?: number }): Pick<Townsperson, "stops" | "faceAt" | "speed"> => ({
+  stops: [{ at: [spot.at[0], spot.y ?? G, spot.at[1]], wait: 600 }],
   faceAt: spot.face,
   speed: 0.6,
 });
@@ -324,23 +324,199 @@ NISHI_PEOPLE.push(
   {
     id: "seina",
     name: "Seina-san",
-    role: "runs Seichi, the live house",
+    role: "runs Seilter",
     persona: {
       name: "Seina-san",
       nameJa: "セイナさん",
-      self: "Seina. I run Seichi, the live house across the road from the lantern alley. Bands most nights; when there's no show, the stage is open, so go on, pick up the guitar. And yes, I pour the drinks too.",
-      selfJa: "セイナ。横丁の向かいのライブハウス「聖地」をやってる。ほぼ毎晩ライブがあって、ない日はステージ開放。ほら、ギター持ってみなよ。ドリンクも私が出してる。",
+      self: "Seina. I run Seilter, the live house down the stairs across from the lantern alley. Bands most nights. No show, the stage is open, so if you're going to play, play. I pour the drinks too. Don't make it weird.",
+      selfJa: "セイナ。横丁の向かい、階段降りたとこのライブハウス「セイルター」をやってる。ほぼ毎晩ライブ。ない日はステージ開放だから、弾くなら弾けば。ドリンクも私。…別に、見てるわけじゃないから。",
       invite: "Ask me about the live house, the bands, or how a gig night goes.",
       inviteJa: "ライブハウスのこと、バンドのこと、ライブの日の流れ、何でも聞いて。",
     },
-    avatar: look({ skin: "#eec1a0", hairStyle: "bob", hairColor: "#1f1a17", top: "blazer", topColor: "#1b1b1d", bottom: "pants", bottomColor: "#26262b", shoeColor: "#1b1b1d", accessories: ["headphones"], accessoryColor: "#c8407e", height: 1.04, build: 0.95, waist: 0.95 }),
+    // A live house owner of the cool, unbothered kind: tall and slim, long
+    // straight golden hair, fair, in black from top to boots; blunt, and
+    // kinder than she lets on.
+    avatar: look({ skin: "#f8e0cf", hairStyle: "long", hairColor: "#f0cf6a", eyeColor: "#8c2f39", top: "longsleeve", topColor: "#17171a", bottom: "pants", bottomColor: "#22252e", shoeColor: "#111113", accessories: [], height: 1.1, build: 0.88, shoulders: 0.94, waist: 0.84 }),
     ...behind(SEINA),
     chatter: [
-      { ja: "いらっしゃい。ドリンク代、500円ね。", en: "Hey. That's 500 yen for your drink." },
-      { ja: "今夜のトリ、いいよ。最後までいな。", en: "Tonight's headliner is good. Stay till the end." },
-      { ja: "ステージ、空いてる時は鳴らしていいよ。", en: "When the stage is free, go ahead and play." },
-      { ja: "前の方、ちょっと詰めてあげて。", en: "Squeeze up a bit at the front." },
-      { ja: "初ライブ?緊張は音にしちゃえば大丈夫。", en: "First gig? Turn the nerves into sound and you'll be fine." },
+      { ja: "…いらっしゃい。ドリンク代、600円。", en: "...Hey. Drink's 600 yen." },
+      { ja: "今夜のトリ、悪くない。最後までいれば。", en: "Tonight's headliner isn't bad. Stay till the end, if you want." },
+      { ja: "ステージ空いてるけど。弾かないの?", en: "Stage is free. You're not going to play?" },
+      { ja: "前の方、詰めて。後ろの子が見えないでしょ。", en: "Squeeze up at the front. The ones at the back can't see." },
+      { ja: "初ライブ?緊張してるのは音でバレるよ。…ま、それも込みでいいんだけど。", en: "First gig? Nerves show in the sound. ...That's part of it, though." },
+      { ja: "別に応援してるとかじゃないから。", en: "It's not like I'm rooting for you or anything." },
+    ],
+  },
+  // The rest of Seilter's regulars, all its own: the sound engineer, the
+  // house band (Seisoku Band, 星束バンド: "a bundle of stars"), and a
+  // touring bassist who's always had one too many.
+  {
+    id: "pa",
+    name: "PA-san",
+    role: "sound, Seilter",
+    persona: {
+      name: "PA-san",
+      nameJa: "PAさん",
+      self: "Everyone calls me PA-san. I do the sound at Seilter: the mixing desk, the monitors, the lights. If the vocals are buried, that's on me. If the guitar's too loud, that's on the guitarist.",
+      selfJa: "みんなPAさんって呼ぶ。セイルターの音響担当。卓、モニター、照明。ボーカルが埋もれたら私のせい。ギターがでかすぎたら、ギターのせい。",
+      invite: "Ask me about sound checks, monitors, or how to sound good in a small room.",
+      inviteJa: "リハのこと、モニターのこと、小さいハコでいい音を出すコツ、何でも。",
+    },
+    // Sleepy-eyed, long dark hair over one eye, all black, the headphones always on.
+    avatar: look({ skin: "#f1d3bf", hairStyle: "long", hairColor: "#24202a", eyeColor: "#222222", top: "hoodie", topColor: "#1c1c20", bottom: "pants", bottomColor: "#1c1c20", shoeColor: "#111113", accessories: ["headphones"], accessoryColor: "#3a3d42", height: 1.02, build: 0.9, shoulders: 0.9, waist: 0.84 }),
+    // At the desk, then up to the stage's front to check a monitor, and back.
+    stops: [
+      { at: [PA_DESK.x1 + 0.4, FLOOR_Y, (PA_DESK.z0 + PA_DESK.z1) / 2], wait: 90 },
+      { at: [-58.4, FLOOR_Y, 82.8], wait: 20 },
+      { at: [-61.6, FLOOR_Y, 82.8], wait: 15 },
+    ],
+    speed: 0.6,
+    chatter: [
+      { ja: "…チェック、ワン、ツー。もう少しモニター上げる?", en: "...Check, one, two. Want a bit more in the monitor?" },
+      { ja: "リハは時間厳守で。", en: "Sound check runs to the minute." },
+      { ja: "音作りは、足すより引く。", en: "Good sound is more taking away than adding." },
+      { ja: "照明、次の曲で青にするね。", en: "I'll go blue on the lights for the next song." },
+    ],
+  },
+  {
+    id: "hikari",
+    name: "Hikari",
+    role: "drums",
+    persona: {
+      name: "Hikari",
+      nameJa: "ヒカリ",
+      self: "Hikari! I play drums in Seisoku Band, Seilter's house band. I'm the one who keeps everybody together, and books the rehearsals, and reminds everyone about the rehearsals.",
+      selfJa: "ヒカリです!セイルターのハウスバンド、星束バンドでドラム叩いてます。みんなをまとめるのと、リハの予約と、リハのリマインドが私の係!",
+      invite: "Ask me about the band, starting one, or our next gig!",
+      inviteJa: "バンドのこと、バンドの始め方、次のライブのこと、何でも聞いて!",
+    },
+    avatar: look({ skin: "#f4d2bb", hairStyle: "ponytail", hairColor: "#e9c46a", eyeColor: "#7a5230", top: "tshirt", topColor: "#f2f0eb", bottom: "shorts", bottomColor: "#2f3b52", shoeColor: "#e8c37a", accessories: [], height: 0.93, build: 0.94, shoulders: 0.9, waist: 0.84 }),
+    // Round the stage, by her kit, never off it for long.
+    stops: [
+      { at: [-60.6, STAGE_Y, 84.2], wait: 60 },
+      { at: [-61.5, STAGE_Y, 83.5], wait: 15 },
+      { at: [-58.0, STAGE_Y, 83.5], wait: 20 },
+    ],
+    speed: 0.7,
+    chatter: [
+      { ja: "星束バンド、次のライブは来週!来てね!", en: "Seisoku Band plays next week! Come!" },
+      { ja: "ミチちゃん、こっち向いて〜!", en: "Michi, face the crowd this time!" },
+      { ja: "ワン、ツー、スリー、フォー!", en: "One, two, three, four!" },
+      { ja: "バンドって、一人じゃできないからいいんだよね。", en: "That's the best thing about a band: you can't do it alone." },
+    ],
+  },
+  {
+    id: "michi",
+    name: "Michi",
+    role: "lead guitar",
+    persona: {
+      name: "Michi",
+      nameJa: "ミチ",
+      self: "M-Michi. Lead guitar. Seisoku Band. I practise a lot. Like, a lot. Talking is... harder than solos.",
+      selfJa: "み、ミチです…。ギター…星束バンドの。練習は、いっぱいしてます。いっぱい。話すのは…ソロより難しい…。",
+      invite: "You can ask about guitar. Guitar is fine. Guitar is safe.",
+      inviteJa: "ギターのことなら…聞いてください。ギターなら…大丈夫です。",
+    },
+    // Shy: by the amp, facing it, not the room; now and then out along the
+    // stage's front, then round behind the keys to the mango box in the corner.
+    avatar: look({ skin: "#f6d7c3", hairStyle: "long", hairColor: "#b9a3d6", eyeColor: "#3e6fb0", top: "hoodie", topColor: "#8f8fa8", bottom: "skirt", bottomColor: "#2f2f33", shoeColor: "#f2f0eb", accessories: [], height: 0.95, build: 0.9, shoulders: 0.86, waist: 0.82 }),
+    stops: [
+      { at: [-55.65, STAGE_Y, 84.0], wait: 60 },
+      { at: [-56.2, STAGE_Y, 83.45], wait: 8 },
+      { at: [-61.3, STAGE_Y, 83.45], wait: 1 },
+      { at: [-61.6, STAGE_Y, 84.75], wait: 1 },
+      { at: [-62.85, STAGE_Y, 85.1], wait: 50 },
+      { at: [-61.6, STAGE_Y, 84.75], wait: 1 },
+      { at: [-61.3, STAGE_Y, 83.45], wait: 1 },
+      { at: [-56.2, STAGE_Y, 83.45], wait: 1 },
+    ],
+    speed: 0.5,
+    chatter: [
+      { ja: "…(チューニング中)", en: "...(tuning, very quietly)" },
+      { ja: "ひっ…!あ、お客さん…。", en: "Eep...! Oh. A, a customer..." },
+      { ja: "アンプの方が、話しやすい…。", en: "The amp is easier to talk to..." },
+      { ja: "ソロ、ちゃんと前で弾けたら…いいな…。", en: "Maybe one day I'll play the solo facing forward..." },
+      { ja: "この箱…落ち着く…。", en: "This box... is very calming..." },
+    ],
+  },
+  {
+    id: "sora",
+    name: "Sora",
+    role: "bass",
+    persona: {
+      name: "Sora",
+      nameJa: "ソラ",
+      self: "Sora. Bass. Seisoku Band. I like low notes, old records and not paying for lunch.",
+      selfJa: "ソラ。ベース。星束バンド。好きなのは低音と古いレコードと、おごってもらうお昼。",
+      invite: "Ask about bass. Or lend me 500 yen.",
+      inviteJa: "ベースのこと聞いて。あと500円貸して。",
+    },
+    avatar: look({ skin: "#f2d6c4", hairStyle: "bob", hairColor: "#4d6fbf", eyeColor: "#c8a227", top: "longsleeve", topColor: "#1d2433", bottom: "pants", bottomColor: "#2f2f33", shoeColor: "#1f1f1f", accessories: [], height: 1.02, build: 0.88, shoulders: 0.9, waist: 0.82 }),
+    // Leaning on the pillar; over to the bar to see if anyone's buying.
+    stops: [
+      { at: [-58.7, FLOOR_Y, 81.25], wait: 60 },
+      { at: [-54.1, FLOOR_Y, 82.2], wait: 40 },
+    ],
+    speed: 0.6,
+    chatter: [
+      { ja: "…ベースは、聴こえないくらいがちょうどいい。", en: "...The bass is right when you don't notice it." },
+      { ja: "お腹すいた。", en: "I'm hungry." },
+      { ja: "その500円、ドリンクより私に使わない?", en: "That 500 yen. Spend it on me instead of a drink?" },
+      { ja: "この柱、落ち着く。", en: "This pillar's comforting." },
+    ],
+  },
+  {
+    id: "akane",
+    name: "Akane",
+    role: "vocals, guitar",
+    persona: {
+      name: "Akane",
+      nameJa: "アカネ",
+      self: "Hi hi! Akane, vocals and rhythm guitar in Seisoku Band! I joined after one gig here and now I basically live at Seilter. Want a photo?",
+      selfJa: "やっほー!星束バンドのボーカルとギター、アカネです!ここで一回ライブ見て加入して、今はほぼセイルターに住んでる感じ!写真撮る?",
+      invite: "Ask me anything! The band, singing, the best crepe in town!",
+      inviteJa: "何でも聞いて!バンドのこと、歌のこと、町で一番のクレープ屋さんも!",
+    },
+    avatar: look({ skin: "#f6d7c3", hairStyle: "bob", hairColor: "#c8402f", eyeColor: "#c8a227", top: "tshirt", topColor: "#e993b8", bottom: "skirt", bottomColor: "#1d2433", shoeColor: "#f2f0eb", accessories: [], height: 0.96, build: 0.92, shoulders: 0.88, waist: 0.82 }),
+    // Everywhere: the front of the stage, the stair's foot to greet people, the floor.
+    stops: [
+      { at: [-61.5, FLOOR_Y, 82.4], wait: 40 },
+      { at: [-60.5, FLOOR_Y, 79.4], wait: 25 },
+      { at: [-56.0, FLOOR_Y, 82.7], wait: 30 },
+    ],
+    speed: 0.8,
+    chatter: [
+      { ja: "今日もキラキラしてこー!", en: "Let's shine today too!" },
+      { ja: "一緒に写真撮ろ!", en: "Take a photo with me!" },
+      { ja: "初めて?ようこそセイルターへ!", en: "First time? Welcome to Seilter!" },
+      { ja: "ミチちゃんのギター、ほんとすごいんだから。", en: "Michi's guitar is seriously amazing, you know." },
+    ],
+  },
+  {
+    id: "yoino",
+    name: "Yoino-san",
+    role: "touring bassist",
+    persona: {
+      name: "Yoino-san",
+      nameJa: "宵乃さん",
+      self: "Yoino~. Bassist in Moonshine Daruma, we're touring, we play everywhere, we sleep... somewhere. Seilter's my favourite stop. The drinks are 600 yen and Seina-san only sighs at me a little.",
+      selfJa: "宵乃〜。ムーンシャイン・ダルマのベース。ツアー中で、どこでも弾いて、どこかで寝る〜。セイルターは一番好きなハコ。ドリンク600円だし、セイナさんもちょっとため息つくだけだし〜。",
+      invite: "Ask me about touring, the bass, or where to get a drink after~",
+      inviteJa: "ツアーのこと、ベースのこと、打ち上げの店、何でも聞いて〜",
+    },
+    // A touring musician: long dark red hair, a worn jacket, a little unsteady.
+    avatar: look({ skin: "#f0cbb4", hairStyle: "long", hairColor: "#7a2f3a", eyeColor: "#6b4aa0", top: "blazer", topColor: "#7a6a4a", bottom: "skirt", bottomColor: "#2b2b2e", shoeColor: "#3a2a20", accessories: [], height: 1.03, build: 0.9, shoulders: 0.9, waist: 0.84 }),
+    stops: [
+      { at: [-54.1, FLOOR_Y, 81.7], wait: 45 },
+      { at: [-56.3, FLOOR_Y, 82.8], wait: 20 },
+      { at: [-54.1, FLOOR_Y, 83.6], wait: 40 },
+    ],
+    speed: 0.45,
+    chatter: [
+      { ja: "かんぱ〜い!…あれ、もう空?", en: "Cheeers! ...Huh, empty already?" },
+      { ja: "セイナさ〜ん、おかわり〜。", en: "Seina-saaan, another one~" },
+      { ja: "ベースはね、心臓の音なの。どくん、どくん。", en: "The bass is a heartbeat, see. Ba-dum, ba-dum." },
+      { ja: "ステージ立つと、ちょっと酔いがさめるんだよね〜。", en: "Getting on stage sobers me up a bit~" },
     ],
   },
   {

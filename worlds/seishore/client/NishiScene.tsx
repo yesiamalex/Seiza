@@ -253,26 +253,80 @@ function stopTexture(ja: string, en: string) {
   });
 }
 
-/** An open book: its cover, and two pages rising a little from the spine. */
+/** A printed page: a running head, lines of text, a page number. */
+function pageTexture(left: boolean) {
+  return canvasTexture(128, 192, (ctx, w, h) => {
+    ctx.fillStyle = "#f4ecd8";
+    ctx.fillRect(0, 0, w, h);
+    // The gutter's shadow, toward the spine.
+    const g = ctx.createLinearGradient(left ? w : 0, 0, left ? w - 26 : 26, 0);
+    g.addColorStop(0, "rgba(90,70,40,0.35)");
+    g.addColorStop(1, "rgba(90,70,40,0)");
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = "#3a332b";
+    let seed = left ? 7 : 11;
+    const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    ctx.fillRect(left ? 14 : 34, 12, 80, 3);
+    for (let y = 28; y < h - 22; y += 7) {
+      const end = y > h - 60 && rnd() < 0.3 ? 40 + rnd() * 40 : 100;
+      ctx.globalAlpha = 0.55;
+      ctx.fillRect(14, y, end, 2.2);
+    }
+    ctx.globalAlpha = 1;
+    ctx.font = "600 9px sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText(left ? "38" : "39", w / 2, h - 8);
+  });
+}
+
+/** An open book: hard covers either side of the spine, a block of pages on
+ *  each, curving up from the gutter, and print on them. Its pages face +y,
+ *  its width along x (spine at the middle), its height along z. */
 function openBookModel() {
   const g = new THREE.Group();
-  const cover = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.01, 0.21), new THREE.MeshLambertMaterial({ color: "#7a2f2a" }));
-  g.add(cover);
+  const cover = new THREE.MeshLambertMaterial({ color: "#7a2f2a" });
+  const edge = new THREE.MeshLambertMaterial({ color: "#efe4c8" });
+  const W = 0.15;
+  const H = 0.22;
   for (const side of [-1, 1]) {
-    const page = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.018, 0.2), new THREE.MeshLambertMaterial({ color: "#f3ead6" }));
-    page.position.set(side * 0.072, 0.012, 0);
-    page.rotation.z = -side * 0.12;
-    g.add(page);
+    // The board, tipped up a little from the spine, as a book open in the hands is.
+    const half = new THREE.Group();
+    half.rotation.z = -side * 0.14;
+    const board = new THREE.Mesh(new THREE.BoxGeometry(W + 0.008, 0.004, H + 0.01), cover);
+    board.position.set(side * (W / 2 + 0.004), 0, 0);
+    half.add(board);
+    // The page block: its edges cream, its top printed.
+    const block = new THREE.Mesh(new THREE.BoxGeometry(W - 0.006, 0.014, H - 0.006), [edge, edge, new THREE.MeshLambertMaterial({ map: pageTexture(side < 0) }), edge, edge, edge]);
+    block.position.set(side * (W / 2 + 0.001), 0.009, 0);
+    half.add(block);
+    g.add(half);
   }
+  // The spine, round under the gutter, and a ribbon marker.
+  const spine = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, H + 0.01, 10, 1, true, Math.PI / 2, Math.PI).rotateX(Math.PI / 2), cover);
+  spine.position.y = -0.006;
+  g.add(spine);
+  const ribbon = new THREE.Mesh(new THREE.BoxGeometry(0.006, 0.001, 0.08), new THREE.MeshLambertMaterial({ color: "#c8a23a" }));
+  ribbon.position.set(0.01, 0.018, -H / 2 - 0.03);
+  g.add(ribbon);
   g.traverse((o) => (o.userData.navIgnore = true));
   return g;
 }
 
+const handL = new THREE.Vector3();
+const handR = new THREE.Vector3();
+const headAt = new THREE.Vector3();
+const across = new THREE.Vector3();
+const facesUp = new THREE.Vector3();
+const along = new THREE.Vector3();
+const basis = new THREE.Matrix4();
+
 /**
- * The book in a reader's hands: held open before them where the reading
- * pose ("read", a built-in gesture) puts their hands, tipped up to the face,
- * growing in as the pose comes on. `id` is whose avatar (LOCAL_AVATAR for
- * yours, else their player id).
+ * The book in a reader's hands: held open between them, where the reading
+ * pose ("read", a built-in gesture) puts them, its pages turned to the
+ * reader's face; growing in as the pose comes on. `id` is whose avatar
+ * (LOCAL_AVATAR for yours, else their player id). Without hands to hold it
+ * (a rig without them), before their face at about chest height.
  */
 function HeldBook({ id }: { id: string }) {
   const book = useMemo(openBookModel, []);
@@ -283,25 +337,48 @@ function HeldBook({ id }: { id: string }) {
       book.traverse((o) => {
         const mesh = o as THREE.Mesh;
         mesh.geometry?.dispose();
-        (mesh.material as THREE.Material | undefined)?.dispose();
+        const m = mesh.material as THREE.Material | THREE.Material[] | undefined;
+        for (const each of Array.isArray(m) ? m : m ? [m] : []) {
+          (each as THREE.MeshLambertMaterial).map?.dispose();
+          each.dispose();
+        }
       });
     },
     [book]
   );
   useFrame((_, delta) => {
     const vrm = getAddonAvatar(id);
-    const rig = vrm ? rigFor(vrm) : null;
     // In after the pose has raised the hands (about half a second).
     grow.current = Math.min(1, grow.current + Math.min(delta, 0.1) * 1.6);
     const k = Math.max(0, (grow.current - 0.35) / 0.65);
-    book.visible = !!rig && k > 0;
+    book.visible = !!vrm && k > 0;
+    if (!vrm) return;
+    book.scale.setScalar(Math.max(0.001, k));
+    const left = vrm.humanoid.getRawBoneNode("leftHand");
+    const right = vrm.humanoid.getRawBoneNode("rightHand");
+    const head = vrm.humanoid.getRawBoneNode("head");
+    if (left && right && head) {
+      left.getWorldPosition(handL);
+      right.getWorldPosition(handR);
+      head.getWorldPosition(headAt);
+      // Between the hands, a little toward the face from the palms; its
+      // width from one hand to the other, its pages turned to the eyes.
+      book.position.copy(handL).add(handR).multiplyScalar(0.5);
+      across.subVectors(handR, handL).normalize();
+      facesUp.subVectors(headAt, book.position);
+      facesUp.addScaledVector(across, -facesUp.dot(across)).normalize();
+      along.crossVectors(across, facesUp);
+      book.quaternion.setFromRotationMatrix(basis.makeBasis(across, facesUp, along));
+      book.position.addScaledVector(facesUp, 0.025);
+      return;
+    }
+    const rig = rigFor(vrm);
     if (!rig) return;
     const eye = feetAndEye(rig, at.feet);
     facing(rig, at.ahead);
     book.position.copy(at.feet).addScaledVector(at.ahead, eye * 0.27).setY(at.feet.y + eye * 0.66);
     book.rotation.set(0, Math.atan2(at.ahead.x, at.ahead.z), 0);
     book.rotateX(-0.55);
-    book.scale.setScalar(Math.max(0.001, k));
   });
   return <primitive object={book} />;
 }

@@ -275,6 +275,24 @@ export function onTreeClearings(listener: () => void): () => void {
 }
 export const getTreeClearingsVersion = () => treeClearingsVersion;
 
+/** Where a world opens the ground (a stair down to a basement): the outer
+ *  ground (Outdoors.tsx) and the mountain's (Mountain.tsx) leave these out,
+ *  and redraw when they change. Built-in worlds only. */
+let groundHoles: Rect[] = [];
+let groundHolesVersion = 0;
+const groundHoleListeners = new Set<() => void>();
+export function setGroundHoles(next: Rect[]): void {
+  groundHoles = next;
+  groundHolesVersion++;
+  groundHoleListeners.forEach((l) => l());
+}
+export const getGroundHoles = (): readonly Rect[] => groundHoles;
+export const getGroundHolesVersion = () => groundHolesVersion;
+export function onGroundHoles(listener: () => void): () => void {
+  groundHoleListeners.add(listener);
+  return () => groundHoleListeners.delete(listener);
+}
+
 /** The treeline's trees near enough to walk to, as trunks (Outdoors.tsx sets them). */
 let treeObstacles: Obstacle[] = [];
 export function setTreeObstacles(next: Obstacle[]): void {

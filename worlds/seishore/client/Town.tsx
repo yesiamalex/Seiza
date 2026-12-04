@@ -842,14 +842,17 @@ function buildTown() {
 
   // --- the street, the road, and the wires over them -------------------------------------
   // Edge lines down the street, and a green strip for walking on its south side.
-  marks.plane(LANE.x1 - LANE.x0, 0.12, [(LANE.x0 + LANE.x1) / 2, Y + 0.045, LANE.z0 + 0.95], "#ffffff", [-Math.PI / 2, 0, 0]);
-  marks.plane(LANE.x1 - LANE.x0, 0.12, [(LANE.x0 + LANE.x1) / 2, Y + 0.045, LANE.z1 - 0.25], "#ffffff", [-Math.PI / 2, 0, 0]);
-  marks.plane(LANE.x1 - LANE.x0, 0.8, [(LANE.x0 + LANE.x1) / 2, Y + 0.043, LANE.z0 + 0.48], "#3f8a55", [-Math.PI / 2, 0, 0]);
+  // Laid over the ground as the asphalt is (drape): flat at one height, they
+  // went under it wherever the ground rose (up the bank to the road).
+  paintLine(marks, LANE.x0, LANE.z0 + 0.95, LANE.x1, LANE.z0 + 0.95, 0.12, "#ffffff");
+  paintLine(marks, LANE.x0, LANE.z1 - 0.25, LANE.x1, LANE.z1 - 0.25, 0.12, "#ffffff");
+  paintLine(marks, LANE.x0, LANE.z0 + 0.48, LANE.x1, LANE.z0 + 0.48, 0.8, "#3f8a55", 0.043);
   // The coast road's lines: its edges, a dashed centre, a crossing where the street meets it.
   const roadMid = (ROAD.x0 + ROAD.x1) / 2;
-  for (const x of [ROAD.x0 + 0.15, ROAD.x1 - 0.15]) marks.plane(0.12, ROAD.z1 - ROAD.z0, [x, G + 0.045, (ROAD.z0 + ROAD.z1) / 2], "#ffffff", [-Math.PI / 2, 0, 0]);
-  for (let z = ROAD.z0 + 1; z < ROAD.z1 - 1; z += 4) if (Math.abs(z - (LANE.z0 + LANE.z1) / 2) > 2.5) marks.plane(0.12, 2, [roadMid, G + 0.045, z], "#ffffff", [-Math.PI / 2, 0, 0]);
-  for (let i = 0; i < 7; i++) marks.plane(0.45, 3, [ROAD.x0 + 0.45 + i * 0.6, G + 0.046, (LANE.z0 + LANE.z1) / 2], "#f4f4f0", [-Math.PI / 2, 0, 0]);
+  for (const x of [ROAD.x0 + 0.15, ROAD.x1 - 0.15]) paintLine(marks, x, ROAD.z0, x, ROAD.z1, 0.12, "#ffffff");
+  for (let z = ROAD.z0 + 1; z < ROAD.z1 - 1; z += 4) if (Math.abs(z - (LANE.z0 + LANE.z1) / 2) > 2.5) paintLine(marks, roadMid, z - 1, roadMid, z + 1, 0.12, "#ffffff");
+  const cz = (LANE.z0 + LANE.z1) / 2;
+  for (let i = 0; i < 7; i++) paintLine(marks, ROAD.x0 + 0.45 + i * 0.6, cz - 1.5, ROAD.x0 + 0.45 + i * 0.6, cz + 1.5, 0.45, "#f4f4f0", 0.046);
   // Poles, lamps on some, their wires sagging from one to the next.
   const tops: Vec3[] = POLES.map(([x, z], i) => pole(b, x, z, floorHeightAt(x, z), i < 3 ? [0, 1] : [-1, 0]));
   for (let i = 0; i + 1 < tops.length; i++) {
@@ -969,6 +972,21 @@ function buildTown() {
     marks: marks.build(),
     torii: torii.build(),
   };
+}
+
+/** A painted line from (x0, z0) to (x1, z1), `width` wide, laid over the
+ *  ground in metre steps at `lift` above it, as the paving it's painted on. */
+function paintLine(b: Builder, x0: number, z0: number, x1: number, z1: number, width: number, color: string, lift = 0.045) {
+  const length = Math.hypot(x1 - x0, z1 - z0);
+  const steps = Math.max(1, Math.ceil(length));
+  const g = new THREE.PlaneGeometry(width, length, 1, steps);
+  g.rotateX(-Math.PI / 2);
+  g.rotateY(Math.atan2(x1 - x0, z1 - z0));
+  g.translate((x0 + x1) / 2, 0, (z0 + z1) / 2);
+  const p = g.attributes.position as THREE.BufferAttribute;
+  for (let i = 0; i < p.count; i++) p.setY(i, floorHeightAt(p.getX(i), p.getZ(i)) + lift);
+  g.computeVertexNormals();
+  b.raw(g, color);
 }
 
 /** The paving: a grid laid over the ground's own heights (the street, up

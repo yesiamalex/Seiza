@@ -36,15 +36,23 @@ signs are its own; it imitates no real business.
   it a yokochō, a lantern alley of stalls, and Nishi Park. A community bus
   goes round the quarter's ring road, four stops on the way, and a rack by
   the meadow lends you a bike.
-- **Seichi (聖地), the live house** (`client/livehouse.ts`,
+- **Seilter (セイルター), the live house** (`client/livehouse.ts`,
   `client/LiveHouseScene.tsx`): across the ring road's north side from the
-  lantern alley, its name lit up over the door and tonight's bill chalked
-  on a board. Inside, a stage with a kit, keys, a guitar and a bass, amps,
-  mics and wedges under a truss of coloured lights, posters for the town's
-  (made-up) bands, the PA desk, and the bar, where Seina-san, who runs the
+  lantern alley, in the basement (B1) of a two-storey building with a vintage
+  clothes shop beside it and a rehearsal studio upstairs: its name lit over
+  the door and down the corner, a letter to a colour, tonight's bill chalked
+  on a board. A stair papered in flyers goes down past reception and the
+  lockers to a low black hall: a checkered stage with a kit, keys, a guitar
+  and a bass, amps, mics and wedges under a truss of coloured lights, a big
+  round clock on the wall behind it, a mirror ball, posters for the town's
+  (made-up) bands, the PA booth, and the bar, where Seina-san, who runs the
   place, tells you how a gig night goes in Japan (the drink ticket, OPEN and
-  START). Click anything on the stage to try it; with band mode on, it's
-  yours to play. Its own place: no real venue's name, look, or people.
+  START). PA-san does the sound; the house band, Seisoku Band (星束バンド),
+  hangs about the stage and the floor (their shy guitarist near a mango box
+  in the corner), and a touring bassist drifts between the bar and the stage,
+  drink in hand. Click anything on the stage to try it; with band mode on, it's
+  yours to play. Inspired by Shimokitazawa's basement live houses, with its
+  own name (a pun on "Sei"), signs, bands and people.
 - **The chairlift** (the base world's now, `src/scene/lift/`, in every built-in world the mountain stands in): from past the
   meadow's north end up Mt. Makiling, nearly to the summit, over three
   towers. Open chairs for two; they slow right down through each station,

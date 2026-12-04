@@ -3,7 +3,7 @@ import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { seasonWeight, skyState } from "../sky/skyState";
 import { SEASONS, type Season } from "../sky/seasons";
-import { coastX, FIELD, getTreeClearingsVersion, inTreeClearing, onTreeClearings, POND_CENTER, POND_WATER_RADIUS, setTreeObstacles, type Obstacle } from "./layout";
+import { coastX, FIELD, getGroundHoles, getGroundHolesVersion, onGroundHoles, getTreeClearingsVersion, inTreeClearing, onTreeClearings, POND_CENTER, POND_WATER_RADIUS, setTreeObstacles, type Obstacle } from "./layout";
 import { onMountain } from "./mountainShape";
 import { buildMeadowGeometry } from "./meadow";
 import { getWorldTheme } from "./materials";
@@ -314,6 +314,7 @@ export function Outdoors() {
    * ground, so the lawn still meets the decking everywhere else exactly
    * as before.
    */
+  const holes = useSyncExternalStore(onGroundHoles, getGroundHolesVersion, getGroundHolesVersion);
   const groundGeometry = useMemo(() => {
     const shape = new THREE.Shape();
     // The grass stops where the sand starts (Beach.tsx): the disc's edge
@@ -342,6 +343,16 @@ export function Outdoors() {
     field.lineTo(FIELD.maxX, -FIELD.minZ);
     field.closePath();
     shape.holes.push(field);
+    // And wherever a world opens the ground (a stair down to a basement).
+    for (const r of getGroundHoles()) {
+      const cut = new THREE.Path();
+      cut.moveTo(r.minX, -r.minZ);
+      cut.lineTo(r.minX, -r.maxZ);
+      cut.lineTo(r.maxX, -r.maxZ);
+      cut.lineTo(r.maxX, -r.minZ);
+      cut.closePath();
+      shape.holes.push(cut);
+    }
     const geometry = new THREE.ShapeGeometry(shape, 64);
     // ShapeGeometry uses raw shape coordinates as UVs; at this radius
     // that would repeat the grass texture hundreds of times. Rewrite
@@ -354,7 +365,8 @@ export function Outdoors() {
     }
     uv.needsUpdate = true;
     return geometry;
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [holes]);
   useEffect(() => () => groundGeometry.dispose(), [groundGeometry]);
   // The meadow's ground, textured to run on from the disc's: the disc's
   // UVs are its shape coordinates (x, -z) scaled into 0..1.

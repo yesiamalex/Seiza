@@ -20,7 +20,38 @@ export const READINGS: Record<string, string> = {
   iscolab: "イスコラボ",
   tulay: "トゥライ",
   upou: "ユーピーオーユー",
+  seina: "セイナ",
+  seilter: "セイルター",
 };
+
+/** How an English voice should say them: spelt as it sounds, or "Seishore"
+ *  comes out "sees-whore" and "Seiza" "size-a". Each "Sei" is "say". */
+export const ENGLISH_READINGS: Record<string, string> = {
+  seiza: "Say-zah",
+  seikansen: "Say-kahn-sen",
+  ecoseiztem: "Eco-sayz-tem",
+  seinag: "Say-nahg",
+  seishore: "Say-shore",
+  seisugbo: "Say-soog-boh",
+  seilaya: "Say-lah-yah",
+  seiou: "Say-oh",
+  seizora: "Say-zora",
+  seizorai: "Say-zoh-rye",
+  seina: "Say-nah",
+  seilter: "Sail-ter",
+  iscolab: "Isko Lab",
+  tulay: "Too-lie",
+  kaigan: "Kye-gahn",
+  yamanomae: "Yah-mah-no-my",
+};
+
+/** A line for an English voice: Seiza's names respelt as they're said (any
+ *  other word starting "Sei" with its "Sei" as "Say", but not "seize" or
+ *  "seismic"). Only what's spoken
+ *  changes; captions keep the real spelling. */
+export function forEnglishVoice(text: string): string {
+  return text.replace(/[A-Za-z]+/g, (w) => ENGLISH_READINGS[w.toLowerCase()] ?? (/^sei[a-z]/i.test(w) && !/^sei(ze|zing|zure|sm)/i.test(w) ? `Say-${w.slice(3)}` : w));
+}
 
 // Romaji to katakana, longest spellings first.
 const KANA: [string, string][] = [

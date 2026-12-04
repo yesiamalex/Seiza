@@ -1,5 +1,5 @@
 import { isSfxMuted } from "../audio/sfx";
-import { forJapaneseVoice } from "./reading";
+import { forEnglishVoice, forJapaneseVoice } from "./reading";
 
 /**
  * Spoken lines, in the browser's own voices (the Web Speech API): a
@@ -60,8 +60,8 @@ export function speak(text: string, lang: string, options: SpeakOptions = {}): b
   if (volume < 0.05 || waiting > 1) return false;
   const voice = voiceFor(lang, options.who);
   if (!voice) return false;
-  // A Japanese voice says Seiza's names as names, not letter by letter (reading.ts).
-  const line = new SpeechSynthesisUtterance(lang.startsWith("ja") ? forJapaneseVoice(text) : text);
+  // Seiza's names said as names: not letter by letter in Japanese, not "sees-whore" in English (reading.ts).
+  const line = new SpeechSynthesisUtterance(lang.startsWith("ja") ? forJapaneseVoice(text) : lang.startsWith("en") ? forEnglishVoice(text) : text);
   line.voice = voice;
   line.lang = voice.lang;
   line.volume = volume;

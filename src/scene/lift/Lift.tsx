@@ -17,6 +17,7 @@ import { Builder, canvasTexture, FONT, lampNeed, noRaycast, paint, useDrawDistan
 import {
   BOOTH,
   chairAt,
+  XMAS_TREE,
   CHAIRS,
   DECK_HALF,
   DECK_SPANS,
@@ -46,6 +47,7 @@ const DARK = "#2c323b";
 const CONCRETE = "#a7a39a";
 const CUSHION = "#d9682c";
 const RAIL = "#c9cdd2";
+const ORANGE = "#e0a33a";
 /** Where the safety bar turns, above and behind the seat. */
 const PIVOT: Vec3 = [0, 1.15, -0.3];
 /** Raised in a station: swung up over the riders' heads. */
@@ -87,7 +89,20 @@ function buildLine() {
     for (const [x, z] of posts) b.bar([x, deck, z], [x, roof, z], 0.07, STEEL);
     const back = end === "bottom" ? -1.9 : LENGTH + 1.9;
     const front = end === "bottom" ? 5.0 : LENGTH - 5.0;
-    b.box([2 * (WHEEL + 1.4), 0.14, Math.abs(front - back)], at((back + front) / 2, 0, roof + 0.07), "#3d5a6e", [0, HEADING, 0]);
+    const span = Math.abs(front - back);
+    const mid = (back + front) / 2;
+    const halfW = WHEEL + 1.4;
+    b.box([2 * halfW, 0.14, span], at(mid, 0, roof + 0.07), "#3d5a6e", [0, HEADING, 0]);
+    // A fascia round the roof in the line's orange, the soffit pale under it.
+    for (const side of [-1, 1]) b.box([0.08, 0.34, span + 0.08], at(mid, side * (halfW + 0.04), roof + 0.04), ORANGE, [0, HEADING, 0]);
+    for (const edge of [back, front]) b.box([2 * halfW + 0.16, 0.34, 0.08], at(edge + Math.sign(edge - mid) * 0.04, 0, roof + 0.04), ORANGE, [0, HEADING, 0]);
+    b.box([2 * halfW - 0.06, 0.02, span - 0.06], at(mid, 0, roof - 0.01), "#ece7da", [0, HEADING, 0]);
+    // A timber windbreak across the back, behind the wheel, up to the roof:
+    // boards, and battens over their joints.
+    const wallS = back + Math.sign(back - mid) * 0.1;
+    const wallH = roof + 0.2 - deck;
+    b.box([2 * halfW, wallH, 0.08], at(wallS, 0, deck + wallH / 2), "#7a5232", [0, HEADING, 0]);
+    for (let k = -6; k <= 6; k++) b.box([0.035, wallH, 0.11], at(wallS, k * (halfW / 6.3), deck + wallH / 2), "#5e3d24", [0, HEADING, 0]);
     // Railings down the deck's outer edges.
     for (const side of [-1, 1]) {
       const edge = side * (DECK_HALF - 0.08);
@@ -98,7 +113,20 @@ function buildLine() {
   // The attendant's booth by the bottom station.
   b.box([BOOTH.size, 2.3, BOOTH.size], at(BOOTH.s, BOOTH.side, DECKS.bottom + 1.15), "#e9e2d3", [0, HEADING, 0]);
   b.box([BOOTH.size + 0.2, 0.12, BOOTH.size + 0.2], at(BOOTH.s, BOOTH.side, DECKS.bottom + 2.36), "#3d5a6e", [0, HEADING, 0]);
-  b.box([1.0, 0.7, 0.02], at(BOOTH.s + BOOTH.size / 2 + 0.01, BOOTH.side, DECKS.bottom + 1.5), "#9cc7da", [0, HEADING, 0]);
+  // (Its window is lit: buildGlow.)
+  b.box([1.6, 0.06, 1.6], at(BOOTH.s, BOOTH.side, DECKS.bottom + 2.28), ORANGE, [0, HEADING, 0]);
+  // The Christmas tree, on the ground across from the booth: three tiers on a trunk, in a planter.
+  {
+    const [tx, tz] = linePoint(XMAS_TREE.s, XMAS_TREE.side);
+    const g = groundAt(tx, tz);
+    b.box([0.7, 0.35, 0.7], [tx, g + 0.175, tz], "#8a3b2f", [0, HEADING, 0]);
+    b.cylinder(0.09, 0.11, 0.5, [tx, g + 0.55, tz], "#5e3d24");
+    for (const [y, r, h] of [
+      [0.75, 1.0, 1.3],
+      [1.45, 0.78, 1.1],
+      [2.05, 0.52, 0.95],
+    ]) b.cylinder(0, r, h, [tx, g + y + h / 2, tz], "#2c6a3c", undefined, 12);
+  }
   // The towers: a column, a crossarm, a train of sheaves under each cable.
   for (const t of TOWERS) {
     const cable = seatHeight(t.s) + HANG;
@@ -124,37 +152,111 @@ function buildLine() {
   return b.build();
 }
 
-/** Where each station's lamps hang: under its roof, either side of the wheel. */
+/** Where each station's lamps are: set in the soffit, two either side of the chairs' way. */
 const STATION_LAMPS: Vec3[] = (["bottom", "top"] as const).flatMap((end) => {
   const roof = DECKS[end] + SEAT_HEIGHT + HANG + 1.15;
-  const mid = end === "bottom" ? 1.6 : LENGTH - 1.6;
-  return [-1, 1].map((side) => at(mid, side * (WHEEL + 0.9), roof - 0.035));
+  const along = end === "bottom" ? [0.4, 3.6] : [LENGTH - 0.4, LENGTH - 3.6];
+  return along.flatMap((s) => [-1, 1].map((side) => at(s, side * (WHEEL + 0.95), roof - 0.025)));
 });
 
-/** What glows after dark: the stations' lamps, and fairy lights along the
- *  cable and spiralling each tower, in two sets that twinkle in turn. */
+/** A soft round glow, for a fairy light seen from anywhere and a lamp's pool on the deck. */
+function glowTexture() {
+  return canvasTexture(64, 64, (ctx, w, h) => {
+    const g = ctx.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2);
+    g.addColorStop(0, "rgba(255,255,255,1)");
+    g.addColorStop(0.18, "rgba(255,255,255,0.85)");
+    g.addColorStop(0.45, "rgba(255,255,255,0.22)");
+    g.addColorStop(1, "rgba(255,255,255,0)");
+    ctx.clearRect(0, 0, w, h);
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, w, h);
+  });
+}
+
+/** What glows after dark: the stations' lamps and the booth's window (lit
+ *  faces), and the fairy lights: down the cable, round each tower, along the
+ *  stations' eaves and the booth's, spiralling the tree, in two sets that
+ *  twinkle in turn. Each light a point with a soft halo, one draw a set. */
 function buildGlow() {
   const lamps = new Builder();
-  for (const p of STATION_LAMPS) lamps.box([0.9, 0.05, 0.22], p, "#fff3d6", [0, HEADING, 0]);
-  const sets = [new Builder(), new Builder()];
-  const colors = ["#ff4d4d", "#ffd34d", "#4dff88", "#4db8ff", "#ffffff"];
+  for (const p of STATION_LAMPS) lamps.box([0.7, 0.03, 0.26], p, "#fff3d6", [0, HEADING, 0]);
+  lamps.box([1.0, 0.7, 0.02], at(BOOTH.s + BOOTH.size / 2 + 0.012, BOOTH.side, DECKS.bottom + 1.5), "#ffe2a8", [0, HEADING, 0]);
+  const sets = [
+    { position: [] as number[], color: [] as number[] },
+    { position: [] as number[], color: [] as number[] },
+  ];
+  const palette = ["#ff3b3b", "#ffc93b", "#3bff7a", "#3ba8ff", "#fff4dc", "#ff5bd0"].map((c) => new THREE.Color(c));
   let n = 0;
-  const bulb = (p: Vec3) => {
-    sets[n % 2].box([0.07, 0.07, 0.07], p, colors[n % colors.length]);
+  const bulb = (p: Vec3, color?: THREE.Color) => {
+    const set = sets[n % 2];
+    const c = color ?? palette[n % palette.length];
+    set.position.push(p[0], p[1], p[2]);
+    set.color.push(c.r, c.g, c.b);
     n++;
   };
-  for (let d = 0; d < LOOP; d += 1.4) {
+  const string = (a: Vec3, b: Vec3, every: number, sag = 0) => {
+    const steps = Math.max(1, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) / every));
+    for (let k = 0; k <= steps; k++) {
+      const t = k / steps;
+      bulb([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t - sag * 4 * t * (1 - t), a[2] + (b[2] - a[2]) * t]);
+    }
+  };
+  // Down the cable, both ways, under it.
+  for (let d = 0; d < LOOP; d += 0.9) {
     const p = poseAtDistance(d);
-    bulb([p.x, p.y + HANG - 0.05, p.z]);
+    bulb([p.x, p.y + HANG - 0.06, p.z]);
   }
+  // Round each tower's column, and along its crossarm.
   for (const t of TOWERS) {
     const cable = seatHeight(t.s) + HANG;
     const ground = groundAt(...linePoint(t.s));
     const [x, z] = linePoint(t.s);
-    for (let y = ground + 0.5, a = 0; y < cable; y += 0.12, a += 0.7) bulb([x + Math.cos(a) * 0.24, y, z + Math.sin(a) * 0.24]);
-    for (let k = -4; k <= 4; k++) bulb(at(t.s, k * ((WHEEL + 0.4) / 4), cable + 0.55));
+    for (let y = ground + 0.5, a = 0; y < cable; y += 0.1, a += 0.62) bulb([x + Math.cos(a) * 0.27, y, z + Math.sin(a) * 0.27]);
+    string(at(t.s, -(WHEEL + 0.45), cable + 0.3), at(t.s, WHEEL + 0.45, cable + 0.3), 0.3);
   }
-  return { lamps: lamps.build(), sets: sets.map((b) => b.build()) };
+  // Swagged along each station's eaves, all the way round.
+  for (const end of ["bottom", "top"] as const) {
+    const roof = DECKS[end] + SEAT_HEIGHT + HANG + 1.15 - 0.16;
+    const back = end === "bottom" ? -1.9 : LENGTH + 1.9;
+    const front = end === "bottom" ? 5.0 : LENGTH - 5.0;
+    const w = WHEEL + 1.48;
+    const corners: Vec3[] = [at(back, -w, roof), at(front, -w, roof), at(front, w, roof), at(back, w, roof)];
+    for (let k = 0; k < 3; k++) {
+      const a = corners[k];
+      const b = corners[k + 1];
+      const pieces = Math.max(2, Math.round(Math.hypot(b[0] - a[0], b[2] - a[2]) / 1.8));
+      for (let i = 0; i < pieces; i++) {
+        const t0 = i / pieces;
+        const t1 = (i + 1) / pieces;
+        const lerp = (t: number): Vec3 => [a[0] + (b[0] - a[0]) * t, a[1], a[2] + (b[2] - a[2]) * t];
+        string(lerp(t0), lerp(t1), 0.3, 0.18);
+      }
+    }
+  }
+  // Round the booth's roof.
+  {
+    const y = DECKS.bottom + 2.24;
+    const h = BOOTH.size / 2 + 0.12;
+    const c: Vec3[] = [at(BOOTH.s - h, BOOTH.side - h, y), at(BOOTH.s + h, BOOTH.side - h, y), at(BOOTH.s + h, BOOTH.side + h, y), at(BOOTH.s - h, BOOTH.side + h, y)];
+    for (let k = 0; k < 4; k++) string(c[k], c[(k + 1) % 4], 0.25, 0.08);
+  }
+  // Spiralling the tree, its star on top.
+  const [tx, tz] = linePoint(XMAS_TREE.s, XMAS_TREE.side);
+  const tg = groundAt(tx, tz);
+  for (let y = 0.85, a = 0; y < 2.9; y += 0.035, a += 0.5) {
+    const r = 1.0 * (1 - (y - 0.75) / 2.35) + 0.05;
+    bulb([tx + Math.cos(a) * r, tg + y, tz + Math.sin(a) * r]);
+  }
+  const star = new THREE.OctahedronGeometry(0.16);
+  star.translate(tx, tg + 3.12, tz);
+  lamps.raw(star, "#ffd84a");
+  const points = sets.map(({ position, color }) => {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.Float32BufferAttribute(position, 3));
+    g.setAttribute("color", new THREE.Float32BufferAttribute(color, 3));
+    return g;
+  });
+  return { lamps: lamps.build(), points };
 }
 
 /** A chair: seat for two, backrest, armrests, its hanger and grip. Origin at the seat's middle, facing +z. */
@@ -278,7 +380,18 @@ export function Lift({ sit }: { sit?: (seat: Seat) => void }) {
   const material = useMemo(() => paint(), []);
   const signs = useMemo(() => ({ bottom: signTexture("マキリンリフト", "Makiling chairlift · up to the summit"), top: signTexture("ふもと方面", "Down to the meadow · the chairlift") }), []);
   const glow = useMemo(buildGlow, []);
-  const glowMaterials = useMemo(() => [0, 1, 2].map(() => new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false })), []);
+  const halo = useMemo(glowTexture, []);
+  const glowMaterials = useMemo(
+    () => ({
+      lamps: new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }),
+      fairy: [0, 1].map(() => new THREE.PointsMaterial({ size: 0.42, map: halo, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false })),
+      // The station signs: lightboxes, lit from inside after dark.
+      signs: { bottom: new THREE.MeshBasicMaterial({ map: signs.bottom, toneMapped: false }), top: new THREE.MeshBasicMaterial({ map: signs.top, toneMapped: false }) },
+      pool: new THREE.MeshBasicMaterial({ map: halo, color: "#ffe2b0", transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }),
+    }),
+    [halo, signs]
+  );
+  const poolGeometry = useMemo(() => new THREE.PlaneGeometry(3.4, 3.4).rotateX(-Math.PI / 2), []);
   // Its collision, floors and clearing, while it's here.
   useEffect(() => {
     setSharedScenery({ obstacles: liftObstacles(), floors: liftFloors(), clearings: liftClearings() });
@@ -297,10 +410,16 @@ export function Lift({ sit }: { sit?: (seat: Seat) => void }) {
       signs.bottom.dispose();
       signs.top.dispose();
       glow.lamps.dispose();
-      glow.sets.forEach((g) => g.dispose());
-      glowMaterials.forEach((m) => m.dispose());
+      glow.points.forEach((g) => g.dispose());
+      glowMaterials.lamps.dispose();
+      glowMaterials.fairy.forEach((m) => m.dispose());
+      glowMaterials.pool.dispose();
+      glowMaterials.signs.bottom.dispose();
+      glowMaterials.signs.top.dispose();
+      poolGeometry.dispose();
+      halo.dispose();
     },
-    [line, chairGeometry, barGeometry, material, signs, glow, glowMaterials]
+    [line, chairGeometry, barGeometry, material, signs, glow, glowMaterials, poolGeometry, halo]
   );
 
   // Each chair's parts, filled in as they mount, moved every frame.
@@ -318,13 +437,17 @@ export function Lift({ sit }: { sit?: (seat: Seat) => void }) {
   useFrame(({ clock: frames }) => {
     const now = clock();
     const sway = frames.elapsedTime;
-    // Lit after dark: the lamps full, the fairy lights in turn, slowly; by day dim.
+    // Lit after dark: the lamps full, pools of their light on the decks, the
+    // fairy lights in turn, slowly; by day the lamps off, the bulbs faint.
     const night = lampNeed();
     lampLevel.current = 6 * night;
-    glowMaterials[0].color.setScalar(0.35 + 0.65 * night);
+    glowMaterials.lamps.color.setScalar(0.4 + 0.6 * night);
+    // By day about as bright as the sunlit wall round it; by night, lit.
+    for (const m of [glowMaterials.signs.bottom, glowMaterials.signs.top]) m.color.setScalar(0.75 + 0.25 * night);
+    glowMaterials.pool.opacity = 0.32 * night;
     const twinkle = 0.5 + 0.5 * Math.sin(sway * 1.3);
-    glowMaterials[1].color.setScalar(0.25 + night * (0.35 + 0.65 * twinkle));
-    glowMaterials[2].color.setScalar(0.25 + night * (1 - 0.65 * twinkle));
+    glowMaterials.fairy[0].opacity = 0.18 + night * (0.35 + 0.65 * twinkle);
+    glowMaterials.fairy[1].opacity = 0.18 + night * (1 - 0.65 * twinkle);
     for (let i = 0; i < CHAIRS; i++) {
       const c = chairs.current[i];
       if (!c) continue;
@@ -350,8 +473,9 @@ export function Lift({ sit }: { sit?: (seat: Seat) => void }) {
   }, -0.5);
 
   const signAt = (end: "bottom" | "top") => {
-    const s = end === "bottom" ? -1.9 : LENGTH + 1.9;
-    const y = DECKS[end] + SEAT_HEIGHT + HANG + 1.15 - 0.32;
+    // On the windbreak's outer face.
+    const s = end === "bottom" ? -2.08 : LENGTH + 2.08;
+    const y = DECKS[end] + SEAT_HEIGHT + HANG + 1.15 - 0.5;
     const [x, z] = linePoint(s);
     // Facing out of the station's open end: down the hill at the bottom, up it at the top.
     return { position: [x - DIR[0] * 0.02 * (end === "bottom" ? 1 : -1), y, z - DIR[1] * 0.02 * (end === "bottom" ? 1 : -1)] as Vec3, rotationY: end === "bottom" ? HEADING + Math.PI : HEADING };
@@ -360,9 +484,12 @@ export function Lift({ sit }: { sit?: (seat: Seat) => void }) {
   return (
     <group ref={area}>
       <mesh geometry={line} material={material} castShadow receiveShadow raycast={noRaycast} userData={{ navIgnore: true, overheadWhole: true }} />
-      <mesh geometry={glow.lamps} material={glowMaterials[0]} raycast={noRaycast} userData={{ navIgnore: true }} />
-      {glow.sets.map((g, i) => (
-        <mesh key={i} geometry={g} material={glowMaterials[i + 1]} raycast={noRaycast} userData={{ navIgnore: true }} />
+      <mesh geometry={glow.lamps} material={glowMaterials.lamps} raycast={noRaycast} userData={{ navIgnore: true }} />
+      {glow.points.map((g, i) => (
+        <points key={i} geometry={g} material={glowMaterials.fairy[i]} raycast={noRaycast} frustumCulled={false} userData={{ navIgnore: true }} />
+      ))}
+      {STATION_LAMPS.map((p, i) => (
+        <mesh key={i} geometry={poolGeometry} material={glowMaterials.pool} position={[p[0], p[1] - (SEAT_HEIGHT + HANG + 1.15 - 0.025) + 0.03, p[2]]} raycast={noRaycast} userData={{ navIgnore: true }} />
       ))}
       {STATION_LAMPS.filter((_, i) => i % 2 === 0).map((p, i) => (
         <PooledLight key={i} position={[p[0], p[1] - 0.3, p[2]]} color="#fff1d8" intensityRef={lampLevel} distance={10} />
@@ -370,9 +497,8 @@ export function Lift({ sit }: { sit?: (seat: Seat) => void }) {
       {(["bottom", "top"] as const).map((end) => {
         const sign = signAt(end);
         return (
-          <mesh key={end} position={sign.position} rotation={[0, sign.rotationY, 0]} raycast={noRaycast} userData={{ navIgnore: true }}>
+          <mesh key={end} position={sign.position} rotation={[0, sign.rotationY, 0]} material={glowMaterials.signs[end]} raycast={noRaycast} userData={{ navIgnore: true }}>
             <planeGeometry args={[2.6, 0.8]} />
-            <meshLambertMaterial map={signs[end]} />
           </mesh>
         );
       })}

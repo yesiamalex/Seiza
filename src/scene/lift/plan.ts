@@ -213,6 +213,8 @@ const box = (x: number, z: number, half: number): Obstacle => ({ x, z, halfX: ha
 export const HEADING = Math.atan2(DIR[0], DIR[1]);
 /** Where the attendant's booth stands by the bottom station: along the line, and across it. */
 export const BOOTH = { s: -0.5, side: -(WHEEL + 1.9 + 0.9), size: 1.4 };
+/** A Christmas tree by the bottom station, across from the booth: along the line, across it. */
+export const XMAS_TREE = { s: 1.2, side: WHEEL + 1.9 + 1.4, radius: 1.0 };
 
 /** Its collision: each wheel's column, the roofs' posts, the towers, the
  *  railings down each deck's sides (you board from its ends), the booth. */
@@ -228,6 +230,10 @@ export function liftObstacles(): Obstacle[] {
   return [
     ...rails,
     along(BOOTH.s, BOOTH.side, BOOTH.size / 2, BOOTH.size / 2),
+    along(XMAS_TREE.s, XMAS_TREE.side, 0.55, 0.55),
+    // The stations' timber windbreaks, across the back behind each wheel.
+    along(-2.0, 0, WHEEL + 1.4, 0.07),
+    along(LENGTH + 2.0, 0, WHEEL + 1.4, 0.07),
     box(...linePoint(0), 0.32),
     box(...linePoint(LENGTH), 0.32),
     ...stationPosts("bottom").map(([x, z]) => box(x, z, 0.12)),

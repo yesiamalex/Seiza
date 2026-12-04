@@ -4,7 +4,7 @@ import * as THREE from "three";
 import { addShade } from "../avatar/heat";
 import { skyState } from "../sky/skyState";
 import { MAKILING_SUMMIT_M, MOUNTAIN, MOUNTAIN_SCALE, mountainHeight, nearTrail, placeMountain, SUMMIT } from "./mountainShape";
-import { getTreeClearingsVersion, inTreeClearing, onTreeClearings, BENCH_LENGTH, SEAT_HEIGHT, setGroundWrap, setMountain, summitBenches, summitSeats, type Seat } from "./layout";
+import { getGroundHoles, getGroundHolesVersion, onGroundHoles, getTreeClearingsVersion, inTreeClearing, onTreeClearings, BENCH_LENGTH, SEAT_HEIGHT, setGroundWrap, setMountain, summitBenches, summitSeats, type Seat } from "./layout";
 import { MountainGround } from "./mountainGround";
 import { MeadowTree } from "./Seasons";
 import { SeatPad } from "./SeatPad";
@@ -56,6 +56,24 @@ function buildGround() {
   g.setAttribute("color", new THREE.BufferAttribute(colors, 3));
   g.translate(MOUNTAIN.x, 0, MOUNTAIN.z);
   g.computeVertexNormals();
+  // Left open wherever a world opens the ground (a stair down to a
+  // basement).
+  const holes = getGroundHoles();
+  const index = g.getIndex();
+  if (holes.length && index) {
+    // A cell goes if it overlaps the opening at all. Wider than the opening
+    // by up to a cell, but the outer ground lies over this one there, cut
+    // to the opening exactly.
+    const kept: number[] = [];
+    for (let i = 0; i < index.count; i += 3) {
+      const v = [index.getX(i), index.getX(i + 1), index.getX(i + 2)];
+      const xs = v.map((k) => p.getX(k));
+      const zs = v.map((k) => p.getZ(k));
+      const open = holes.some((r) => Math.max(...xs) > r.minX && Math.min(...xs) < r.maxX && Math.max(...zs) > r.minZ && Math.min(...zs) < r.maxZ);
+      if (!open) kept.push(v[0], v[1], v[2]);
+    }
+    g.setIndex(kept);
+  }
   return g;
 }
 
@@ -133,7 +151,10 @@ function markerTexture() {
 }
 
 export function Mountain() {
-  const ground = useMemo(buildGround, []);
+  const holes = useSyncExternalStore(onGroundHoles, getGroundHolesVersion, getGroundHolesVersion);
+  // Rebuilt when a world opens the ground.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const ground = useMemo(buildGround, [holes]);
   const groundMaterial = useMemo(() => new THREE.MeshLambertMaterial({ vertexColors: true }), []);
   const clearings = useSyncExternalStore(onTreeClearings, getTreeClearingsVersion, getTreeClearingsVersion);
   // Rebuilt when a world clears ground of trees (a temple's grounds).

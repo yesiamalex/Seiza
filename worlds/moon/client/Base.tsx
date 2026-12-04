@@ -876,7 +876,7 @@ function buildBase() {
     // Inside: the console along the north wall, a keyboard, a headset; three
     // monitors over it on an arm (their screens are their own, textured);
     // the server rack; the chair; a clock, a map of the Moon; an
-    // extinguisher; a cable tray and a light overhead.
+    // extinguisher; a cable tray (its light overhead is MoonLights', on the switch).
     const C = HUT_CONSOLE;
     b.box([2.0, 0.82, 0.6], [C.x, fl + 0.41, C.z], DARK);
     b.box([2.04, 0.05, 0.66], [C.x, fl + 0.845, C.z + 0.02], "#4a4f58");
@@ -907,7 +907,6 @@ function buildBase() {
     lit.box([0.005, 0.02, 0.12], [H.x + H.w / 2 - 0.09, fl + 1.97, H.z - 0.6], "#2c3038");
     b.cylinder(0.08, 0.08, 0.45, [H.x + H.w / 2 - 0.2, fl + 0.3, front - 0.35], "#c8302b", undefined, 12);
     b.box([1.8, 0.06, 0.25], [H.x, fl + H.h - 0.15, H.z - H.d / 2 + 0.3], STEEL);
-    lit.box([1.2, 0.04, 0.2], [H.x, fl + H.h - 0.06, H.z + 0.2], "#fff3d6");
     // Cables: from the hut to the habitat along the ground, and the dish's own to the hut.
     const hab2 = DOMES[0];
     const [ex, ez] = domePoint(hab2, Math.atan2(H.x + H.w / 2 - hab2.x, H.z - hab2.z), hab2.r);
