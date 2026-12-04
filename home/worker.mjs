@@ -6,7 +6,8 @@
 // phone or computer, and the hour; and each world opened from the page.
 // No tokens, no ids, nothing that tells one visitor from another. A browser
 // asking not to be tracked (Do Not Track, or Global Privacy Control) sends
-// `quiet`: it counts as a visit from its country, and nothing else is kept.
+// `quiet`: a visit by its country, the hour, and phone or computer, but not
+// the site it came from, and it sends no worlds opened.
 //
 // - POST /api/hit: a visit, or a world opened from the page. A visit's
 //   answer is every visit so far, by country, for the page to show: one
@@ -112,16 +113,16 @@ export class HomeStats {
     } else {
       const cc = /^[A-Z0-9]{2}$/.test(country) ? country : "XX";
       t.visits++;
+      t.hours[manilaHour()]++;
       bump(t.countries, cc);
       bump(this.total, cc);
-      // A browser that asked not to be tracked: its country, and that's all.
+      bump(t.devices, hit.m ? "phone" : "computer");
+      // A browser that asked not to be tracked: not where it came from.
       if (hit.quiet === true) {
         t.quiet = (t.quiet ?? 0) + 1;
         await this.storage.put("now", { today: t, total: this.total });
         return json(this.visitors());
       }
-      t.hours[manilaHour()]++;
-      bump(t.devices, hit.m ? "phone" : "computer");
       const ref = typeof hit.ref === "string" ? hit.ref.toLowerCase().slice(0, 60) : "";
       bump(t.referrers, /^[a-z0-9.-]+$/.test(ref) ? ref : "direct");
     }
