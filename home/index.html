@@ -127,8 +127,7 @@
   @media (prefers-reduced-motion: reduce) { .shinkan .train { animation: none; left: 6%; } }
   @media (max-width: 640px) { header.hero { padding-bottom: 96px; } .shinkan .train { width: 70vw; } }
   #sky { opacity: var(--stars); transition: opacity 1.2s ease; }
-  /* 正座 and 星座 down the right, as on a poster: the page's one bold thing. */
-  /* 正座 and 星座 down the right, as on a poster: the page's one bold thing. */
+  /* 正座 and 星座 down the right, as on a poster. */
   .poster { display: flex; gap: 0.08em; writing-mode: vertical-rl; font: 800 clamp(84px, 8.4vw, 150px)/1 var(--display); letter-spacing: 0.03em; pointer-events: none; user-select: none; align-self: center; }
   .poster span { background: linear-gradient(180deg, #fff1cf 0%, var(--lantern) 40%, var(--dawn) 100%); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 6px 24px rgba(11, 16, 41, 0.35)); }
   .poster span:last-child { opacity: 0.82; }
@@ -425,7 +424,7 @@
     </div>
     <figure class="window">
       <img src="media/hero.gif" width="720" height="405" alt="In Seiza's hall, avatars wave, bow on the tatami, kneel in seiza and doze, and clap and cheer." fetchpriority="high">
-      <figcaption data-ja="広間。長く正座していると、お辞儀がそのまま居眠りになることも。ピンクの髪のアバターは<a href=&quot;https://hub.vroid.com/en/users/42324143&quot;>@wawari_w</a>さんによるファンメイドのVRMで、メンテナーが持っているコピーを表示しています。Seizaには含まれていません。">The hall, where a bow can turn into a nap if you kneel long enough. The pink-haired avatar is a fan-made VRM by <a href="https://hub.vroid.com/en/users/42324143">@wawari_w</a>, shown from the maintainer's own copy; it isn't part of Seiza.</figcaption>
+      <figcaption data-ja="広間。長く正座していると、お辞儀がそのまま居眠りになることも。ピンクの髪のアバターは<a href=&quot;https://hub.vroid.com/en/users/42324143&quot;>@wawari_w</a>さんによるファンメイドのVRMで、Seizaには含まれていません。">The hall, where a bow can turn into a nap if you kneel long enough. The pink-haired avatar is a fan-made VRM by <a href="https://hub.vroid.com/en/users/42324143">@wawari_w</a>, not part of Seiza.</figcaption>
     </figure>
     <div class="poster" aria-hidden="true" lang="ja"><span>正座</span><span>星座</span></div>
   </div>
@@ -515,16 +514,16 @@
     </div>
     <div class="visitors" id="visitors" aria-live="polite" hidden>
       <h3></h3>
-      <p data-ja="このページへの訪問を、来た国や地域ごとに。数だけです。名前、アドレス、訪問者を見分けられるものは何もありません。">Visits to this page, by the country each came from. Just counts: no names, addresses, or anything that tells one visitor from another.</p>
+      <p data-ja="このページへの訪問を、来た国や地域ごとに。">Visits to this page, by the country each came from.</p>
       <ol></ol>
     </div>
   </section>
 
   <section id="new" aria-labelledby="new-title">
     <h2 id="new-title" data-ja="新着">What's new</h2>
-    <div class="intro"><p data-ja="知っておきたい変更を、月ごとに。詳しくは<a href=&quot;https://github.com/yesiamalex/Seiza/commits/main&quot;>コミット履歴</a>にあります。変更はコミットから作られるので、説明は英語のままです。">The changes worth knowing, month by month. Every detail is in the <a href="https://github.com/yesiamalex/Seiza/commits/main">commit history</a>.</p></div>
+    <div class="intro"><p data-ja="知っておきたい変更を、月ごとに。詳しくは<a href=&quot;https://github.com/yesiamalex/Seiza/commits/main&quot;>コミット履歴</a>にあります。">The changes worth knowing, month by month. Every detail is in the <a href="https://github.com/yesiamalex/Seiza/commits/main">commit history</a>.</p></div>
     <div class="live" id="live" data-since="<!--LIVE_SINCE-->" data-worlds="<!--WORLD_NAMES-->" aria-live="polite" hidden>
-      <h3 data-ja="届いたばかり <small>このページが最後に作られてから</small>">Just landed <small>since this page was last built</small></h3>
+      <h3 data-ja="届いたばかり">Just landed</h3>
       <ul></ul>
     </div>
     <div class="filters" id="filters" role="group" aria-label="Show changes" data-ja-label="変更を絞り込む" hidden></div>

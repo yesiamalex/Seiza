@@ -229,7 +229,7 @@
       if (cc === picked) tr.style.background = "rgba(242,184,75,0.1)";
       ctable.append(tr);
     }
-    if (!ccs.length) { const tr = el("tr"); tr.append(el("td", "No countries yet: they're counted from the next visits on (after this version is deployed).", "note")); ctable.append(tr); }
+    if (!ccs.length) { const tr = el("tr"); tr.append(el("td", "No countries yet.", "note")); ctable.append(tr); }
     // One country picked: what its visitors did, unless they're too few to show without picking someone out.
     const note = $("country-note");
     note.hidden = true;
