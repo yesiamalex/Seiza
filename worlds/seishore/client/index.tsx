@@ -60,6 +60,7 @@ import { showCaption, useCaption } from "./caption";
 import { ShopMenu, ShopsScene, useShop } from "./Shops";
 import { BookReader } from "./BookReader";
 import { LiveHouseScene } from "./LiveHouseScene";
+import { PERSONAL_TOPICS, TEMPERAMENTS } from "./backstories";
 import { liveHouseCeilings, liveHouseClearings, liveHouseFloors, liveHouseHoles, liveHouseObstacles, liveHouseRoomAt, liveHouseSeats, liveHouseSoundWalls } from "./livehouse";
 import { track } from "../../../src/analytics/track";
 
@@ -228,7 +229,16 @@ export function Scene({ warp, getSelfPosition, sit, occupiedSeatId, playGesture,
   });
   const people = useMemo(() => [...PEOPLE, CHEF, ...NISHI_PEOPLE], []);
   useEffect(() => {
-    registerGuides(people.map((p) => ({ id: p.id, name: p.name, brain: createBrain(seishoreKnowledge(), p.persona) })));
+    // Each their own brain: the town's knowledge, with what's theirs alone
+    // (their story, what they like, what they make of the others) ahead of it.
+    registerGuides(
+      people.map((p) => {
+        const town = seishoreKnowledge();
+        const own = PERSONAL_TOPICS[p.id] ?? [];
+        const mine = new Set(own.map((o) => o.id));
+        return { id: p.id, name: p.name, brain: createBrain({ ...town, topics: [...own, ...town.topics.filter((o) => !mine.has(o.id))] }, p.persona) };
+      })
+    );
     showWorldOverlay(<Hud />);
     setWorldCeilings([...seishoreCeilings(), ...nishiCeilings(), ...liveHouseCeilings()]);
     setMovingShelter(inVehicle);
@@ -371,6 +381,7 @@ export function Scene({ warp, getSelfPosition, sit, occupiedSeatId, playGesture,
           speed={p.speed}
           faceAt={p.faceAt}
           chatter={p.chatter}
+          temperament={TEMPERAMENTS[p.id]}
           speak
           pitch={[1.25, 1.15, 0.8, 1.0, 1.1, 1.05, 0.9][i] ?? 1}
           getSelfPosition={getSelfPosition}
