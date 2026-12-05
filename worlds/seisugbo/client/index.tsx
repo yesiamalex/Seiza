@@ -75,7 +75,7 @@ export function Scene({ warp, getSelfPosition, sit, occupiedSeatId }: WorldScene
       <Boards />
       <XrViewer />
       {sit && seats.map((seat) => <SeatPad key={seat.id} seat={seat} onSit={sit} occupied={occupiedSeatId === seat.id} />)}
-      <Guide id="tala" name={TALA.name} avatarUrl={TALA_AVATAR} stops={TALA_ROUTE} faceAt={TALA_FACES} speed={0.9} pathsOnPatrol getSelfPosition={getSelfPosition} findPath={findPath} />
+      <Guide id="tala" temperament="cheerful" name={TALA.name} avatarUrl={TALA_AVATAR} stops={TALA_ROUTE} faceAt={TALA_FACES} speed={0.9} pathsOnPatrol getSelfPosition={getSelfPosition} findPath={findPath} />
     </>
   );
 }

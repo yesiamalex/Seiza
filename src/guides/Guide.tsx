@@ -33,6 +33,8 @@ import { measure, pointAlong, Route, type Point, type RoutePosition, type Stop }
 import { guideSays, openGuide, stopLeading, useGuides } from "./store";
 import { L, useLang } from "../i18n/lang";
 import { speak } from "./speech";
+import { faceFor, feelingOf, type Feeling, type Temperament } from "./temperament";
+import { setFaceCue } from "../avatar/useFacialExpressions";
 import { viewerPosition } from "../xr/viewer";
 import { keepMirrorClearOf } from "../scene/Mirror";
 
@@ -67,6 +69,9 @@ export interface GuideProps {
   speak?: boolean;
   /** Their voice: a little higher or lower (1 is the browser's own). */
   pitch?: number;
+  /** How they carry themselves: the face they rest in, the voice they
+   *  speak in, both moved by each line's feeling (temperament.ts). */
+  temperament?: Temperament;
   /** Where they are, each frame (for something to follow them: a dog on its lead). */
   onPlace?: (x: number, y: number, z: number, walking: boolean) => void;
   /** Whether they may take their round's next step, from where they are to
@@ -78,6 +83,8 @@ export interface GuideProps {
 export interface Chatter {
   ja: string;
   en: string;
+  /** How it's said (and the face while it shows); read from the line when not given. */
+  mood?: Feeling;
 }
 
 /** A chatter bubble: the Japanese large, the English beneath. */
@@ -180,7 +187,7 @@ function keepClear(sprite: THREE.Sprite | null, height: number, camera: THREE.Ca
   sprite.position.copy(local);
 }
 
-export function Guide({ id, name, avatarUrl, stops, speed = 1, pathsOnPatrol = false, getSelfPosition, findPath, faceAt, role = "guide", chatter, speak: aloud = false, pitch = 1, onPlace, mayStep, onAvatar }: GuideProps) {
+export function Guide({ id, name, avatarUrl, stops, speed = 1, pathsOnPatrol = false, getSelfPosition, findPath, faceAt, role = "guide", chatter, speak: aloud = false, pitch = 1, temperament = "neutral", onPlace, mayStep, onAvatar }: GuideProps) {
   const bubble = useRef<THREE.Sprite>(null);
   // Drawn over everything: they only show within a few metres, and the
   // townsperson's own head (or a shelf behind them) shouldn't hide them.
@@ -261,6 +268,18 @@ export function Guide({ id, name, avatarUrl, stops, speed = 1, pathsOnPatrol = f
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [talking, latest?.id]);
   const mood = latest?.reply?.mood ?? "happy";
+  // Their face: their temperament's at rest; while they answer you, that
+  // answer's mood over it; while a line of theirs shows, its feeling.
+  // Set only when it changes (a cue eases in and out on its own).
+  const faceKey = useRef("");
+  const wearFace = (feeling: Feeling | null) => {
+    const key = `${temperament}:${feeling ?? ""}`;
+    if (!vrm || key === faceKey.current) return;
+    faceKey.current = key;
+    const face = faceFor(temperament, feeling);
+    setFaceCue(vrm, "temperament", Object.keys(face).length ? face : null);
+  };
+  useEffect(() => () => setFaceCue(vrm, "temperament", null), [vrm]);
 
   const pos = useMemo(() => new THREE.Vector3(), []);
   const onRoute = useMemo<RoutePosition>(() => ({ x: 0, y: 0, z: 0, heading: null }), []);
@@ -398,7 +417,7 @@ export function Guide({ id, name, avatarUrl, stops, speed = 1, pathsOnPatrol = f
           // Quieter through a wall, and from another storey (a basement under the street).
           const walls = wallsBetween(soundZoneAt(sx, sz), soundZoneAt(pos.x, pos.z));
           const through = (walls === 0 ? 1 : walls === 1 ? 0.35 : 0.12) * (Math.abs(sy - pos.y) > 2.5 ? 0.2 : 1);
-          speak(chatter[c.line].ja, "ja-JP", { volume: (1 - toVisitor / 8) * through, pitch, who: id });
+          speak(chatter[c.line].ja, "ja-JP", { volume: (1 - toVisitor / 8) * through, pitch, who: id, temperament, feeling: chatter[c.line].mood ?? feelingOf(chatter[c.line].ja) });
         }
       }
       if (c.shown >= CHATTER_SHOW || (c.shown >= 0 && talking)) {
@@ -408,6 +427,8 @@ export function Guide({ id, name, avatarUrl, stops, speed = 1, pathsOnPatrol = f
       bubbleMaterial.opacity = c.shown < 0 ? 0 : Math.min(1, c.shown / 0.3, (CHATTER_SHOW - c.shown) / 0.5);
       bubble.current.visible = c.shown >= 0;
     }
+    const line = chatter && c.shown >= 0 ? chatter[c.line] : null;
+    wearFace(talking ? mood : line ? (line.mood ?? feelingOf(line.ja)) : null);
   });
 
   useEffect(() => {

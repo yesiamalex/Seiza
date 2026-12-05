@@ -88,7 +88,7 @@ export function Scene({ canEdit, connected, objects, removeObject, roomSky, setR
       <Exhibits />
       <ControlRoom canEdit={canEdit} connected={connected} roomSky={roomSky} setRoomSky={setRoomSky} controls={controls} setWorldState={setWorldState} />
       <LabBench />
-      <Guide id="ilaw" name={ILAW.name} avatarUrl={ILAW_AVATAR} stops={ILAW_ROUTE} faceAt={ILAW_FACES} speed={0.9} getSelfPosition={getSelfPosition} findPath={findPath} />
+      <Guide id="ilaw" temperament="bright" name={ILAW.name} avatarUrl={ILAW_AVATAR} stops={ILAW_ROUTE} faceAt={ILAW_FACES} speed={0.9} getSelfPosition={getSelfPosition} findPath={findPath} />
     </>
   );
 }

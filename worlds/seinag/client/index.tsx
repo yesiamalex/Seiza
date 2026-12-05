@@ -86,8 +86,8 @@ export function Scene({ warp, getSelfPosition, findPath, canEdit, connected, roo
       <Lifts warp={warp} worldState={worldState} setWorldState={setWorldState} />
       <RoomLights worldState={worldState} />
       <ConferenceHalls sit={sit} occupiedSeatId={occupiedSeatId} />
-      <Guide id="chancy" name={CHANCY.name} avatarUrl={CHANCY_AVATAR} stops={CHANCY_ROUTE} faceAt={SPAWN} pathsOnPatrol getSelfPosition={getSelfPosition} findPath={findPath} />
-      <Guide id="rob" name={DEAN_ROB.name} avatarUrl={DEAN_ROB_AVATAR} stops={DEAN_ROB_ROUTE} faceAt={SPAWN} pathsOnPatrol getSelfPosition={getSelfPosition} findPath={findPath} />
+      <Guide id="chancy" temperament="cheerful" name={CHANCY.name} avatarUrl={CHANCY_AVATAR} stops={CHANCY_ROUTE} faceAt={SPAWN} pathsOnPatrol getSelfPosition={getSelfPosition} findPath={findPath} />
+      <Guide id="rob" temperament="gentle" name={DEAN_ROB.name} avatarUrl={DEAN_ROB_AVATAR} stops={DEAN_ROB_ROUTE} faceAt={SPAWN} pathsOnPatrol getSelfPosition={getSelfPosition} findPath={findPath} />
     </>
   );
 }

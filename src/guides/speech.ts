@@ -1,3 +1,4 @@
+import { feelingOf, voiceOf, type Feeling, type Temperament } from "./temperament";
 import { isSfxMuted } from "../audio/sfx";
 import { forEnglishVoice, forJapaneseVoice } from "./reading";
 
@@ -53,6 +54,10 @@ export interface SpeakOptions {
   who?: string;
   /** Whether the line's feeling (tone()) shapes how it's said; announcers keep steady. Default true. */
   mood?: boolean;
+  /** How the speaker carries themselves (temperament.ts): their voice's base. */
+  temperament?: Temperament;
+  /** The line's feeling, when it's known (else it's read from the line, tone()). */
+  feeling?: Feeling;
 }
 
 /**
@@ -76,7 +81,9 @@ export function tone(text: string): { pitch: number; rate: number; volume: numbe
 /** Says `text` in `lang` ("ja-JP", "en-US"). Returns whether it was spoken. */
 export function speak(text: string, lang: string, options: SpeakOptions = {}): boolean {
   if (!synth || isSfxMuted()) return false;
-  const feel = options.mood === false || options.who === "announcer" ? { pitch: 1, rate: 1, volume: 1 } : tone(text);
+  const steady = options.mood === false || options.who === "announcer";
+  // A known feeling, over the speaker's own voice; else the line's tone.
+  const feel = steady ? { pitch: 1, rate: 1, volume: 1 } : options.temperament || options.feeling ? voiceOf(options.temperament, options.feeling ?? feelingOf(text)) : tone(text);
   const volume = Math.min(1, Math.max(0, (options.volume ?? 1) * feel.volume));
   if (volume < 0.05 || waiting > 1) return false;
   const voice = voiceFor(lang, options.who);

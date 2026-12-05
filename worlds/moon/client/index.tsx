@@ -88,6 +88,7 @@ export function Scene({ warp, faceToward, getSelfPosition, sit, occupiedSeatId, 
       {sit && seats.map((seat) => <SeatPad key={seat.id} seat={seat} onSit={sit} occupied={occupiedSeatId === seat.id} />)}
       <Guide
         id="mira"
+        temperament="gentle"
         name={MIRA.name}
         role={L("base caretaker", "基地の管理人")}
         avatarUrl={MIRA_LOOK}
