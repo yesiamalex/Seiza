@@ -1261,6 +1261,58 @@ export function setWorldCeilings(next: { rect: Rect; height: number }[]): void {
   worldCeilings = next;
 }
 
+/**
+ * A world's own tall walls, which the third-person camera stays on your side
+ * of: each a box in plan, from y0 to y1. Without them the camera, following
+ * you through a narrow doorway, stays outside and looks at the room through
+ * its wall. Built-in worlds only: a model world's ground limits the view
+ * itself (limitView).
+ */
+export interface ViewWall {
+  rect: Rect;
+  y0: number;
+  y1: number;
+}
+let viewWalls: ViewWall[] = [];
+export function setWorldViewWalls(next: ViewWall[]): void {
+  viewWalls = next;
+}
+
+/** Pulls `camera` toward `pivot`, to just short of the first view wall
+ *  between them (`margin` off its face). */
+export function limitViewByWalls(pivot: THREE.Vector3, camera: THREE.Vector3, margin = CAMERA_RADIUS * 0.6): void {
+  if (!viewWalls.length) return;
+  const dx = camera.x - pivot.x;
+  const dy = camera.y - pivot.y;
+  const dz = camera.z - pivot.z;
+  let best = 1;
+  for (const { rect, y0, y1 } of viewWalls) {
+    // Where the line from you to the camera enters the wall's box (grown by
+    // the margin), in plan: the slab test, x then z.
+    let enter = 0;
+    let leave = 1;
+    for (const [p, d, lo, hi] of [
+      [pivot.x, dx, rect.minX - margin, rect.maxX + margin],
+      [pivot.z, dz, rect.minZ - margin, rect.maxZ + margin],
+    ]) {
+      if (Math.abs(d) < 1e-9) {
+        if (p < lo || p > hi) enter = 2;
+        continue;
+      }
+      const a = (lo - p) / d;
+      const b = (hi - p) / d;
+      enter = Math.max(enter, Math.min(a, b));
+      leave = Math.min(leave, Math.max(a, b));
+    }
+    // Missed, behind you, already past a nearer one, or over or under it.
+    if (enter > leave || enter <= 0 || enter >= best) continue;
+    const y = pivot.y + dy * enter;
+    if (y < y0 || y > y1) continue;
+    best = enter;
+  }
+  if (best < 1) camera.set(pivot.x + dx * best, pivot.y + dy * best, pivot.z + dz * best);
+}
+
 /** Under a roof: the hall, the classroom, the corridor, or a world's own
  *  rooms. Shade for heat reactions; the camera's limits are another thing
  *  (ceilingHeightAt keeps it low over the garden too). */

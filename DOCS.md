@@ -2231,6 +2231,9 @@ these hooks in `src/scene/layout.ts` and elsewhere, as Seishore does:
   sitting in it rides along.
 - **Rooms you walk into:** `setWorldCeilings(...)` gives the camera a
   ceiling there, and counts as shade for heat reactions.
+  `setWorldViewWalls(...)` lists their tall walls, each a rectangle in plan
+  with a bottom and a top, so the third-person camera stays on your side of
+  them instead of looking in through a wall as you go through a doorway.
 - **Its own ground:** `setWorldFloors(...)` sets the floor's height over a
   rectangle (a level railway bed, a ramp up to it).
 - **Faces:** `setFaceCue(vrm, from, face)` (`src/avatar/useFacialExpressions.ts`).

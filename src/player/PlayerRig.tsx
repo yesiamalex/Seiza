@@ -15,6 +15,7 @@ import {
   ceilingHeightAt,
   jumpCeilingAt,
   clampToRooms,
+  limitViewByWalls,
   constrainWalker,
   takePlatformCarry,
   floorHeightAt,
@@ -1052,6 +1053,8 @@ export function PlayerRig({
         // showed the room from outside, and rising over the top showed the
         // room from above with no roof on it.
         clampToRooms(camera.position, PLAYER_RADIUS_MARGIN - CAMERA_RADIUS);
+        // A world's own walls (a basement's, a shop's): kept on your side of them.
+        limitViewByWalls(pivot, camera.position);
         // In a model world, walls are the navmesh's edges (navGround.ts).
         getGround()?.limitView?.(pivot, camera.position);
         // The view's own floor: the hill's whole surface and the sea's, not
