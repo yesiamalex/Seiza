@@ -33,3 +33,13 @@ describe("Seishore's people, each their own", () => {
     expect(brainOf("seina").answer("ヒカリのこと", "ja").text).toContain("妹");
   });
 });
+
+describe("asking for a song", () => {
+  it("points you at the request panel, each in their own way", () => {
+    const hikari = brainOf("hikari").answer("can you play a song?");
+    const michi = brainOf("michi").answer("can you play a song?");
+    expect(hikari.topic).toBe("show");
+    expect(michi.topic).toBe("show");
+    expect(hikari.text).not.toBe(michi.text);
+  });
+});

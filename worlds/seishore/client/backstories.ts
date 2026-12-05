@@ -81,11 +81,15 @@ const YOINO = ["yoino", "yoino-san", "the touring bassist"];
 const YOINO_JA = ["ヨイノ", "ヨイノさん"];
 const PA = ["pa-san", "pa san", "the sound engineer"];
 const PA_JA = ["PAさん"];
+/** Asking for a song, or about a show: each answers in their own way. */
+const SHOW = (answer: string, answerJa: string, mood?: Mood) =>
+  t("show", "A song, please", answer, ["play a song", "can you play", "play something", "request", "a request", "perform", "concert", "gig", "show", "sing", "live"], "リクエスト", answerJa, ["演奏して", "リクエスト", "ライブ", "歌って", "一曲"], mood);
 const BAND = (answer: string, answerJa: string, mood?: Mood) =>
   t("band", "Seisoku Band", answer, ["the band", "your band", "seisoku band", "seisoku", "house band", "tell me about the band"], "星束バンド", answerJa, ["バンド", "星束バンド", "バンドのこと"], mood);
 
 export const PERSONAL_TOPICS: Record<string, Topic[]> = {
   seina: [
+    SHOW("If you want them to play, the request panel's on the front of the stage. I'll dim the house. Don't tell them I like this part.", "演奏してほしいなら、ステージ前のリクエストのとこ。照明は落としてあげる。私がこれ好きなの、言わないでよ。", "relaxed"),
     past(
       "I played guitar in a band for six years. We were all right. When it ended I put everything I'd saved into this basement. Somebody has to keep a room like this open.",
       "6年バンドでギター弾いてた。まあまあだったよ。解散したとき、貯金全部この地下に突っ込んだ。こういうハコ、誰かが開けとかないとね。",
@@ -98,6 +102,7 @@ export const PERSONAL_TOPICS: Record<string, Topic[]> = {
     about("pa", PA, PA_JA, "Best ears I've ever hired. Doesn't talk much. Doesn't need to.", "今まで雇った中で一番耳がいい。あんまり喋らない。喋らなくていい。"),
   ],
   pa: [
+    SHOW("Request's on the stage front. I'll be at the desk. Stand a bit back from the left stack, it's loud there.", "リクエストはステージ前。私は卓にいる。左のスピーカーの前は爆音だから、ちょっと下がって。", "relaxed"),
     past("I was a roadie for a touring band for years. Loading out at 2 a.m. in a different city every night. Seilter's the first place I unpacked my bag.", "何年もツアーバンドのローディーやってた。毎晩違う街で夜中2時に撤収。荷ほどきしたのはセイルターが初めて。", "relaxed"),
     likes("Silence, honestly. And the moment a band stops fighting the room and starts playing it.", "正直、静けさ。あと、バンドがハコと戦うのやめて、ハコを鳴らし始める瞬間。", "relaxed"),
     about("seina", SEINA, SEINA_JA, "She acts like she doesn't care, then stays till four fixing a cable. Good boss.", "興味ないふりして、ケーブル直しに朝4時まで残る人。いい上司。"),
@@ -105,6 +110,7 @@ export const PERSONAL_TOPICS: Record<string, Topic[]> = {
     about("akane", AKANE, AKANE_JA, "Loud. In a good way. I have to pull her vocal down, not up.", "声がでかい。いい意味で。上げるんじゃなくて下げる方。", "happy"),
   ],
   hikari: [
+    SHOW("You want a song? Yes! Press the REQUEST panel on the front of the stage and we'll all run up there. I'll count us in!", "一曲聴きたい?やったー!ステージ前のリクエスト押して!みんなで走って行くから。カウントは私!", "happy"),
     past("My sister runs Seilter, so I grew up downstairs from the noise. I started drumming at twelve. I started Seisoku Band because the stage was empty on Tuesdays and that made me sad.", "姉がセイルターやってるから、うるさい音の上で育ったの。12歳でドラム始めて。火曜のステージが空いてるのが寂しくて、星束バンドを作った!", "happy"),
     BAND(
       "Four of us! Michi on lead, Sora on bass, Akane sings, I drum and keep everyone alive. We rehearse in the little studio off backstage. Come to a show!",
@@ -117,6 +123,7 @@ export const PERSONAL_TOPICS: Record<string, Topic[]> = {
     about("seina", SEINA, SEINA_JA, "My big sister! She's grumpy on purpose. She came to every one of our shows, standing at the back pretending she was checking the lights.", "お姉ちゃん!わざと不機嫌にしてるの。うちのライブ全部、照明チェックしてるふりして後ろで見てたんだよ。", "happy"),
   ],
   michi: [
+    SHOW("A-a song...? If you press the request on the stage... we'll play. I'll... I'll try to look up this time.", "い、一曲…?ステージのリクエスト押してくれたら…弾きます…。今度は…顔、上げて弾けたら…", "sad"),
     past("I... practised alone for six years. In my room. Nobody knew. Hikari found me in the park and now I'm on a stage. Sometimes I still think it's a dream.", "6年…一人で練習してました。部屋で。誰にも言わずに。ヒカリちゃんが公園で見つけてくれて、今はステージに…。たまに夢かなって思います…。", "sad"),
     likes("Guitar. Tuning. The mango box in the corner of the stage. It's... very calming in there.", "ギター。チューニング。ステージの隅のマンゴーの箱…。あの中、すごく落ち着くんです…。", "relaxed"),
     BAND(
@@ -130,6 +137,7 @@ export const PERSONAL_TOPICS: Record<string, Topic[]> = {
     about("yoino", YOINO, YOINO_JA, "Yoino-san told me the best guitarists are scared too. Then she fell off a stool. But I think she was right.", "ヨイノさんが、うまいギターの人もみんな怖いんだよって…。そのあと椅子から落ちました。でも、合ってると思います…。"),
   ],
   sora: [
+    SHOW("The panel on the stage. Press it, we play. Then someone buys me a drink. That's how it works.", "ステージのパネル。押したら弾く。そのあと誰かがドリンクおごる。そういう仕組み。", "relaxed"),
     past("Grew up two doors from Hikari. Played my dad's old bass because it was the only instrument in the house. Still have it. Still haven't paid him for it.", "ヒカリの家の2軒隣で育った。家にあった楽器が父さんの古いベースだけだったから弾いた。今も持ってる。まだお金払ってない。", "relaxed"),
     likes("Low notes. Old records from Fumiko-san's back shelf. Lunch, when someone else is paying.", "低音。文子さんの店の奥の棚の古いレコード。人のおごりのお昼。"),
     BAND("We're good when Michi forgets people are watching. Which is my job: I stand where she can see me and do nothing interesting.", "ミチが人に見られてるの忘れたときがいい。それが私の仕事。ミチから見える所に立って、何も面白いことしない。", "relaxed"),
@@ -139,6 +147,7 @@ export const PERSONAL_TOPICS: Record<string, Topic[]> = {
     about("ren", ["ren"], ["蓮"], "Ren at SeaBurger gives me the fries that come out a bit too brown. We have an understanding.", "シーバーガーの蓮が、ちょっと揚げすぎのポテトくれる。そういう関係。", "relaxed"),
   ],
   akane: [
+    SHOW("Yes yes yes! Hit the REQUEST on the stage front! I'll sing so loud PA-san sighs! Wave a light stick if you've got one!", "やるやる!ステージ前のリクエスト押して!PAさんがため息つくくらい歌うから!ペンライトあったら振ってね!", "happy"),
     past("I came to Seilter once because a friend had a spare ticket. Seisoku Band played, Michi did a solo with her eyes shut, and I cried! The next day I asked if they needed a singer. They did!", "友達のチケットが一枚余ってて、一回だけセイルターに来たの。星束バンドが出てて、ミチちゃんが目つぶってソロ弾いてて、泣いちゃった!次の日、ボーカルいりませんかって聞いたら、いるって!", "happy"),
     likes("Crepes from the stand by the station, photos of everything, and singing so loud PA-san sighs!", "駅前のクレープ、何でも写真撮ること、PAさんがため息つくくらい大きい声で歌うこと!", "happy"),
     BAND("We're Seisoku Band: a bundle of stars! Four people who wouldn't have met otherwise. Hikari holds us together, Michi's the secret weapon, Sora's... Sora!", "星束バンド、星の束だよ!普通なら出会わなかった4人。ヒカリちゃんがまとめ役、ミチちゃんが秘密兵器、ソラは…ソラ!", "happy"),
@@ -148,6 +157,7 @@ export const PERSONAL_TOPICS: Record<string, Topic[]> = {
     about("yuto", ["yuto", "yūto"], ["ユウト", "悠斗"], "Yūto sits next to me in class! He keeps asking how to start a band. Come to a show first, I told him!", "ユウトくん、クラスで隣の席!バンドの始め方ばっかり聞いてくる。まずライブ来てって言った!", "happy"),
   ],
   yoino: [
+    SHOW("Ooh, a show? Press the thing on the stage~. I'll be in front of the desk with my light stick. And a drink. Two drinks.", "お、ライブ?ステージのやつ押して〜。私は卓の前でペンライト振ってる。あとドリンク。2杯。", "happy"),
     past("Moonshine Daruma, fifteen years on the road. Kenji at the music shop and I had a band once, before that. It broke up over who forgot the van keys. It was me.", "ムーンシャイン・ダルマ、旅暮らし15年。その前は楽器屋の健二とバンドやってたの。解散理由はバンの鍵を誰が忘れたか。私〜。", "relaxed"),
     likes("Beer. Bass. Beer after bass. Seilter's 600-yen drinks, which are a bargain if you have a lot of them.", "ビール。ベース。ベースの後のビール。セイルターの600円ドリンク、いっぱい飲めばお得〜。", "happy"),
     about("michi", MICHI, MICHI_JA, "That girl is the real thing. Scared stiff and still plays like that? Imagine when she isn't scared. I tell her: everyone's scared. Then I fall off something.", "あの子は本物。ガチガチなのにあの音?怖くなくなったらどうなるの。みんな怖いんだよって言ってあげるの。で、何かから落ちる〜。", "happy"),
