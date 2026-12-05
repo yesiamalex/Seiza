@@ -1219,6 +1219,9 @@ const busSign = () =>
     ctx.fillText("Kaigan-dōri", w / 2, 146);
     ctx.fillText("バス停 · Bus", w / 2, 180);
   });
+/** The vending machines' looks, made once (a look made each render rebuilt the machine). */
+const VENDING_LOOKS = VENDING.map((v, i) => ({ body: v.color, accent: v.accent, brand: v.brand, seed: 31 + i * 17 }));
+
 // --- the scene ------------------------------------------------------------------------------
 
 /** Wind chimes under some eaves, swaying in the wind. */
@@ -1478,7 +1481,7 @@ export function Town({ onVending, onShrine, onTemple, onOmikuji }: TownActions) 
       {/* Vending machines: click one for its menu (Shops.tsx). */}
       {VENDING.map((v, i) => (
         <Clickable key={i} onClick={onVending}>
-          <VendingMachine at={[v.x, Y, v.z + 0.37]} look={{ body: v.color, accent: v.accent, brand: v.brand, seed: 31 + i * 17 }} />
+          <VendingMachine at={[v.x, Y, v.z + 0.37]} look={VENDING_LOOKS[i]} />
         </Clickable>
       ))}
       <Furin at={FURIN_AT} />

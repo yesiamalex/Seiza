@@ -202,6 +202,9 @@ function halo() {
  */
 export function VendingMachine({ at, rotationY = 0, size = [0.92, 1.84, 0.72], look, light = true }: { at: Vec3; rotationY?: number; size?: Vec3; look: VendingLook; light?: boolean }) {
   const [w, h, d] = size;
+  // Built once per look (by its values: a look passed fresh each render must
+  // not rebuild, and dispose, the machine's textures every time).
+  const { body, accent, brand, seed } = look;
   const faceH = h - KICK - CAP - 0.04;
   const faceY0 = KICK + 0.02;
   // A height on the face, from its band's fraction from the top.
@@ -237,15 +240,16 @@ export function VendingMachine({ at, rotationY = 0, size = [0.92, 1.84, 0.72], l
       halo: new THREE.PlaneGeometry(w * 1.9, 1.3).rotateX(-Math.PI / 2),
       glassY: (wy0 + wy1) / 2,
     };
-  }, [w, h, d, look, faceH]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [w, h, d, body, accent, faceH]);
   const materials = useMemo(
     () => ({
       body: paint(),
-      face: new THREE.MeshBasicMaterial({ map: faceTexture(look), toneMapped: false }),
+      face: new THREE.MeshBasicMaterial({ map: faceTexture({ body, accent, brand, seed }), toneMapped: false }),
       glass: new THREE.MeshPhongMaterial({ color: "#ffffff", transparent: true, opacity: 0.08, shininess: 140, specular: "#ffffff", depthWrite: false }),
       halo: new THREE.MeshBasicMaterial({ map: halo(), color: "#dcecff", transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }),
     }),
-    [look]
+    [body, accent, brand, seed]
   );
   useEffect(
     () => () => {

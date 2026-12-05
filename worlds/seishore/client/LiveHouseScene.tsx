@@ -15,7 +15,7 @@
 // lights' switches beside it, and backstage through the door at the stage's
 // end. Everything on the stage can be tried; with band mode on, it's yours
 // to play.
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
@@ -32,6 +32,8 @@ import { Builder, canvasTexture, FONT, lampNeed, noRaycast, paint, useDrawDistan
 import { showCaption } from "./caption";
 import { Spot, useShop } from "./Shops";
 import { VendingMachine, type VendingLook } from "./VendingMachine";
+import { bandOnStage, useShowLights } from "./SeilterBand";
+import { parseShow, showSeconds, arrange as arrangeSong, showValue, SHOW_KEY, SONGS } from "./seilterBand";
 import { G } from "./plan";
 import {
   BACKBAR,
@@ -2338,6 +2340,25 @@ function plasterTexture() {
   );
 }
 
+/** On the stage's front: requests taken, lit. */
+function requestTexture() {
+  return canvasTexture(384, 120, (ctx, w, h) => {
+    ctx.fillStyle = "#141417";
+    ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = "#ffd27a";
+    ctx.lineWidth = 4;
+    ctx.strokeRect(6, 6, w - 12, h - 12);
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#ffd27a";
+    ctx.shadowColor = "#ffb84a";
+    ctx.shadowBlur = 12;
+    ctx.font = `900 40px ${FONT}`;
+    ctx.fillText("♪ REQUEST", w / 2, 54);
+    ctx.font = `700 24px ${FONT}`;
+    ctx.fillText("リクエスト受付中", w / 2, 94);
+  });
+}
+
 /** Backstage's whiteboard: tonight's running order in marker, a doodle. */
 function timetableTexture() {
   return canvasTexture(256, 300, (ctx, w, h) => {
@@ -3112,8 +3133,10 @@ export function LiveHouseScene({ worldState, setWorldState }: { worldState: Reco
   const area = useRef<THREE.Group>(null);
   useDrawDistance(area, [(HALL.x0 + HALL.x1) / 2, (HALL.z0 + HALL.z1) / 2], 70);
   const on = useMemo(() => Object.fromEntries(LIGHT_GROUPS.map((g) => [g.key, lightOn(worldState, g.key)])) as Record<LightGroup, boolean>, [worldState]);
-  const stageOn = on["light.seilter.stage"];
-  const houseOn = on["light.seilter.house"];
+  // During a show the house goes down and the stage comes up (SeilterBand.tsx).
+  const showDown = useShowLights();
+  const stageOn = on["light.seilter.stage"] || showDown;
+  const houseOn = on["light.seilter.house"] && !showDown;
   const barOn = on["light.seilter.bar"];
   const paOn = on["light.seilter.pa"];
   const signsOn = on["light.seilter.signs"];
@@ -3122,6 +3145,19 @@ export function LiveHouseScene({ worldState, setWorldState }: { worldState: Reco
   const backShut = backstageShut(worldState);
   const practice = studioShut(worldState);
   const shop = useShop();
+  // A show on now (asked for and not yet over): no second request till it's done.
+  const lastShow = parseShow(worldState[SHOW_KEY]);
+  const showLeft = () => (lastShow ? lastShow.start + showSeconds(SONGS[lastShow.song], arrangeSong(SONGS[lastShow.song])) * 1000 - Date.now() : 0);
+  const playingNow = showLeft() > 0;
+  // When it ends, the request panel's label comes back.
+  const [, setShowOver] = useState(0);
+  useEffect(() => {
+    const left = showLeft();
+    if (left <= 0) return;
+    const timer = window.setTimeout(() => setShowOver((n) => n + 1), left + 50);
+    return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lastShow?.start]);
   const sideClosed = sideShut(worldState);
   // The doors' say over walking, the camera, and sound.
   useEffect(() => {
@@ -3228,6 +3264,7 @@ export function LiveHouseScene({ worldState, setWorldState }: { worldState: Reco
       carpet: carpetTexture(),
       studioSign: studioSignTexture(),
       timetable: timetableTexture(),
+      request: requestTexture(),
       daw: paScreenTexture("daw"),
       meters: paScreenTexture("meters"),
       atlas: posterAtlasTexture(),
@@ -3275,6 +3312,7 @@ export function LiveHouseScene({ worldState, setWorldState }: { worldState: Reco
       carpet: house(t.carpet, 0.85, flat),
       studioSign: glow(t.studioSign, { ...flat }),
       timetable: house(t.timetable, 1.0, flat),
+      request: glow(t.request, { ...flat }),
       daw: glow(t.daw, { ...flat }),
       meters: glow(t.meters, { ...flat }),
       tiles: house(t.tiles, 0.85, { ...flat, side: THREE.DoubleSide }),
@@ -3360,6 +3398,9 @@ export function LiveHouseScene({ worldState, setWorldState }: { worldState: Reco
   const lampLevel = useRef(0);
   const state = useRef("");
   useFrame(() => {
+    // While the band's up there, they've their own instruments: the stage's stand aside.
+    const taken = bandOnStage.current;
+    gear.kit.visible = gear.guitar.visible = gear.bass.visible = !taken;
     const night = lampNeed();
     lampLevel.current = (outsideOn ? 4 : 0) * night;
     const day = 0.75 + 0.25 * night;
@@ -3587,6 +3628,19 @@ export function LiveHouseScene({ worldState, setWorldState }: { worldState: Reco
       </mesh>
       <SignBulbs on={signsOn} hex={STAGE_SIGN_HEX} at={[ix0 + 0.02, STAGE_Y + 1.95, (STAGE.z0 + STAGE.z1) / 2]} rotY={Math.PI / 2} out={0.075} step={0.1} />
       <MangoBox />
+      {/* The request panel on the stage's front: ask Seisoku Band for a song (SeilterBand.tsx). */}
+      <mesh position={[STAGE.x1 + 0.006, FLOOR_Y + 0.34, (STAGE.z0 + STAGE.z1) / 2]} rotation={[0, Math.PI / 2, 0]} material={materials.request} raycast={noRaycast} userData={nav}>
+        <planeGeometry args={[1.1, 0.34]} />
+      </mesh>
+      <Spot
+        at={[STAGE.x1 + 0.25, FLOOR_Y + 0.45, (STAGE.z0 + STAGE.z1) / 2]}
+        size={[0.5, 0.6, 1.3]}
+        onClick={() => {
+          if (showLeft() > 0) return;
+          setWorldState?.(SHOW_KEY, showValue(((lastShow?.song ?? -1) + 1) % SONGS.length, Date.now()));
+        }}
+        label={playingNow ? ["演奏中", "Seisoku Band is playing"] : ["リクエスト", "Ask Seisoku Band for a song"]}
+      />
       {/* Backstage: the sign by its door (the stage's side), the mirror's glass, its bulb's light. */}
       <mesh position={[(BACKSTAGE_DOOR[0] + BACKSTAGE_DOOR[1]) / 2, STAGE_Y + 2.32, BACKSTAGE_WALL.z0 - 0.012]} rotation={[0, Math.PI, 0]} material={materials.backstage} raycast={noRaycast} userData={nav}>
         <planeGeometry args={[0.6, 0.22]} />

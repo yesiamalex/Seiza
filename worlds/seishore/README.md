@@ -76,7 +76,18 @@ signs are its own; it imitates no real business.
   on the bench and backstage. PA-san does the sound; the house band, Seisoku
   Band (星束バンド), hangs about the stage and the floor (their shy guitarist
   near a mango box in the corner), and a touring bassist drifts between the
-  bar and the stage, drink in hand. Click anything on the stage to try it; with band mode on, it's
+  bar and the stage, drink in hand. Now and then the band gathers round the
+  pillar's ledge to talk (set lists, crepes, who's hungry). Click the
+  REQUEST panel on the stage's front and they play one of their own songs
+  (`client/seilterBand.ts`, `client/SeilterBand.tsx`): they walk to their
+  places, the house lights go down and the stage's come up (back to the
+  switches after the bows), Akane says hello, Hikari counts it in, and they
+  play it, each
+  with their instrument in hand and their own face for it (Michi shuts her
+  eyes for her solo). PA-san takes the desk; Seina-san and Yoino-san watch
+  from in front of it; a few regulars come down the stairs with light
+  sticks. Everyone has a line or two along the way, and Akane's lyrics show
+  as she sings. Everyone in the world sees the same show. Click anything on the stage to try it; with band mode on, it's
   yours to play. Inspired by Shimokitazawa's basement live houses, with its
   own name (a pun on "Sei"), signs, bands and people.
 - **The chairlift** (the base world's now, `src/scene/lift/`, in every built-in world the mountain stands in): from past the

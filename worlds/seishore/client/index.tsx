@@ -61,6 +61,7 @@ import { ShopMenu, ShopsScene, useShop } from "./Shops";
 import { BookReader } from "./BookReader";
 import { LiveHouseScene } from "./LiveHouseScene";
 import { PERSONAL_TOPICS, TEMPERAMENTS } from "./backstories";
+import { registerCrewAvatar, SeilterNights, useCrewOrders } from "./SeilterBand";
 import { liveHouseCeilings, liveHouseClearings, liveHouseFloors, liveHouseHoles, liveHouseObstacles, liveHouseRoomAt, liveHouseSeats, liveHouseSoundWalls } from "./livehouse";
 import { track } from "../../../src/analytics/track";
 
@@ -355,6 +356,8 @@ export function Scene({ warp, getSelfPosition, sit, occupiedSeatId, playGesture,
   }, []);
   const incense = useMemo<[number, number, number][]>(() => [[TEMPLE.burnerX, floorHeightAt(TEMPLE.burnerX, TEMPLE.burnerZ) + 1.0, TEMPLE.burnerZ]], []);
 
+  // Seilter's night: who's asked where, to do and say what (SeilterBand.tsx).
+  const crew = useCrewOrders();
   return (
     <>
       <Town onVending={buy} onShrine={atShrine} onTemple={atTemple} onOmikuji={drawFortune} />
@@ -363,6 +366,7 @@ export function Scene({ warp, getSelfPosition, sit, occupiedSeatId, playGesture,
       <TownSounds getSelfPosition={getSelfPosition} />
       <ShopsScene />
       <LiveHouseScene worldState={worldState} setWorldState={setWorldState} />
+      <SeilterNights worldState={worldState} />
       <NishiScene worldState={worldState} getSelfPosition={getSelfPosition} players={players} selfId={selfId} playGesture={playGesture} />
       <Steam at={kitchenSteam} rise={0.7} size={0.14} opacity={0.3} />
       <Steam at={incense} rise={1.6} size={0.22} color="#d9dcd6" opacity={0.28} rate={0.6} />
@@ -382,6 +386,10 @@ export function Scene({ warp, getSelfPosition, sit, occupiedSeatId, playGesture,
           faceAt={p.faceAt}
           chatter={p.chatter}
           temperament={TEMPERAMENTS[p.id]}
+          post={crew[p.id]?.post ?? null}
+          act={crew[p.id]?.act ?? null}
+          say={crew[p.id]?.say ?? null}
+          onAvatar={(vrm) => vrm && registerCrewAvatar(p.id, vrm)}
           speak
           pitch={[1.25, 1.15, 0.8, 1.0, 1.1, 1.05, 0.9][i] ?? 1}
           getSelfPosition={getSelfPosition}
