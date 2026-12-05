@@ -10,8 +10,18 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useGraphicsLevel } from "../../../src/scene/graphics";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
-import { getWorldFloors, getWorldObstacles, SEAT_HEIGHT, setPlatformCarry, setWorldFloors, setWorldObstacles, type Obstacle, type Seat, type WorldFloor } from "../../../src/scene/layout";
+import { getWorldFloors, getWorldObstacles, SEAT_HEIGHT, setPlatformCarry, setWorldFloors, setWorldObstacles, soundZoneAt, wallsBetween, type Obstacle, type Seat, type WorldFloor } from "../../../src/scene/layout";
 import { speak } from "../../../src/guides/speech";
+
+/** How much of an announcement (or a door's chime) from (x, z) reaches an
+ *  ear: all of it in the same room, a little through a wall, less through
+ *  two; and down in Seilter, under the street behind its stair, next to
+ *  nothing. The browser's voices can't be muffled, only made quieter. */
+function heard(ear: { x: number; z: number }, x: number, z: number): number {
+  const here = soundZoneAt(ear.x, ear.z);
+  const walls = wallsBetween(here, soundZoneAt(x, z));
+  return (walls === 0 ? 1 : walls === 1 ? 0.3 : 0.1) * (here.startsWith("livehouse") ? 0.12 : 1);
+}
 import { Builder, canvasTexture, FONT, noRaycast, paint } from "../../seisugbo/client/kit";
 import { CROSSING, G, STATIONS, TRACK } from "./plan";
 import { DRIVER, PASSENGERS } from "./people";
@@ -972,8 +982,8 @@ export function Transit({ sit, fixed, floors, getSelfPosition }: { sit?: (seat: 
     if (t.stop !== s.trainStop) {
       if (t.stop && toTrain < 40) {
         const st = STATIONS.find((x) => x.id === t.stop)!;
-        trainDoors(toTrain, true);
-        const v = (1 - toTrain / 45) ** 2;
+        const v = (1 - toTrain / 45) ** 2 * heard(ear, TRACK.x, t.z);
+        if (v > 0.05) trainDoors(toTrain, true);
         speak(`${st.nameJa}、${st.nameJa}です。お降りの際は、足元にご注意ください。`, "ja-JP", { volume: v, rate: 1.05, who: "announcer" });
         speak(`${st.name}. ${st.name}. Please mind your step.`, "en-US", { volume: v, who: "announcer" });
       }
@@ -982,10 +992,11 @@ export function Transit({ sit, fixed, floors, getSelfPosition }: { sit?: (seat: 
     }
     if (t.stop && t.departsIn < 4.5 && !s.trainClosing) {
       s.trainClosing = true;
-      if (toTrain < 40) {
+      const v = (1 - toTrain / 45) ** 2 * heard(ear, TRACK.x, t.z);
+      if (toTrain < 40 && v > 0.05) {
         trainDoors(toTrain, false);
-        speak("ドアが閉まります。ご注意ください。", "ja-JP", { volume: (1 - toTrain / 45) ** 2, rate: 1.1, who: "announcer" });
-        speak("The doors are closing. Please stand clear.", "en-US", { volume: (1 - toTrain / 45) ** 2, who: "announcer" });
+        speak("ドアが閉まります。ご注意ください。", "ja-JP", { volume: v, rate: 1.1, who: "announcer" });
+        speak("The doors are closing. Please stand clear.", "en-US", { volume: v, who: "announcer" });
       }
     }
     for (const ride of live.rideBuses) {
@@ -994,18 +1005,19 @@ export function Transit({ sit, fixed, floors, getSelfPosition }: { sit?: (seat: 
       if (stop && ride.pose.departsIn < 3.5 && !s.busClosing.has(ride.line.id)) {
         s.busClosing.add(ride.line.id);
         const d = Math.hypot(ear.x - ride.pose.x, ear.z - ride.pose.z);
+        const v = (1 - d / 35) ** 2 * heard(ear, ride.pose.x, ride.pose.z);
         if (d < 30) {
-          speak("発車します。ご注意ください。", "ja-JP", { volume: (1 - d / 35) ** 2, rate: 1.08, who: "announcer" });
-          speak("The bus is leaving. Please hold on.", "en-US", { volume: (1 - d / 35) ** 2, who: "announcer" });
+          speak("発車します。ご注意ください。", "ja-JP", { volume: v, rate: 1.08, who: "announcer" });
+          speak("The bus is leaving. Please hold on.", "en-US", { volume: v, who: "announcer" });
         }
       }
       if (stop === (s.busStops.get(ride.line.id) ?? null)) continue;
       s.busClosing.delete(ride.line.id);
       const d = Math.hypot(ear.x - ride.pose.x, ear.z - ride.pose.z);
       const name = stop ? ride.line.stopName(stop) : null;
-      if (name && d < 40) {
+      const v = (1 - d / 45) ** 2 * heard(ear, ride.pose.x, ride.pose.z);
+      if (name && d < 40 && v > 0.05) {
         busDoors(d);
-        const v = (1 - d / 45) ** 2;
         speak(`お待たせいたしました。${name[0]}です。お降りの際は、足元にご注意ください。`, "ja-JP", { volume: v, rate: 1.05, who: "announcer" });
         speak(`${name[1]}. Thank you for waiting. Please mind your step.`, "en-US", { volume: v, who: "announcer" });
       }

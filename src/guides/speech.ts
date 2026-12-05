@@ -51,12 +51,33 @@ export interface SpeakOptions {
   pitch?: number;
   /** Who's speaking (a guide's id, a shop, "station"): their own voice, the same each time. */
   who?: string;
+  /** Whether the line's feeling (tone()) shapes how it's said; announcers keep steady. Default true. */
+  mood?: boolean;
+}
+
+/**
+ * A line's feeling, read from how it's written, as pitch, speed and
+ * loudness: the browser's voices have no setting for feeling, but these
+ * carry some of it. An exclamation comes out a little brighter and quicker;
+ * a line that trails off ("…", "...") slower, lower and softer; one that's
+ * both (a startled "ひっ…!") high but held back; a question lifts a touch.
+ */
+export function tone(text: string): { pitch: number; rate: number; volume: number } {
+  const trails = /…|\.\.\./.test(text);
+  const exclaims = /[!！]/.test(text);
+  const asks = /[?？]\s*$/.test(text);
+  if (trails && exclaims) return { pitch: 1.1, rate: 1, volume: 0.85 };
+  if (trails) return { pitch: 0.95, rate: 0.88, volume: 0.75 };
+  if (exclaims) return { pitch: 1.07, rate: 1.06, volume: 1 };
+  if (asks) return { pitch: 1.03, rate: 1, volume: 1 };
+  return { pitch: 1, rate: 1, volume: 1 };
 }
 
 /** Says `text` in `lang` ("ja-JP", "en-US"). Returns whether it was spoken. */
 export function speak(text: string, lang: string, options: SpeakOptions = {}): boolean {
   if (!synth || isSfxMuted()) return false;
-  const volume = Math.min(1, Math.max(0, options.volume ?? 1));
+  const feel = options.mood === false || options.who === "announcer" ? { pitch: 1, rate: 1, volume: 1 } : tone(text);
+  const volume = Math.min(1, Math.max(0, (options.volume ?? 1) * feel.volume));
   if (volume < 0.05 || waiting > 1) return false;
   const voice = voiceFor(lang, options.who);
   if (!voice) return false;
@@ -65,11 +86,11 @@ export function speak(text: string, lang: string, options: SpeakOptions = {}): b
   line.voice = voice;
   line.lang = voice.lang;
   line.volume = volume;
-  line.rate = options.rate ?? 1;
+  line.rate = Math.min(2, Math.max(0.5, (options.rate ?? 1) * feel.rate));
   // A speaker's own pitch too, a little off the one asked for: with only
   // one voice on the device, people still don't all sound the same.
   const lilt = options.who ? 1 + (((hash(options.who) >>> 8) % 9) - 4) * 0.03 : 1;
-  line.pitch = Math.min(2, Math.max(0, (options.pitch ?? 1) * lilt));
+  line.pitch = Math.min(2, Math.max(0, (options.pitch ?? 1) * lilt * feel.pitch));
   waiting++;
   const done = () => {
     waiting = Math.max(0, waiting - 1);

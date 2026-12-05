@@ -26,7 +26,7 @@ import { AvatarAnimator } from "../avatar/AvatarAnimator";
 import { buildGestureRegistry, findGesture, type GestureDefinition } from "../avatar/gestures";
 import { VrmAvatar } from "../avatar/VrmAvatar";
 import { NameTag } from "../multiplayer/NameTag";
-import { floorHeightAt, getGround } from "../scene/layout";
+import { floorHeightAt, getGround, soundZoneAt, wallsBetween } from "../scene/layout";
 import { registerGazeTarget } from "../xr/hud/gaze";
 import { GuideXr } from "./GuideXr";
 import { measure, pointAlong, Route, type Point, type RoutePosition, type Stop } from "./route";
@@ -394,7 +394,12 @@ export function Guide({ id, name, avatarUrl, stops, speed = 1, pathsOnPatrol = f
         bubbleMaterial.map = bubbleTexture(chatter[c.line]);
         bubbleMaterial.needsUpdate = true;
         c.shown = 0;
-        if (aloud && toVisitor < 7) speak(chatter[c.line].ja, "ja-JP", { volume: 1 - toVisitor / 8, pitch, who: id });
+        if (aloud && toVisitor < 7) {
+          // Quieter through a wall, and from another storey (a basement under the street).
+          const walls = wallsBetween(soundZoneAt(sx, sz), soundZoneAt(pos.x, pos.z));
+          const through = (walls === 0 ? 1 : walls === 1 ? 0.35 : 0.12) * (Math.abs(sy - pos.y) > 2.5 ? 0.2 : 1);
+          speak(chatter[c.line].ja, "ja-JP", { volume: (1 - toVisitor / 8) * through, pitch, who: id });
+        }
       }
       if (c.shown >= CHATTER_SHOW || (c.shown >= 0 && talking)) {
         c.shown = -1;
