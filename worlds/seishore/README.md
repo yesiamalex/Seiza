@@ -67,7 +67,11 @@ signs are its own; it imitates no real business.
   the town's (made-up) bands and years of bands' signatures. Facing the
   stage, a door on its left by the clock wall leads backstage (it shuts
   too, and muffles the hall): a sofa, a mirror ringed with bulbs, a rack of
-  clothes. There are seats at the bar,
+  clothes. Off backstage, through a door with 練習中 lit over it while it's
+  shut, is the band's tiny practice room: padded walls, carpet, a kit in
+  the corner, a bass cab and a guitar combo, a mic stand, a guitar on its
+  stand and a mirror. It's soundproofed: shut, it all but holds the
+  practice in. There are seats at the bar,
   on the bench and backstage. PA-san does the sound; the house band, Seisoku
   Band (星束バンド), hangs about the stage and the floor (their shy guitarist
   near a mango box in the corner), and a touring bassist drifts between the
