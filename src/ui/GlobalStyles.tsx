@@ -94,6 +94,15 @@ const CSS = `
     to { opacity: 1; transform: none; filter: none; }
   }
 
+  /* The Avatar pill: its figure alone on a narrow phone, leaving the top bar room. */
+  @media (max-width: 480px) { .seiza-avatar-label { display: none; } }
+
+  /* A round thumb button (a ride's bell, Get off): it pops as it's pressed. */
+  .seiza-round { transition: transform 110ms var(--seiza-ease), box-shadow 110ms ease; }
+  .seiza-round:active { transform: scale(0.88); box-shadow: 0 0 0 6px rgba(255,255,255,0.12), 0 6px 18px rgba(0,0,0,0.4) !important; }
+  .seiza-round svg { transition: transform 160ms var(--seiza-ease); }
+  .seiza-round:active svg { transform: scale(1.18) rotate(-8deg); }
+
   .seiza-fade-in { animation: seiza-fade-in 420ms ease both; }
   @keyframes seiza-fade-in {
     from { opacity: 0; }

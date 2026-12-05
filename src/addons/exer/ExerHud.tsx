@@ -106,32 +106,88 @@ function RideStats() {
   return <small style={{ fontVariantNumeric: "tabular-nums" }}>{parts.join(" · ")}</small>;
 }
 
-/** Over the world while riding: the numbers, and a bell to tap on a phone. */
-export function ExerStatus({ touch }: { touch: boolean }) {
+/** Over the world while riding: the numbers; and on a computer, Get off
+ *  beside them. On a phone, the bell (or horn) and Get off are round buttons
+ *  by the thumb instead (RideTouchButtons), like Fantasy's attack and guard. */
+export function ExerStatus({ touch, above = false }: { touch: boolean; above?: boolean }) {
   useLang();
   const state = useStore(ride);
   if (!state.vehicle) return null;
   const bell = VEHICLE_SPECS[state.vehicle].bell;
   return (
-    <Docked order={1}>
-    <div style={statusStyle}>
-      <RideStats />
-      {touch && bell && (
-        <button type="button" style={{ ...pillButtonStyle, padding: "6px 12px" }} {...holdToSound}>
-          {bell === "bell" ? L("Bell", "ベル") : L("Horn", "クラクション")}
-        </button>
+    <>
+      <Docked order={1}>
+        <div style={statusStyle}>
+          <RideStats />
+          {!touch && (
+            <button type="button" style={{ ...pillButtonStyle, padding: "6px 12px" }} onClick={() => setVehicle(null)} title={L("Get off (Esc)", "降りる(Esc)")}>
+              {L("Get off", "降りる")}
+            </button>
+          )}
+        </div>
+      </Docked>
+      {touch && (
+        <>
+          {bell && (
+            <button type="button" className="seiza-round" aria-label={bell === "bell" ? L("Ring the bell", "ベルを鳴らす") : L("Sound the horn (hold)", "クラクション(長押し)")} style={roundButton(ACCENT, 66, 18, above)} {...holdToSound}>
+              {bell === "bell" ? <BellIcon /> : <HornIcon />}
+            </button>
+          )}
+          <button type="button" className="seiza-round" aria-label={L("Get off", "降りる")} onClick={() => setVehicle(null)} style={roundButton("rgba(255,255,255,0.8)", 52, 96, above)}>
+            <GetOffIcon />
+          </button>
+        </>
       )}
-      <button type="button" style={{ ...pillButtonStyle, padding: "6px 12px" }} onClick={() => setVehicle(null)} title={L("Get off (Esc)", "降りる(Esc)")}>
-        {L("Get off", "降りる")}
-      </button>
-    </div>
-    </Docked>
+    </>
   );
 }
 
+/** A round button by the right thumb, over the touch controls' jump and
+ *  seiza buttons: `right` in from the edge; higher when Fantasy's attack and
+ *  guard are there too (`above`). */
+const roundButton = (color: string, size: number, right: number, above: boolean): CSSProperties => ({
+  ...pillButtonStyle,
+  position: "fixed",
+  right: `calc(${right}px + env(safe-area-inset-right, 0px))`,
+  bottom: `calc(${(above ? 296 : 210) + (66 - size) / 2}px + env(safe-area-inset-bottom, 0px))`,
+  width: size,
+  height: size,
+  padding: 0,
+  justifyContent: "center",
+  borderRadius: "50%",
+  zIndex: 26,
+  touchAction: "none",
+  userSelect: "none",
+  WebkitUserSelect: "none",
+  color,
+  background: "rgba(16,17,22,0.82)",
+  border: `2px solid ${color}`,
+  boxShadow: "0 8px 24px rgba(0,0,0,0.4)",
+  pointerEvents: "auto",
+});
+
+const BellIcon = () => (
+  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+    <path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z" />
+    <path d="M10 20.5a2 2 0 0 0 4 0" />
+  </svg>
+);
+const HornIcon = () => (
+  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+    <path d="M3 10v4h3l7 4V6L6 10z" />
+    <path d="M16.5 9a4 4 0 0 1 0 6M19 6.5a7.5 7.5 0 0 1 0 11" />
+  </svg>
+);
+const GetOffIcon = () => (
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+    <path d="M14 4h5v16h-5" />
+    <path d="M10 12H3M6 8l-4 4 4 4" />
+  </svg>
+);
+
 /** Near a bike or moped someone's riding: get on behind them (E); behind
  *  someone: get off (E); riding with someone behind: let them off. */
-export function RideAlong() {
+export function RideAlong({ touch = false, above = false }: { touch?: boolean; above?: boolean }) {
   useLang();
   const near = useStore(nearRide);
   const behind = useStore(passenger);
@@ -158,6 +214,18 @@ export function RideAlong() {
       </div>
     </Docked>
   );
+  // Riding behind on a phone: the same round Get off as the driver's, by the thumb.
+  if (behind.driver && touch)
+    return (
+      <>
+        <Docked order={4}>
+          <div style={{ ...statusStyle, fontSize: 13 }}>{L("Riding behind", "うしろに乗っています")}</div>
+        </Docked>
+        <button type="button" className="seiza-round" aria-label={L("Get off", "降りる")} onClick={getOffBehind} style={roundButton(ACCENT, 66, 18, above)}>
+          <GetOffIcon />
+        </button>
+      </>
+    );
   if (behind.driver) return chip(L("Riding behind", "うしろに乗っています"), L("Get off", "降りる"), getOffBehind, "E");
   if (mine.id) return chip(L(`${mine.name || "Someone"} is riding behind you`, `${mine.name || "誰か"}がうしろに乗っています`), L("Let off", "降ろす"), () => letOff(mine.id!));
   if (near.driver && near.kind) return chip(near.kind === "bike" ? L(`Ride on ${near.name}'s carrier`, `${near.name}の荷台に乗る`) : near.kind === "rover" ? L(`Ride beside ${near.name}`, `${near.name}のとなりに乗る`) : L(`Ride behind ${near.name}`, `${near.name}のうしろに乗る`), L("Get on", "乗る"), () => rideBehind(near.driver!, near.kind!), "E");

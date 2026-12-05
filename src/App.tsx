@@ -1938,8 +1938,14 @@ export default function App() {
               style={avatarMenuOpen ? { ...pillButtonStyle, background: "rgba(232,195,122,0.24)", borderColor: "rgba(232,195,122,0.7)" } : pillButtonStyle}
               onClick={() => setAvatarMenuOpen((open) => !open)}
               title={L("Avatar (C)", "アバター (C)")}
+              aria-label={L("Avatar", "アバター")}
             >
-              {L("Avatar", "アバター")} {hasHoverPointer && <kbd style={{ opacity: 0.7, fontSize: 10 }}>C</kbd>}
+              {/* A figure, and the word beside it (on a narrow phone, the figure alone: GlobalStyles). */}
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                <circle cx="12" cy="8" r="4" />
+                <path d="M4 21c0-4.4 3.6-8 8-8s8 3.6 8 8" />
+              </svg>
+              <span className="seiza-avatar-label">{L("Avatar", "アバター")}</span> {hasHoverPointer && <kbd style={{ opacity: 0.7, fontSize: 10 }}>C</kbd>}
             </button>
             {avatarMenuOpen && (
               <div
