@@ -367,8 +367,8 @@ NISHI_PEOPLE.push(
     // At the desk, then up to the stage's front to check a monitor, and back.
     stops: [
       { at: [PA_DESK.x1 + 0.4, FLOOR_Y, (PA_DESK.z0 + PA_DESK.z1) / 2], wait: 90 },
-      { at: [-58.4, FLOOR_Y, 82.8], wait: 20 },
-      { at: [-61.6, FLOOR_Y, 82.8], wait: 15 },
+      { at: [-58.6, FLOOR_Y, 85.3], wait: 20 },
+      { at: [-58.6, FLOOR_Y, 88.1], wait: 15 },
     ],
     speed: 0.6,
     chatter: [
@@ -393,9 +393,9 @@ NISHI_PEOPLE.push(
     avatar: look({ skin: "#f4d2bb", hairStyle: "sidetail", hairColor: "#e9c46a", eyeColor: "#7a5230", top: "tshirt", topColor: "#f2f0eb", bottom: "shorts", bottomColor: "#2f3b52", shoeColor: "#e8c37a", accessories: ["ribbon", "tuft"], accessoryColor: "#c8302b", height: 0.93, build: 0.94, shoulders: 0.9, waist: 0.84 }),
     // Round the stage, by her kit, never off it for long.
     stops: [
-      { at: [-60.6, STAGE_Y, 84.2], wait: 60 },
-      { at: [-61.5, STAGE_Y, 83.5], wait: 15 },
-      { at: [-58.0, STAGE_Y, 83.5], wait: 20 },
+      { at: [-61.3, STAGE_Y, 87.5], wait: 60 },
+      { at: [-60.3, STAGE_Y, 85.4], wait: 15 },
+      { at: [-60.3, STAGE_Y, 88.1], wait: 20 },
     ],
     speed: 0.7,
     chatter: [
@@ -421,14 +421,14 @@ NISHI_PEOPLE.push(
     // stage's front, then round behind the keys to the mango box in the corner.
     avatar: look({ skin: "#f6d7c3", hairStyle: "long", hairColor: "#b9a3d6", eyeColor: "#3e6fb0", top: "hoodie", topColor: "#8f8fa8", bottom: "skirt", bottomColor: "#2f2f33", shoeColor: "#f2f0eb", accessories: ["hairclip"], accessoryColor: "#3e6fb0", height: 0.95, build: 0.9, shoulders: 0.86, waist: 0.82 }),
     stops: [
-      { at: [-55.65, STAGE_Y, 84.0], wait: 60 },
-      { at: [-56.2, STAGE_Y, 83.45], wait: 8 },
-      { at: [-61.3, STAGE_Y, 83.45], wait: 1 },
-      { at: [-61.6, STAGE_Y, 84.75], wait: 1 },
-      { at: [-62.85, STAGE_Y, 85.1], wait: 50 },
-      { at: [-61.6, STAGE_Y, 84.75], wait: 1 },
-      { at: [-61.3, STAGE_Y, 83.45], wait: 1 },
-      { at: [-56.2, STAGE_Y, 83.45], wait: 1 },
+      { at: [-62.85, STAGE_Y, 87.9], wait: 60 },
+      { at: [-60.4, STAGE_Y, 87.6], wait: 8 },
+      { at: [-60.4, STAGE_Y, 85.4], wait: 1 },
+      { at: [-62.2, STAGE_Y, 85.4], wait: 1 },
+      { at: [-62.7, STAGE_Y, 84.6], wait: 50 },
+      { at: [-62.2, STAGE_Y, 85.4], wait: 1 },
+      { at: [-60.4, STAGE_Y, 85.4], wait: 1 },
+      { at: [-60.4, STAGE_Y, 87.6], wait: 1 },
     ],
     speed: 0.5,
     chatter: [
@@ -454,8 +454,8 @@ NISHI_PEOPLE.push(
     avatar: look({ skin: "#f2d6c4", hairStyle: "shaggy", hairColor: "#4d6fbf", eyeColor: "#c8a227", top: "longsleeve", topColor: "#1d2433", bottom: "pants", bottomColor: "#2f2f33", shoeColor: "#1f1f1f", accessories: ["hairclip", "earrings"], accessoryColor: "#e8c37a", height: 1.02, build: 0.88, shoulders: 0.9, waist: 0.82 }),
     // Leaning on the pillar; over to the bar to see if anyone's buying.
     stops: [
-      { at: [-58.7, FLOOR_Y, 81.25], wait: 60 },
-      { at: [-54.1, FLOOR_Y, 82.2], wait: 40 },
+      { at: [-52.6, FLOOR_Y, 82.6], wait: 60 },
+      { at: [-58.5, FLOOR_Y, 87.5], wait: 40 },
     ],
     speed: 0.6,
     chatter: [
@@ -480,9 +480,9 @@ NISHI_PEOPLE.push(
     avatar: look({ skin: "#f6d7c3", hairStyle: "twintails", hairColor: "#c8402f", eyeColor: "#c8a227", top: "tshirt", topColor: "#e993b8", bottom: "skirt", bottomColor: "#1d2433", shoeColor: "#f2f0eb", accessories: [], accessoryColor: "#f2f0eb", height: 0.96, build: 0.92, shoulders: 0.88, waist: 0.82 }),
     // Everywhere: the front of the stage, the stair's foot to greet people, the floor.
     stops: [
-      { at: [-61.5, FLOOR_Y, 82.4], wait: 40 },
-      { at: [-60.5, FLOOR_Y, 79.4], wait: 25 },
-      { at: [-56.0, FLOOR_Y, 82.7], wait: 30 },
+      { at: [-58.6, FLOOR_Y, 86.5], wait: 40 },
+      { at: [-56.0, FLOOR_Y, 89.8], wait: 25 },
+      { at: [-52.6, FLOOR_Y, 83.3], wait: 30 },
     ],
     speed: 0.8,
     chatter: [
@@ -507,9 +507,9 @@ NISHI_PEOPLE.push(
     // A touring musician: long dark red hair, a worn jacket, a little unsteady.
     avatar: look({ skin: "#f0cbb4", hairStyle: "long", hairColor: "#7a2f3a", eyeColor: "#6b4aa0", top: "blazer", topColor: "#7a6a4a", bottom: "skirt", bottomColor: "#2b2b2e", shoeColor: "#3a2a20", accessories: ["earrings"], accessoryColor: "#c9a227", height: 1.03, build: 0.9, shoulders: 0.9, waist: 0.84 }),
     stops: [
-      { at: [-54.1, FLOOR_Y, 81.7], wait: 45 },
-      { at: [-56.3, FLOOR_Y, 82.8], wait: 20 },
-      { at: [-54.1, FLOOR_Y, 83.6], wait: 40 },
+      { at: [-51.6, FLOOR_Y, 82.4], wait: 45 },
+      { at: [-56.3, FLOOR_Y, 88.8], wait: 20 },
+      { at: [-53.6, FLOOR_Y, 90.3], wait: 40 },
     ],
     speed: 0.45,
     chatter: [

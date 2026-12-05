@@ -1,32 +1,37 @@
-// Seilter (セイルター), Nishi-machi's live house: in the basement (B1) of a
-// two-storey building on the ring road's north side, across from the
-// lantern alley, as so many of Tokyo's small venues are. At street level a
-// vintage clothes shop, the venue's door with its sign over it and its
-// name down a sign on the corner, the rehearsal studio upstairs. Through
-// the door, a stair down along the front wall, flyers and stickers on every
-// surface, to the lobby: reception facing you at its end, the lockers on
-// your right, and on your left the hall's heavy soundproof door. Then the
-// hall: a low black
-// ceiling with its ducts, a pillar in the floor, the stage along the back,
-// the bar down the east side where Seina-san, who runs it, pours the
-// drinks, the PA desk facing the stage. Its own place: no real venue's
-// name, look, or people.
+// Seilter (セイルター), Nishi-machi's live house: under a two-storey building
+// on the ring road's north side, across from the lantern alley, as so many of
+// Tokyo's small venues are. At street level a vintage clothes shop, the
+// venue's door with its sign over it and its name down a sign on the corner,
+// the rehearsal studio upstairs, a vending machine in the nook beside it.
 //
-//        z 86 ─────────────── back wall ──────────────────────
-//             │  stage (raised): kit, keys, amps     │     │ backbar
-//        z 83.2 ─ stage edge ─────────────────────── │ bar │ Seina
-//             │  standing room      ▪ pillar         │     │
-//        z 80.6  ─ lobby wall ─▯door▯─┐ (PA desk)            │
-//        z 79.75   lobby          └─ partition ──────────────
-//             │受付  lockers│ stair, down westward ◂◂◂◂ landing│door
-//        z 78 ────────────────── front (south) ──────────────
-//          x −64                                           x −50
-//        z 77: the ring road's north side
-import { SEAT_HEIGHT, type Obstacle, type Rect, type ViewWall, type WorldFloor } from "../../../src/scene/layout";
+// From the street door, turn right and down a stair along the front wall,
+// papered in old flyers, to a landing part-way down: reception, at the
+// stairwell's end, facing you (someone's stool behind it). On your left, the
+// hall's heavy soundproof door, open or shut. Through it, a narrow landing,
+// then a turn to the left and a stair further down, posters on every wall: at
+// its foot, the bar on your left. Look right: ahead, the back wall with the
+// big round clock and the pipes along it, a bench under it; on your left, the
+// PA booth, the lights' switches beside it; on your right, the stage, along
+// the west wall. Facing the stage, the door on its left leads backstage, a
+// small room behind it by the clock wall: a sofa, the mirror with its bulbs.
+// Its own place: no real venue's name, look, or people.
+//
+//   z 92 ──────────── back wall: the clock, the pipes ────────────────────
+//        │ backstage (sofa, │  bench under the clock                    │
+//   z 89.2 ── mirror)  ▯door│                                ┌PA booth┐ │
+//        │ stage (raised,  │       ◯ ball   ▪ pillar         │switches│ │
+//        │ facing east)    │                                 └────────┘ │
+//   z 83.5 ── store ───────┐┌ landing ─ stair 2, down east ▸▸▸ foot  lockers
+//        │ (staff only)    ││  ▴             bar ─ counter ─ Seina ────  │
+//   z 79.75 ──────── partition ─▯door▯──────────────────────────────────
+//        │                 │受付 reception │ stair 1, down west ◂◂◂ landing│door│
+//   z 78 ─────────────────────── front (the street) ───────────────────
+//      x −64                                                        x −50
+import { SEAT_HEIGHT, type Obstacle, type Rect, type Seat, type ViewWall, type WorldFloor } from "../../../src/scene/layout";
 import { G } from "./plan";
 
-/** The basement room's footprint, and its height, floor to ceiling. */
-export const HALL = { x0: -64, x1: -50, z0: 78, z1: 86, height: 3.2 };
+/** The building's footprint, and the basement's under all of it; its height, floor to ceiling. */
+export const HALL = { x0: -64, x1: -50, z0: 78, z1: 92, height: 3.2 };
 export const WALL = 0.2;
 /** The basement's floor, a storey under the street. */
 export const FLOOR_Y = G - 3.6;
@@ -36,159 +41,324 @@ export const CEILING_Y = FLOOR_Y + HALL.height;
 export const BUILDING = { height: 7.0, storey: 3.4 };
 /** The street door, at the east end of the front (x from, x to). */
 export const DOOR: [number, number] = [-51.95, -50.45];
-/** The stair: a strip along the inside of the front wall, its landing at
- *  the street door (x from `top` east), its flight descending west to the
- *  lobby at x0, in `steps` steps. */
-export const STAIR = { x0: -57.9, x1: HALL.x1 - WALL, z0: HALL.z0 + WALL, z1: 79.6, top: -52.2, steps: 20 };
-/** The wall between the stair and the hall, from the basement floor to the ground floor's ceiling. */
-export const PARTITION = { x0: STAIR.x0, x1: HALL.x1 - WALL, z0: STAIR.z1, z1: STAIR.z1 + 0.15 };
-/** The lobby at the stair's foot: shut off from the hall, as a live house's
- *  is, for the sound. */
-export const LOBBY = { x0: HALL.x0 + WALL, x1: STAIR.x0, z0: HALL.z0 + WALL, z1: 80.6 };
-/** The lobby's wall to the hall, and its end where it meets the partition. */
-export const LOBBY_WALL = { x0: LOBBY.x0, x1: STAIR.x0 + 0.15, z0: LOBBY.z1, z1: LOBBY.z1 + 0.15 };
-export const LOBBY_END = { x0: STAIR.x0, x1: STAIR.x0 + 0.15, z0: PARTITION.z0, z1: LOBBY_WALL.z1 };
-/** The hall's door: on your left as you come down the stair, a heavy
- *  soundproof door, held open (x from, x to). Its leaf swings out into the
- *  lobby, hinged at its west side. */
-export const HALL_DOOR: [number, number] = [-60.6, -59.5];
+
+/** Reception's landing, part-way down. */
+export const LANDING_Y = G - 1.8;
+/** The first stair: a strip along the inside of the front wall, its top
+ *  landing at the street door (x from `top` east), its flight down west to
+ *  `foot`, then reception's landing to the stairwell's end at x0. */
+export const STAIR = { x0: -59.2, x1: HALL.x1 - WALL, z0: HALL.z0 + WALL, z1: 79.6, top: -52.2, foot: -55.2, steps: 10 };
+/** The stairwell's shaft, up to the ground floor's ceiling (above its own ceiling). */
+export const SHAFT_TOP = G + 3.2;
+/** The stairwell's ceiling, flat, this far over the street landing. */
+export const STAIR_CEILING_OVER = 2.7;
+/** The stairwell's end wall, behind reception. */
+export const STAIR_END = { x0: STAIR.x0 - WALL, x1: STAIR.x0, z0: STAIR.z0, z1: STAIR.z1 };
+/** The stairwell's side on the street: open from its end wall to a pier by
+ *  the door, over a low parapet with a railing on it, under a lintel at its
+ *  ceiling, so the street looks down the stairs. */
+export const STREET_OPENING = { x0: STAIR.x0, x1: DOOR[0] - 0.35, parapet: G + 0.4, lintel: G + STAIR_CEILING_OVER };
+/** The flowerbed along the pavement, in front of the parapet. */
+export const FLOWERBED = { x0: STAIR_END.x0, x1: STREET_OPENING.x1, z0: HALL.z0 - 0.42, z1: HALL.z0, h: 0.45 };
+/** The wall between the stairwell and everything north of it, the hall's door in it. */
+export const PARTITION = { x0: STAIR_END.x0, x1: HALL.x1 - WALL, z0: STAIR.z1, z1: STAIR.z1 + 0.15 };
+/** Reception: a counter across the stairwell's end, facing the stair, and its stool. */
+export const RECEPTION = { x0: -58.4, x1: -57.9, z0: 78.35, z1: 79.45 };
+export const RECEPTION_STOOL: [number, number] = [-58.85, 78.9];
+
+/** The hall's door, in the partition: on your left as you come down (x from, x to).
+ *  A heavy soundproof door; it swings in, over the landing beyond, hinged at
+ *  its west side; anyone can open or shut it, and the room keeps which
+ *  (DOOR_KEY in its world state). */
+export const HALL_DOOR: [number, number] = [-57.4, -56.3];
 export const HALL_DOOR_HEIGHT = 2.1;
-/** Reception, facing you at the lobby's end as you come down (its counter
- *  across, someone's stool behind); the lockers on your right. */
-export const RECEPTION = { x0: -62.75, x1: -62.2, z0: 78.75, z1: 80.05 };
-export const LOCKERS = { x0: -61.9, x1: -59.2, z0: HALL.z0 + WALL, z1: HALL.z0 + WALL + 0.4 };
-/** The door's leaf, open against nothing, out into the lobby. */
-export const DOOR_LEAF = { x0: HALL_DOOR[0] - 0.09, x1: HALL_DOOR[0] - 0.02, z0: LOBBY.z1 - (HALL_DOOR[1] - HALL_DOOR[0]), z1: LOBBY.z1 };
-/** The pillar in the floor, holding up the building, posters round it. */
-export const PILLAR = { x: -58.7, z: 81.9, half: 0.25 };
-/** The stage: along the back, raised. */
-export const STAGE = { x0: HALL.x0 + WALL, x1: -55.2, z0: 83.2, z1: HALL.z1 - WALL, height: 0.5 };
-/** The bar down the east side, and the backbar shelves behind it. */
-export const BAR = { x0: -53.2, x1: -52.6, z0: 80.4, z1: 84.8 };
-export const BACKBAR = { x0: HALL.x1 - WALL - 0.45, x1: HALL.x1 - WALL, z0: 80.1, z1: 85.4 };
-/** The PA desk, at the back of the standing room, facing the stage. */
-export const PA_DESK = { x0: -57.0, x1: -55.4, z0: PARTITION.z1 + 0.2, z1: PARTITION.z1 + 0.85 };
-/** Where Seina-san works, behind the bar, facing the room. */
-export const SEINA = { at: [-51.7, 82.4] as [number, number], face: [-56, 82.4] as [number, number], y: FLOOR_Y };
+export const DOOR_KEY = "livehouse.door";
+/** Whether the hall's door is shut, as the room keeps it (open unless someone shut it). */
+export const doorShut = (state: Record<string, unknown>) => state[DOOR_KEY] === "shut";
+/** Its leaf, open (along the landing's west side) and shut (across the doorway). */
+export const DOOR_LEAF = { x0: HALL_DOOR[0] - 0.08, x1: HALL_DOOR[0] - 0.01, z0: STAIR.z1 + 0.15, z1: STAIR.z1 + 0.15 + (HALL_DOOR[1] - HALL_DOOR[0]) };
 
-/** The stage's floor height. */
-export const STAGE_Y = FLOOR_Y + STAGE.height;
-
-/** What's on the stage, each where it stands (x, z), its front toward the room (−z). */
-export const STAGE_GEAR = {
-  kit: [-59.4, 85.0] as [number, number],
-  keys: [-62.6, 84.2] as [number, number],
-  guitar: [-57.0, 84.3] as [number, number],
-  bass: [-56.1, 84.6] as [number, number],
-  mics: [
-    [-60.6, 83.75],
-    [-58.2, 83.75],
-    [-56.6, 83.75],
-  ] as [number, number][],
-  /** Amps against the back wall: guitar stack, bass rig. */
-  amps: [
-    [-57.6, 85.4],
-    [-55.9, 85.4],
-  ] as [number, number][],
+/** The second stair, through the door: a level landing north to the turn,
+ *  then, to the left, a flight east down to the hall's floor. */
+export const STAIR2 = { x0: -57.6, x1: -56.1, turnZ: 82.1, turnZ1: 83.5, footX: -53.3, steps: 10 };
+/** Its shaft's ceiling, over both flights. */
+export const STAIR2_TOP = G + 0.6;
+/** Its walls: west of the landing (the store behind), east of it (the bar's
+ *  end behind), south of the flight (the bar), north of both (the hall):
+ *  along the flight only a balustrade, open to the hall. */
+export const STAIR2_WALLS = {
+  west: { x0: STAIR2.x0 - WALL, x1: STAIR2.x0, z0: PARTITION.z1, z1: STAIR2.turnZ1 + 0.15 },
+  east: { x0: STAIR2.x1, x1: STAIR2.x1 + 0.15, z0: PARTITION.z1, z1: STAIR2.turnZ },
+  south: { x0: STAIR2.x1, x1: STAIR2.footX, z0: STAIR2.turnZ - 0.15, z1: STAIR2.turnZ },
+  north: { x0: STAIR2.x0 - WALL, x1: STAIR2.footX, z0: STAIR2.turnZ1, z1: STAIR2.turnZ1 + 0.15 },
 };
 
-/** A cardboard mango box, in the stage's back corner behind the keys: somewhere for the shy to hide. */
-export const MANGO_BOX = { x: -63.35, z: 85.35, w: 0.55, d: 0.42, h: 0.42 };
+/** The hall's south side: the line of wall along the store and the second stair. */
+export const HALL_Z0 = STAIR2_WALLS.north.z1;
+/** The stage: along the west wall, raised, facing east into the hall. */
+export const STAGE = { x0: HALL.x0 + WALL, x1: -59.6, z0: HALL_Z0, z1: 89.2, height: 0.6 };
+/** The stage's floor height. */
+export const STAGE_Y = FLOOR_Y + STAGE.height;
+/** Backstage: a small room past the stage's north end, by the clock wall,
+ *  at the stage's height, through a door on the stage's left as you face it. */
+export const BACKSTAGE = { x0: HALL.x0 + WALL, x1: STAGE.x1, z0: STAGE.z1 + 0.2, z1: HALL.z1 - WALL };
+export const BACKSTAGE_WALL = { x0: HALL.x0 + WALL, x1: STAGE.x1, z0: STAGE.z1, z1: STAGE.z1 + 0.2 };
+/** Its east wall, to the hall. */
+export const BACKSTAGE_SIDE = { x0: STAGE.x1, x1: STAGE.x1 + 0.2, z0: STAGE.z1, z1: HALL.z1 - WALL };
+export const BACKSTAGE_DOOR: [number, number] = [-61.5, -60.5];
+/** Backstage's sofa, along its back wall, facing in. */
+export const SOFA = { x0: -63.2, x1: -61.4, z0: HALL.z1 - WALL - 0.75, z1: HALL.z1 - WALL };
+/** The store, under the street side, west of the stairs: staff only, shut. */
+export const STORE = { x0: HALL.x0 + WALL, x1: STAIR2_WALLS.west.x0, z0: HALL.z0 + WALL, z1: STAIR2_WALLS.north.z0 };
 
-/** The stair's floor at x: the landing at the street, then evenly down to the basement. */
+/** The bar: along the partition, on your left at the second stair's foot. */
+export const BAR = { x0: -55.4, x1: -51.2, z0: 80.95, z1: 81.45 };
+export const BACKBAR = { x0: STAIR2.x1 + 0.2, x1: HALL.x1 - WALL - 0.2, z0: PARTITION.z1, z1: PARTITION.z1 + 0.45 };
+/** Where Seina-san works, behind the bar, facing the room. */
+export const SEINA = { at: [-53.0, 80.6] as [number, number], face: [-53.0, 83.5] as [number, number], y: FLOOR_Y };
+/** Stools along the bar, on the room's side (facing it). */
+export const BAR_STOOLS: [number, number][] = [-54.7, -53.8, -52.8, -51.9].map((x) => [x, BAR.z1 + 0.28]);
+export const STOOL_HEIGHT = SEAT_HEIGHT + 0.25;
+
+/** The PA booth: on the east wall, facing the stage across the hall; the lights' switches beside it. */
+export const PA_DESK = { x0: -52.5, x1: -51.8, z0: 86.6, z1: 88.4 };
+export const SWITCHES = { x: HALL.x1 - WALL - 0.01, z0: 88.75, y: FLOOR_Y + 1.35, step: 0.3 };
+/** The lockers, on the east wall toward the bar. */
+export const LOCKERS = { x0: HALL.x1 - WALL - 0.4, x1: HALL.x1 - WALL, z0: 83.9, z1: 85.9 };
+/** The pillar in the floor, holding up the building. */
+export const PILLAR = { x: -56.4, z: 86.2, half: 0.25 };
+/** A bench under the clock, on the back wall. */
+export const BENCH = { x0: -57.2, x1: -53.6, z0: HALL.z1 - WALL - 0.45, z1: HALL.z1 - WALL };
+
+/** What's on the stage, each where it stands (x, z), its front toward the room (+x). */
+export const STAGE_GEAR = {
+  kit: [-62.5, 86.5] as [number, number],
+  keys: [-61.6, 84.45] as [number, number],
+  guitar: [-61.1, 88.5] as [number, number],
+  bass: [-62.0, 88.75] as [number, number],
+  mics: [
+    [-60.05, 85.3],
+    [-60.05, 86.5],
+    [-60.05, 87.7],
+  ] as [number, number][],
+  /** Amps against the west wall: the guitar's half stack, the bass rig. */
+  amps: [
+    [-63.45, 84.75],
+    [-63.45, 88.3],
+  ] as [number, number][],
+};
+/** A cardboard mango box, in the stage's front corner by the keys: tall
+ *  enough to sit in, for the shy. */
+export const MANGO_BOX = { x: -63.35, z: 84.05, w: 0.6, d: 0.5, h: 0.95 };
+
+/** The first stair's floor at x: the street landing, evenly down to reception's landing. */
 export function stairHeight(x: number): number {
   if (x >= STAIR.top) return G;
-  const t = Math.max(0, (x - STAIR.x0) / (STAIR.top - STAIR.x0));
-  return FLOOR_Y + t * (G - FLOOR_Y);
+  if (x <= STAIR.foot) return LANDING_Y;
+  return LANDING_Y + ((x - STAIR.foot) / (STAIR.top - STAIR.foot)) * (G - LANDING_Y);
+}
+/** The second stair's floor: its level landing, then its flight east, evenly down to the hall's floor. */
+export function stair2Height(x: number): number {
+  if (x <= STAIR2.x1) return LANDING_Y;
+  const t = Math.min(1, (x - STAIR2.x1) / (STAIR2.footX - STAIR2.x1));
+  return LANDING_Y - t * (LANDING_Y - FLOOR_Y);
 }
 
 const o = (x0: number, x1: number, z0: number, z1: number): Obstacle => ({ x: (x0 + x1) / 2, z: (z0 + z1) / 2, halfX: (x1 - x0) / 2, halfZ: (z1 - z0) / 2, rotationY: 0 });
+const ob = (b: { x0: number; x1: number; z0: number; z1: number }) => o(b.x0, b.x1, b.z0, b.z1);
 const r = (x0: number, x1: number, z0: number, z1: number): Rect => ({ minX: x0, maxX: x1, minZ: z0, maxZ: z1 });
 const around = ([x, z]: [number, number], hx: number, hz = hx) => o(x - hx, x + hx, z - hz, z + hz);
+
+/** The hall door's leaf as it blocks you: open, along the second stair's
+ *  west side; shut, across the doorway. One of the two is off at a time
+ *  (the scene flips them). */
+export const LEAF_OPEN = ob(DOOR_LEAF);
+export const LEAF_SHUT: Obstacle = { ...o(HALL_DOOR[0], HALL_DOOR[1], PARTITION.z0, PARTITION.z1), disabled: true };
+/** Backstage's door, from the stage: open or shut like the hall's (its key
+ *  in the world state), its leaf swinging in along backstage's west side. */
+export const BACKSTAGE_DOOR_KEY = "livehouse.backstage";
+export const BACKSTAGE_DOOR_HEIGHT = 2.05;
+export const backstageShut = (state: Record<string, unknown>) => state[BACKSTAGE_DOOR_KEY] === "shut";
+export const BACKSTAGE_LEAF_OPEN = o(BACKSTAGE_DOOR[0] + 0.01, BACKSTAGE_DOOR[0] + 0.08, BACKSTAGE_WALL.z1, BACKSTAGE_WALL.z1 + (BACKSTAGE_DOOR[1] - BACKSTAGE_DOOR[0]));
+export const BACKSTAGE_LEAF_SHUT: Obstacle = { ...o(BACKSTAGE_DOOR[0], BACKSTAGE_DOOR[1], BACKSTAGE_WALL.z0, BACKSTAGE_WALL.z1), disabled: true };
 
 /** A vending machine in the nook beside the building, facing the street, lit. */
 export const VENDING = { x0: HALL.x1 + 0.03, x1: HALL.x1 + 1.03, z0: HALL.z0 + 0.05, z1: HALL.z0 + 0.8 };
 
-/** Its walls (the street door open), the partition, the lobby's wall (its door open), the bar, the PA desk, the pillar, reception, lockers, and the gear on stage. */
+/** Its walls (the doors open), the stairs' walls, the bar, the PA booth, the
+ *  pillar, reception, lockers, the bench, backstage's things, and the gear
+ *  on stage. */
 export function liveHouseObstacles(): Obstacle[] {
   const { x0, x1, z0, z1 } = HALL;
+  const W = STAIR2_WALLS;
   return [
     o(x0, x0 + WALL, z0, z1),
     o(x1 - WALL, x1, z0, z1),
     o(x0, x1, z1 - WALL, z1),
     o(x0, DOOR[0], z0, z0 + WALL),
     o(DOOR[1], x1, z0, z0 + WALL),
-    o(PARTITION.x0, PARTITION.x1, PARTITION.z0, PARTITION.z1),
-    o(LOBBY_WALL.x0, HALL_DOOR[0], LOBBY_WALL.z0, LOBBY_WALL.z1),
-    o(HALL_DOOR[1], LOBBY_WALL.x1, LOBBY_WALL.z0, LOBBY_WALL.z1),
-    o(LOBBY_END.x0, LOBBY_END.x1, LOBBY_END.z0, LOBBY_END.z1),
-    o(DOOR_LEAF.x0, DOOR_LEAF.x1, DOOR_LEAF.z0, DOOR_LEAF.z1),
-    o(VENDING.x0, VENDING.x1, VENDING.z0, VENDING.z1),
-    o(BAR.x0, BAR.x1, BAR.z0, BAR.z1),
-    o(BACKBAR.x0, BACKBAR.x1, BACKBAR.z0, BACKBAR.z1),
-    o(PA_DESK.x0, PA_DESK.x1, PA_DESK.z0, PA_DESK.z1),
-    o(RECEPTION.x0, RECEPTION.x1, RECEPTION.z0, RECEPTION.z1),
-    o(LOCKERS.x0, LOCKERS.x1, LOCKERS.z0, LOCKERS.z1),
+    ob(STAIR_END),
+    o(PARTITION.x0, HALL_DOOR[0], PARTITION.z0, PARTITION.z1),
+    o(HALL_DOOR[1], PARTITION.x1, PARTITION.z0, PARTITION.z1),
+    LEAF_OPEN,
+    LEAF_SHUT,
+    BACKSTAGE_LEAF_OPEN,
+    BACKSTAGE_LEAF_SHUT,
+    ob(W.west),
+    ob(W.east),
+    ob(W.south),
+    ob(W.north),
+    o(BACKSTAGE_WALL.x0, BACKSTAGE_DOOR[0], BACKSTAGE_WALL.z0, BACKSTAGE_WALL.z1),
+    o(BACKSTAGE_DOOR[1], BACKSTAGE_WALL.x1, BACKSTAGE_WALL.z0, BACKSTAGE_WALL.z1),
+    ob(BACKSTAGE_SIDE),
+    // The store's wall along the hall (the second stair's north wall goes on along it).
+    o(STORE.x0, STORE.x1, STAIR2_WALLS.north.z0, STAIR2_WALLS.north.z1),
+    ob(RECEPTION),
+    ob(BAR),
+    ob(BACKBAR),
+    ob(PA_DESK),
+    ob(LOCKERS),
+    ob(BENCH),
+    ob(SOFA),
+    // Backstage: the dressing table under its mirror, the rack of clothes.
+    o(HALL.x0 + WALL, HALL.x0 + WALL + 0.45, 89.6, 90.9),
+    o(-60.6, -59.8, 91.1, 91.8),
     around([PILLAR.x, PILLAR.z], PILLAR.half),
-    around(STAGE_GEAR.kit, 0.75, 0.6),
-    around(STAGE_GEAR.keys, 0.6, 0.3),
-    ...STAGE_GEAR.amps.map((a) => around(a, 0.42, 0.25)),
+    around(STAGE_GEAR.kit, 0.6, 0.75),
+    around(STAGE_GEAR.keys, 0.3, 0.6),
+    ...STAGE_GEAR.amps.map((a) => around(a, 0.25, 0.42)),
     // The PA stacks either side of the stage's front.
-    around([STAGE.x1 + 0.45, 84.6], 0.35),
+    around([STAGE.x1 + 0.4, STAGE.z0 + 0.45], 0.32),
+    around([STAGE.x1 + 0.4, STAGE.z1 - 0.4], 0.32),
     around([MANGO_BOX.x, MANGO_BOX.z], MANGO_BOX.w / 2, MANGO_BOX.d / 2),
+    ob(VENDING),
+    ob(FLOWERBED),
   ];
 }
 
-/** The stage, a step up; the stair, down from the street; the basement's floor. */
+/** The walls the third-person camera keeps to your side of: the building's,
+ *  the partition, the stairs', backstage's (the doors open), and the
+ *  bulkhead where the second stair meets the hall. */
+export function liveHouseViewWalls(shut = false, backstage = false): ViewWall[] {
+  const { x0, x1, z0, z1 } = HALL;
+  const top = G + BUILDING.height;
+  const wall = (b: { x0: number; x1: number; z0: number; z1: number }, y0: number, y1: number): ViewWall => ({ rect: r(b.x0, b.x1, b.z0, b.z1), y0, y1 });
+  const W = STAIR2_WALLS;
+  return [
+    wall({ x0, x1: x0 + WALL, z0, z1 }, FLOOR_Y, top),
+    wall({ x0: x1 - WALL, x1, z0, z1 }, FLOOR_Y, top),
+    wall({ x0, x1, z0: z1 - WALL, z1 }, FLOOR_Y, top),
+    wall({ x0, x1: STREET_OPENING.x0, z0, z1: z0 + WALL }, FLOOR_Y, top),
+    wall({ x0: STREET_OPENING.x0, x1: STREET_OPENING.x1, z0, z1: z0 + WALL }, FLOOR_Y, STREET_OPENING.parapet),
+    wall({ x0: STREET_OPENING.x0, x1: STREET_OPENING.x1, z0, z1: z0 + WALL }, STREET_OPENING.lintel, top),
+    wall({ x0: STREET_OPENING.x1, x1: DOOR[0], z0, z1: z0 + WALL }, FLOOR_Y, top),
+    wall({ x0: DOOR[1], x1, z0, z1: z0 + WALL }, FLOOR_Y, top),
+    wall({ x0: DOOR[0], x1: DOOR[1], z0, z1: z0 + WALL }, G + 2.4, top),
+    wall({ x0: DOOR[0], x1: DOOR[1], z0, z1: z0 + WALL }, FLOOR_Y, G),
+    wall(STAIR_END, FLOOR_Y, SHAFT_TOP),
+    wall({ x0: PARTITION.x0, x1: HALL_DOOR[0], z0: PARTITION.z0, z1: PARTITION.z1 }, FLOOR_Y, SHAFT_TOP),
+    wall({ x0: HALL_DOOR[1], x1: PARTITION.x1, z0: PARTITION.z0, z1: PARTITION.z1 }, FLOOR_Y, SHAFT_TOP),
+    wall({ x0: HALL_DOOR[0], x1: HALL_DOOR[1], z0: PARTITION.z0, z1: PARTITION.z1 }, shut ? FLOOR_Y : LANDING_Y + HALL_DOOR_HEIGHT, SHAFT_TOP),
+    wall({ x0: HALL_DOOR[0], x1: HALL_DOOR[1], z0: PARTITION.z0, z1: PARTITION.z1 }, FLOOR_Y, LANDING_Y),
+    wall(W.west, FLOOR_Y, STAIR2_TOP),
+    wall(W.east, FLOOR_Y, STAIR2_TOP),
+    wall(W.south, FLOOR_Y, STAIR2_TOP),
+    wall({ ...W.north, x1: STAIR2.x1 }, FLOOR_Y, STAIR2_TOP),
+    wall({ ...W.north, x0: STAIR2.x1 }, CEILING_Y, STAIR2_TOP),
+    wall({ x0: STORE.x0, x1: STORE.x1, z0: W.north.z0, z1: W.north.z1 }, FLOOR_Y, CEILING_Y),
+    wall({ x0: STAIR2.footX - 0.15, x1: STAIR2.footX, z0: STAIR2.turnZ, z1: STAIR2.turnZ1 }, CEILING_Y, STAIR2_TOP),
+    wall({ x0: BACKSTAGE_WALL.x0, x1: BACKSTAGE_DOOR[0], z0: BACKSTAGE_WALL.z0, z1: BACKSTAGE_WALL.z1 }, FLOOR_Y, CEILING_Y),
+    wall({ x0: BACKSTAGE_DOOR[1], x1: BACKSTAGE_WALL.x1, z0: BACKSTAGE_WALL.z0, z1: BACKSTAGE_WALL.z1 }, FLOOR_Y, CEILING_Y),
+    wall({ x0: BACKSTAGE_DOOR[0], x1: BACKSTAGE_DOOR[1], z0: BACKSTAGE_WALL.z0, z1: BACKSTAGE_WALL.z1 }, backstage ? FLOOR_Y : STAGE_Y + BACKSTAGE_DOOR_HEIGHT, CEILING_Y),
+    wall(BACKSTAGE_SIDE, FLOOR_Y, CEILING_Y),
+  ];
+}
+
+/** Where the ground opens: over the first stair's flight and reception's
+ *  landing, and over the second stair's shaft (the street landing is at
+ *  street level). */
+export const liveHouseHoles = (): Rect[] => [r(STAIR.x0, STAIR.top, STAIR.z0, STAIR.z1), r(STAIR2_WALLS.west.x0, STAIR2.footX, PARTITION.z1, STAIR2_WALLS.north.z1)];
+
+/** Backstage (at the stage's height, its doorway too), the stage, the first
+ *  stair, the door's threshold, the second stair, the basement's floor. */
 export const liveHouseFloors = (): WorldFloor[] => [
+  { rect: r(BACKSTAGE_DOOR[0], BACKSTAGE_DOOR[1], BACKSTAGE_WALL.z0, BACKSTAGE_WALL.z1), height: STAGE_Y },
+  { rect: r(BACKSTAGE.x0, BACKSTAGE.x1, BACKSTAGE.z0, BACKSTAGE.z1), height: STAGE_Y },
   { rect: r(STAGE.x0, STAGE.x1, STAGE.z0, STAGE.z1), height: STAGE_Y },
   { rect: r(STAIR.x0, STAIR.x1, STAIR.z0, STAIR.z1), height: (x) => stairHeight(x) },
+  { rect: r(HALL_DOOR[0], HALL_DOOR[1], PARTITION.z0, PARTITION.z1 + 0.01), height: LANDING_Y },
+  { rect: r(STAIR2.x0, STAIR2.footX, PARTITION.z1, STAIR2.turnZ1), height: (x) => stair2Height(x), holds: (x, z) => x < STAIR2.x1 || z >= STAIR2.turnZ },
   { rect: r(HALL.x0 + WALL, HALL.x1 - WALL, HALL.z0 + WALL, HALL.z1 - WALL), height: FLOOR_Y },
 ];
 
 /** Ceilings, for the camera (the first that holds a point is its limit): the
- *  stair's shaft, the basement's; then the building over all of it, for
- *  the rain. */
+ *  stairwell's, the second stair's shaft, the basement's; then the building
+ *  over all of it, for the rain. */
 export const liveHouseCeilings = (): { rect: Rect; height: number }[] => [
-  { rect: r(STAIR.x0, STAIR.x1, STAIR.z0, STAIR.z1), height: G + BUILDING.storey - 0.3 },
+  // The stairwell's flat ceiling, at the street landing's; the second stair's, its lid.
+  { rect: r(STAIR.x0, STAIR.x1, STAIR.z0, STAIR.z1), height: G + STAIR_CEILING_OVER - 0.25 },
+  { rect: r(STAIR2.x0, STAIR2.x1, PARTITION.z1, STAIR2.turnZ1), height: STAIR2_TOP - 0.25 },
+  { rect: r(STAIR2.x1, STAIR2.footX, STAIR2.turnZ, STAIR2.turnZ1), height: STAIR2_TOP - 0.25 },
   { rect: r(HALL.x0 + WALL, HALL.x1 - WALL, HALL.z0 + WALL, HALL.z1 - WALL), height: CEILING_Y - 0.25 },
   { rect: r(HALL.x0, HALL.x1, HALL.z0, HALL.z1), height: G + BUILDING.height },
 ];
 
-/** The walls the third-person camera keeps to your side of: the building's,
- *  above and below the street (the street door and the hall's door open),
- *  the partition, the lobby's wall, and the stair shaft's end. */
-export function liveHouseViewWalls(): ViewWall[] {
-  const { x0, x1, z0, z1 } = HALL;
-  const top = G + BUILDING.height;
-  const wall = (a: number, b: number, c: number, d: number, y0: number, y1: number): ViewWall => ({ rect: r(a, b, c, d), y0, y1 });
-  const shaftTop = G + 3.2;
-  return [
-    wall(x0, x0 + WALL, z0, z1, FLOOR_Y, top),
-    wall(x1 - WALL, x1, z0, z1, FLOOR_Y, top),
-    wall(x0, x1, z1 - WALL, z1, FLOOR_Y, top),
-    wall(x0, DOOR[0], z0, z0 + WALL, FLOOR_Y, top),
-    wall(DOOR[1], x1, z0, z0 + WALL, FLOOR_Y, top),
-    wall(DOOR[0], DOOR[1], z0, z0 + WALL, G + 2.4, top),
-    wall(DOOR[0], DOOR[1], z0, z0 + WALL, FLOOR_Y, G),
-    wall(PARTITION.x0, PARTITION.x1, PARTITION.z0, PARTITION.z1, FLOOR_Y, shaftTop),
-    wall(LOBBY_WALL.x0, HALL_DOOR[0], LOBBY_WALL.z0, LOBBY_WALL.z1, FLOOR_Y, CEILING_Y),
-    wall(HALL_DOOR[1], LOBBY_WALL.x1, LOBBY_WALL.z0, LOBBY_WALL.z1, FLOOR_Y, CEILING_Y),
-    wall(HALL_DOOR[0], HALL_DOOR[1], LOBBY_WALL.z0, LOBBY_WALL.z1, FLOOR_Y + HALL_DOOR_HEIGHT, CEILING_Y),
-    wall(LOBBY_END.x0, LOBBY_END.x1, LOBBY_END.z0, LOBBY_END.z1, FLOOR_Y, CEILING_Y),
-    wall(STAIR.x0 - 0.15, STAIR.x0, STAIR.z0, STAIR.z1, CEILING_Y, shaftTop),
-  ];
+/** The doors as the scene last saw them, for sound. */
+const doors = { hall: false, backstage: false };
+export function setLiveHouseDoors(hall: boolean, backstage: boolean) {
+  doors.hall = hall;
+  doors.backstage = backstage;
 }
-
-/** Where the ground opens for the stair's flight (the landing is at street level). */
-export const liveHouseHoles = (): Rect[] => [r(STAIR.x0, STAIR.top, STAIR.z0, STAIR.z1)];
-
-/** Inside it: its own room for sound (a band inside is muffled out on the road). */
-export const liveHouseRoomAt = (x: number, z: number): "livehouse" | null => (x > HALL.x0 && x < HALL.x1 && z > HALL.z0 && z < HALL.z1 ? "livehouse" : null);
+/** Its rooms for sound: everything past the hall's door, and backstage
+ *  past its own. The stairwell is open to the street, so it is outdoors. */
+export function liveHouseRoomAt(x: number, z: number): "livehouse" | "livehouse-backstage" | null {
+  if (!(x > HALL.x0 && x < HALL.x1 && z > PARTITION.z0 && z < HALL.z1)) return null;
+  if (x < BACKSTAGE.x1 && z > BACKSTAGE_WALL.z0) return "livehouse-backstage";
+  return "livehouse";
+}
+/**
+ * How many walls its doors make: the hall's door, open, still leaves the
+ * band around a corner and up a stair from the street (one); shut, two.
+ * Backstage's door, open, is no wall at all; shut, one more.
+ */
+export function liveHouseSoundWalls(a: string, b: string): number | undefined {
+  const pair = (p: string, q: string) => (a === p && b === q) || (a === q && b === p);
+  const hall = doors.hall ? 2 : 1;
+  const back = doors.backstage ? 1 : 0;
+  if (pair("livehouse", "outside")) return hall;
+  if (pair("livehouse-backstage", "livehouse")) return back;
+  if (pair("livehouse-backstage", "outside")) return hall + back;
+  return undefined;
+}
 
 /** No trees on it, or between it and the road. */
 export const liveHouseClearings = (): Rect[] => [r(HALL.x0 - 3, HALL.x1 + 3, HALL.z0 - 2, HALL.z1 + 3)];
 
-/** Stools along the bar, on the room's side. */
-export const BAR_STOOLS: [number, number][] = [81.2, 82.2, 83.2, 84.2].map((z) => [BAR.x0 - 0.45, z]);
-export const STOOL_HEIGHT = SEAT_HEIGHT + 0.25;
+/** Seats: reception's stool (facing the stair), the bar's stools (facing
+ *  the bar), the bench under the clock (facing the hall), and backstage's
+ *  sofa (facing the room). An avatar at yaw y faces (−sin y, −cos y). */
+export function liveHouseSeats(): Seat[] {
+  const stool = FLOOR_Y + STOOL_HEIGHT - SEAT_HEIGHT;
+  const benchY = FLOOR_Y + 0.46 - SEAT_HEIGHT;
+  const sofaY = STAGE_Y + 0.44 - SEAT_HEIGHT;
+  const sofaZ = (SOFA.z0 + SOFA.z1) / 2 - 0.05;
+  return [
+    { id: "livehouse-reception", position: [RECEPTION_STOOL[0], LANDING_Y + 0.66 - SEAT_HEIGHT, RECEPTION_STOOL[1]], rotationY: -Math.PI / 2, label: "Reception", surfaceHeight: 0.66 },
+    ...BAR_STOOLS.map(([x, z], i): Seat => ({ id: `livehouse-bar-${i}`, position: [x, stool, z], rotationY: 0, label: "Bar stool", surfaceHeight: STOOL_HEIGHT })),
+    ...[-57.0, -55.5, -54.0].map((x, i): Seat => ({ id: `livehouse-bench-${i}`, position: [x, benchY, (BENCH.z0 + BENCH.z1) / 2], rotationY: 0, label: "Bench", surfaceHeight: 0.46 })),
+    ...[-62.75, -61.85].map((x, i): Seat => ({ id: `livehouse-sofa-${i}`, position: [x, sofaY, sofaZ], rotationY: 0, label: "Backstage sofa", surfaceHeight: 0.44 })),
+  ];
+}
+
+/** The light switches beside the PA booth: each its group of lights, kept by
+ *  the room (on unless someone switched it off). */
+export const LIGHT_GROUPS = [
+  { key: "light.seilter.stage", en: "Stage lights", ja: "ステージ照明" },
+  { key: "light.seilter.house", en: "House lights", ja: "客席照明" },
+  { key: "light.seilter.bar", en: "Bar", ja: "バー" },
+  { key: "light.seilter.pa", en: "PA booth", ja: "PAブース" },
+  { key: "light.seilter.signs", en: "Signs inside", ja: "店内サイン" },
+  { key: "light.seilter.outside", en: "Outside: signs and door", ja: "外:看板と入口" },
+] as const;
+export type LightGroup = (typeof LIGHT_GROUPS)[number]["key"];
+export const lightOn = (state: Record<string, unknown>, key: LightGroup) => state[key] !== false;

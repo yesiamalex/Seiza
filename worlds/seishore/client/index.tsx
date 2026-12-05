@@ -15,7 +15,7 @@ import { Guide } from "../../../src/guides/Guide";
 import { GuideHud } from "../../../src/guides/GuideHud";
 import { hush, speak } from "../../../src/guides/speech";
 import { openGuide, registerGuides, setGuideWarp } from "../../../src/guides/store";
-import { floorHeightAt, setGroundHoles, setMovingShelter, setTreeClearings, setWorldCeilings, setWorldFloors, setWorldGrounds, setWorldObstacles, setWorldSoundZones, setWorldViewWalls } from "../../../src/scene/layout";
+import { floorHeightAt, setGroundHoles, setMovingShelter, setTreeClearings, setWorldCeilings, setWorldFloors, setWorldGrounds, setWorldObstacles, setWorldSoundWalls, setWorldSoundZones } from "../../../src/scene/layout";
 import type * as THREE from "three";
 import { SeatPad } from "../../../src/scene/SeatPad";
 import { skyState } from "../../../src/sky/skyState";
@@ -60,7 +60,7 @@ import { showCaption, useCaption } from "./caption";
 import { ShopMenu, ShopsScene, useShop } from "./Shops";
 import { BookReader } from "./BookReader";
 import { LiveHouseScene } from "./LiveHouseScene";
-import { liveHouseCeilings, liveHouseClearings, liveHouseFloors, liveHouseHoles, liveHouseObstacles, liveHouseRoomAt, liveHouseViewWalls } from "./livehouse";
+import { liveHouseCeilings, liveHouseClearings, liveHouseFloors, liveHouseHoles, liveHouseObstacles, liveHouseRoomAt, liveHouseSeats, liveHouseSoundWalls } from "./livehouse";
 import { track } from "../../../src/analytics/track";
 
 function Hud() {
@@ -215,7 +215,7 @@ const mayStep = (x0: number, z0: number, x1: number, z1: number) =>
   // Nor into a bus's way: they wait at the kerb for it to pass (they walked through it).
   (busNear(x0, z0, clock(), 0, 0) || !busNear(x1, z1, clock()));
 
-export function Scene({ warp, getSelfPosition, sit, occupiedSeatId, playGesture, faceToward, worldState, players, selfId, sendWorldMessage }: WorldSceneProps) {
+export function Scene({ warp, getSelfPosition, sit, occupiedSeatId, playGesture, faceToward, worldState, setWorldState, players, selfId, sendWorldMessage }: WorldSceneProps) {
   useLang();
   // The ground the railway needs, before anything is drawn on it; and Nishi-machi's, out west.
   const [floors] = useState(() => {
@@ -231,10 +231,11 @@ export function Scene({ warp, getSelfPosition, sit, occupiedSeatId, playGesture,
     registerGuides(people.map((p) => ({ id: p.id, name: p.name, brain: createBrain(seishoreKnowledge(), p.persona) })));
     showWorldOverlay(<Hud />);
     setWorldCeilings([...seishoreCeilings(), ...nishiCeilings(), ...liveHouseCeilings()]);
-    setWorldViewWalls(liveHouseViewWalls());
     setMovingShelter(inVehicle);
     // Voices from inside a shop are muffled outside it, and the other way.
     setWorldSoundZones((x, z) => roomAt(x, z) ?? nishiRoomAt(x, z) ?? liveHouseRoomAt(x, z));
+    // And the live house's doors, open or shut.
+    setWorldSoundWalls(liveHouseSoundWalls);
     // The town's collision now; the bus and train add theirs when they come (Transit).
     setWorldObstacles(allObstacles());
     // No trees on the road, the railway, or the temple's grounds.
@@ -246,9 +247,9 @@ export function Scene({ warp, getSelfPosition, sit, occupiedSeatId, playGesture,
       registerGuides(null);
       showWorldOverlay(null);
       setWorldCeilings([]);
-      setWorldViewWalls([]);
       setMovingShelter(null);
       setWorldSoundZones(null);
+      setWorldSoundWalls(null);
       setWorldFloors([]);
       setWorldGrounds([]);
       setGroundHoles([]);
@@ -259,7 +260,7 @@ export function Scene({ warp, getSelfPosition, sit, occupiedSeatId, playGesture,
     return () => setGuideWarp(null);
   }, [warp]);
   const fixed = useMemo(allObstacles, []);
-  const seats = useMemo(() => [...seishoreSeats(), ...nishiSeats()], []);
+  const seats = useMemo(() => [...seishoreSeats(), ...nishiSeats(), ...liveHouseSeats()], []);
   const customers = useMemo(() => allSeats().filter((s) => CUSTOMERS[s.id]), []);
   // On Medium or Low graphics, two customers rather than five: each is a whole animated figure.
   const lean = useGraphicsLevel() !== "high";
@@ -351,7 +352,7 @@ export function Scene({ warp, getSelfPosition, sit, occupiedSeatId, playGesture,
       <TemizuyaRite warp={warp} faceToward={faceToward} players={players} selfId={selfId} sendWorldMessage={sendWorldMessage} getSelfPosition={getSelfPosition} />
       <TownSounds getSelfPosition={getSelfPosition} />
       <ShopsScene />
-      <LiveHouseScene worldState={worldState} />
+      <LiveHouseScene worldState={worldState} setWorldState={setWorldState} />
       <NishiScene worldState={worldState} getSelfPosition={getSelfPosition} players={players} selfId={selfId} playGesture={playGesture} />
       <Steam at={kitchenSteam} rise={0.7} size={0.14} opacity={0.3} />
       <Steam at={incense} rise={1.6} size={0.22} color="#d9dcd6" opacity={0.28} rate={0.6} />

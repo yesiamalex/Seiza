@@ -14,7 +14,9 @@ signs are its own; it imitates no real business.
 - **The street** (`client/Town.tsx`, laid out in `client/plan.ts`): a
   shōtengai of two-storey houses with tiled roofs, balconies and wind chimes,
   utility poles and their wires, a curved traffic mirror, vending machines
-  (click one for a drink), a fish shop, a surf shop.
+  by the crossing (click one for a drink; lit windows of bottles and cans
+  with their prices, coin and card slots, a glow on the pavement by night;
+  `client/VendingMachine.tsx`, Seilter's too), a fish shop, a surf shop.
 - **Rooms you walk into:** Umi Mart, the konbini (shelves, fridges,
   magazines, the counter and its clerk, the door chime, the fridges' hum, a
   greeting as you come in); Shiosai, the café (tables for two you can sit
@@ -41,21 +43,35 @@ signs are its own; it imitates no real business.
 - **Seilter (セイルター), the live house** (`client/livehouse.ts`,
   `client/LiveHouseScene.tsx`): across the ring road's north side from the
   lantern alley, in the basement (B1) of a two-storey building with a vintage
-  clothes shop beside it and a rehearsal studio upstairs: its name lit over
-  the door and down the corner, a letter to a colour, tonight's bill chalked
-  on a board, a vending machine in the nook beside it. A stair papered in
-  old flyers goes down to the lobby, where reception faces you and the
-  lockers stand on your right; on your left, a heavy soundproof door, held
-  open, leads into a low black hall: a checkered stage with a kit, keys, a guitar
-  and a bass, amps, mics and wedges under a truss of coloured lights, a big
-  round clock on the wall behind it, a mirror ball whose specks sweep the
-  walls as it turns, dust drifting through the light, posters for the town's
-  (made-up) bands, the PA booth, and the bar, where Seina-san, who runs the
-  place, tells you how a gig night goes in Japan (the drink ticket, OPEN and
-  START). PA-san does the sound; the house band, Seisoku Band (星束バンド),
-  hangs about the stage and the floor (their shy guitarist near a mango box
-  in the corner), and a touring bassist drifts between the bar and the stage,
-  drink in hand. Click anything on the stage to try it; with band mode on, it's
+  clothes shop beside it and a rehearsal studio upstairs. Its name is lit
+  over the door, a letter to a colour, inside a slanted hexagon ringed with
+  chasing bulbs, and down the corner. Tonight's bill is chalked on a board,
+  and a vending machine stands in the nook beside it. By night the sign
+  throws a warm halo on the tiled building, and light spills onto the
+  pavement from the doorway, the stairwell and the shop's window. The stairwell's street
+  side is open over a railing, with a flowerbed along the pavement, so you
+  look down the stairs as you pass. Turn right in at the door and go down:
+  brown tiles to above head height, posters here and there, a flat, dark
+  ceiling. Reception is at the foot of the stair, its stool free to sit on.
+  On your left, a heavy soundproof door (shut it, and the band is muffled
+  more on the stair and the street) leads to a narrower stair, papered in more posters,
+  that turns and runs down beside the hall behind a balustrade. At its foot
+  is the bar on your left, where Seina-san, who runs the place, tells you
+  how a gig night goes in Japan (the drink ticket, OPEN and START). Turn
+  right into the low black hall: the stage on your right, with a kit, keys,
+  a guitar and a bass, amps, mics and wedges under a truss of coloured
+  lights; ahead, the big round clock among its pipes, a bench under it; on
+  your left, the PA booth, its light switches grouped on the wall beside
+  it (stage, house, bar, PA, signs, outside). A mirror ball's specks sweep
+  the walls, dust drifts through the light, and the walls carry posters for
+  the town's (made-up) bands and years of bands' signatures. Facing the
+  stage, a door on its left by the clock wall leads backstage (it shuts
+  too, and muffles the hall): a sofa, a mirror ringed with bulbs, a rack of
+  clothes. There are seats at the bar,
+  on the bench and backstage. PA-san does the sound; the house band, Seisoku
+  Band (星束バンド), hangs about the stage and the floor (their shy guitarist
+  near a mango box in the corner), and a touring bassist drifts between the
+  bar and the stage, drink in hand. Click anything on the stage to try it; with band mode on, it's
   yours to play. Inspired by Shimokitazawa's basement live houses, with its
   own name (a pun on "Sei"), signs, bands and people.
 - **The chairlift** (the base world's now, `src/scene/lift/`, in every built-in world the mountain stands in): from past the
