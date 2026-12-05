@@ -31,8 +31,8 @@ opened from the page. No ids or tokens, nothing that tells one visitor from
 another. A browser with Do Not Track or Global Privacy Control on counts
 as a visit, by its country, the hour, and phone or computer, but not the
 site it came from, and it sends no worlds opened from the page (the day's
-`quiet` says how many there were). The page shows every visit so far by country, under
-the worlds: the visit's own request (`/api/hit`) answers with them, so a
+`quiet` says how many there were). The page shows every visit so far by country, at
+its foot: the visit's own request (`/api/hit`) answers with them, so a
 visit is one Worker request and one storage write (`/api/visitors` gives
 them without counting). admin.seiza.cc reads the days (`/api/stats`, only
 with the token). Three years are kept.
