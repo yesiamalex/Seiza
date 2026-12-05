@@ -43,10 +43,13 @@ signs are its own; it imitates no real business.
   lantern alley, in the basement (B1) of a two-storey building with a vintage
   clothes shop beside it and a rehearsal studio upstairs: its name lit over
   the door and down the corner, a letter to a colour, tonight's bill chalked
-  on a board. A stair papered in flyers goes down past reception and the
-  lockers to a low black hall: a checkered stage with a kit, keys, a guitar
+  on a board, a vending machine in the nook beside it. A stair papered in
+  old flyers goes down to the lobby, where reception faces you and the
+  lockers stand on your right; on your left, a heavy soundproof door, held
+  open, leads into a low black hall: a checkered stage with a kit, keys, a guitar
   and a bass, amps, mics and wedges under a truss of coloured lights, a big
-  round clock on the wall behind it, a mirror ball, posters for the town's
+  round clock on the wall behind it, a mirror ball whose specks sweep the
+  walls as it turns, dust drifting through the light, posters for the town's
   (made-up) bands, the PA booth, and the bar, where Seina-san, who runs the
   place, tells you how a gig night goes in Japan (the drink ticket, OPEN and
   START). PA-san does the sound; the house band, Seisoku Band (星束バンド),

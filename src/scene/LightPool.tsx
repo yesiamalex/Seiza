@@ -65,6 +65,7 @@ const RANK_SMOOTHING = 0.8;
 interface Fixture {
   anchor: THREE.Object3D | null;
   color: THREE.Color;
+  colorRef?: MutableRefObject<THREE.Color>;
   intensity: number;
   intensityRef?: MutableRefObject<number>;
   distance: number;
@@ -90,12 +91,15 @@ interface PooledLightProps {
   /** For a fixture whose brightness changes every frame (a fade): read
    *  each frame instead of `intensity`. */
   intensityRef?: MutableRefObject<number>;
+  /** For a fixture whose colour changes every frame (stage lights): read
+   *  each frame instead of `color`. */
+  colorRef?: MutableRefObject<THREE.Color>;
   distance: number;
   decay?: number;
 }
 
 /** Marks where a point light belongs. LightPool decides whether it is lit. */
-export function PooledLight({ position, color, intensity = 0, intensityRef, distance, decay = 2 }: PooledLightProps) {
+export function PooledLight({ position, color, intensity = 0, intensityRef, colorRef, distance, decay = 2 }: PooledLightProps) {
   const anchor = useRef<THREE.Object3D>(null);
   const fixture = useMemo<Fixture>(
     () => ({
@@ -118,6 +122,7 @@ export function PooledLight({ position, color, intensity = 0, intensityRef, dist
   fixture.color.set(color);
   fixture.intensity = intensity;
   fixture.intensityRef = intensityRef;
+  fixture.colorRef = colorRef;
   fixture.distance = distance;
   fixture.decay = decay;
 
@@ -221,7 +226,7 @@ export function LightPool() {
         continue;
       }
       light.position.copy(owner.position);
-      light.color.copy(owner.color);
+      light.color.copy(owner.colorRef ? owner.colorRef.current : owner.color);
       light.distance = owner.distance;
       light.decay = owner.decay;
       light.intensity = (owner.intensityRef ? owner.intensityRef.current : owner.intensity) * owner.weight;

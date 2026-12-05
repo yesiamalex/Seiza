@@ -15,7 +15,7 @@ import { Guide } from "../../../src/guides/Guide";
 import { GuideHud } from "../../../src/guides/GuideHud";
 import { hush, speak } from "../../../src/guides/speech";
 import { openGuide, registerGuides, setGuideWarp } from "../../../src/guides/store";
-import { floorHeightAt, setGroundHoles, setMovingShelter, setTreeClearings, setWorldCeilings, setWorldFloors, setWorldGrounds, setWorldObstacles, setWorldSoundZones } from "../../../src/scene/layout";
+import { floorHeightAt, setGroundHoles, setMovingShelter, setTreeClearings, setWorldCeilings, setWorldFloors, setWorldGrounds, setWorldObstacles, setWorldSoundZones, setWorldViewWalls } from "../../../src/scene/layout";
 import type * as THREE from "three";
 import { SeatPad } from "../../../src/scene/SeatPad";
 import { skyState } from "../../../src/sky/skyState";
@@ -60,7 +60,7 @@ import { showCaption, useCaption } from "./caption";
 import { ShopMenu, ShopsScene, useShop } from "./Shops";
 import { BookReader } from "./BookReader";
 import { LiveHouseScene } from "./LiveHouseScene";
-import { liveHouseCeilings, liveHouseClearings, liveHouseFloors, liveHouseHoles, liveHouseObstacles, liveHouseRoomAt } from "./livehouse";
+import { liveHouseCeilings, liveHouseClearings, liveHouseFloors, liveHouseHoles, liveHouseObstacles, liveHouseRoomAt, liveHouseViewWalls } from "./livehouse";
 import { track } from "../../../src/analytics/track";
 
 function Hud() {
@@ -231,6 +231,7 @@ export function Scene({ warp, getSelfPosition, sit, occupiedSeatId, playGesture,
     registerGuides(people.map((p) => ({ id: p.id, name: p.name, brain: createBrain(seishoreKnowledge(), p.persona) })));
     showWorldOverlay(<Hud />);
     setWorldCeilings([...seishoreCeilings(), ...nishiCeilings(), ...liveHouseCeilings()]);
+    setWorldViewWalls(liveHouseViewWalls());
     setMovingShelter(inVehicle);
     // Voices from inside a shop are muffled outside it, and the other way.
     setWorldSoundZones((x, z) => roomAt(x, z) ?? nishiRoomAt(x, z) ?? liveHouseRoomAt(x, z));
@@ -245,6 +246,7 @@ export function Scene({ warp, getSelfPosition, sit, occupiedSeatId, playGesture,
       registerGuides(null);
       showWorldOverlay(null);
       setWorldCeilings([]);
+      setWorldViewWalls([]);
       setMovingShelter(null);
       setWorldSoundZones(null);
       setWorldFloors([]);
