@@ -13,7 +13,7 @@ import * as THREE from "three";
 import type { Chatter } from "../../../src/guides/Guide";
 import type { WorldStateValue } from "../../../src/multiplayer/types";
 import { floorHeightAt } from "../../../src/scene/layout";
-import { buildKeyboard, buildKit, buildViolin, buildWorn } from "../../../src/addons/band/BandLayer";
+import { buildKeyboard, buildKit, buildOnDisplay } from "../../../src/addons/band/BandLayer";
 import { buildWeapon } from "../../../src/addons/fantasy/weapons";
 import { holdNote, KIT, playNote, type Instrument } from "../../../src/addons/band/instruments";
 import { setInstrument } from "../../../src/addons/band/band";
@@ -68,8 +68,6 @@ import {
 } from "./nishi";
 
 const WOOD = "#8a6545";
-/** How far a worn instrument's neck leans from upright (BandLayer builds them across the chest). */
-const NECK_TILT = Math.atan2(0.47, -0.88) - Math.PI / 2;
 const WOOD_DARK = "#3a2c22";
 /** Where the lanterns hang over the yokochō's alley, every 1.8 m. */
 const ALLEY_LANTERNS = Array.from({ length: Math.floor((YOKOCHO.x1 - YOKOCHO.x0 - 1) / 1.8) + 1 }, (_, i) => YOKOCHO.x0 + 1 + i * 1.8);
@@ -798,6 +796,10 @@ function musicShop(inside: Builder, lit: Builder) {
     inside.bar([gx - 0.14, G, gz + 0.12], [gx, G + 0.5, gz], 0.012, "#2b2d30");
     inside.bar([gx + 0.14, G, gz + 0.12], [gx, G + 0.5, gz], 0.012, "#2b2d30");
     inside.bar([gx, G, gz - 0.16], [gx, G + 0.5, gz], 0.012, "#2b2d30");
+    // Its neck rest, the guitar leaning back onto it, and the cradle's arms under its foot.
+    inside.bar([gx, G + 0.5, gz], [gx, G + 0.95, gz - 0.11], 0.012, "#2b2d30");
+    inside.bar([gx - 0.05, G + 0.97, gz - 0.11], [gx + 0.05, G + 0.97, gz - 0.11], 0.01, "#2b2d30");
+    inside.bar([gx - 0.16, G + 0.16, gz + 0.04], [gx + 0.16, G + 0.16, gz + 0.04], 0.012, "#2b2d30");
   }
   lit.plane(2.4, 0.4, [(s.x0 + s.x1) / 2, G + 2.6, f.z0 + 0.25], "#ffcf5a");
 }
@@ -1092,60 +1094,19 @@ export function NishiScene({
   );
   const bike = useMemo(bikeGeometry, []);
   const instruments = useMemo(() => {
-    // An instrument as a player wears it (at the chest, its neck across them),
-    // turned neck-up and centred on itself, to hang on a hook or stand on a stand.
-    const upright = (kind: "guitar" | "ukulele" | "electric" | "bass" | "violin", onWall = false) => {
-      const model = kind === "violin" ? buildViolin() : buildWorn(kind);
-      const tilt = new THREE.Group();
-      tilt.add(model);
-      // The violin is built tucked under a chin, angled every way at once:
-      // flat on its back instead, then stood up on its tail, strings to +z.
-      if (kind === "violin" && onWall) {
-        model.position.set(0, 0, 0);
-        model.rotation.set(Math.PI / 2, 0, 0);
-      } else tilt.rotation.z = -NECK_TILT;
-      // Then its face turned to +z (the room, once `facing` turns it): the
-      // worn models face wherever a player's chest does, which on a wall
-      // showed their edges and backs. The face is the body's thin side, on
-      // the side its strings (the one metal part) sit.
-      const turn = new THREE.Group();
-      turn.add(tilt);
-      turn.updateMatrixWorld(true);
-      const box = new THREE.Box3().setFromObject(tilt);
-      const size = box.getSize(new THREE.Vector3());
-      const mid = box.getCenter(new THREE.Vector3());
-      const strings = new THREE.Box3();
-      tilt.traverse((o) => {
-        const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined;
-        if ((o as THREE.Mesh).isMesh && m && !Array.isArray(m) && (m.metalness ?? 0) >= 0.5) strings.expandByObject(o);
-      });
-      const toward = strings.isEmpty() ? new THREE.Vector3(0, 0, 1) : strings.getCenter(new THREE.Vector3()).sub(mid);
-      // The models are built face forward (along z, as worn): which way, front
-      // or back, is all there is to decide, by the side its strings are on.
-      // (Judging the thinnest side as well turned the bass, with its long
-      // neck, to the wall.)
-      // On the wall facing the room; on a stand facing the door (+z), the way a
-      // customer comes in (they stood with their backs to it).
-      if (toward.z < 0) turn.rotation.y = Math.PI;
-      void size;
-      turn.updateMatrixWorld(true);
-      const centre = new THREE.Box3().setFromObject(turn).getCenter(new THREE.Vector3());
-      turn.position.sub(centre);
-      const g = new THREE.Group();
-      g.add(turn);
-      return g;
-    };
+    // On the walls, each on its hook, facing into the room; on the floor
+    // stands, facing the door (+z), the way a customer comes in.
+    // buildOnDisplay knows how each is built, so none ends up facing the wall.
     const worn = MUSIC_WALL.map((w) => {
-      const g = upright(w.instrument, true);
+      const g = buildOnDisplay(w.instrument, "wall");
       g.rotation.y = w.facing;
-      // Out from the wall it hangs on (into the room), clear of it: nudged
-      // the other way, they hung half inside the wall.
-      g.position.set(w.x + Math.sin(w.facing) * (w.instrument === "violin" ? 0.03 : 0.12), G + (w.instrument === "violin" ? 1.6 : 1.5), w.z);
+      // The hook, on the wall itself (MUSIC_WALL's points stand 8 cm out from it).
+      g.position.set(w.x - Math.sin(w.facing) * 0.07, G + (w.instrument === "violin" ? 1.98 : 2.05), w.z - Math.cos(w.facing) * 0.07);
       return { g, w };
     });
     const stands = MUSIC_STANDS.map(([x, z, kind]) => {
-      const g = upright(kind);
-      g.position.set(x, G + 0.86, z);
+      const g = buildOnDisplay(kind, "stand");
+      g.position.set(x, G, z);
       return { g, x, z, kind };
     });
     const kit = buildKit();

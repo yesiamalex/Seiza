@@ -765,6 +765,50 @@ export function buildViolin() {
   return group;
 }
 
+/**
+ * An instrument off its player, to show: on a floor stand, or hanging from a
+ * wall hook, its face (strings, scratchplate) toward +z. Turn the group to
+ * face it anywhere: `rotation.y = Math.atan2(dx, dz)` faces it along (dx, dz).
+ *
+ * The worn models are built as a player holds them (turned across the chest,
+ * the neck out to the left and up; the violin tucked under a chin), so their
+ * own pose is undone first, then each is turned by the two directions it's
+ * built along, neck and face, never guessed from its shape. On a stand it
+ * leans back a little onto the stand's neck rest, its body's foot in the
+ * cradle; on a wall it hangs straight, its back to the wall.
+ *
+ * Origin: on a stand, the floor under it; on a wall, the hook, on the wall's
+ * face (it hangs below the hook and out from the wall along +z).
+ */
+export function buildOnDisplay(kind: Worn | "violin", how: "stand" | "wall"): THREE.Group {
+  const model = kind === "violin" ? buildViolin() : buildWorn(kind);
+  model.position.set(0, 0, 0);
+  model.rotation.set(0, 0, 0);
+  // Its own neck and face, as built.
+  const neck = kind === "violin" ? new THREE.Vector3(0, 0, -1) : NECK.clone();
+  const face = kind === "violin" ? new THREE.Vector3(0, 1, 0) : new THREE.Vector3(0, 0, -1);
+  face.addScaledVector(neck, -face.dot(neck)).normalize();
+  const built = new THREE.Matrix4().makeBasis(neck, face, new THREE.Vector3().crossVectors(neck, face));
+  // Where they go: the neck up, leaning back from the face by `lean`; the face out along +z.
+  const lean = how === "stand" ? 0.2 : 0.03;
+  const up = new THREE.Vector3(0, Math.cos(lean), -Math.sin(lean));
+  const out = new THREE.Vector3(0, Math.sin(lean), Math.cos(lean));
+  const shown = new THREE.Matrix4().makeBasis(up, out, new THREE.Vector3().crossVectors(up, out));
+  const holder = new THREE.Group();
+  holder.add(model);
+  holder.quaternion.setFromRotationMatrix(shown.multiply(built.transpose()));
+  holder.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(holder);
+  const centre = box.getCenter(new THREE.Vector3());
+  if (how === "stand") holder.position.set(-centre.x, STAND_CRADLE - box.min.y, -centre.z);
+  else holder.position.set(-centre.x, -0.04 - box.max.y, -box.min.z);
+  const group = new THREE.Group();
+  group.add(holder);
+  return group;
+}
+/** How high a floor stand's cradle holds an instrument's foot. */
+const STAND_CRADLE = 0.16;
+
 /** The bow, along +y from the frog in the hand: the stick and its hair. */
 export function buildViolinBow() {
   const group = new THREE.Group();
