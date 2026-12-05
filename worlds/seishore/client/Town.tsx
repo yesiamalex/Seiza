@@ -566,6 +566,115 @@ function saisenPlate() {
   });
 }
 
+/** The fortunes' little shrine-side stand: a wooden counter under a gabled
+ *  hood, and on it the red hexagonal shaker (御神籤, a hole in its top for the
+ *  numbered stick), the cabinet of numbered drawers the fortune is taken
+ *  from, the coin box with its slot, and the price on a board. Built facing
+ *  −z, the way the shrine's visitors come up to it. */
+function OmikujiStand({ position, onClick }: { position: [number, number, number]; onClick: () => void }) {
+  const parts = useMemo(() => {
+    const b = new Builder();
+    const red = new Builder();
+    // The counter: legs, a top, a front panel; a hood over it on two posts.
+    for (const x of [-0.32, 0.32]) for (const z of [-0.16, 0.16]) b.box([0.05, 0.9, 0.05], [x, 0.45, z], "#4a301c");
+    b.box([0.74, 0.04, 0.42], [0, 0.92, 0], "#6b4527");
+    b.box([0.7, 0.5, 0.02], [0, 0.6, -0.18], "#5a3a22");
+    b.box([0.7, 0.03, 0.36], [0, 0.32, 0], "#5a3a22");
+    for (const x of [-0.34, 0.34]) b.box([0.05, 0.85, 0.05], [x, 1.35, 0.17], "#4a301c");
+    for (const s of [-1, 1]) b.box([0.86, 0.025, 0.34], [0, 1.83, 0.03 + s * 0.12], "#3c3a38", [s * 0.5, 0, 0]);
+    b.box([0.88, 0.06, 0.06], [0, 1.9, 0.03], "#2c2f33");
+    // The drawers' cabinet at the back, its feet; the coin box, its slot.
+    b.box([0.5, 0.36, 0.16], [0.02, 1.12, 0.1], "#6b4527");
+    b.box([0.16, 0.12, 0.13], [0.25, 1.0, -0.08], "#5a3a22");
+    b.box([0.07, 0.005, 0.012], [0.25, 1.06, -0.08], "#111111");
+    // The shaker: six-sided, red lacquer, black bands top and foot, its hole.
+    // (Turned a twelfth, so a flat side, not an edge, faces you for its label.)
+    const flatOn: Vec3 = [0, Math.PI / 6, 0];
+    red.cylinder(0.075, 0.075, 0.3, [-0.2, 1.09, -0.07], "#b8302b", flatOn, 6);
+    b.cylinder(0.078, 0.078, 0.025, [-0.2, 0.955, -0.07], "#1d1a18", flatOn, 6);
+    b.cylinder(0.078, 0.078, 0.025, [-0.2, 1.235, -0.07], "#1d1a18", flatOn, 6);
+    b.cylinder(0.012, 0.012, 0.005, [-0.2, 1.25, -0.07], "#0b0b0b", undefined, 8);
+    // A stick poking out, as if just shaken.
+    b.box([0.008, 0.06, 0.004], [-0.2, 1.27, -0.07], "#e8d9b0", [0, 0, 0.2]);
+    const label = canvasTexture(128, 256, (ctx, w, h) => {
+      ctx.fillStyle = "#f1e6cf";
+      ctx.fillRect(0, 0, w, h);
+      ctx.strokeStyle = "#8a2a24";
+      ctx.lineWidth = 6;
+      ctx.strokeRect(8, 8, w - 16, h - 16);
+      ctx.fillStyle = "#1d1a18";
+      ctx.font = `900 54px ${FONT}`;
+      ctx.textAlign = "center";
+      ["御", "神", "籤"].forEach((ch, i) => ctx.fillText(ch, w / 2, 72 + i * 66));
+    });
+    const drawers = canvasTexture(256, 192, (ctx, w, h) => {
+      ctx.fillStyle = "#5a3a22";
+      ctx.fillRect(0, 0, w, h);
+      const nums = ["一", "二", "三", "四", "五", "六", "七", "八", "九", "十", "十一", "十二"];
+      for (let r = 0; r < 3; r++)
+        for (let c = 0; c < 4; c++) {
+          const x = 8 + c * 61;
+          const y = 8 + r * 61;
+          ctx.fillStyle = "#7a5432";
+          ctx.fillRect(x, y, 55, 55);
+          ctx.fillStyle = "#f1e6cf";
+          ctx.fillRect(x + 12, y + 8, 31, 24);
+          ctx.fillStyle = "#1d1a18";
+          ctx.font = `800 ${nums[r * 4 + c].length > 1 ? 15 : 20}px ${FONT}`;
+          ctx.textAlign = "center";
+          ctx.fillText(nums[r * 4 + c], x + 27.5, y + 27);
+          ctx.fillStyle = "#c9a54a";
+          ctx.beginPath();
+          ctx.arc(x + 27.5, y + 44, 4, 0, Math.PI * 2);
+          ctx.fill();
+        }
+    });
+    const sign = canvasTexture(256, 160, (ctx, w, h) => {
+      ctx.fillStyle = "#f4efe2";
+      ctx.fillRect(0, 0, w, h);
+      ctx.fillStyle = "#b8302b";
+      ctx.fillRect(0, 0, w, 10);
+      ctx.fillRect(0, h - 10, w, 10);
+      ctx.fillStyle = "#1d1a18";
+      ctx.textAlign = "center";
+      ctx.font = `900 46px ${FONT}`;
+      ctx.fillText("おみくじ", w / 2, 62);
+      ctx.font = `800 30px ${FONT}`;
+      ctx.fillText("一回 百円", w / 2, 102);
+      ctx.font = `600 18px ${FONT}`;
+      ctx.fillText("Fortune · ¥100", w / 2, 136);
+    });
+    const flat = (map: THREE.Texture) => new THREE.MeshLambertMaterial({ map, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 });
+    return { wood: b.build(), red: red.build(), label, drawers, sign, labelMat: flat(label), drawersMat: flat(drawers), signMat: flat(sign), paint: paint(), lacquer: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.25, metalness: 0.05 }) };
+  }, []);
+  useEffect(
+    () => () => {
+      for (const g of [parts.wood, parts.red]) g.dispose();
+      for (const t of [parts.label, parts.drawers, parts.sign]) t.dispose();
+      for (const m of [parts.labelMat, parts.drawersMat, parts.signMat, parts.paint, parts.lacquer]) m.dispose();
+    },
+    [parts]
+  );
+  return (
+    <Clickable onClick={onClick}>
+      <group position={position}>
+        <mesh geometry={parts.wood} material={parts.paint} castShadow receiveShadow />
+        <mesh geometry={parts.red} material={parts.lacquer} castShadow />
+        {/* The shaker's label, on the face toward you. */}
+        <mesh position={[-0.2, 1.09, -0.07 - 0.0655]} rotation={[0, Math.PI, 0]} material={parts.labelMat}>
+          <planeGeometry args={[0.07, 0.2]} />
+        </mesh>
+        <mesh position={[0.02, 1.12, 0.1 - 0.081]} rotation={[0, Math.PI, 0]} material={parts.drawersMat}>
+          <planeGeometry args={[0.48, 0.34]} />
+        </mesh>
+        <mesh position={[0, 0.6, -0.192]} rotation={[0, Math.PI, 0]} material={parts.signMat}>
+          <planeGeometry args={[0.42, 0.26]} />
+        </mesh>
+      </group>
+    </Clickable>
+  );
+}
+
 function OfferingBox({ position, facing, geometry, grain, plate }: { position: [number, number, number]; facing: number; geometry: THREE.BufferGeometry; grain: THREE.Material; plate: THREE.Material }) {
   return (
     <group position={position} rotation={[0, facing, 0]}>
@@ -927,11 +1036,10 @@ function buildTown() {
   cloth.box([0.05, 0.95, 0.05], [SHRINE.x, Y + 1.25, hz - 0.62], "#c8302b");
   cloth.box([0.05, 0.95, 0.05], [SHRINE.x + 0.04, Y + 1.25, hz - 0.62], "#f4f2ec");
   b.cylinder(0.11, 0.13, 0.18, [SHRINE.x, Y + 1.78, hz - 0.62], "#c9a54a", undefined, 12);
-  // The fortune box's stand, and the rope where people tie their fortunes.
-  b.box([0.08, 0.9, 0.08], [OMIKUJI_AT[0], Y + 0.45, OMIKUJI_AT[1]], "#5a3c26");
-  b.bar([OMIKUJI_AT[0] - 0.9, Y + 1.25, OMIKUJI_AT[1] - 0.6], [OMIKUJI_AT[0] + 0.1, Y + 1.25, OMIKUJI_AT[1] - 0.6], 0.015, "#d8c58a");
-  for (let i = 0; i < 6; i++) cloth.plane(0.05, 0.16, [OMIKUJI_AT[0] - 0.8 + i * 0.15, Y + 1.15, OMIKUJI_AT[1] - 0.6], "#ffffff");
-  for (const dx of [-0.9, 0.1]) b.box([0.06, 1.3, 0.06], [OMIKUJI_AT[0] + dx, Y + 0.65, OMIKUJI_AT[1] - 0.6], "#5a3c26");
+  // The rope where people tie their fortunes (the fortune stand itself is OmikujiStand).
+  b.bar([OMIKUJI_AT[0] - 1.9, Y + 1.25, OMIKUJI_AT[1] - 0.6], [OMIKUJI_AT[0] - 0.6, Y + 1.25, OMIKUJI_AT[1] - 0.6], 0.015, "#d8c58a");
+  for (let i = 0; i < 6; i++) cloth.plane(0.05, 0.16, [OMIKUJI_AT[0] - 1.8 + i * 0.2, Y + 1.15, OMIKUJI_AT[1] - 0.6], "#ffffff");
+  for (const dx of [-1.9, -0.6]) b.box([0.06, 1.3, 0.06], [OMIKUJI_AT[0] + dx, Y + 0.65, OMIKUJI_AT[1] - 0.6], "#5a3c26");
   // Pines round it, low and wide as the coast's black pines grow.
   for (const [dx, dz, s] of [
     [-3.2, 1.2, 1],
@@ -1385,11 +1493,7 @@ export function Town({ onVending, onShrine, onTemple, onOmikuji }: TownActions) 
       <Clickable onClick={onTemple}>
         <OfferingBox position={[TEMPLE_OFFERING[0], floorHeightAt(TEMPLE.hallX, TEMPLE.z) + 0.72, TEMPLE_OFFERING[1]]} facing={Math.PI / 2} geometry={offering} grain={m.grain} plate={m.saisen} />
       </Clickable>
-      <Clickable onClick={onOmikuji}>
-        <mesh position={[OMIKUJI_AT[0], Y + 1.05, OMIKUJI_AT[1]]} material={m.wood}>
-          <boxGeometry args={[0.3, 0.38, 0.3]} />
-        </mesh>
-      </Clickable>
+      <OmikujiStand position={[OMIKUJI_AT[0], Y, OMIKUJI_AT[1]]} onClick={onOmikuji} />
       {sign(surf, LANE.z1, -1, Y + STOREY - 0.25, 3.2, 0.8, m.surf)}
       <mesh position={[CAFE_BOARD.x, Y + 0.52, CAFE_BOARD.z + 0.15]} rotation={[-0.18, 0, 0]} material={m.board} userData={{ navIgnore: true }}>
         <planeGeometry args={[0.48, 0.72]} />

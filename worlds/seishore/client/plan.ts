@@ -345,7 +345,7 @@ export function seishoreObstacles(): Obstacle[] {
   for (const dx of [-1.25, 1.25]) list.push(o(SHRINE.x + dx - 0.18, SHRINE.x + dx + 0.18, SHRINE.toriiZ - 0.18, SHRINE.toriiZ + 0.18));
   list.push(o(SHRINE.x - 1.1, SHRINE.x + 1.1, SHRINE.hokoraZ - 0.9, SHRINE.hokoraZ + 1.0));
   for (const dx of [-1.7, 1.7]) list.push(o(SHRINE.x + dx - 0.25, SHRINE.x + dx + 0.25, SHRINE.hokoraZ - 1.7, SHRINE.hokoraZ - 1.2));
-  list.push(o(OMIKUJI_AT[0] - 0.25, OMIKUJI_AT[0] + 0.25, OMIKUJI_AT[1] - 0.2, OMIKUJI_AT[1] + 0.2));
+  list.push(o(OMIKUJI_AT[0] - 0.39, OMIKUJI_AT[0] + 0.39, OMIKUJI_AT[1] - 0.23, OMIKUJI_AT[1] + 0.23));
   list.push(o(SHRINE_BENCH.x - 0.2, SHRINE_BENCH.x + 0.2, SHRINE_BENCH.z - 0.9, SHRINE_BENCH.z + 0.9));
   // The temizuya: its basin (turned a quarter, so its long side runs along z), and its posts.
   list.push(o(TEMIZUYA.x - 0.3, TEMIZUYA.x + 0.3, TEMIZUYA.z - 0.55, TEMIZUYA.z + 0.55));
