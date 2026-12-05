@@ -148,7 +148,9 @@ export function ShopMenu() {
     <div
       role="dialog"
       aria-label={L(shop.en, shop.ja)}
-      style={{ position: "fixed", left: "50%", bottom: 96, transform: "translateX(-50%)", zIndex: 40, width: "min(380px, calc(100vw - 32px))", padding: "14px 16px", borderRadius: 16, background: "rgba(16,18,24,0.9)", color: "#fff", fontFamily: FONT, boxShadow: "0 10px 30px rgba(0,0,0,0.35)" }}
+      // Never taller than the screen above the bar (a phone on its side has
+      // little height): the name, the wallet, and Close stay; the wares scroll.
+      style={{ position: "fixed", left: "50%", bottom: "calc(96px + env(safe-area-inset-bottom, 0px))", transform: "translateX(-50%)", zIndex: 40, width: "min(380px, calc(100vw - 32px))", maxHeight: "calc(100dvh - 112px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px))", display: "flex", flexDirection: "column", boxSizing: "border-box", padding: "14px 16px", borderRadius: 16, background: "rgba(16,18,24,0.9)", color: "#fff", fontFamily: FONT, boxShadow: "0 10px 30px rgba(0,0,0,0.35)" }}
     >
       <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 12 }}>
         <div>
@@ -160,7 +162,7 @@ export function ShopMenu() {
           <div style={{ fontSize: 17, fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>{yen(wallet.yen)}</div>
         </div>
       </div>
-      <div style={{ display: "grid", gap: 6, marginTop: 12 }}>
+      <div style={{ display: "grid", gap: 6, minHeight: 0, overflowY: "auto", overscrollBehavior: "contain", margin: "12px -4px 0", padding: "0 4px" }}>
         {id !== "vending" && (
           <div role="radiogroup" aria-label={L("Pay by", "お支払い")} style={{ display: "flex", gap: 6, marginBottom: 2 }}>
             {(["cash", "card"] as const).map((by) => (
@@ -187,17 +189,17 @@ export function ShopMenu() {
               onClick={() => purchase(id, w)}
               style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, padding: "9px 12px", borderRadius: 10, border: "1px solid rgba(255,255,255,0.14)", background: afford ? "rgba(255,255,255,0.08)" : "rgba(255,255,255,0.03)", color: "#fff", opacity: afford ? 1 : 0.5, cursor: afford ? "pointer" : "default", textAlign: "left", font: "inherit" }}
             >
-              <span>
+              <span style={{ minWidth: 0, overflowWrap: "anywhere" }}>
                 <span style={{ fontSize: 15, fontWeight: 600 }}>{w.ja}</span>
                 <span style={{ display: "block", fontSize: 12, opacity: 0.7 }}>{w.en}</span>
               </span>
-              <span style={{ fontSize: 15, fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>{yen(w.price)}</span>
+              <span style={{ fontSize: 15, fontWeight: 700, fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap", flexShrink: 0 }}>{yen(w.price)}</span>
             </button>
           );
         })}
       </div>
       {wallet.yen < cheapest && <div style={{ fontSize: 12, opacity: 0.8, marginTop: 10 }}>{L("Out of yen? The konbini has an ATM at the back.", "お金が足りなければ、コンビニの奥にATMがあります。")}</div>}
-      <button type="button" onClick={() => openShop(null)} style={{ marginTop: 12, width: "100%", padding: "8px 12px", borderRadius: 10, border: "none", background: "rgba(255,255,255,0.14)", color: "#fff", cursor: "pointer", font: "inherit", fontSize: 14 }}>
+      <button type="button" onClick={() => openShop(null)} style={{ marginTop: 12, flexShrink: 0, width: "100%", padding: "8px 12px", borderRadius: 10, border: "none", background: "rgba(255,255,255,0.14)", color: "#fff", cursor: "pointer", font: "inherit", fontSize: 14 }}>
         {L("Close", "閉じる")}
       </button>
     </div>
