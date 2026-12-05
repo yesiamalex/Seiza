@@ -51,46 +51,99 @@ export function FantasyButton() {
   );
 }
 
-/** The record for the weapon in hand, small, under the bars. */
+const GOLD = "#e8c37a";
+/** Knockouts, downs, and assists over one: how well a weapon's going. */
+const ratio = (r: { k: number; d: number; a: number }) => (r.k + r.a) / Math.max(1, r.d);
+
+/** Little marks for the record: crossed blades, a skull, joined hands, a flame. */
+const KoIcon = () => (
+  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden>
+    <path d="M4 4l11 11M20 4L9 15M14 18l4 2 2-4M10 18l-4 2-2-4" />
+  </svg>
+);
+const DownIcon = () => (
+  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+    <path d="M5 11a7 7 0 1 1 14 0v3l-2 1v4H7v-4l-2-1z" />
+    <circle cx="9.5" cy="11.5" r="1.4" fill="currentColor" />
+    <circle cx="14.5" cy="11.5" r="1.4" fill="currentColor" />
+  </svg>
+);
+const AssistIcon = () => (
+  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+    <path d="M3 12l4-4 4 3 3-3 4 1 3 3-6 6-3-2-3 2z" />
+  </svg>
+);
+const FlameIcon = () => (
+  <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden>
+    <path d="M12 2c1 4 6 6 6 12a6 6 0 0 1-12 0c0-3 2-5 3-6 0 2 1 3 2 3 0-3-1-6 1-9z" />
+  </svg>
+);
+
+/** One of the record's numbers, as a small badge: its mark, the number, its name. */
+function Stat({ icon, value, label, color, title }: { icon: JSX.Element; value: string | number; label: string; color: string; title: string }) {
+  return (
+    <span title={title} style={{ display: "inline-flex", alignItems: "center", gap: 4, padding: "2px 7px 2px 5px", borderRadius: 6, background: "linear-gradient(180deg, rgba(40,22,30,0.85), rgba(16,12,18,0.85))", border: `1px solid ${color}66`, boxShadow: `inset 0 1px 0 rgba(255,255,255,0.08), 0 0 8px ${color}22`, color, fontVariantNumeric: "tabular-nums", lineHeight: 1.2 }}>
+      {icon}
+      <b style={{ color: "#fff", fontSize: 12 }}>{value}</b>
+      <span style={{ fontSize: 9, letterSpacing: 0.6, textTransform: "uppercase", opacity: 0.8 }}>{label}</span>
+    </span>
+  );
+}
+
+/** The record for the weapon in hand, under the bars: knockouts, downs,
+ *  assists, and its best combo, as badges. */
 function RecordLine({ weapon }: { weapon: Weapon }) {
   const r = useStore(record)[weapon];
   if (!r) return null;
   return (
-    <small style={{ textAlign: "center", fontSize: 11, opacity: 0.75, fontVariantNumeric: "tabular-nums" }}>
-      K {r.k} · D {r.d} · A {r.a} · {L(`best ×${r.combo}`, `最高 ×${r.combo}`)}
-    </small>
+    <div style={{ display: "flex", justifyContent: "center", flexWrap: "wrap", gap: 4, fontSize: 11, textShadow: "none" }}>
+      <Stat icon={<KoIcon />} value={r.k} label="K" color={ACCENT} title={L("Knockouts", "撃破")} />
+      <Stat icon={<DownIcon />} value={r.d} label="D" color="#b9a7b0" title={L("Knocked out", "ダウン")} />
+      <Stat icon={<AssistIcon />} value={r.a} label="A" color="#8fd3ff" title={L("Assists", "アシスト")} />
+      <Stat icon={<FlameIcon />} value={`×${r.combo}`} label={L("best", "最高")} color={GOLD} title={L("Best combo", "最高コンボ")} />
+    </div>
   );
 }
 
-/** Your record with each weapon used so far, on this device. */
+/** Your record with each weapon used so far, on this device: a card a
+ *  weapon, its knockouts, downs, and assists as badges, its ratio, its best
+ *  combo; the weapon going best crowned. */
 function RecordTable() {
   const rows = useStore(record);
   const used = usedWeapons(rows);
   if (used.length === 0) return null;
-  const cell: CSSProperties = { textAlign: "right", padding: "1px 6px", fontVariantNumeric: "tabular-nums" };
+  const champion = [...used].sort((a, b) => ratio(rows[b]!) - ratio(rows[a]!))[0];
+  const total = used.reduce((t, w) => ({ k: t.k + rows[w]!.k, d: t.d + rows[w]!.d, a: t.a + rows[w]!.a }), { k: 0, d: 0, a: 0 });
   return (
-    <table style={{ fontSize: 12, borderCollapse: "collapse", opacity: 0.9 }} aria-label={L("Your record", "あなたの戦績")}>
-      <thead>
-        <tr style={{ color: ACCENT }}>
-          <th style={{ textAlign: "left", fontWeight: 600 }}>{L("Your record", "戦績")}</th>
-          <th style={cell} title={L("Knockouts", "撃破")}>K</th>
-          <th style={cell} title={L("Knocked out", "ダウン")}>D</th>
-          <th style={cell} title={L("Assists", "アシスト")}>A</th>
-          <th style={cell}>{L("Best combo", "最高コンボ")}</th>
-        </tr>
-      </thead>
-      <tbody>
-        {used.map((w) => (
-          <tr key={w}>
-            <td>{L(...WEAPON_SPECS[w].label)}</td>
-            <td style={cell}>{rows[w]!.k}</td>
-            <td style={cell}>{rows[w]!.d}</td>
-            <td style={cell}>{rows[w]!.a}</td>
-            <td style={cell}>×{rows[w]!.combo}</td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
+    <div aria-label={L("Your record", "あなたの戦績")} style={{ display: "grid", gap: 6, padding: 8, borderRadius: 10, background: "linear-gradient(160deg, rgba(255,107,129,0.12), rgba(16,12,18,0.4) 60%)", border: `1px solid ${ACCENT}44` }}>
+      <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 8 }}>
+        <strong style={{ color: ACCENT, fontSize: 12, letterSpacing: 0.4, textTransform: "uppercase" }}>{L("Your record", "戦績")}</strong>
+        <small style={{ opacity: 0.75, fontVariantNumeric: "tabular-nums" }} title={L("(Knockouts + assists) per down, all weapons", "(撃破+アシスト)÷ダウン、全武器")}>
+          {L("Ratio", "KDA比")} <b style={{ color: "#fff" }}>{ratio(total).toFixed(1)}</b>
+        </small>
+      </div>
+      {used.map((w) => {
+        const r = rows[w]!;
+        const best = w === champion && used.length > 1;
+        return (
+          <div key={w} style={{ display: "grid", gap: 4, padding: "6px 8px", borderRadius: 8, background: "rgba(10,8,12,0.5)", border: `1px solid ${best ? GOLD + "88" : "rgba(255,255,255,0.08)"}` }}>
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6, fontSize: 12 }}>
+              <span style={{ fontWeight: 700 }}>
+                {best && <span aria-label={L("Going best", "絶好調")} title={L("Going best", "絶好調")} style={{ color: GOLD, marginRight: 4 }}>♛</span>}
+                {L(...WEAPON_SPECS[w].label)}
+              </span>
+              <small style={{ opacity: 0.75, fontVariantNumeric: "tabular-nums" }}>{ratio(r).toFixed(1)}</small>
+            </div>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 4, fontSize: 11 }}>
+              <Stat icon={<KoIcon />} value={r.k} label="K" color={ACCENT} title={L("Knockouts", "撃破")} />
+              <Stat icon={<DownIcon />} value={r.d} label="D" color="#b9a7b0" title={L("Knocked out", "ダウン")} />
+              <Stat icon={<AssistIcon />} value={r.a} label="A" color="#8fd3ff" title={L("Assists", "アシスト")} />
+              <Stat icon={<FlameIcon />} value={`×${r.combo}`} label={L("best", "最高")} color={GOLD} title={L("Best combo", "最高コンボ")} />
+            </div>
+          </div>
+        );
+      })}
+    </div>
   );
 }
 
@@ -156,9 +209,11 @@ export function FantasyStatus({ touch }: { touch: boolean }) {
         <RecordLine weapon={state.weapon} />
         {state.chain >= 2 && !state.ko && (
           // Hits in a row fill the special faster (combat.ts), so say so.
-          <small key={state.chain} style={{ textAlign: "center", fontSize: 12, fontWeight: 700, color: full ? ELEMENT_COLORS[state.element] : "#ffe3a3" }}>
-            {L(`Combo ×${state.chain}`, `コンボ ×${state.chain}`)}
-          </small>
+          // Keyed by the count, so each hit in the run pops it again (GlobalStyles).
+          <div key={state.chain} className="seiza-combo-pop" style={{ justifySelf: "center", display: "inline-flex", alignItems: "baseline", gap: 5, padding: "1px 10px", borderRadius: 999, background: "rgba(16,12,18,0.7)", border: `1px solid ${full ? ELEMENT_COLORS[state.element] : GOLD}`, color: full ? ELEMENT_COLORS[state.element] : "#ffe3a3", boxShadow: `0 0 12px ${full ? ELEMENT_COLORS[state.element] : GOLD}55` }}>
+            <span style={{ fontSize: 10, letterSpacing: 1, textTransform: "uppercase", opacity: 0.85 }}>{L("Combo", "コンボ")}</span>
+            <b style={{ fontSize: 15, fontStyle: "italic", fontVariantNumeric: "tabular-nums" }}>×{state.chain}</b>
+          </div>
         )}
       </div>
       </Docked>
