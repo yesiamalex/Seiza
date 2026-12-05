@@ -3,7 +3,7 @@
 // money and nothing is sent anywhere); the konbini's ATM tops it up.
 import type { Consumable } from "../../../src/avatar/heat";
 
-export type ShopId = "vending" | "konbini" | "cafe" | "famiresu" | "burger" | "kissa";
+export type ShopId = "vending" | "konbini" | "cafe" | "famiresu" | "burger" | "kissa" | "seilter";
 
 export interface Ware {
   id: string;
@@ -44,6 +44,21 @@ export const SHOPS: Record<ShopId, Shop> = {
       { id: "cream", ja: "クリームソーダ", en: "Cream soda", price: 620, item: "cup" },
       { id: "napolitan", ja: "ナポリタン", en: "Napolitan spaghetti", price: 850, item: "meal" },
       { id: "pudding", ja: "プリン", en: "Custard pudding", price: 450, item: "meal" },
+    ],
+  },
+  // Seilter's bar: a live house's drink, 600 yen whatever it is (the
+  // drink ticket on top of the door price, the way small venues keep going).
+  seilter: {
+    ja: "セイルター ドリンク",
+    en: "Seilter bar",
+    wait: 2.5,
+    wares: [
+      { id: "beer", ja: "生ビール", en: "Draft beer", price: 600, item: "cup" },
+      { id: "highball", ja: "ハイボール", en: "Highball", price: 600, item: "cup" },
+      { id: "lemonsour", ja: "レモンサワー", en: "Lemon sour", price: 600, item: "cup" },
+      { id: "ginger", ja: "ジンジャーエール", en: "Ginger ale", price: 600, item: "cup" },
+      { id: "cola", ja: "コーラ", en: "Cola", price: 600, item: "cup" },
+      { id: "oolong", ja: "ウーロン茶", en: "Oolong tea", price: 600, item: "tea" },
     ],
   },
   vending: {

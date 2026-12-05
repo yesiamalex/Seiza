@@ -167,7 +167,7 @@ export const BAR_STOOLS: [number, number][] = [-53.75, -52.85, -51.95, -51.15].m
 export const STOOL_HEIGHT = SEAT_HEIGHT + 0.25;
 
 /** The PA booth: on the east wall, facing the stage across the hall; the lights' switches beside it. */
-export const PA_DESK = { x0: -52.5, x1: -51.8, z0: 86.6, z1: 88.4 };
+export const PA_DESK = { x0: -52.5, x1: -51.8, z0: 86.05, z1: 88.4 };
 export const SWITCHES = { x: HALL.x1 - WALL - 0.01, z0: 88.75, y: FLOOR_Y + 1.35, step: 0.3 };
 /** The lockers, on the east wall toward the bar. */
 export const LOCKERS = { x0: HALL.x1 - WALL - 0.4, x1: HALL.x1 - WALL, z0: 83.9, z1: 85.9 };
@@ -221,11 +221,12 @@ const around = ([x, z]: [number, number], hx: number, hz = hx) => o(x - hx, x + 
 export const LEAF_OPEN = ob(DOOR_LEAF);
 export const LEAF_SHUT: Obstacle = { ...o(HALL_DOOR[0], HALL_DOOR[1], PARTITION.z0, PARTITION.z1), disabled: true };
 /** Backstage's door, from the stage: open or shut like the hall's (its key
- *  in the world state), its leaf swinging in along backstage's west side. */
+ *  in the world state), hinged at its east jamb, its leaf swinging in to
+ *  lie by the side wall, out of the room's way. */
 export const BACKSTAGE_DOOR_KEY = "livehouse.backstage";
 export const BACKSTAGE_DOOR_HEIGHT = 2.05;
 export const backstageShut = (state: Record<string, unknown>) => state[BACKSTAGE_DOOR_KEY] === "shut";
-export const BACKSTAGE_LEAF_OPEN = o(BACKSTAGE_DOOR[0] + 0.01, BACKSTAGE_DOOR[0] + 0.08, BACKSTAGE_WALL.z1, BACKSTAGE_WALL.z1 + (BACKSTAGE_DOOR[1] - BACKSTAGE_DOOR[0]));
+export const BACKSTAGE_LEAF_OPEN = o(BACKSTAGE_DOOR[1] - 0.08, BACKSTAGE_DOOR[1] - 0.01, BACKSTAGE_WALL.z1, BACKSTAGE_WALL.z1 + (BACKSTAGE_DOOR[1] - BACKSTAGE_DOOR[0]));
 export const BACKSTAGE_LEAF_SHUT: Obstacle = { ...o(BACKSTAGE_DOOR[0], BACKSTAGE_DOOR[1], BACKSTAGE_WALL.z0, BACKSTAGE_WALL.z1), disabled: true };
 /** The side door's leaf: shut across its doorway, or swung into backstage along its wall to the stage. */
 export const SIDE_LEAF_OPEN: Obstacle = o(BACKSTAGE_SIDE.x0 - (SIDE_DOOR[1] - SIDE_DOOR[0]), BACKSTAGE_SIDE.x0, SIDE_DOOR[0] - 0.08, SIDE_DOOR[0] + 0.05);

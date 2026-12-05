@@ -56,8 +56,9 @@ signs are its own; it imitates no real business.
   On your left, a heavy soundproof door (shut it, and the band is muffled
   more on the stair and the street) leads to a narrower stair, papered in more posters,
   that turns and runs down beside the hall behind a balustrade. At its foot
-  is the bar on your left, where Seina-san, who runs the place, tells you
-  how a gig night goes in Japan (the drink ticket, OPEN and START). Turn
+  is the bar on your left (click the counter for a drink, 600 yen
+  whatever it is), where Seina-san, who runs the place, tells you how a gig
+  night goes in Japan (the drink ticket, OPEN and START). Turn
   right into the low black hall: the stage on your right, with a kit, keys,
   a guitar and a bass, amps, mics and wedges under a truss of coloured
   lights; ahead, the big round clock among its pipes, a bench under it; on

@@ -84,6 +84,11 @@ export function purchase(id: ShopId, ware: Ware): boolean {
       speak("ありがとうございます!少々お待ちください。", "ja-JP", { pitch: 1.2, rate: 1.1, who: `clerk-${id}` });
       showCaption("ご注文ありがとうございます", "Thanks for your order: just a moment");
       break;
+    case "seilter":
+      register();
+      speak(["はい。…ちょっと待って。", "600円ね。", "…それ、悪くない選び方。"][Math.floor(Math.random() * 3)], "ja-JP", { pitch: 0.95, rate: 0.95, who: "seina" });
+      showCaption(`${ware.ja}`, `${ware.en}: Seina-san pours it`);
+      break;
     case "kissa":
       register();
       speak("かしこまりました。", "ja-JP", { pitch: 0.85, who: `clerk-${id}` });
@@ -108,7 +113,8 @@ export function purchase(id: ShopId, ware: Ware): boolean {
 
 /** How what's made for you is brought (a can or an onigiri is just handed over). */
 function dishFor(id: ShopId, ware: Ware): Dish | null {
-  if (id === "vending" || id === "konbini") return null;
+  // (Seilter's drinks are handed over the bar.)
+  if (id === "vending" || id === "konbini" || id === "seilter") return null;
   if (id === "burger") return ware.item === "cup" ? "cup" : "tray";
   return ware.item === "cup" ? "cup" : "plate";
 }
