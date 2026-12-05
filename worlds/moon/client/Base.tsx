@@ -28,6 +28,70 @@ const RAIL = "#d8d8d8";
 const CONCRETE = "#a7a39a";
 const ORANGE = "#e07a3f";
 
+/**
+ * A spacesuit hung on its rack, its front toward `face`: a hard upper torso
+ * with its chest controls and a mission patch, the life-support pack on its
+ * back, bearing rings at the neck, shoulders, elbows, waist, and knees, soft
+ * sleeves and legs between them with a coloured stripe (red for one suit,
+ * blue for the other, as crews tell theirs apart), dark gloves, and boots.
+ */
+function hangSuit(b: Builder, lit: Builder, x: number, z: number, face: number, accent: string) {
+  const fwd: [number, number] = [Math.sin(face), Math.cos(face)];
+  const side: [number, number] = [Math.cos(face), -Math.sin(face)];
+  const at = (s: number, y: number, f = 0): [number, number, number] => [x + side[0] * s + fwd[0] * f, y, z + side[1] * s + fwd[1] * f];
+  const turn: [number, number, number] = [0, face, 0];
+  const place = (g: THREE.BufferGeometry, p: [number, number, number], color: string) => {
+    g.rotateY(face);
+    g.translate(...p);
+    b.raw(g, color);
+  };
+  const RING = "#b6bcc4";
+  const GLOVE = "#4f5967";
+  const BOOT = "#3b3f46";
+  // The hard upper torso, rounded over the shoulders; the neck ring on top.
+  place(new THREE.CylinderGeometry(0.24, 0.21, 0.5, 20).scale(1, 1, 0.68), at(0, 1.33), WHITE);
+  place(new THREE.SphereGeometry(0.24, 20, 8, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.5, 0.68), at(0, 1.58), WHITE);
+  place(new THREE.TorusGeometry(0.11, 0.026, 8, 22).rotateX(Math.PI / 2), at(0, 1.68), RING);
+  // Its chest controls: a grey box, three lit buttons, a dial.
+  b.box([0.26, 0.13, 0.07], at(0, 1.36, 0.165), PANEL, turn);
+  ["#7cff9e", "#ffb02e", "#4fd8ff"].forEach((c, k) => lit.box([0.03, 0.03, 0.01], at(-0.07 + k * 0.05, 1.37, 0.203), c, turn));
+  place(new THREE.CylinderGeometry(0.025, 0.025, 0.02, 12).rotateX(Math.PI / 2), at(0.09, 1.34, 0.205), "#2c3038");
+  // The mission patch, on the left of the chest.
+  place(new THREE.CylinderGeometry(0.045, 0.045, 0.006, 16).rotateX(Math.PI / 2), at(-0.15, 1.5, 0.15), accent);
+  place(new THREE.CylinderGeometry(0.03, 0.03, 0.007, 16).rotateX(Math.PI / 2), at(-0.15, 1.5, 0.151), "#f4f2ec");
+  // The life-support pack on its back: a white case, its grey side panels, the radio's stub.
+  b.box([0.46, 0.6, 0.2], at(0, 1.33, -0.25), WHITE, turn);
+  for (const s of [-1, 1]) b.box([0.02, 0.5, 0.16], at(s * 0.235, 1.33, -0.25), PANEL, turn);
+  b.bar(at(0.16, 1.63, -0.3), at(0.16, 1.82, -0.3), 0.008, "#9aa0a6");
+  // Waist: its bearing ring, and the soft brief under it.
+  place(new THREE.TorusGeometry(0.205, 0.024, 8, 24).rotateX(Math.PI / 2).scale(1, 1, 0.7), at(0, 1.07), RING);
+  place(new THREE.CylinderGeometry(0.21, 0.19, 0.18, 18).scale(1, 1, 0.7), at(0, 0.97), WHITE);
+  // Arms, from the shoulder's bearing, out a little and down: sleeve, elbow ring, sleeve, wrist ring, glove.
+  for (const s of [-1, 1]) {
+    const shoulder = at(s * 0.29, 1.52);
+    const elbow = at(s * 0.33, 1.2, 0.02);
+    const wrist = at(s * 0.31, 0.96, 0.05);
+    b.bar(at(s * 0.25, 1.53), at(s * 0.32, 1.51), 0.088, RING);
+    b.bar(shoulder, elbow, 0.072, WHITE);
+    b.bar(at(s * 0.31, 1.4, 0.01), at(s * 0.315, 1.36, 0.012), 0.076, accent);
+    b.bar(at(s * 0.33, 1.23, 0.018), at(s * 0.33, 1.18, 0.022), 0.079, RING);
+    b.bar(elbow, wrist, 0.065, WHITE);
+    b.bar(at(s * 0.31, 0.99, 0.048), at(s * 0.31, 0.95, 0.05), 0.07, RING);
+    place(new THREE.SphereGeometry(0.06, 12, 10).scale(0.9, 1.25, 0.7), at(s * 0.31, 0.87, 0.06), GLOVE);
+  }
+  // Legs: thigh, the stripe, knee ring, shin, and the boots, their soles.
+  for (const s of [-1, 1]) {
+    b.bar(at(s * 0.11, 0.92), at(s * 0.12, 0.56), 0.09, WHITE);
+    b.bar(at(s * 0.115, 0.78), at(s * 0.116, 0.72), 0.094, accent);
+    b.bar(at(s * 0.12, 0.58), at(s * 0.12, 0.52), 0.095, RING);
+    b.bar(at(s * 0.12, 0.54), at(s * 0.12, 0.16), 0.085, WHITE);
+    b.box([0.17, 0.15, 0.3], at(s * 0.12, 0.085, 0.04), BOOT, turn);
+    b.box([0.18, 0.03, 0.32], at(s * 0.12, 0.015, 0.04), "#1f2226", turn);
+  }
+  // Its name strip, over the chest's right.
+  b.box([0.14, 0.05, 0.01], at(0.13, 1.5, 0.152), ORANGE, turn);
+}
+
 function seeded(seed: number) {
   let s = seed >>> 0;
   return () => {
@@ -346,29 +410,22 @@ function buildBase() {
       const [px, pz] = along(d);
       b.bar([px, 0, pz], [px, 1.9, pz], 0.03, STEEL);
     }
-    for (const d of [-0.45, 0.45]) {
+    [-0.45, 0.45].forEach((d, i) => {
       const [sx, sz] = along(d);
-      // A suit, hung up: torso, arms, legs, the life-support pack behind.
-      b.box([0.5, 0.62, 0.3], [sx, 1.3, sz], WHITE, [0, face, 0]);
-      b.box([0.42, 0.5, 0.16], [sx - Math.sin(face) * 0.2, 1.32, sz - Math.cos(face) * 0.2], PANEL, [0, face, 0]);
-      for (const arm of [-1, 1]) {
-        const [hx, hz] = [sx + Math.cos(face) * arm * 0.32, sz - Math.sin(face) * arm * 0.32];
-        b.bar([hx, 1.55, hz], [hx, 0.98, hz], 0.075, WHITE);
-      }
-      for (const leg of [-1, 1]) {
-        const [lx, lz] = [sx + Math.cos(face) * leg * 0.13, sz - Math.sin(face) * leg * 0.13];
-        b.bar([lx, 0.98, lz], [lx, 0.42, lz], 0.09, WHITE);
-        b.box([0.16, 0.12, 0.28], [lx, 0.06, lz], "#4a4d52", [0, face, 0]);
-      }
-      b.box([0.14, 0.06, 0.02], [sx + Math.sin(face) * 0.16, 1.45, sz + Math.cos(face) * 0.16], ORANGE, [0, face, 0]);
-      // Its helmet on the shelf above, a gold visor.
-      const helmet = new THREE.SphereGeometry(0.17, 16, 12);
+      hangSuit(b, lit, sx, sz, face, i === 0 ? "#c8302b" : "#2f6fd0");
+      // Its helmet on the shelf above: the shell, a gold visor, its two lamps.
+      const helmet = new THREE.SphereGeometry(0.17, 18, 14);
       helmet.translate(sx, 2.06, sz);
       b.raw(helmet, WHITE);
-      const visor = new THREE.SphereGeometry(0.172, 16, 8, face + Math.PI / 2 - 0.9, 1.8, 0.9, 0.9);
+      const visor = new THREE.SphereGeometry(0.172, 18, 10, face + Math.PI / 2 - 0.9, 1.8, 0.9, 0.9);
       visor.translate(sx, 2.06, sz);
       b.raw(visor, "#c9961a");
-    }
+      for (const side of [-1, 1]) {
+        const [lx, lz] = [sx + Math.cos(face) * side * 0.12 + Math.sin(face) * 0.1, sz - Math.sin(face) * side * 0.12 + Math.cos(face) * 0.1];
+        b.box([0.05, 0.04, 0.06], [lx, 2.2, lz], "#d9dde2", [0, face, 0]);
+        lit.box([0.035, 0.025, 0.01], [lx + Math.sin(face) * 0.031, 2.2, lz + Math.cos(face) * 0.031], "#fff6d8", [0, face, 0]);
+      }
+    });
   }
 
   // --- the habitat ---
@@ -643,10 +700,13 @@ function buildBase() {
     }
   }
   {
-    const { x, z } = GH_BENCH;
-    b.box([0.42, 0.06, 1.5], [x, 0.44, z], "#9a6e45");
-    b.box([0.06, 0.4, 1.5], [x - 0.2, 0.68, z], "#9a6e45");
-    for (const dz of [-0.65, 0.65]) b.box([0.38, 0.42, 0.06], [x, 0.21, z + dz], STEEL);
+    // Along the wall, its back to it, facing into the dome.
+    const { x, z, angle, along } = GH_BENCH;
+    const out: [number, number] = [Math.sin(angle), Math.cos(angle)];
+    const turn: [number, number, number] = [0, angle, 0];
+    b.box([1.5, 0.06, 0.42], [x, 0.44, z], "#9a6e45", turn);
+    b.box([1.5, 0.4, 0.06], [x + out[0] * 0.2, 0.68, z + out[1] * 0.2], "#9a6e45", turn);
+    for (const d of [-0.65, 0.65]) b.box([0.06, 0.42, 0.38], [x + along[0] * d, 0.21, z + along[1] * d], STEEL, turn);
   }
   // The greenhouse's frame: ribs over the glass.
   for (let k = 0; k < 10; k++) {

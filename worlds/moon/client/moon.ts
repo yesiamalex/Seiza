@@ -275,10 +275,17 @@ export const ARRIVAL = { x: 0, z: 14 };
 /** The welcome sign, between the arrival and the base: its middle and its turn. */
 export const WELCOME = { x: 3.4, z: 9.6, yaw: -0.3 };
 /** In the greenhouse, between its airlock and its beds: a research bench
- *  with two stools on the north side, a bench to sit and look at the
- *  plants on the south. (Its door faces −x, so these sit just inside it.) */
+ *  with two stools on the north side. (Its door faces −x, so it sits just
+ *  inside it.) And a bench to sit and look at the plants, back to the wall
+ *  beside the gear rack (not in front of it): `angle` round the dome from
+ *  its door's side, its middle, and the way along it. */
 export const GH_TABLE = { x: 15 - 2.6, z: -6 - 2.4 };
-export const GH_BENCH = { x: 15 - 2.6, z: -6 + 2.5 };
+export const GH_BENCH = (() => {
+  // The rack is at the door + 0.62 rad (RACK_OFF); half a metre past its end.
+  const angle = -Math.PI / 2 + 0.62 + 0.52;
+  const d = 5 - 0.85;
+  return { angle, x: 15 + Math.sin(angle) * d, z: -6 + Math.cos(angle) * d, along: [Math.cos(angle), -Math.sin(angle)] as [number, number] };
+})();
 
 /** A point `d` metres out from a dome's centre in the direction `angle` (0 toward +z). */
 export const domePoint = (dome: Dome, angle: number, d: number): [number, number] => [dome.x + Math.sin(angle) * d, dome.z + Math.cos(angle) * d];
@@ -351,8 +358,10 @@ export function moonObstacles(): Obstacle[] {
   return list;
 }
 
-/** The habitat's bunks (round its wall, the angle from its door): both berths of each a bed to lie in. */
-export const BUNKS = [Math.PI * 1.7, Math.PI * 1.9];
+/** The habitat's bunks (round its wall, the angle from its door): both berths
+ *  of each a bed to lie in. Well round from the doorway, to your right as
+ *  you face the door from inside, so the way in stays clear. */
+export const BUNKS = [Math.PI * 1.55, Math.PI * 1.75];
 export const BUNK_TOP = 0.505;
 /** How much higher the upper berth's mattress is (Base: frames at 0.3 and 1.25). */
 export const BUNK_RISE = 0.95;
@@ -379,9 +388,9 @@ export function moonSeats(): Seat[] {
     seats.push({ id: `moon-console-${i}`, position: [x, 0, z], rotationY: a + Math.PI, label: "Console chair" });
   });
   // The greenhouse: two stools at the research bench (facing it, north), two
-  // places on the bench facing the beds (east, +x).
+  // places on the bench facing into the dome, its beds.
   for (const dx of [-0.35, 0.35]) seats.push({ id: `moon-gh-stool-${dx > 0 ? 1 : 0}`, position: [GH_TABLE.x + dx, 0, GH_TABLE.z + 0.75], rotationY: 0, label: "Research stool" });
-  for (const dz of [-0.4, 0.4]) seats.push({ id: `moon-gh-bench-${dz > 0 ? 1 : 0}`, position: [GH_BENCH.x, 0, GH_BENCH.z + dz], rotationY: -Math.PI / 2, label: "Greenhouse bench" });
+  for (const d of [-0.4, 0.4]) seats.push({ id: `moon-gh-bench-${d > 0 ? 1 : 0}`, position: [GH_BENCH.x + GH_BENCH.along[0] * d, 0, GH_BENCH.z + GH_BENCH.along[1] * d], rotationY: GH_BENCH.angle, label: "Greenhouse bench" });
   BUNKS.forEach((a, i) => {
     const b = bunk(a);
     // Feet toward the bunk's far end: an avatar at yaw y faces (−sin y, −cos y).
