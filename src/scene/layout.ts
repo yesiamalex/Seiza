@@ -1378,8 +1378,20 @@ const BUILDING = ["classroom", "corridor", "hall", "outside"];
  * the same room, 1 from the next room (through its doorway), 2 or more
  * round corners and through walls. A world's own room opens onto outside.
  */
+/**
+ * A world's own say over how many walls stand between two of its zones (or
+ * one of them and "outside"), for walls that come and go: a door shut or
+ * open. Undefined leaves it to the rule below.
+ */
+let worldSoundWalls: ((a: string, b: string) => number | undefined) | null = null;
+export function setWorldSoundWalls(wallsAt: ((a: string, b: string) => number | undefined) | null): void {
+  worldSoundWalls = wallsAt;
+}
+
 export function wallsBetween(a: string, b: string): number {
   if (a === b || a === "open" || b === "open") return 0;
+  const own = worldSoundWalls?.(a, b);
+  if (own !== undefined) return own;
   const step = (zone: string): [string, number] => (BUILDING.includes(zone) ? [zone, 0] : ["outside", 1]);
   const [ra, ea] = step(a);
   const [rb, eb] = step(b);
