@@ -336,7 +336,7 @@ NISHI_PEOPLE.push(
     // A live house owner of the cool, unbothered kind: tall and slim, long
     // straight golden hair, a little of it tied up at the side, fair, in black from top to boots; blunt, and
     // kinder than she lets on.
-    avatar: look({ skin: "#f8e0cf", hairStyle: "sidetail", hairColor: "#f0cf6a", eyeColor: "#8c2f39", top: "longsleeve", topColor: "#17171a", bottom: "pants", bottomColor: "#22252e", shoeColor: "#111113", accessories: [], height: 1.1, build: 0.88, shoulders: 0.94, waist: 0.84 }),
+    avatar: look({ skin: "#f8e0cf", hairStyle: "sidetail", hairColor: "#f0cf6a", eyeColor: "#8c2f39", top: "longsleeve", topColor: "#17171a", bottom: "pants", bottomColor: "#22252e", shoeColor: "#111113", accessories: ["tuft"], height: 1.1, build: 0.88, shoulders: 0.94, waist: 0.84 }),
     ...behind(SEINA),
     chatter: [
       { ja: "…いらっしゃい。ドリンク代、600円。", en: "...Hey. Drink's 600 yen." },
@@ -390,7 +390,7 @@ NISHI_PEOPLE.push(
       invite: "Ask me about the band, starting one, or our next gig!",
       inviteJa: "バンドのこと、バンドの始め方、次のライブのこと、何でも聞いて!",
     },
-    avatar: look({ skin: "#f4d2bb", hairStyle: "sidetail", hairColor: "#e9c46a", eyeColor: "#7a5230", top: "tshirt", topColor: "#f2f0eb", bottom: "shorts", bottomColor: "#2f3b52", shoeColor: "#e8c37a", accessories: ["ribbon"], accessoryColor: "#c8302b", height: 0.93, build: 0.94, shoulders: 0.9, waist: 0.84 }),
+    avatar: look({ skin: "#f4d2bb", hairStyle: "sidetail", hairColor: "#e9c46a", eyeColor: "#7a5230", top: "tshirt", topColor: "#f2f0eb", bottom: "shorts", bottomColor: "#2f3b52", shoeColor: "#e8c37a", accessories: ["ribbon", "tuft"], accessoryColor: "#c8302b", height: 0.93, build: 0.94, shoulders: 0.9, waist: 0.84 }),
     // Round the stage, by her kit, never off it for long.
     stops: [
       { at: [-60.6, STAGE_Y, 84.2], wait: 60 },

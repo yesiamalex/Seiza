@@ -18,7 +18,7 @@ export const DESIGNER_AVATAR_PREFIX = "seiza-avatar:v1:";
 export const HAIR_STYLES = ["short", "bob", "long", "ponytail", "bun", "buzz", "sidetail", "twintails", "hime", "shaggy", "none"] as const;
 export const TOP_STYLES = ["tshirt", "longsleeve", "hoodie", "blazer", "dress"] as const;
 export const BOTTOM_STYLES = ["pants", "shorts", "skirt"] as const;
-export const ACCESSORIES = ["glasses", "cap", "headphones", "tie", "hairclip", "ribbon", "earrings", "beanie"] as const;
+export const ACCESSORIES = ["glasses", "cap", "headphones", "tie", "hairclip", "ribbon", "earrings", "beanie", "tuft"] as const;
 
 export type HairStyle = (typeof HAIR_STYLES)[number];
 export type TopStyle = (typeof TOP_STYLES)[number];

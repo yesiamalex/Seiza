@@ -663,6 +663,18 @@ export function buildDesignerVrm(spec: AvatarSpec): VRM {
     add("head", cap(0.15, Math.PI * 0.44), accessory, [0, headY + 0.02, -0.006], [0, 0, 0], [1, 1.12, 1.04]);
     add("head", new THREE.TorusGeometry(0.142, 0.016, 8, 30), accessory, [0, headY + 0.045, -0.006], [Math.PI / 2 - 0.08, 0, 0], [1, 1.03, 1]);
   }
+  if (spec.accessories.includes("tuft") && !capped) {
+    // A triangle of hair standing up off the front of the crown, a little
+    // forward, in the hair's own colour: flat, with softly rounded edges.
+    const shape = new THREE.Shape();
+    shape.moveTo(-0.034, 0);
+    shape.lineTo(0.034, 0);
+    shape.lineTo(0.004, 0.072);
+    shape.closePath();
+    const tuft = new THREE.ExtrudeGeometry(shape, { depth: 0.01, bevelEnabled: true, bevelThickness: 0.003, bevelSize: 0.003, bevelSegments: 2, curveSegments: 1 });
+    tuft.translate(0, 0, -0.005);
+    add("head", tuft, hair, onHead(scalpPoint(0, 0.12 * Math.PI, -0.004)), [0.38, 0, 0.08]);
+  }
   if (spec.accessories.includes("headphones")) {
     add("head", new THREE.TorusGeometry(0.148, 0.012, 8, 28, Math.PI), accessory, [0, headY + 0.01, 0]);
     for (const side of [1, -1]) add("head", new THREE.CylinderGeometry(0.045, 0.045, 0.035, 20), accessory, [0.14 * side, headY - 0.005, 0], [0, 0, HALF_PI]);
