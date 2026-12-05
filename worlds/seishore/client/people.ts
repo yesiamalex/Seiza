@@ -364,11 +364,17 @@ NISHI_PEOPLE.push(
     },
     // Sleepy-eyed, long dark hair over one eye, all black, the headphones always on.
     avatar: look({ skin: "#f1d3bf", hairStyle: "hime", hairColor: "#24202a", eyeColor: "#222222", top: "hoodie", topColor: "#1c1c20", bottom: "pants", bottomColor: "#1c1c20", shoeColor: "#111113", accessories: ["headphones", "earrings"], accessoryColor: "#3a3d42", height: 1.02, build: 0.9, shoulders: 0.9, waist: 0.84 }),
-    // At the desk, then up to the stage's front to check a monitor, and back.
+    // At the desk, then round its north end (never through it) up to the
+    // stage's front to check a monitor, and back the same way.
     stops: [
       { at: [PA_DESK.x1 + 0.4, FLOOR_Y, (PA_DESK.z0 + PA_DESK.z1) / 2], wait: 90 },
-      { at: [-58.6, FLOOR_Y, 85.3], wait: 20 },
+      { at: [PA_DESK.x1 + 0.4, FLOOR_Y, PA_DESK.z1 + 0.45], wait: 0 },
+      { at: [PA_DESK.x0 - 0.5, FLOOR_Y, PA_DESK.z1 + 0.45], wait: 0 },
       { at: [-58.6, FLOOR_Y, 88.1], wait: 15 },
+      { at: [-58.6, FLOOR_Y, 85.3], wait: 20 },
+      { at: [-58.6, FLOOR_Y, 88.1], wait: 0 },
+      { at: [PA_DESK.x0 - 0.5, FLOOR_Y, PA_DESK.z1 + 0.45], wait: 0 },
+      { at: [PA_DESK.x1 + 0.4, FLOOR_Y, PA_DESK.z1 + 0.45], wait: 0 },
     ],
     speed: 0.6,
     chatter: [

@@ -63,8 +63,11 @@ export const FLOWERBED = { x0: STAIR_END.x0, x1: STREET_OPENING.x1, z0: HALL.z0 
 /** The wall between the stairwell and everything north of it, the hall's door in it. */
 export const PARTITION = { x0: STAIR_END.x0, x1: HALL.x1 - WALL, z0: STAIR.z1, z1: STAIR.z1 + 0.15 };
 /** Reception: a counter across the stairwell's end, facing the stair, and its stool. */
-export const RECEPTION = { x0: -58.4, x1: -57.9, z0: 78.35, z1: 79.45 };
-export const RECEPTION_STOOL: [number, number] = [-58.85, 78.9];
+/** Reception's counter stops short of the partition: a gap to slip behind it by. */
+export const RECEPTION = { x0: -58.4, x1: -57.9, z0: 78.35, z1: 79.0 };
+export const RECEPTION_STOOL: [number, number] = [-58.85, 78.68];
+/** Where you stand when you get up off its stool: out past the counter, by the gap. */
+export const RECEPTION_EXIT: [number, number] = [-57.6, 79.3];
 
 /** The hall's door, in the partition: on your left as you come down (x from, x to).
  *  A heavy soundproof door; it swings in, over the landing beyond, hinged at
@@ -387,7 +390,7 @@ export function liveHouseSeats(): Seat[] {
   const sofaY = STAGE_Y + 0.44 - SEAT_HEIGHT;
   const sofaZ = (SOFA.z0 + SOFA.z1) / 2 - 0.05;
   return [
-    { id: "livehouse-reception", position: [RECEPTION_STOOL[0], LANDING_Y + 0.66 - SEAT_HEIGHT, RECEPTION_STOOL[1]], rotationY: -Math.PI / 2, label: "Reception", surfaceHeight: 0.66 },
+    { id: "livehouse-reception", position: [RECEPTION_STOOL[0], LANDING_Y + 0.66 - SEAT_HEIGHT, RECEPTION_STOOL[1]], rotationY: -Math.PI / 2, label: "Reception", surfaceHeight: 0.66, exit: RECEPTION_EXIT },
     ...BAR_STOOLS.map(([x, z], i): Seat => ({ id: `livehouse-bar-${i}`, position: [x, stool, z], rotationY: 0, label: "Bar stool", surfaceHeight: STOOL_HEIGHT })),
     ...[-57.0, -55.5, -54.0].map((x, i): Seat => ({ id: `livehouse-bench-${i}`, position: [x, benchY, (BENCH.z0 + BENCH.z1) / 2], rotationY: 0, label: "Bench", surfaceHeight: 0.46 })),
     ...[-62.75, -61.85].map((x, i): Seat => ({ id: `livehouse-sofa-${i}`, position: [x, sofaY, sofaZ], rotationY: 0, label: "Backstage sofa", surfaceHeight: 0.44 })),

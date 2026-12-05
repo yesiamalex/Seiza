@@ -100,10 +100,13 @@ import {
   type LightGroup,
 } from "./livehouse";
 
-const BLACK = "#141417";
+/** The house's palette: walls a warm charcoal (flat black swallowed every
+ *  edge), the slab over them near black, steel a gunmetal; oxide red and
+ *  brass for the pipes and fittings, a warm wood. */
+const BLACK = "#2b2725";
 /** The machine beside the venue: white, a green tea maker's. */
 const SEILTER_VENDING: VendingLook = { body: "#eef0f1", accent: "#2e7a4f", brand: "ほしづか茶 HOSHIZUKA", seed: 71 };
-const STEEL = "#3a3d42";
+const STEEL = "#4a4d52";
 const AMP = "#1b1b1d";
 const GRILLE = "#2f3136";
 /** The building over it: its upper storey's tiles, the shop's paint, the cornice. */
@@ -235,8 +238,10 @@ function buildHall() {
   out.bar([x1 - 1.2, top + 0.15, z1 - 1.0], [x1 - 1.2, top + 2.4, z1 - 1.0], 0.02, STEEL);
   out.bar([x0 + 0.12, G, z0 - 0.08], [x0 + 0.12, top + 0.3, z0 - 0.08], 0.05, "#8a8e93");
   // Upstairs: the studio's windows, framed, their sashes, an air conditioner's outdoor unit under each.
+  // (The frame a ring, the glass set back inside it: on a solid frame, the glass flickered.)
   for (const x of UPPER_WINDOWS) {
-    out.box([1.7, 1.45, 0.06], [x, up + 1.9, z0 - 0.03], "#9aa0a6");
+    for (const s of [-1, 1]) out.box([0.07, 1.45, 0.06], [x + s * 0.815, up + 1.9, z0 - 0.03], "#9aa0a6");
+    for (const s of [-1, 1]) out.box([1.56, 0.07, 0.06], [x, up + 1.9 + s * 0.69, z0 - 0.03], "#9aa0a6");
     out.box([1.84, 0.06, 0.16], [x, up + 1.13, z0 - 0.08], "#9aa0a6");
     out.box([0.05, 1.31, 0.03], [x, up + 1.9, z0 - 0.085], "#8d939a");
     out.box([0.8, 0.55, 0.3], [x + 0.35, up + 0.55, z0 - 0.17], "#e6e3dc");
@@ -279,7 +284,8 @@ function buildHall() {
   for (let k = 0; k < 7; k++) out.box([0.06, 0.75, 0.45], [railX[0] + 0.12 + k * 0.2, G + 1.03, z0 - 1.15], ["#3f5f8a", "#c8572f", "#e8c37a", "#2f2f33", "#8a2f39", "#6b8f6a", "#d9d2c0"][k]);
   // Inside the shop, seen through its window: a floor, a ceiling, its side, its lights (another business's: always on).
   const shopX1 = STAIR_END.x0 - 0.05;
-  inside.box([shopX1 - ix0, 0.03, SHOP_BACK - iz0], [(ix0 + shopX1) / 2, G + 0.03, (iz0 + SHOP_BACK) / 2], "#8a6a4a");
+  // (Its floor a step up, clear of the pavement's surface: level with it, they flickered.)
+  inside.box([shopX1 - ix0, 0.12, SHOP_BACK - iz0], [(ix0 + shopX1) / 2, G + 0.06, (iz0 + SHOP_BACK) / 2], "#8a6a4a");
   inside.box([shopX1 - ix0, 0.03, SHOP_BACK - iz0], [(ix0 + shopX1) / 2, G + 3.2, (iz0 + SHOP_BACK) / 2], "#efe8da");
   inside.box([0.02, 3.2, SHOP_BACK - iz0], [shopX1, G + 1.6, (iz0 + SHOP_BACK) / 2], "#efe8da");
   for (let k = 0; k < 2; k++) lit.always.box([0.9, 0.03, 0.08], [W.x0 + 0.8 + k * 1.6, G + 3.17, z0 + 0.8], "#fff1d8");
@@ -395,10 +401,10 @@ function buildHall() {
   const rz = (R.z0 + R.z1) / 2;
   inside.box([R.x1 - R.x0, 1.0, R.z1 - R.z0], [(R.x0 + R.x1) / 2, LANDING_Y + 0.5, rz], "#232023");
   inside.box([R.x1 - R.x0 + 0.1, 0.04, R.z1 - R.z0 + 0.06], [(R.x0 + R.x1) / 2 + 0.05, LANDING_Y + 1.02, rz], "#6a5240");
-  inside.box([0.2, 0.03, 0.14], [R.x1 - 0.12, LANDING_Y + 1.055, R.z0 + 0.25], "#3a3d42");
-  inside.cylinder(0.06, 0.06, 0.09, [R.x1 - 0.14, LANDING_Y + 1.085, R.z0 + 0.55], "#b59a4a", undefined, 12);
-  inside.box([0.12, 0.02, 0.18], [R.x1 - 0.14, LANDING_Y + 1.05, R.z0 + 0.82], "#e8e2d2");
-  inside.box([0.1, 0.22, 0.3], [(R.x0 + R.x1) / 2, LANDING_Y + 1.15, R.z1 - 0.18], "#2a2a2e", [0.15, 0, 0]);
+  inside.box([0.2, 0.03, 0.14], [R.x1 - 0.12, LANDING_Y + 1.055, R.z0 + 0.3], "#3a3d42");
+  inside.cylinder(0.06, 0.06, 0.09, [R.x1 - 0.14, LANDING_Y + 1.085, R.z0 + 0.5], "#b59a4a", undefined, 12);
+  inside.box([0.1, 0.02, 0.14], [R.x0 + 0.14, LANDING_Y + 1.05, R.z1 - 0.12], "#e8e2d2");
+  inside.box([0.1, 0.22, 0.24], [R.x1 - 0.1, LANDING_Y + 1.15, R.z1 - 0.15], "#2a2a2e", [0.15, 0, 0]);
   inside.bar([R.x0 + 0.12, LANDING_Y + 1.04, R.z0 + 0.12], [R.x0 + 0.2, LANDING_Y + 1.42, R.z0 + 0.12], 0.012, STEEL);
   lit.signs.cylinder(0.05, 0.09, 0.08, [R.x0 + 0.2, LANDING_Y + 1.4, R.z0 + 0.12], "#ffe2a8", undefined, 10);
   const [sx, sz] = RECEPTION_STOOL;
@@ -458,7 +464,7 @@ function buildHall() {
   inside.box([WALL, G - FLOOR_Y, z1 - z0], [x1 - WALL / 2, (FLOOR_Y + G) / 2, zc], BLACK);
   inside.box([x1 - x0, G - FLOOR_Y, WALL], [xc, (FLOOR_Y + G) / 2, z1 - WALL / 2], BLACK);
   inside.box([x1 - x0, G - FLOOR_Y, WALL], [xc, (FLOOR_Y + G) / 2, z0 + WALL / 2], BLACK);
-  const slab = (a: number, b: number, c: number, d: number) => inside.box([b - a, G - CEILING_Y, d - c], [(a + b) / 2, (CEILING_Y + G) / 2, (c + d) / 2], "#0f0f12");
+  const slab = (a: number, b: number, c: number, d: number) => inside.box([b - a, G - CEILING_Y, d - c], [(a + b) / 2, (CEILING_Y + G) / 2, (c + d) / 2], "#1c1a19");
   slab(ix0, STAIR_END.x0, iz0, iz1);
   slab(STAIR_END.x0, S2W.west.x0, PARTITION.z0, iz1);
   slab(S2W.west.x0, S2.footX, S2W.north.z1, iz1);
@@ -472,19 +478,19 @@ function buildHall() {
   // back wall (and one down its corner), a cable tray along the east wall,
   // the house lights' cans.
   for (const z of [85.6, 89.0]) {
-    pipes.box([ix1 - STAGE.x1 - 0.4, 0.3, 0.5], [(STAGE.x1 + ix1) / 2, CEILING_Y - 0.17, z], "#2e3034");
+    pipes.box([ix1 - STAGE.x1 - 0.4, 0.3, 0.5], [(STAGE.x1 + ix1) / 2, CEILING_Y - 0.17, z], "#5a5d60");
     for (let x = STAGE.x1 + 0.6; x < ix1 - 0.4; x += 2.4) pipes.bar([x, CEILING_Y - 0.02, z], [x, CEILING_Y - 0.32, z], 0.012, "#242528");
   }
   for (const [dz, rad, c] of [
-    [0.2, 0.06, "#2b2b2e"],
-    [0.38, 0.04, "#33231f"],
-    [0.52, 0.05, "#262629"],
-    [0.66, 0.03, "#34301f"],
+    [0.2, 0.06, "#4e5156"],
+    [0.38, 0.04, "#6e2f25"],
+    [0.52, 0.05, "#45484d"],
+    [0.66, 0.03, "#86692c"],
   ] as [number, number, string][]) {
     pipes.cylinder(rad, rad, ix1 - BACKSTAGE_SIDE.x1, [(BACKSTAGE_SIDE.x1 + ix1) / 2, CEILING_Y - 0.12 - dz * 0.35, iz1 - dz], c, [0, 0, Math.PI / 2], 10);
     for (let x = BACKSTAGE_SIDE.x1 + 0.8; x < ix1; x += 1.6) pipes.bar([x, CEILING_Y, iz1 - dz], [x, CEILING_Y - 0.12 - dz * 0.35, iz1 - dz], 0.006, "#242528");
   }
-  pipes.cylinder(0.06, 0.06, CEILING_Y - FLOOR_Y, [ix1 - 0.15, (FLOOR_Y + CEILING_Y) / 2, iz1 - 0.15], "#2b2b2e", undefined, 10);
+  pipes.cylinder(0.06, 0.06, CEILING_Y - FLOOR_Y, [ix1 - 0.15, (FLOOR_Y + CEILING_Y) / 2, iz1 - 0.15], "#4e5156", undefined, 10);
   inside.box([0.06, 0.06, iz1 - HALL_Z0 - 1], [ix1 - 0.2, CEILING_Y - 0.12, (HALL_Z0 + iz1) / 2], STEEL);
   for (const [x, z] of [
     [-58.0, 85.2],
@@ -511,34 +517,34 @@ function buildHall() {
     const riser = (x: number, rad: number, y0: number, c: string) => {
       pipes.cylinder(rad, rad, CEILING_Y - y0, [x, (y0 + CEILING_Y) / 2, PZ], c, undefined, 10);
       for (let y = y0 + 0.35; y < CEILING_Y - 0.2; y += 0.6) coupling(x, y, rad, c);
-      pipes.box([0.03, 0.03, 0.09], [x, y0 + 0.5, wz - 0.045], "#36373b");
-      pipes.box([0.03, 0.03, 0.09], [x, CEILING_Y - 0.45, wz - 0.045], "#36373b");
+      pipes.box([0.03, 0.03, 0.09], [x, y0 + 0.5, wz - 0.045], "#3e4146");
+      pipes.box([0.03, 0.03, 0.09], [x, CEILING_Y - 0.45, wz - 0.045], "#3e4146");
     };
-    riser(-56.35, 0.035, FLOOR_Y + 1.45, "#3a3a3e");
+    riser(-56.35, 0.035, FLOOR_Y + 1.45, "#4e5156");
     pipes.cylinder(0.035, 0.035, 0.09, [-56.35, FLOOR_Y + 1.45, wz - 0.045], "#2b2b2e", [Math.PI / 2, 0, 0], 10);
-    pipes.cylinder(0.05, 0.05, 0.03, [-56.35, FLOOR_Y + 1.45, wz - 0.015], "#333336", [Math.PI / 2, 0, 0], 10);
-    riser(-54.45, 0.028, FLOOR_Y + 1.25, "#40302b");
-    pipes.box([0.12, 0.1, 0.1], [-54.45, FLOOR_Y + 1.2, PZ], "#3e2420");
+    pipes.cylinder(0.05, 0.05, 0.03, [-56.35, FLOOR_Y + 1.45, wz - 0.015], "#44474c", [Math.PI / 2, 0, 0], 10);
+    riser(-54.45, 0.028, FLOOR_Y + 1.25, "#6e2f25");
+    pipes.box([0.12, 0.1, 0.1], [-54.45, FLOOR_Y + 1.2, PZ], "#5a2820");
     const wheel = new THREE.TorusGeometry(0.075, 0.012, 6, 16);
     wheel.translate(-54.45, FLOOR_Y + 1.2, PZ - 0.1);
-    pipes.raw(wheel, "#4e2622");
-    pipes.bar([-54.45, FLOOR_Y + 1.2, PZ - 0.05], [-54.45, FLOOR_Y + 1.2, PZ - 0.1], 0.01, "#36373b");
+    pipes.raw(wheel, "#8a3328");
+    pipes.bar([-54.45, FLOOR_Y + 1.2, PZ - 0.05], [-54.45, FLOOR_Y + 1.2, PZ - 0.1], 0.01, "#3e4146");
     // The gas line over the clock, yellow, held off the wall.
-    pipes.cylinder(0.02, 0.02, 4.25, [-55.125, FLOOR_Y + 2.95, wz - 0.06], "#45402f", [0, 0, Math.PI / 2], 8);
-    for (const x of [-57.0, -55.4, -53.3]) pipes.box([0.03, 0.03, 0.06], [x, FLOOR_Y + 2.95, wz - 0.03], "#36373b");
+    pipes.cylinder(0.02, 0.02, 4.25, [-55.125, FLOOR_Y + 2.95, wz - 0.06], "#86692c", [0, 0, Math.PI / 2], 8);
+    for (const x of [-57.0, -55.4, -53.3]) pipes.box([0.03, 0.03, 0.06], [x, FLOOR_Y + 2.95, wz - 0.03], "#3e4146");
     // The lagged pipe under it, silver, in bands; out from the wall past the risers.
-    pipes.cylinder(0.055, 0.055, 3.95, [-55.225, FLOOR_Y + 1.5, wz - 0.2], "#404043", [0, 0, Math.PI / 2], 12);
-    for (let x = -57.1; x <= -53.4; x += 0.5) pipes.cylinder(0.059, 0.059, 0.025, [x, FLOOR_Y + 1.5, wz - 0.2], "#303033", [0, 0, Math.PI / 2], 12);
-    for (const x of [-57.0, -53.5]) pipes.box([0.03, 0.03, 0.15], [x, FLOOR_Y + 1.5, wz - 0.075], "#36373b");
+    pipes.cylinder(0.055, 0.055, 3.95, [-55.225, FLOOR_Y + 1.5, wz - 0.2], "#77777a", [0, 0, Math.PI / 2], 12);
+    for (let x = -57.1; x <= -53.4; x += 0.5) pipes.cylinder(0.059, 0.059, 0.025, [x, FLOOR_Y + 1.5, wz - 0.2], "#55555a", [0, 0, Math.PI / 2], 12);
+    for (const x of [-57.0, -53.5]) pipes.box([0.03, 0.03, 0.15], [x, FLOOR_Y + 1.5, wz - 0.075], "#3e4146");
     // A pressure gauge off the grey riser, on a stub.
-    pipes.cylinder(0.015, 0.015, 0.12, [-56.35, FLOOR_Y + 2.15, PZ - 0.06], "#36373b", [Math.PI / 2, 0, 0], 6);
-    pipes.cylinder(0.05, 0.05, 0.035, [-56.35, FLOOR_Y + 2.15, PZ - 0.13], "#2a2a2d", [Math.PI / 2, 0, 0], 14);
-    pipes.cylinder(0.042, 0.042, 0.005, [-56.35, FLOOR_Y + 2.15, PZ - 0.152], "#57544d", [Math.PI / 2, 0, 0], 14);
+    pipes.cylinder(0.015, 0.015, 0.12, [-56.35, FLOOR_Y + 2.15, PZ - 0.06], "#3e4146", [Math.PI / 2, 0, 0], 6);
+    pipes.cylinder(0.05, 0.05, 0.035, [-56.35, FLOOR_Y + 2.15, PZ - 0.13], "#2e3034", [Math.PI / 2, 0, 0], 14);
+    pipes.cylinder(0.042, 0.042, 0.005, [-56.35, FLOOR_Y + 2.15, PZ - 0.152], "#8a857a", [Math.PI / 2, 0, 0], 14);
     // The conduit, up from a junction box beside the clock.
     pipes.box([0.12, 0.12, 0.05], [-53.55, FLOOR_Y + 2.35, wz - 0.03], "#262628");
-    pipes.bar([-53.55, FLOOR_Y + 2.43, wz - 0.03], [-53.55, CEILING_Y, wz - 0.03], 0.012, "#3c3d41");
-    pipes.bar([-53.55, FLOOR_Y + 2.27, wz - 0.03], [-53.55, FLOOR_Y + 2.0, wz - 0.03], 0.012, "#3c3d41");
-    pipes.bar([-53.55, FLOOR_Y + 2.0, wz - 0.03], [-52.2, FLOOR_Y + 2.0, wz - 0.03], 0.012, "#3c3d41");
+    pipes.bar([-53.55, FLOOR_Y + 2.43, wz - 0.03], [-53.55, CEILING_Y, wz - 0.03], 0.012, "#5a5d62");
+    pipes.bar([-53.55, FLOOR_Y + 2.27, wz - 0.03], [-53.55, FLOOR_Y + 2.0, wz - 0.03], 0.012, "#5a5d62");
+    pipes.bar([-53.55, FLOOR_Y + 2.0, wz - 0.03], [-52.2, FLOOR_Y + 2.0, wz - 0.03], 0.012, "#5a5d62");
   }
   // By the hall's way in: an extinguisher on its stand, its sign over it.
   inside.box([0.24, 0.04, 0.2], [ix1 - 0.14, FLOOR_Y + 0.02, 83.35], "#2a2a2e");
@@ -1075,11 +1081,15 @@ function posterQuads(): Poster[] {
   const out: Poster[] = [];
   const S2 = STAIR2;
   const o = 0.014;
-  type Run = { from: number; to: number; along: "x" | "z"; at: number; rot: Vec3; floor: (t: number) => number; top: number; skip?: [number, number] };
+  type Run = { from: number; to: number; along: "x" | "z"; at: number; rot: Vec3; floor: (t: number) => number; top: number; skip?: [number, number][] };
   const stair1 = (x: number) => (x >= STAIR.top ? G : x <= STAIR.foot ? LANDING_Y : LANDING_Y + ((x - STAIR.foot) / (STAIR.top - STAIR.foot)) * (G - LANDING_Y));
   const stair2 = (x: number) => (x <= S2.x1 ? LANDING_Y : LANDING_Y - Math.min(1, (x - S2.x1) / (S2.footX - S2.x1)) * (LANDING_Y - FLOOR_Y));
   const runs: Run[] = [
-    { from: STAIR.x0 + 0.3, to: STAIR.x1 - 0.3, along: "x", at: STAIR.z1 - o, rot: FACING.south, floor: stair1, top: SHAFT_TOP - 0.5, skip: [HALL_DOOR[0] - 0.2, HALL_DOOR[1] + 0.2] },
+    { from: STAIR.x0 + 0.3, to: STAIR.x1 - 0.3, along: "x", at: STAIR.z1 - o, rot: FACING.south, floor: stair1, top: SHAFT_TOP - 0.5, skip: [
+        [HALL_DOOR[0] - 0.2, HALL_DOOR[1] + 0.2],
+        // The SEILTER neon over the street landing.
+        [DOOR_MID - 0.95, DOOR_MID + 0.95],
+      ] },
     { from: PARTITION.z1 + 1.2, to: S2.turnZ1 - 0.25, along: "z", at: S2.x0 + o, rot: FACING.east, floor: () => LANDING_Y, top: STAIR2_TOP - 0.3 },
     { from: S2.x0 + 0.3, to: S2.x1 - 0.1, along: "x", at: S2.turnZ1 - o, rot: FACING.south, floor: stair2, top: STAIR2_TOP - 0.3 },
     // Backstage: its back wall (behind the rack and the sofa), the stage's wall on its side; in the hall, the east wall behind the PA.
@@ -1096,6 +1106,11 @@ function posterQuads(): Poster[] {
     { from: PARTITION.z1 + 0.3, to: S2.turnZ - 0.3, along: "z", at: S2.x1 - o, rot: FACING.west, floor: () => LANDING_Y, top: STAIR2_TOP - 0.3 },
   ];
   for (const run of runs) {
+    // Out from the wall, toward the room: each poster on a layer of its own
+    // (overlapping at one depth, they flickered), stickers over them all.
+    const out1 = run.rot === FACING.south || run.rot === FACING.west ? -1 : 1;
+    let layer = 0;
+    const lifted = (along: number, y: number, by: number): Vec3 => (run.along === "x" ? [along, y, run.at + out1 * by] : [run.at + out1 * by, y, along]);
     let t = run.from + r() * 0.3;
     while (t < run.to) {
       // A cluster: two to five, side by side, now and then one over another,
@@ -1108,13 +1123,14 @@ function posterQuads(): Poster[] {
         const h = w * (1.35 + r() * 0.08);
         if (c + w > run.to) break;
         const mid = c + w / 2;
-        if (run.skip && mid + w / 2 > run.skip[0] && mid - w / 2 < run.skip[1]) {
-          c = run.skip[1];
+        const hit = run.skip?.find(([a, b]) => mid + w / 2 > a && mid - w / 2 < b);
+        if (hit) {
+          c = hit[1];
           continue;
         }
         const stacked = !big && k > 0 && r() < 0.35;
         const y = Math.min(run.top - h / 2, run.floor(mid) + 1.35 + (stacked ? h + 0.04 : 0) + (r() - 0.5) * 0.25);
-        const at: Vec3 = run.along === "x" ? [mid, y, run.at] : [run.at, y, mid];
+        const at = lifted(mid, y, (layer++ % 6) * 0.0016);
         out.push({ at, w, h, rot: run.rot, cell: Math.floor(r() * POSTER_COLS * POSTER_ROWS), tilt: (r() - 0.5) * 0.06 });
         // Now and then a sticker or a small flyer stuck beside or below it.
         if (r() < 0.6) {
@@ -1122,7 +1138,7 @@ function posterQuads(): Poster[] {
           const sy = y + (r() < 0.5 ? -h / 2 - sw * 0.9 : (r() - 0.5) * h);
           const st = mid + (r() - 0.5) * (w + 0.15);
           if (st > run.from && st < run.to && sy > run.floor(st) + 0.5) {
-            const sat: Vec3 = run.along === "x" ? [st, sy, run.at + (run.rot === FACING.south || run.rot === FACING.west ? -0.002 : 0.002)] : [run.at + (run.rot === FACING.west ? -0.002 : 0.002), sy, st];
+            const sat = lifted(st, sy, 0.011 + (layer % 3) * 0.0016);
             out.push({ at: sat, w: sw, h: sw * 1.3, rot: run.rot, cell: Math.floor(r() * POSTER_COLS * POSTER_ROWS), tilt: (r() - 0.5) * 0.5 });
           }
         }
@@ -2014,6 +2030,33 @@ const TILE_REPEAT: [number, number] = [0.454, 0.48];
 
 /** The stairwells' plaster, over the tiles and the sloping ceilings: a warm
  *  off-white, worn, a few stains and scuffs and a little soot. */
+/** Every face of the house's things a little darker toward its edges, as
+ *  light and dirt leave them: under one flat wash of light, boxes read as
+ *  boxes, not cut-outs. (A face's uvs run 0 to 1 across it.) */
+function edgeShadeTexture() {
+  return canvasTexture(
+    64,
+    64,
+    (ctx, w, h) => {
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, w, h);
+      for (const [x0, y0, x1, y1] of [
+        [0, 0, w, 0],
+        [0, h, w, h],
+        [0, 0, 0, h],
+        [w, 0, w, h],
+      ]) {
+        const g = x0 === x1 ? ctx.createLinearGradient(x0, 0, x0 === 0 ? w * 0.22 : w * 0.78, 0) : ctx.createLinearGradient(0, y0, 0, y0 === 0 ? h * 0.22 : h * 0.78);
+        g.addColorStop(0, "rgba(0,0,0,0.3)");
+        g.addColorStop(1, "rgba(0,0,0,0)");
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, w, h);
+      }
+    },
+    [1, 1]
+  );
+}
+
 /** The pipes' grime: soot, rust bleeding along them, flaked paint, dust
  *  on top. Pale, to darken the pipes' own near-black, not to colour them. */
 function grimeTexture() {
@@ -2022,7 +2065,18 @@ function grimeTexture() {
     256,
     (ctx, w, h) => {
       const r = seeded(313);
-      ctx.fillStyle = "#b9b6b0";
+      ctx.fillStyle = "#d6d3cc";
+      ctx.fillRect(0, 0, w, h);
+      // Round: lit down its middle (u 0.5 faces the room on the back wall
+      // and overhead), shadowed round its back.
+      const round = ctx.createLinearGradient(0, 0, w, 0);
+      round.addColorStop(0, "rgba(0,0,0,0.55)");
+      round.addColorStop(0.3, "rgba(0,0,0,0.12)");
+      round.addColorStop(0.47, "rgba(255,255,255,0.28)");
+      round.addColorStop(0.53, "rgba(255,255,255,0.28)");
+      round.addColorStop(0.7, "rgba(0,0,0,0.12)");
+      round.addColorStop(1, "rgba(0,0,0,0.55)");
+      ctx.fillStyle = round;
       ctx.fillRect(0, 0, w, h);
       // Streaks along the pipe (v runs along it), soot and rust.
       for (let i = 0; i < 60; i++) {
@@ -2693,6 +2747,10 @@ function SoundDoor({ hinge, width, height, shut, onToggle, turn = 0, swing = -1 
     },
     [parts]
   );
+  const toggle = () => {
+    playDoorSwing();
+    onToggle();
+  };
   // The leaf turns about its hinge: 0 shut, swung through −90° open.
   useFrame((_, delta) => {
     if (!leaf.current) return;
@@ -2702,15 +2760,27 @@ function SoundDoor({ hinge, width, height, shut, onToggle, turn = 0, swing = -1 
   return (
     <>
       <group ref={leaf} position={hinge} rotation={[0, turn + (shut ? 0 : swing * (Math.PI / 2 - 0.06)), 0]}>
-        <mesh geometry={parts.geometry} material={parts.material} castShadow userData={{ navIgnore: true }} />
+        {/* The leaf itself takes a click too: open, it stands clear of the doorway's spot. */}
+        <mesh
+          geometry={parts.geometry}
+          material={parts.material}
+          castShadow
+          userData={{ navIgnore: true }}
+          onClick={(e) => {
+            e.stopPropagation();
+            toggle();
+          }}
+          onPointerOver={(e) => {
+            e.stopPropagation();
+            document.body.style.cursor = "pointer";
+          }}
+          onPointerOut={() => (document.body.style.cursor = "")}
+        />
       </group>
       <Spot
         at={[hinge[0] + (Math.cos(turn) * width) / 2, hinge[1] + height / 2, hinge[2] - (Math.sin(turn) * width) / 2]}
-        size={Math.abs(Math.sin(turn)) > 0.5 ? [0.5, height, width] : [width, height, 0.5]}
-        onClick={() => {
-          playDoorSwing();
-          onToggle();
-        }}
+        size={Math.abs(Math.sin(turn)) > 0.5 ? [1.1, height, width] : [width, height, 1.1]}
+        onClick={toggle}
         label={shut ? ["ドアを開ける", "Door: open it"] : ["ドアを閉める", "Door: shut it"]}
       />
     </>
@@ -2843,6 +2913,7 @@ export function LiveHouseScene({ worldState, setWorldState }: { worldState: Reco
       tiles: tilesTexture(),
       plaster: plasterTexture(),
       grime: grimeTexture(),
+      edges: edgeShadeTexture(),
       acoustic: acousticTexture(),
       carpet: carpetTexture(),
       studioSign: studioSignTexture(),
@@ -2880,7 +2951,7 @@ export function LiveHouseScene({ worldState, setWorldState }: { worldState: Reco
       white,
       out: paint(),
       inside: (() => {
-        const m = paint({ lightMap: white, lightMapIntensity: 0.75 });
+        const m = paint({ map: t.edges, lightMap: white, lightMapIntensity: 0.75 });
         m.userData.wash = 0.75;
         return m;
       })(),
@@ -3087,7 +3158,7 @@ export function LiveHouseScene({ worldState, setWorldState }: { worldState: Reco
       <VendingMachine at={[(VENDING.x0 + VENDING.x1) / 2, G, (VENDING.z0 + VENDING.z1) / 2]} size={[VENDING.x1 - VENDING.x0, 1.83, VENDING.z1 - VENDING.z0]} look={SEILTER_VENDING} />
       {/* Upstairs: the studio's windows lit, the rest dark behind the glass. */}
       {UPPER_WINDOWS.map((x, i) => (
-        <mesh key={x} position={[x, up + 1.9, z0 - 0.066]} rotation={[0, Math.PI, 0]} material={i === 1 || i === 2 ? materials.studio : materials.dark} raycast={noRaycast} userData={nav}>
+        <mesh key={x} position={[x, up + 1.9, z0 - 0.025]} rotation={[0, Math.PI, 0]} material={i === 1 || i === 2 ? materials.studio : materials.dark} raycast={noRaycast} userData={nav}>
           <planeGeometry args={[1.56, 1.31]} />
         </mesh>
       ))}
