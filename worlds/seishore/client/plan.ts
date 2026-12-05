@@ -138,8 +138,8 @@ export const DRINK_BAR = { x0: -1.0, x1: -0.5, z0: 59.4, z1: 61.3 };
 
 /** The vending corner at the street's east end, north side. */
 export const VENDING = [
-  { x: 19.35, z: 56.95, color: "#e8edf2", accent: "#2f6fd0" },
-  { x: 20.35, z: 56.95, color: "#d23b31", accent: "#ffffff" },
+  { x: 19.35, z: 56.95, color: "#e8edf2", accent: "#2f6fd0", brand: "SHIOKAZE WATER" },
+  { x: 20.35, z: 56.95, color: "#d23b31", accent: "#ffffff", brand: "うみかぜ COLA" },
 ];
 
 /** Concrete utility poles along the street's south edge and the promenade. */

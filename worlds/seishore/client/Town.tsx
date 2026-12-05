@@ -10,6 +10,7 @@ import * as THREE from "three";
 import { PooledLight } from "../../../src/scene/LightPool";
 import { FacadeLamps, LanternGlow, RoomLights, type LampSpot, type RoomLight } from "./Lamps";
 import { Temizuya } from "./Temizuya";
+import { VendingMachine } from "./VendingMachine";
 import { KonbiniDressing } from "./Interiors";
 import { roomLights } from "../../../src/scene/roomLights";
 import { floorHeightAt, OUTER_GROUND_Y } from "../../../src/scene/layout";
@@ -1218,31 +1219,6 @@ const busSign = () =>
     ctx.fillText("Kaigan-dōri", w / 2, 146);
     ctx.fillText("バス停 · Bus", w / 2, 180);
   });
-const vendingFront = (color: string, accent: string) =>
-  sign(256, 512, (ctx, w, h) => {
-    ctx.fillStyle = color;
-    ctx.fillRect(0, 0, w, h);
-    ctx.fillStyle = "#1d2230";
-    ctx.fillRect(14, 20, w - 28, 300);
-    const drinks = ["#e94f3d", "#f2c14e", "#3d8fd9", "#57b36a", "#ffffff", "#f08a3c", "#7a4b2a", "#9fd3ff"];
-    for (let row = 0; row < 3; row++)
-      for (let i = 0; i < 6; i++) {
-        const x = 28 + i * 36;
-        const y = 36 + row * 96;
-        ctx.fillStyle = drinks[(i + row * 2) % drinks.length];
-        ctx.fillRect(x, y, 24, 58);
-        ctx.fillStyle = row === 0 ? "#2f6fd0" : row === 1 ? "#d23b31" : "#2f6fd0";
-        ctx.fillRect(x, y + 64, 24, 10);
-      }
-    ctx.fillStyle = accent;
-    ctx.font = `700 26px ${FONT}`;
-    ctx.fillText("つめた〜い / あったか〜い", w / 2, 350);
-    ctx.fillStyle = "#1d2230";
-    ctx.fillRect(40, 400, w - 80, 60);
-    ctx.fillStyle = "#cfd6e0";
-    ctx.fillRect(w - 70, 380, 36, 20);
-  });
-
 // --- the scene ------------------------------------------------------------------------------
 
 /** Wind chimes under some eaves, swaying in the wind. */
@@ -1413,8 +1389,6 @@ export function Town({ onVending, onShrine, onTemple, onOmikuji }: TownActions) 
       surf: washed(surfSign()),
       board: washed(chalkboard()),
       bus: washed(busSign()),
-      vending: VENDING.map((v) => new THREE.MeshBasicMaterial({ map: vendingFront(v.color, v.accent), toneMapped: false })),
-      vendingBody: VENDING.map((v) => new THREE.MeshLambertMaterial({ color: v.color })),
     };
   }, []);
   useEffect(
@@ -1504,14 +1478,7 @@ export function Town({ onVending, onShrine, onTemple, onOmikuji }: TownActions) 
       {/* Vending machines: click one for its menu (Shops.tsx). */}
       {VENDING.map((v, i) => (
         <Clickable key={i} onClick={onVending}>
-          <group position={[v.x, Y, v.z + 0.37]}>
-            <mesh position={[0, 0.92, 0]} material={m.vendingBody[i]} castShadow>
-              <boxGeometry args={[0.92, 1.84, 0.72]} />
-            </mesh>
-            <mesh position={[0, 0.98, -0.365]} rotation={[0, Math.PI, 0]} material={m.vending[i]}>
-              <planeGeometry args={[0.82, 1.64]} />
-            </mesh>
-          </group>
+          <VendingMachine at={[v.x, Y, v.z + 0.37]} look={{ body: v.color, accent: v.accent, brand: v.brand, seed: 31 + i * 17 }} />
         </Clickable>
       ))}
       <Furin at={FURIN_AT} />
