@@ -299,6 +299,29 @@ export function HUD({ connectionState, worldName, topRight, topLeft, touchContro
             overflow-y: auto !important;
           }
         }
+        /* A short screen (a phone on its side) scrolls the top-right
+           cluster sideways (GlobalStyles), and a scrolling box clips what
+           hangs out of it: a top panel anchored under its trigger (the
+           Avatar menu) opened clipped away to nothing, so the button seemed
+           dead. On a short screen they dock to the screen too, under the
+           top bar, on their own side. */
+        @media (max-height: 520px) {
+          .seiza-popover-down {
+            position: fixed !important;
+            top: calc(56px + env(safe-area-inset-top, 0px)) !important;
+            right: calc(12px + env(safe-area-inset-right, 0px)) !important;
+            left: auto !important;
+            bottom: auto !important;
+            width: min(360px, calc(100vw - 24px)) !important;
+            max-width: none !important;
+            max-height: calc(100dvh - 64px - env(safe-area-inset-top, 0px)) !important;
+            overflow-y: auto !important;
+          }
+          .seiza-popover-down--left {
+            left: calc(12px + env(safe-area-inset-left, 0px)) !important;
+            right: auto !important;
+          }
+        }
         /* A landscape phone is wide enough for the bar but far too short
            for a panel anchored to its trigger: centred above a button it
            runs off the top. Dock it centred above the bar instead, using

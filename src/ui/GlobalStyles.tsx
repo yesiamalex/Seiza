@@ -97,6 +97,10 @@ const CSS = `
   /* The Avatar pill: its figure alone on a narrow phone, leaving the top bar room. */
   @media (max-width: 480px) { .seiza-avatar-label { display: none; } }
 
+  /* Fantasy's combo count: it pops with each hit in the run. */
+  .seiza-combo-pop { animation: seiza-combo-pop 260ms var(--seiza-ease) both; }
+  @keyframes seiza-combo-pop { from { transform: scale(1.45); opacity: 0.4; } 60% { transform: scale(0.94); } to { transform: none; opacity: 1; } }
+
   /* A round thumb button (a ride's bell, Get off): it pops as it's pressed. */
   .seiza-round { transition: transform 110ms var(--seiza-ease), box-shadow 110ms ease; }
   .seiza-round:active { transform: scale(0.88); box-shadow: 0 0 0 6px rgba(255,255,255,0.12), 0 6px 18px rgba(0,0,0,0.4) !important; }
@@ -127,8 +131,11 @@ const CSS = `
     [data-seiza-caption] > :first-child { font-size: 15px !important; }
     [data-seiza-caption] > :last-child { font-size: 11.5px !important; }
     [data-seiza-statuslabel] { display: none !important; }
-    [data-seiza-topright] { min-width: 0; overflow-x: auto; scrollbar-width: none; }
-    [data-seiza-topright]::-webkit-scrollbar { display: none; }
+    /* The top right takes what it needs first (the room's name gives way, to
+       120 px), and gives way inside itself past that (TopCenterCluster
+       scrolls), not as a whole: scrolling the whole of it pushed the Avatar
+       pill off the edge, and clipped the menus that hang from it. */
+    [data-seiza-topright] { min-width: 0; flex-shrink: 0; max-width: calc(100% - 120px); }
   }
 
   @media (prefers-reduced-motion: reduce) {
