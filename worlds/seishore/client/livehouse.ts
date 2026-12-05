@@ -83,7 +83,7 @@ export const DOOR_LEAF = { x0: HALL_DOOR[0] - 0.08, x1: HALL_DOOR[0] - 0.01, z0:
 
 /** The second stair, through the door: a level landing north to the turn,
  *  then, to the left, a flight east down to the hall's floor. */
-export const STAIR2 = { x0: -57.6, x1: -56.1, turnZ: 82.1, turnZ1: 83.5, footX: -53.3, steps: 10 };
+export const STAIR2 = { x0: -57.6, x1: -56.1, turnZ: 82.5, turnZ1: 83.5, footX: -52.5, steps: 12 };
 /** Its shaft's ceiling, over both flights. */
 export const STAIR2_TOP = G + 0.6;
 /** Its walls: west of the landing (the store behind), east of it (the bar's

@@ -460,7 +460,7 @@ NISHI_PEOPLE.push(
     avatar: look({ skin: "#f2d6c4", hairStyle: "shaggy", hairColor: "#4d6fbf", eyeColor: "#c8a227", top: "longsleeve", topColor: "#1d2433", bottom: "pants", bottomColor: "#2f2f33", shoeColor: "#1f1f1f", accessories: ["hairclip", "earrings"], accessoryColor: "#e8c37a", height: 1.02, build: 0.88, shoulders: 0.9, waist: 0.82 }),
     // Leaning on the pillar; over to the bar to see if anyone's buying.
     stops: [
-      { at: [-52.6, FLOOR_Y, 82.6], wait: 60 },
+      { at: [-51.7, FLOOR_Y, 82.3], wait: 60 },
       { at: [-58.5, FLOOR_Y, 87.5], wait: 40 },
     ],
     speed: 0.6,
@@ -488,7 +488,7 @@ NISHI_PEOPLE.push(
     stops: [
       { at: [-58.6, FLOOR_Y, 86.5], wait: 40 },
       { at: [-56.0, FLOOR_Y, 89.8], wait: 25 },
-      { at: [-52.6, FLOOR_Y, 83.3], wait: 30 },
+      { at: [-51.9, FLOOR_Y, 83.3], wait: 30 },
     ],
     speed: 0.8,
     chatter: [

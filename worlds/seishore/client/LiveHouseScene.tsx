@@ -461,6 +461,15 @@ function buildHall() {
     [DRINK_STORE.x1, swz],
   ] as [number, number][]) {
     inside.bar(railAt(from - 0.05, 0.95, z), railAt(S2.footX + 0.05, 0.95, z), 0.025, "#b9bdc2");
+    // Past the foot, level, then down to a post; past the top the same.
+    const foot = railAt(S2.footX + 0.05, 0.95, z);
+    inside.bar(foot, [S2.footX + 0.35, foot[1], z], 0.025, "#b9bdc2");
+    inside.bar([S2.footX + 0.35, foot[1], z], [S2.footX + 0.35, FLOOR_Y, z], 0.022, "#b9bdc2");
+    const head = railAt(from - 0.05, 0.95, z);
+    if (from === S2.x1) {
+      inside.bar(head, [from - 0.35, head[1], z], 0.025, "#b9bdc2");
+      inside.bar([from - 0.35, head[1], z], [from - 0.35, LANDING_Y, z], 0.022, "#b9bdc2");
+    }
     inside.bar(railAt(from, 0.12, z), railAt(S2.footX, 0.12, z), 0.012, RAIL2);
     for (let x = from + 0.04; x < S2.footX; x += 0.7) inside.box([0.045, railAt(x, 0.95, z)[1] - stepTop(x), 0.045], [x, (railAt(x, 0.95, z)[1] + stepTop(x)) / 2, z], RAIL2);
     for (let x = from + 0.15; x < S2.footX - 0.05; x += 0.13) {
@@ -530,7 +539,7 @@ function buildHall() {
     [-55.0, 88.6],
     [-52.0, 88.6],
     [-55.5, 90.9],
-    [-52.5, 82.6],
+    [-51.9, 82.9],
   ]) {
     inside.cylinder(0.09, 0.09, 0.1, [x, CEILING_Y - 0.05, z], "#1e1e22", undefined, 10);
     lit.house.cylinder(0.065, 0.065, 0.005, [x, CEILING_Y - 0.1, z], "#ffe7c0", undefined, 10);
@@ -586,23 +595,16 @@ function buildHall() {
   for (const dz of [-0.03, 0.03]) inside.bar([STAGE.x1 + 0.1, FLOOR_Y + 0.008, 87.75 + dz], [PA_DESK.x0, FLOOR_Y + 0.008, 87.75 + dz], 0.011, "#141416");
   for (let k = 0, x = STAGE.x1 + 0.8; x < PA_DESK.x0 - 0.3; k++, x += 1.1) inside.box([0.07, 0.006, 0.16], [x, FLOOR_Y + 0.019, 87.75], k % 2 ? "#a7abb0" : "#1e1e22");
 
-  // The pillar (its flyers are its own: see the quads): steel angle guarding
-  // its corners, a steel skirting and a cap band, a wood ledge round it at
+  // The pillar (its flyers are its own: see the quads): a dark skirting and
+  // cap band, a wood ledge round it at
   // elbow height for drinks on brackets, a fill speaker high on its back
   // facing the hall's back, a conduit down it.
   {
     const { x, z, half } = PILLAR;
     const ph = CEILING_Y - FLOOR_Y;
     inside.box([half * 2, ph, half * 2], [x, (FLOOR_Y + CEILING_Y) / 2, z], BLACK);
-    for (const [sx, sz] of [
-      [-1, -1],
-      [-1, 1],
-      [1, -1],
-      [1, 1],
-    ])
-      inside.box([0.05, ph - 0.02, 0.05], [x + sx * (half + 0.001), (FLOOR_Y + CEILING_Y) / 2, z + sz * (half + 0.001)], "#5a5d62");
-    inside.box([half * 2 + 0.03, 0.16, half * 2 + 0.03], [x, FLOOR_Y + 0.08, z], "#4a4d52");
-    inside.box([half * 2 + 0.03, 0.1, half * 2 + 0.03], [x, CEILING_Y - 0.05, z], "#4a4d52");
+    inside.box([half * 2 + 0.02, 0.14, half * 2 + 0.02], [x, FLOOR_Y + 0.07, z], "#2a2624");
+    inside.box([half * 2 + 0.02, 0.08, half * 2 + 0.02], [x, CEILING_Y - 0.04, z], "#2a2624");
     const LEDGE = 0.17;
     const ly = FLOOR_Y + 1.08;
     for (const s of [-1, 1]) {
