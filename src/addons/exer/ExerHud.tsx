@@ -144,12 +144,15 @@ export function ExerStatus({ touch, above = false }: { touch: boolean; above?: b
 
 /** A round button by the right thumb, over the touch controls' jump and
  *  seiza buttons: `right` in from the edge; higher when Fantasy's attack and
- *  guard are there too (`above`). */
+ *  guard are there too (`above`). Never higher than leaves room for the top
+ *  bar (on a phone on its side it ran up past the screen's top, into the
+ *  Avatar pill); on a short screen, over to the left of the jump buttons
+ *  instead, so it needn't climb over them. */
 const roundButton = (color: string, size: number, right: number, above: boolean): CSSProperties => ({
   ...pillButtonStyle,
   position: "fixed",
-  right: `calc(${right}px + env(safe-area-inset-right, 0px))`,
-  bottom: `calc(${(above ? 296 : 210) + (66 - size) / 2}px + env(safe-area-inset-bottom, 0px))`,
+  right: `calc(${right}px + clamp(0px, (520px - 100dvh) * 1.4, 170px) + env(safe-area-inset-right, 0px))`,
+  bottom: `min(calc(${(above ? 296 : 210) + (66 - size) / 2}px + env(safe-area-inset-bottom, 0px)), calc(100dvh - ${size + 76}px))`,
   width: size,
   height: size,
   padding: 0,
