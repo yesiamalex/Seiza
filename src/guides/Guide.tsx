@@ -72,6 +72,12 @@ export interface GuideProps {
   /** How they carry themselves: the face they rest in, the voice they
    *  speak in, both moved by each line's feeling (temperament.ts). */
   temperament?: Temperament;
+  /** Somewhere they're wanted for now (GuidePost). */
+  post?: GuidePost | null;
+  /** A gesture they keep doing while they're at their post (clap, cheer, dance). */
+  act?: string | null;
+  /** A line to say now (one of a scripted exchange): shown and said once per `seq`. */
+  say?: { line: Chatter; seq: number } | null;
   /** Where they are, each frame (for something to follow them: a dog on its lead). */
   onPlace?: (x: number, y: number, z: number, walking: boolean) => void;
   /** Whether they may take their round's next step, from where they are to
@@ -159,7 +165,24 @@ interface Walk {
   points: Point[];
   along: number[];
   done: number;
-  kind: "come" | "lead" | "return";
+  kind: "come" | "lead" | "return" | "post" | "leave";
+}
+
+/**
+ * Somewhere a guide is wanted for now (a show, a gathering): they walk to
+ * `at` (by `path`'s waypoints if given), stay there facing `face`, and walk
+ * back to their round when it's taken away. From far off they come in at
+ * `via` (a doorway out of sight) and leave the same way. `key` names it:
+ * a new key is a new walk.
+ */
+export interface GuidePost {
+  key: string;
+  at: Point;
+  face?: [number, number];
+  path?: Point[];
+  via?: Point;
+  /** Already there (no walk): for looking at a scene as it would be. */
+  arrive?: boolean;
 }
 
 /** How near your eyes a townsperson's name or bubble may come, metres. */
@@ -187,7 +210,7 @@ function keepClear(sprite: THREE.Sprite | null, height: number, camera: THREE.Ca
   sprite.position.copy(local);
 }
 
-export function Guide({ id, name, avatarUrl, stops, speed = 1, pathsOnPatrol = false, getSelfPosition, findPath, faceAt, role = "guide", chatter, speak: aloud = false, pitch = 1, temperament = "neutral", onPlace, mayStep, onAvatar }: GuideProps) {
+export function Guide({ id, name, avatarUrl, stops, speed = 1, pathsOnPatrol = false, getSelfPosition, findPath, faceAt, role = "guide", chatter, speak: aloud = false, pitch = 1, temperament = "neutral", post = null, act = null, say = null, onPlace, mayStep, onAvatar }: GuideProps) {
   const bubble = useRef<THREE.Sprite>(null);
   // Drawn over everything: they only show within a few metres, and the
   // townsperson's own head (or a shelf behind them) shouldn't hide them.
@@ -296,6 +319,71 @@ export function Guide({ id, name, avatarUrl, stops, speed = 1, pathsOnPatrol = f
     walk.current = { points, along: measure(points), done: 0, kind };
   };
 
+  // Their post: walk there (in from `via` when far off), stay; when it's
+  // taken away, back to the round (out by `via` when that's far).
+  const postRef = useRef<GuidePost | null>(null);
+  const [atPost, setAtPost] = useState(false);
+  useEffect(() => {
+    const was = postRef.current;
+    postRef.current = post;
+    setAtPost(false);
+    if (post) {
+      if (post.arrive) {
+        pos.set(...post.at);
+        placed.current = true;
+        walk.current = null;
+        setAtPost(true);
+        return;
+      }
+      if (post.via && Math.hypot(pos.x - post.at[0], pos.z - post.at[2]) > FAR_AWAY) pos.set(...post.via);
+      const from: Point = [pos.x, pos.y, pos.z];
+      const points = post.path ? [from, ...post.path, post.at] : (pathOf(from, post.at) ?? [from, post.at]);
+      walk.current = { points, along: measure(points), done: 0, kind: "post" };
+    } else if (was && placed.current) {
+      const home: Point = [onRoute.x, onRoute.y, onRoute.z];
+      if (was.via && Math.hypot(home[0] - pos.x, home[2] - pos.z) > FAR_AWAY) {
+        const points: Point[] = [[pos.x, pos.y, pos.z], ...[...(was.path ?? [])].reverse(), was.via];
+        walk.current = { points, along: measure(points), done: 0, kind: "leave" };
+      } else startWalk(home, "return");
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [post?.key]);
+
+  // At their post, what they keep doing (a clap, a cheer): again and again,
+  // with a breath between, until they leave or someone talks to them.
+  const [actMove, setActMove] = useState<{ gesture: GestureDefinition | null; seq: number }>({ gesture: null, seq: 0 });
+  const actAgain = useRef<number | null>(null);
+  useEffect(() => {
+    const doing = atPost && act && !talking ? findGesture(GESTURES, act) : null;
+    setActMove((m) => ({ gesture: doing, seq: m.seq + 1 }));
+    return () => {
+      if (actAgain.current !== null) window.clearTimeout(actAgain.current);
+      actAgain.current = null;
+    };
+  }, [atPost, act, talking]);
+  // A line to say now: shown (and said, if you're near) once per seq.
+  const sayLine = useRef<Chatter | null>(null);
+  useEffect(() => {
+    if (!say) return;
+    sayLine.current = say.line;
+    const c = chat.current;
+    c.line = -2;
+    c.shown = 0;
+    bubbleMaterial.map?.dispose();
+    bubbleMaterial.map = bubbleTexture(say.line);
+    bubbleMaterial.needsUpdate = true;
+    if (aloud) {
+      const [sx, sy, sz] = getSelfPosition();
+      const toVisitor = Math.hypot(sx - pos.x, sz - pos.z);
+      if (toVisitor < 9) {
+        const walls = wallsBetween(soundZoneAt(sx, sz), soundZoneAt(pos.x, pos.z));
+        const through = (walls === 0 ? 1 : walls === 1 ? 0.35 : 0.12) * (Math.abs(sy - pos.y) > 2.5 ? 0.2 : 1);
+        speak(say.line.ja, "ja-JP", { volume: (1 - toVisitor / 10) * through, pitch, who: id, temperament, feeling: say.line.mood ?? feelingOf(say.line.ja) });
+      }
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [say?.seq]);
+
   // Lead the way when asked; come back to the patrol when done.
   useEffect(() => {
     if (myLead) startWalk(myLead.at, "lead");
@@ -306,7 +394,7 @@ export function Guide({ id, name, avatarUrl, stops, speed = 1, pathsOnPatrol = f
   const returnAt = useRef<number | null>(null);
   useEffect(() => {
     if (talking) returnAt.current = null;
-    else if (placed.current && walk.current?.kind !== "lead") returnAt.current = performance.now() + IDLE_BEFORE_RETURN * 1000;
+    else if (placed.current && walk.current?.kind !== "lead" && !postRef.current) returnAt.current = performance.now() + IDLE_BEFORE_RETURN * 1000;
   }, [talking]);
 
   const scratch = useMemo<RoutePosition>(() => ({ x: 0, y: 0, z: 0, heading: null }), []);
@@ -336,7 +424,7 @@ export function Guide({ id, name, avatarUrl, stops, speed = 1, pathsOnPatrol = f
 
     // Talking and not walking anywhere: come and stand beside the visitor,
     // and follow if they wander off.
-    if (talking && !walk.current && toVisitor > 3.2) {
+    if (talking && !walk.current && toVisitor > 3.2 && !postRef.current) {
       const eye = viewerPosition(camera, scratchEye);
       const side = new THREE.Vector2(eye.x - sx, eye.z - sz);
       if (side.lengthSq() < 0.01) side.set(1, 0);
@@ -363,11 +451,18 @@ export function Guide({ id, name, avatarUrl, stops, speed = 1, pathsOnPatrol = f
           stopLeading();
           guideSays(id, { text: L(`Here we are: ${myLead.label}.`, `着きました。${myLead.labelJa ?? myLead.label}です。`), gesture: "point", mood: "happy", suggestions: [], via: "chat" });
           openGuide(id);
+        } else if (w.kind === "post") {
+          setAtPost(true);
+        } else if (w.kind === "leave") {
+          // Out of sight: back on the round.
+          pos.set(onRoute.x, onRoute.y, onRoute.z);
         } else if (w.kind === "return" && Math.hypot(onRoute.x - pos.x, onRoute.z - pos.z) > 2) {
           // The patrol moved on while walking back: catch it up.
           startWalk([onRoute.x, onRoute.y, onRoute.z], "return");
         }
       }
+    } else if (postRef.current) {
+      // At their post: they stay.
     } else if (!talking && returnAt.current !== null) {
       // Lingering after a chat or a walk, then heading home.
       if (performance.now() > returnAt.current) {
@@ -388,9 +483,16 @@ export function Guide({ id, name, avatarUrl, stops, speed = 1, pathsOnPatrol = f
 
     // Face the visitor when near or talking; otherwise the way they walk.
     const near = toVisitor < 4.5;
-    const idleFacing = faceAt ? Math.atan2(-(faceAt[0] - pos.x), -(faceAt[1] - pos.z)) : yaw.current;
+    const faceTo = postRef.current?.face ?? faceAt;
+    const idleFacing = faceTo ? Math.atan2(-(faceTo[0] - pos.x), -(faceTo[1] - pos.z)) : yaw.current;
+    // At a post with somewhere to face (a stage, a band), they keep facing it.
+    const keepFacing = !!postRef.current?.face && !walk.current && !talking;
     const facing =
-      heading !== null && !(talking && !walk.current) ? heading + Math.PI : near || talking || waitingFor.current ? Math.atan2(-(sx - pos.x), -(sz - pos.z)) : idleFacing;
+      heading !== null && !(talking && !walk.current)
+        ? heading + Math.PI
+        : !keepFacing && (near || talking || waitingFor.current)
+          ? Math.atan2(-(sx - pos.x), -(sz - pos.z))
+          : idleFacing;
     let d = facing - yaw.current;
     d = Math.atan2(Math.sin(d), Math.cos(d));
     yaw.current += d * (1 - Math.exp(-dt * 5));
@@ -404,11 +506,11 @@ export function Guide({ id, name, avatarUrl, stops, speed = 1, pathsOnPatrol = f
     keepClear(bubble.current, 2.42 + lift, camera);
     // Now and then, near you and not talking: a line, in both languages.
     const c = chat.current;
-    if (chatter?.length && bubble.current) {
+    if (bubble.current) {
       c.next -= dt;
       if (c.shown >= 0) c.shown += dt;
-      if (c.shown < 0 && c.next <= 0 && toVisitor < CHATTER_RANGE && !talking) {
-        c.line = (c.line + 1 + Math.floor(Math.random() * Math.max(1, chatter.length - 1))) % chatter.length;
+      if (chatter?.length && c.shown < 0 && c.next <= 0 && toVisitor < CHATTER_RANGE && !talking) {
+        c.line = (Math.max(0, c.line) + 1 + Math.floor(Math.random() * Math.max(1, chatter.length - 1))) % chatter.length;
         bubbleMaterial.map?.dispose();
         bubbleMaterial.map = bubbleTexture(chatter[c.line]);
         bubbleMaterial.needsUpdate = true;
@@ -427,7 +529,7 @@ export function Guide({ id, name, avatarUrl, stops, speed = 1, pathsOnPatrol = f
       bubbleMaterial.opacity = c.shown < 0 ? 0 : Math.min(1, c.shown / 0.3, (CHATTER_SHOW - c.shown) / 0.5);
       bubble.current.visible = c.shown >= 0;
     }
-    const line = chatter && c.shown >= 0 ? chatter[c.line] : null;
+    const line = c.shown < 0 ? null : c.line === -2 ? sayLine.current : (chatter?.[c.line] ?? null);
     wearFace(talking ? mood : line ? (line.mood ?? feelingOf(line.ja)) : null);
   });
 
@@ -470,13 +572,20 @@ export function Guide({ id, name, avatarUrl, stops, speed = 1, pathsOnPatrol = f
         vrm={vrm}
         updateEvery={() => (far.current ? 3 : 1)}
         getPosition={() => root.current?.position ?? new THREE.Vector3()}
-        gesture={talking ? move.gesture : null}
-        gestureSeq={move.seq}
-        onGestureEnd={() => setMove((m) => ({ ...m, gesture: null }))}
+        gesture={talking ? move.gesture : actMove.gesture}
+        gestureSeq={talking ? move.seq : actMove.seq}
+        onGestureEnd={() => {
+          if (talking) setMove((m) => ({ ...m, gesture: null }));
+          else if (actMove.gesture) {
+            // Again, after a breath.
+            const again = actMove.gesture;
+            actAgain.current = window.setTimeout(() => setActMove((m) => (m.gesture === again ? { gesture: again, seq: m.seq + 1 } : m)), 300 + Math.random() * 1800);
+          }
+        }}
         expression={talking ? mood : null}
       />
       <NameTag name={`${name} · ${role}`} position={[0, lift, 0]} speaking={false} />
-      {chatter?.length ? <sprite ref={bubble} material={bubbleMaterial} position={[0, 2.42 + lift, 0]} scale={[1.25, 0.32, 1]} visible={false} renderOrder={20} raycast={noRaycast} userData={{ navIgnore: true }} /> : null}
+      {chatter?.length || say ? <sprite ref={bubble} material={bubbleMaterial} position={[0, 2.42 + lift, 0]} scale={[1.25, 0.32, 1]} visible={false} renderOrder={20} raycast={noRaycast} userData={{ navIgnore: true }} /> : null}
       <sprite ref={tag} material={tagMaterial} position={[0, 2.25 + lift, 0]} scale={[0.7, 0.15, 1]} renderOrder={20} raycast={noRaycast} userData={{ navIgnore: true }} />
       {presenting && talking && <GuideXr guideId={id} />}
     </group>
