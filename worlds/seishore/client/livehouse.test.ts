@@ -16,7 +16,9 @@ describe("Seilter's rooms for sound", () => {
     expect(liveHouseSoundWalls("livehouse", "outside")).toBe(1);
     expect(liveHouseSoundWalls("livehouse-backstage", "livehouse")).toBe(0);
     expect(liveHouseSoundWalls("livehouse-studio", "livehouse")).toBe(0);
-    setLiveHouseDoors(true, true, true);
+    setLiveHouseDoors(true, false, true, true);
+    expect(liveHouseSoundWalls("livehouse", "livehouse-backstage")).toBe(0);
+    setLiveHouseDoors(true, true, true, true);
     expect(liveHouseSoundWalls("outside", "livehouse")).toBe(2);
     expect(liveHouseSoundWalls("livehouse", "livehouse-backstage")).toBe(1);
     expect(liveHouseSoundWalls("livehouse-studio", "livehouse-backstage")).toBe(2);

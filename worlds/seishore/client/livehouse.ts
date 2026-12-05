@@ -87,8 +87,9 @@ export const STAIR2 = { x0: -57.6, x1: -56.1, turnZ: 82.1, turnZ1: 83.5, footX: 
 /** Its shaft's ceiling, over both flights. */
 export const STAIR2_TOP = G + 0.6;
 /** Its walls: west of the landing (the store behind), east of it (the bar's
- *  end behind), south of the flight (the bar), north of both (the hall):
- *  along the flight only a balustrade, open to the hall. */
+ *  end behind), south of the flight (the drink store, then the bar), north
+ *  of both (the hall): along the flight's north side, and its south past
+ *  the store, only a balustrade, so the bar sees through to the stage. */
 export const STAIR2_WALLS = {
   west: { x0: STAIR2.x0 - WALL, x1: STAIR2.x0, z0: PARTITION.z1, z1: STAIR2.turnZ1 + 0.15 },
   east: { x0: STAIR2.x1, x1: STAIR2.x1 + 0.15, z0: PARTITION.z1, z1: STAIR2.turnZ },
@@ -110,37 +111,59 @@ export const BACKSTAGE_WALL = { x0: HALL.x0 + WALL, x1: STAGE.x1, z0: STAGE.z1, 
 export const BACKSTAGE_SIDE = { x0: STAGE.x1, x1: STAGE.x1 + 0.2, z0: STAGE.z1, z1: HALL.z1 - WALL };
 /** The practice room off backstage: very small, soundproofed, its floor at
  *  the stage's height, through a door in backstage's side wall. */
-export const STUDIO = { x0: BACKSTAGE_SIDE.x1, x1: -57.5, z0: 89.6, z1: HALL.z1 - WALL };
+export const STUDIO = { x0: BACKSTAGE_SIDE.x1, x1: -56.9, z0: 90.4, z1: HALL.z1 - WALL };
 /** Its walls on the hall: along its south side, and its east (the bench's end beside it). */
 export const STUDIO_WALLS = {
   south: { x0: STUDIO.x0, x1: STUDIO.x1, z0: STUDIO.z0 - WALL, z1: STUDIO.z0 },
   east: { x0: STUDIO.x1, x1: STUDIO.x1 + WALL, z0: STUDIO.z0 - WALL, z1: STUDIO.z1 },
 };
 /** Its door, along z in backstage's side wall; shut unless someone opens it (they're practising). */
-export const STUDIO_DOOR: [number, number] = [89.85, 90.7];
+export const STUDIO_DOOR: [number, number] = [90.6, 91.35];
 export const STUDIO_DOOR_HEIGHT = 2.0;
 export const STUDIO_DOOR_KEY = "livehouse.studio";
 export const studioShut = (state: Record<string, unknown>) => state[STUDIO_DOOR_KEY] !== "open";
-/** Backstage's side wall either side of the studio's door. */
+/** Backstage's door from the hall: in its side wall, up three steps from
+ *  the nook beside the studio (backstage is at the stage's height). */
+export const SIDE_DOOR: [number, number] = [89.45, 90.15];
+export const SIDE_DOOR_KEY = "livehouse.side";
+export const sideShut = (state: Record<string, unknown>) => state[SIDE_DOOR_KEY] === "shut";
+/** The nook off the hall in front of it, and its steps up (x from `foot` west to the door). */
+export const SIDE_STEPS = { x0: BACKSTAGE_SIDE.x1, x1: BACKSTAGE_SIDE.x1 + 1.0, z0: SIDE_DOOR[0] - 0.05, z1: STUDIO_WALLS.south.z0, steps: 3 };
+/** How high the steps are at x: the stage's height at the door, the hall's floor at their foot. */
+export function sideStepHeight(x: number): number {
+  const S = SIDE_STEPS;
+  const k = Math.min(S.steps, Math.max(0, Math.floor(((S.x1 - x) / (S.x1 - S.x0)) * S.steps)));
+  return FLOOR_Y + (k / S.steps) * (STAGE_Y - FLOOR_Y);
+}
+/** Backstage's side wall round its two doors (the hall's, the studio's). */
 const SIDE_PIECES = [
-  { ...BACKSTAGE_SIDE, z1: STUDIO_DOOR[0] },
+  { ...BACKSTAGE_SIDE, z1: SIDE_DOOR[0] },
+  { ...BACKSTAGE_SIDE, z0: SIDE_DOOR[1], z1: STUDIO_DOOR[0] },
   { ...BACKSTAGE_SIDE, z0: STUDIO_DOOR[1] },
 ];
-/** The kit in the studio's back corner (its throne; the drums before it, to -z), facing the room. */
-export const STUDIO_KIT: [number, number] = [-58.45, 91.1];
+/** The kit in the studio's east end (its throne; the drums before it, to -z), facing the room. */
+export const STUDIO_KIT: [number, number] = [-57.6, 91.45];
 export const BACKSTAGE_DOOR: [number, number] = [-61.5, -60.5];
 /** Backstage's sofa, along its back wall, facing in. */
 export const SOFA = { x0: -63.2, x1: -61.4, z0: HALL.z1 - WALL - 0.75, z1: HALL.z1 - WALL };
 /** The store, under the street side, west of the stairs: staff only, shut. */
 export const STORE = { x0: HALL.x0 + WALL, x1: STAIR2_WALLS.west.x0, z0: HALL.z0 + WALL, z1: STAIR2_WALLS.north.z0 };
 
-/** The bar: along the partition, on your left at the second stair's foot. */
-export const BAR = { x0: -55.4, x1: -51.2, z0: 80.95, z1: 81.45 };
-export const BACKBAR = { x0: STAIR2.x1 + 0.2, x1: HALL.x1 - WALL - 0.2, z0: PARTITION.z1, z1: PARTITION.z1 + 0.45 };
+/** The drink store: the corner between the second stair's landing and the
+ *  bar, under the flight; its door behind the counter, for the staff. */
+export const DRINK_STORE = { x0: STAIR2.x1 + 0.15, x1: -54.45, z0: PARTITION.z1, z1: STAIR2.turnZ - 0.15 };
+export const DRINK_STORE_WALL = { x0: DRINK_STORE.x1 - 0.15, x1: DRINK_STORE.x1, z0: PARTITION.z1, z1: STAIR2.turnZ - 0.15 };
+export const DRINK_STORE_DOOR: [number, number] = [80.25, 80.95];
+/** The bar: along the partition, on your left at the second stair's foot,
+ *  all of it out in the hall (nothing between it and the stage). */
+export const BAR = { x0: -54.2, x1: -50.9, z0: 80.95, z1: 81.45 };
+export const BACKBAR = { x0: DRINK_STORE.x1, x1: -51.25, z0: PARTITION.z1, z1: PARTITION.z1 + 0.45 };
+/** The drinks fridge at the backbar's east end, glass door to the room. */
+export const FRIDGE = { x0: -51.2, x1: HALL.x1 - WALL - 0.05, z0: PARTITION.z1, z1: PARTITION.z1 + 0.62 };
 /** Where Seina-san works, behind the bar, facing the room. */
-export const SEINA = { at: [-53.0, 80.6] as [number, number], face: [-53.0, 83.5] as [number, number], y: FLOOR_Y };
+export const SEINA = { at: [-52.6, 80.6] as [number, number], face: [-52.6, 83.5] as [number, number], y: FLOOR_Y };
 /** Stools along the bar, on the room's side (facing it). */
-export const BAR_STOOLS: [number, number][] = [-54.7, -53.8, -52.8, -51.9].map((x) => [x, BAR.z1 + 0.28]);
+export const BAR_STOOLS: [number, number][] = [-53.75, -52.85, -51.95, -51.15].map((x) => [x, BAR.z1 + 0.28]);
 export const STOOL_HEIGHT = SEAT_HEIGHT + 0.25;
 
 /** The PA booth: on the east wall, facing the stage across the hall; the lights' switches beside it. */
@@ -151,7 +174,7 @@ export const LOCKERS = { x0: HALL.x1 - WALL - 0.4, x1: HALL.x1 - WALL, z0: 83.9,
 /** The pillar in the floor, holding up the building. */
 export const PILLAR = { x: -56.4, z: 86.2, half: 0.25 };
 /** A bench under the clock, on the back wall. */
-export const BENCH = { x0: -57.2, x1: -53.6, z0: HALL.z1 - WALL - 0.45, z1: HALL.z1 - WALL };
+export const BENCH = { x0: -56.5, x1: -53.6, z0: HALL.z1 - WALL - 0.45, z1: HALL.z1 - WALL };
 
 /** What's on the stage, each where it stands (x, z), its front toward the room (+x). */
 export const STAGE_GEAR = {
@@ -204,6 +227,9 @@ export const BACKSTAGE_DOOR_HEIGHT = 2.05;
 export const backstageShut = (state: Record<string, unknown>) => state[BACKSTAGE_DOOR_KEY] === "shut";
 export const BACKSTAGE_LEAF_OPEN = o(BACKSTAGE_DOOR[0] + 0.01, BACKSTAGE_DOOR[0] + 0.08, BACKSTAGE_WALL.z1, BACKSTAGE_WALL.z1 + (BACKSTAGE_DOOR[1] - BACKSTAGE_DOOR[0]));
 export const BACKSTAGE_LEAF_SHUT: Obstacle = { ...o(BACKSTAGE_DOOR[0], BACKSTAGE_DOOR[1], BACKSTAGE_WALL.z0, BACKSTAGE_WALL.z1), disabled: true };
+/** The side door's leaf: shut across its doorway, or swung into backstage along its wall to the stage. */
+export const SIDE_LEAF_OPEN: Obstacle = o(BACKSTAGE_SIDE.x0 - (SIDE_DOOR[1] - SIDE_DOOR[0]), BACKSTAGE_SIDE.x0, SIDE_DOOR[0] - 0.08, SIDE_DOOR[0] + 0.05);
+export const SIDE_LEAF_SHUT: Obstacle = { ...o(BACKSTAGE_SIDE.x0, BACKSTAGE_SIDE.x1, SIDE_DOOR[0], SIDE_DOOR[1]), disabled: true };
 /** The studio's leaf: shut across its doorway, or swung in along the room's south side. */
 export const STUDIO_LEAF_OPEN: Obstacle = { ...o(STUDIO.x0, STUDIO.x0 + (STUDIO_DOOR[1] - STUDIO_DOOR[0]), STUDIO_DOOR[0] - 0.05, STUDIO_DOOR[0] + 0.08), disabled: true };
 export const STUDIO_LEAF_SHUT: Obstacle = o(BACKSTAGE_SIDE.x0, BACKSTAGE_SIDE.x1, STUDIO_DOOR[0], STUDIO_DOOR[1]);
@@ -232,9 +258,15 @@ export function liveHouseObstacles(): Obstacle[] {
     BACKSTAGE_LEAF_SHUT,
     STUDIO_LEAF_OPEN,
     STUDIO_LEAF_SHUT,
+    SIDE_LEAF_OPEN,
+    SIDE_LEAF_SHUT,
     ob(W.west),
     ob(W.east),
-    ob(W.south),
+    o(W.south.x0, DRINK_STORE.x1, W.south.z0, W.south.z1),
+    o(DRINK_STORE.x1, W.south.x1, W.south.z0, W.south.z1),
+    o(DRINK_STORE_WALL.x0, DRINK_STORE_WALL.x1, DRINK_STORE_WALL.z0, DRINK_STORE_DOOR[0]),
+    o(DRINK_STORE_WALL.x0, DRINK_STORE_WALL.x1, DRINK_STORE_DOOR[1], DRINK_STORE_WALL.z1),
+    ob(FRIDGE),
     ob(W.north),
     o(BACKSTAGE_WALL.x0, BACKSTAGE_DOOR[0], BACKSTAGE_WALL.z0, BACKSTAGE_WALL.z1),
     o(BACKSTAGE_DOOR[1], BACKSTAGE_WALL.x1, BACKSTAGE_WALL.z0, BACKSTAGE_WALL.z1),
@@ -243,8 +275,9 @@ export function liveHouseObstacles(): Obstacle[] {
     ob(STUDIO_WALLS.south),
     ob(STUDIO_WALLS.east),
     o(STUDIO_KIT[0] - 0.5, STUDIO_KIT[0] + 0.6, STUDIO_KIT[1] - 0.72, STUDIO_KIT[1] + 0.2),
-    o(STUDIO.x1 - 0.45, STUDIO.x1, STUDIO.z0, STUDIO.z0 + 0.55),
-    o(STUDIO.x1 - 0.3, STUDIO.x1, 90.3, 90.8),
+    // The amps along its north wall, west of the kit; the guitar on its stand.
+    o(STUDIO.x0 + 0.15, STUDIO.x0 + 1.25, STUDIO.z1 - 0.45, STUDIO.z1),
+    o(STUDIO.x1 - 0.4, STUDIO.x1, STUDIO.z0, STUDIO.z0 + 0.35),
     // The store's wall along the hall (the second stair's north wall goes on along it).
     o(STORE.x0, STORE.x1, STAIR2_WALLS.north.z0, STAIR2_WALLS.north.z1),
     ob(RECEPTION),
@@ -267,13 +300,18 @@ export function liveHouseObstacles(): Obstacle[] {
     around([MANGO_BOX.x, MANGO_BOX.z], MANGO_BOX.w / 2, MANGO_BOX.d / 2),
     ob(VENDING),
     ob(FLOWERBED),
+    // The building's hollows no one goes in: behind the stairwell's end wall
+    // (under the shop) and the store behind its shut door. Solid, so getting
+    // up off a seat can never land anyone in them.
+    o(HALL.x0 + WALL, STAIR_END.x0, HALL.z0 + WALL, PARTITION.z1),
+    ob(STORE),
   ];
 }
 
 /** The walls the third-person camera keeps to your side of: the building's,
  *  the partition, the stairs', backstage's (the doors open), and the
  *  bulkhead where the second stair meets the hall. */
-export function liveHouseViewWalls(shut = false, backstage = false, studio = true): ViewWall[] {
+export function liveHouseViewWalls(shut = false, backstage = false, studio = true, side = false): ViewWall[] {
   const { x0, x1, z0, z1 } = HALL;
   const top = G + BUILDING.height;
   const wall = (b: { x0: number; x1: number; z0: number; z1: number }, y0: number, y1: number): ViewWall => ({ rect: r(b.x0, b.x1, b.z0, b.z1), y0, y1 });
@@ -296,7 +334,8 @@ export function liveHouseViewWalls(shut = false, backstage = false, studio = tru
     wall({ x0: HALL_DOOR[0], x1: HALL_DOOR[1], z0: PARTITION.z0, z1: PARTITION.z1 }, FLOOR_Y, LANDING_Y),
     wall(W.west, FLOOR_Y, STAIR2_TOP),
     wall(W.east, FLOOR_Y, STAIR2_TOP),
-    wall(W.south, FLOOR_Y, STAIR2_TOP),
+    wall({ ...W.south, x1: DRINK_STORE.x1 }, FLOOR_Y, STAIR2_TOP),
+    wall({ ...W.south, x0: DRINK_STORE.x1 }, CEILING_Y, STAIR2_TOP),
     wall({ ...W.north, x1: STAIR2.x1 }, FLOOR_Y, STAIR2_TOP),
     wall({ ...W.north, x0: STAIR2.x1 }, CEILING_Y, STAIR2_TOP),
     wall({ x0: STORE.x0, x1: STORE.x1, z0: W.north.z0, z1: W.north.z1 }, FLOOR_Y, CEILING_Y),
@@ -306,6 +345,7 @@ export function liveHouseViewWalls(shut = false, backstage = false, studio = tru
     wall({ x0: BACKSTAGE_DOOR[0], x1: BACKSTAGE_DOOR[1], z0: BACKSTAGE_WALL.z0, z1: BACKSTAGE_WALL.z1 }, backstage ? FLOOR_Y : STAGE_Y + BACKSTAGE_DOOR_HEIGHT, CEILING_Y),
     ...SIDE_PIECES.map((b) => wall(b, FLOOR_Y, CEILING_Y)),
     wall({ ...BACKSTAGE_SIDE, z0: STUDIO_DOOR[0], z1: STUDIO_DOOR[1] }, studio ? FLOOR_Y : STAGE_Y + STUDIO_DOOR_HEIGHT, CEILING_Y),
+    wall({ ...BACKSTAGE_SIDE, z0: SIDE_DOOR[0], z1: SIDE_DOOR[1] }, side ? FLOOR_Y : STAGE_Y + STUDIO_DOOR_HEIGHT, CEILING_Y),
     wall(STUDIO_WALLS.south, FLOOR_Y, CEILING_Y),
     wall(STUDIO_WALLS.east, FLOOR_Y, CEILING_Y),
   ];
@@ -321,7 +361,9 @@ export const liveHouseHoles = (): Rect[] => [r(STAIR.x0, STAIR.top, STAIR.z0, ST
 export const liveHouseFloors = (): WorldFloor[] => [
   { rect: r(BACKSTAGE_DOOR[0], BACKSTAGE_DOOR[1], BACKSTAGE_WALL.z0, BACKSTAGE_WALL.z1), height: STAGE_Y },
   { rect: r(BACKSTAGE.x0, BACKSTAGE.x1, BACKSTAGE.z0, BACKSTAGE.z1), height: STAGE_Y },
-  { rect: r(BACKSTAGE_SIDE.x0, STUDIO.x1, STUDIO_DOOR[0], STUDIO_DOOR[1]), height: STAGE_Y },
+  { rect: r(BACKSTAGE_SIDE.x0, STUDIO.x0 + 0.01, STUDIO_DOOR[0], STUDIO_DOOR[1]), height: STAGE_Y },
+  { rect: r(BACKSTAGE_SIDE.x0, BACKSTAGE_SIDE.x1 + 0.01, SIDE_DOOR[0], SIDE_DOOR[1]), height: STAGE_Y },
+  { rect: r(SIDE_STEPS.x0, SIDE_STEPS.x1, SIDE_STEPS.z0, SIDE_STEPS.z1), height: (x) => sideStepHeight(x) },
   { rect: r(STUDIO.x0, STUDIO.x1, STUDIO.z0, STUDIO.z1), height: STAGE_Y },
   { rect: r(STAGE.x0, STAGE.x1, STAGE.z0, STAGE.z1), height: STAGE_Y },
   { rect: r(STAIR.x0, STAIR.x1, STAIR.z0, STAIR.z1), height: (x) => stairHeight(x) },
@@ -343,11 +385,12 @@ export const liveHouseCeilings = (): { rect: Rect; height: number }[] => [
 ];
 
 /** The doors as the scene last saw them, for sound. */
-const doors = { hall: false, backstage: false, studio: true };
-export function setLiveHouseDoors(hall: boolean, backstage: boolean, studio: boolean) {
+const doors = { hall: false, backstage: false, studio: true, side: false };
+export function setLiveHouseDoors(hall: boolean, backstage: boolean, studio: boolean, side = false) {
   doors.hall = hall;
   doors.backstage = backstage;
   doors.studio = studio;
+  doors.side = side;
 }
 /** Its rooms for sound: everything past the hall's door, backstage past
  *  its own, the studio past its. The stairwell is open to the street, so
@@ -361,13 +404,14 @@ export function liveHouseRoomAt(x: number, z: number): "livehouse" | "livehouse-
 /**
  * How many walls its doors make: the hall's door, open, still leaves the
  * band around a corner and up a stair from the street (one); shut, two.
- * Backstage's door, open, is no wall at all; shut, one more. The studio is
+ * Backstage has two doors (from the stage, from the hall): either open,
+ * no wall at all; both shut, one more. The studio is
  * soundproofed: shut, it all but holds the practice in (two walls more).
  */
 export function liveHouseSoundWalls(a: string, b: string): number | undefined {
   const pair = (p: string, q: string) => (a === p && b === q) || (a === q && b === p);
   const hall = doors.hall ? 2 : 1;
-  const back = doors.backstage ? 1 : 0;
+  const back = doors.backstage && doors.side ? 1 : 0;
   const studio = doors.studio ? 2 : 0;
   if (pair("livehouse", "outside")) return hall;
   if (pair("livehouse-backstage", "livehouse")) return back;
@@ -392,7 +436,7 @@ export function liveHouseSeats(): Seat[] {
   return [
     { id: "livehouse-reception", position: [RECEPTION_STOOL[0], LANDING_Y + 0.66 - SEAT_HEIGHT, RECEPTION_STOOL[1]], rotationY: -Math.PI / 2, label: "Reception", surfaceHeight: 0.66, exit: RECEPTION_EXIT },
     ...BAR_STOOLS.map(([x, z], i): Seat => ({ id: `livehouse-bar-${i}`, position: [x, stool, z], rotationY: 0, label: "Bar stool", surfaceHeight: STOOL_HEIGHT })),
-    ...[-57.0, -55.5, -54.0].map((x, i): Seat => ({ id: `livehouse-bench-${i}`, position: [x, benchY, (BENCH.z0 + BENCH.z1) / 2], rotationY: 0, label: "Bench", surfaceHeight: 0.46 })),
+    ...[-56.1, -55.05, -54.0].map((x, i): Seat => ({ id: `livehouse-bench-${i}`, position: [x, benchY, (BENCH.z0 + BENCH.z1) / 2], rotationY: 0, label: "Bench", surfaceHeight: 0.46 })),
     ...[-62.75, -61.85].map((x, i): Seat => ({ id: `livehouse-sofa-${i}`, position: [x, sofaY, sofaZ], rotationY: 0, label: "Backstage sofa", surfaceHeight: 0.44 })),
   ];
 }
