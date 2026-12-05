@@ -55,6 +55,13 @@ const THIRD_PERSON_DEFAULT_DISTANCE = 3;
 /** Height above the feet the third-person camera orbits around — roughly
  *  the chest, so the whole avatar sits in frame at any angle. */
 const ORBIT_PIVOT_HEIGHT = 1.15;
+/** How close walls may bring the orbit camera before it gives up on
+ *  showing you and looks out from your head instead (a tiny room, a
+ *  corner): from FAR it starts easing in, at NEAR it's at your eyes and
+ *  your avatar is out of the way. Rotating then turns the view, not the
+ *  back of your head. */
+const CRAMPED_FAR = 0.95;
+const CRAMPED_NEAR = 0.45;
 /** The same pivot while seated on a chair, above the seat (which is what
  *  `feetY` is while seated), and while kneeling in seiza, above the floor.
  *  A fixed standing-height pivot left a seated or kneeling avatar at the
@@ -248,6 +255,9 @@ interface PlayerRigProps {
 
 const showcaseLook = new THREE.Vector3();
 const showcaseShot = new THREE.Vector3();
+const crampedAhead = new THREE.Vector3();
+const crampedEye = new THREE.Vector3();
+const crampedLook = new THREE.Vector3();
 
 function lerpAngle(from: number, to: number, t: number) {
   return from + Math.atan2(Math.sin(to - from), Math.cos(to - from)) * t;
@@ -304,6 +314,8 @@ export function PlayerRig({
   const isPresenting = useXR((s) => s.session != null);
   const keysRef = useRef<Record<string, boolean>>({});
   const rigRef = useRef<THREE.Group>(null);
+  /** Whether a cramped orbit view has hidden your avatar (to show it again). */
+  const crampedHidRef = useRef(false);
   const xrOriginRef = useRef<THREE.Group>(null);
   const virtualCameraRef = useRef<THREE.PerspectiveCamera | null>(null);
   if (!virtualCameraRef.current) virtualCameraRef.current = new THREE.PerspectiveCamera();
@@ -1080,9 +1092,35 @@ export function PlayerRig({
           const line = from + (lifted - from) * k;
           if (ground > line) lifted = from + (ground - from) / k;
         }
-        camera.position.y = Math.min(lifted, ceilingHeightAt(camera.position.x, camera.position.z));
-        camera.lookAt(pivot);
+        // Under a ceiling: drawn in along the line to you rather than slid
+        // along the ceiling, so the angle you chose holds and the camera
+        // never sticks flat against it.
+        const ceiling = ceilingHeightAt(camera.position.x, camera.position.z);
+        if (lifted > ceiling && ceiling > from + 0.05) {
+          const t = (ceiling - from) / (lifted - from);
+          camera.position.x = pivot.x + (camera.position.x - pivot.x) * t;
+          camera.position.z = pivot.z + (camera.position.z - pivot.z) * t;
+        }
+        camera.position.y = Math.min(lifted, ceiling);
+        // Too little room behind you: ease from the orbit to your own eyes,
+        // looking where you're facing, your avatar out of the way.
+        const room = THREE.MathUtils.smoothstep(camera.position.distanceTo(pivot), CRAMPED_NEAR, CRAMPED_FAR);
+        if (room < 1 && !show) {
+          const ahead = crampedAhead.set(0, 0, -1).applyQuaternion(vcam.quaternion);
+          crampedEye.copy(pivot).addScaledVector(ahead, 0.12);
+          camera.position.lerpVectors(crampedEye, camera.position, room);
+          camera.lookAt(crampedLook.copy(pivot).addScaledVector(ahead, 2 * (1 - room)));
+        } else camera.lookAt(pivot);
+        const hide = room < 0.5 && !show;
+        if (selfViewStore.avatar && hide !== crampedHidRef.current) {
+          selfViewStore.avatar.visible = !hide;
+          crampedHidRef.current = hide;
+        }
       } else {
+        if (crampedHidRef.current && selfViewStore.avatar) {
+          selfViewStore.avatar.visible = true;
+          crampedHidRef.current = false;
+        }
         camera.position.copy(vcam.position);
         camera.quaternion.copy(vcam.quaternion);
         if (bob) {
