@@ -142,7 +142,7 @@ export function JoinScreen({ world, onJoin, initialName }: JoinScreenProps) {
     <div className="seiza-join-screen" lang={lang}>
       <style>{`
         .seiza-join-screen {
-          position: relative; width: 100%; height: 100vh; height: 100svh; box-sizing: border-box;
+          position: relative; width: 100%; height: 100vh; height: 100svh; height: 100dvh; box-sizing: border-box;
           display: grid; place-items: center; overflow-x: hidden; overflow-y: auto;
           padding: max(16px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom));
           font-family: system-ui, sans-serif; color: white;

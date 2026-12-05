@@ -8,14 +8,14 @@
     <style>
       html, body, #root { margin: 0; padding: 0; width: 100%; background: #111; }
       html, body { height: 100%; }
-      /* svh (small viewport height) accounts for mobile browser chrome
-         (address bar, etc.) that plain vh/% doesn't — set on #root
-         specifically so every full-screen view in the app (JoinScreen,
-         the in-world HUD) inherits correct sizing from one place instead
-         of each needing its own fallback. Falls back to 100% on browsers
-         that don't support svh yet (the second declaration wins only if
-         supported). */
-      #root { height: 100%; height: 100svh; }
+      /* dvh (dynamic viewport height) follows the mobile browser's own
+         bars: when the address bar slides away (as it does in landscape
+         once you scroll), the world grows to fill the screen instead of
+         leaving a black band under it. Set on #root so every full-screen
+         view (JoinScreen, the in-world HUD) inherits it from one place.
+         Older browsers fall back to svh (the height with the bars shown),
+         then 100%: each declaration wins only where it's supported. */
+      #root { height: 100%; height: 100svh; height: 100dvh; }
     </style>
   </head>
   <body>
