@@ -34,6 +34,7 @@ import { showCaption } from "./caption";
 import { Spot, tapHandlers, useShop } from "./Shops";
 import { VendingMachine, type VendingLook } from "./VendingMachine";
 import { SeilterUpstairs } from "./SeilterUpstairs";
+import { SeilterScreens } from "./SeilterScreens";
 import { bandOnStage, useShowLights } from "./SeilterBand";
 import { parseShow, showSeconds, arrange as arrangeSong, showValue, SHOW_KEY, SONGS } from "./seilterBand";
 import { G } from "./plan";
@@ -90,6 +91,7 @@ import {
   PILLAR,
   RECEPTION,
   RECEPTION_STOOL,
+  RECEPTION_GATE,
   SHAFT_TOP,
   SOFA,
   STAGE,
@@ -464,8 +466,8 @@ function buildHall() {
   // Its exit sign, on the hall's side over it, for the way out.
   lit.always.box([0.38, 0.17, 0.03], [HALL_DOOR_MID, doorTop + 0.36, PARTITION.z1 + 0.02], "#2fbf5a");
 
-  // Reception: a counter across the stairwell's end, facing the stair, a
-  // stool behind it; on its top the cash tray, the drink-ticket tin, a pad of
+  // Reception: a counter from the south wall (its gate beside it:
+  // ReceptionGate), facing the stair, a stool behind it; on its top the cash tray, the drink-ticket tin, a pad of
   // tickets, a rack of flyers, the little lamp.
   const R = RECEPTION;
   const rz = (R.z0 + R.z1) / 2;
@@ -644,9 +646,10 @@ function buildHall() {
       inside.cylinder(0.2, 0.2, 0.02, [x, FLOOR_Y + 0.01, z], STEEL, undefined, 12);
       for (const k of [-1, 1]) inside.cylinder(0.04, 0.035, 0.09, [x + k * 0.1, FLOOR_Y + 0.78, z + k * 0.06], k > 0 ? "#c8302b" : "#f0eee8", undefined, 8);
       for (const [cx2, cz2, yaw] of STAFF_TABLE_CHAIRS) {
-        const back = yaw < 0 ? -1 : 1;
+        // Its back away from the table (a sitter faces the table: yaw -π/2 faces +x).
+        const away = yaw < 0 ? -1 : 1;
         inside.box([0.42, 0.04, 0.42], [cx2, FLOOR_Y + 0.45, cz2], "#2f5d57");
-        inside.box([0.04, 0.42, 0.42], [cx2 - back * 0.19, FLOOR_Y + 0.68, cz2], "#2f5d57");
+        inside.box([0.04, 0.42, 0.42], [cx2 + away * 0.19, FLOOR_Y + 0.68, cz2], "#2f5d57");
         for (const [lx, lz] of [
           [-0.17, -0.17],
           [0.17, -0.17],
@@ -2142,7 +2145,7 @@ function boardTexture() {
 }
 
 /** A wall of gig posters: the town's bands, each its own colours. */
-function postersTexture() {
+export function postersTexture() {
   // Printed posters, not a paint chart: paper, black, a faded accent each.
   const colors = [
     ["#e6e0d2", "#1d1d1d"],
@@ -3142,7 +3145,7 @@ const inBackstage = (eye: THREE.Vector3) => eye.x < BACKSTAGE.x1 && eye.z > BACK
 function DressingMirror({ at, width, height }: { at: Vec3; width: number; height: number }) {
   return (
     <group position={at} rotation={[0, Math.PI / 2, 0]}>
-      <MirrorGlass width={width} height={height} active={inBackstage} />
+      <MirrorGlass width={width} height={height} active={inBackstage} reach={4.5} far={9} resolution={512} />
     </group>
   );
 }
@@ -3374,6 +3377,9 @@ export function SoundDoor({ hinge, width, height, shut, onToggle, turn = 0, swin
   toggleRef.current = toggle;
   const leafTap = useMemo(() => tapHandlers(() => toggleRef.current()), []);
   const OPEN = Math.PI * 0.52;
+  // Where the leaf starts, set once: after that the frame loop swings it
+  // (a rotation prop that followed `shut` would snap it there instead).
+  const [start] = useState(() => turn + (shut ? 0 : swing * OPEN));
   useFrame((_, delta) => {
     if (!leaf.current) return;
     const target = turn + (shut ? 0 : swing * OPEN);
@@ -3394,7 +3400,7 @@ export function SoundDoor({ hinge, width, height, shut, onToggle, turn = 0, swin
   };
   return (
     <>
-      <group ref={leaf} position={hinge} rotation={[0, turn + (shut ? 0 : swing * OPEN), 0]}>
+      <group ref={leaf} position={hinge} rotation-y={start}>
         <mesh geometry={parts.geometry} material={parts.material} castShadow userData={{ navIgnore: true }} {...leafTap} {...pointer} />
         <mesh ref={levers} geometry={parts.lever} material={parts.material} position={[width - 0.14, 0, 0]} userData={{ navIgnore: true }} {...leafTap} {...pointer} />
       </group>
@@ -3408,7 +3414,64 @@ export function SoundDoor({ hinge, width, height, shut, onToggle, turn = 0, swin
   );
 }
 
-export function LiveHouseScene({ worldState, setWorldState }: { worldState: Record<string, WorldStateValue>; setWorldState?: (key: string, value: WorldStateValue) => void }) {
+/**
+ * Reception's half gate, beside its counter: it swings away from you as you
+ * walk into it, from the stair or from behind the counter, and back shut
+ * behind you. Nothing to click, nothing in your way: you push through.
+ */
+function ReceptionGate({ getSelfPosition }: { getSelfPosition?: () => [number, number, number] }) {
+  const leaf = useRef<THREE.Group>(null);
+  const way = useRef(0);
+  const parts = useMemo(() => {
+    const b = new Builder();
+    const L = RECEPTION_GATE.z1 - RECEPTION_GATE.z0 - 0.03;
+    b.box([0.04, 0.88, L], [0, 0.48, L / 2], "#232023");
+    b.box([0.012, 0.7, L - 0.12], [0.026, 0.5, L / 2], "#2e2a2c");
+    b.box([0.012, 0.7, L - 0.12], [-0.026, 0.5, L / 2], "#2e2a2c");
+    b.box([0.08, 0.04, L + 0.02], [0, 0.94, L / 2], "#6a5240");
+    // A little enamel plate on each face: 受付 / RECEPTION.
+    for (const s of [-1, 1]) b.box([0.004, 0.09, 0.26], [s * 0.034, 0.72, L / 2], "#f1ece0");
+    for (const s of [-1, 1]) b.box([0.004, 0.03, 0.18], [s * 0.037, 0.72, L / 2], "#8a2f39");
+    return { geometry: b.build(), material: paint() };
+  }, []);
+  useEffect(
+    () => () => {
+      parts.geometry.dispose();
+      parts.material.dispose();
+    },
+    [parts]
+  );
+  useFrame((_, delta) => {
+    if (!leaf.current || !getSelfPosition) return;
+    const [x, , z] = getSelfPosition();
+    const dx = x - RECEPTION_GATE.x;
+    const near = Math.abs(dx) < 0.95 && z > RECEPTION_GATE.z0 - 0.15 && z < RECEPTION_GATE.z1;
+    // Which way it swings is fixed as you come to it, so it doesn't flip
+    // as you pass the hinge's line: away from you.
+    if (!near) way.current = 0;
+    else if (way.current === 0) {
+      way.current = dx > 0 ? -1 : 1;
+      playDoorSwing(4);
+    }
+    const target = way.current * Math.PI * 0.5;
+    leaf.current.rotation.y += (target - leaf.current.rotation.y) * (1 - Math.exp(-9 * Math.min(delta, 0.05)));
+  });
+  return (
+    <group ref={leaf} position={[RECEPTION_GATE.x, LANDING_Y, RECEPTION_GATE.z0 + 0.015]}>
+      <mesh geometry={parts.geometry} material={parts.material} raycast={noRaycast} userData={{ navIgnore: true }} />
+    </group>
+  );
+}
+
+export function LiveHouseScene({
+  worldState,
+  setWorldState,
+  getSelfPosition,
+}: {
+  worldState: Record<string, WorldStateValue>;
+  setWorldState?: (key: string, value: WorldStateValue) => void;
+  getSelfPosition?: () => [number, number, number];
+}) {
   const area = useRef<THREE.Group>(null);
   useDrawDistance(area, [(HALL.x0 + HALL.x1) / 2, (HALL.z0 + HALL.z1) / 2], 70);
   const on = useMemo(() => Object.fromEntries(LIGHT_GROUPS.map((g) => [g.key, lightOn(worldState, g.key)])) as Record<LightGroup, boolean>, [worldState]);
@@ -3794,6 +3857,8 @@ export function LiveHouseScene({ worldState, setWorldState }: { worldState: Reco
       <mesh position={[STAIR.x0 + 0.05, LANDING_Y + 2.55, 78.9]} rotation={[0, Math.PI / 2, 0]} material={materials.nameNeon} raycast={noRaycast} userData={nav}>
         <planeGeometry args={[1.0, 0.26]} />
       </mesh>
+      <ReceptionGate getSelfPosition={getSelfPosition} />
+      <SeilterScreens />
       <SignBulbs on={signsOn} hex={RECEPTION_SIGN_HEX} at={[STAIR.x0 + 0.005, LANDING_Y + 2.55, 78.9]} rotY={Math.PI / 2} out={0.055} step={0.08} />
       <PooledLight position={[STAIR.x0 + 0.8, LANDING_Y + 2.4, 78.9]} color="#ffb3d9" intensity={signsOn ? 1.4 : 0} distance={4} />
       {/* The staff room's door, its sign over it on the hall's side. */}

@@ -368,7 +368,7 @@ export function Scene({ warp, getSelfPosition, sit, occupiedSeatId, playGesture,
       <TemizuyaRite warp={warp} faceToward={faceToward} players={players} selfId={selfId} sendWorldMessage={sendWorldMessage} getSelfPosition={getSelfPosition} />
       <TownSounds getSelfPosition={getSelfPosition} />
       <ShopsScene />
-      <LiveHouseScene worldState={seilterState} setWorldState={setSeilterState} />
+      <LiveHouseScene worldState={seilterState} setWorldState={setSeilterState} getSelfPosition={getSelfPosition} />
       <SeilterNights worldState={seilterState} />
       <NishiScene worldState={worldState} getSelfPosition={getSelfPosition} players={players} selfId={selfId} playGesture={playGesture} />
       <Steam at={kitchenSteam} rise={0.7} size={0.14} opacity={0.3} />

@@ -47,16 +47,18 @@ signs are its own; it imitates no real business.
   behind them) and a rehearsal studio upstairs. Its name runs down the
   corner in a ring of chasing bulbs, and inside, over reception, in a
   slanted hexagon of them. Tonight's bill is chalked on a board,
-  and a vending machine stands in the nook beside it (click it for a
-  drink). The lit stand sign on the pavement has a ring of little bulbs
+  and a vending machine stands on the pavement by the outside stair's foot
+  (click it for a drink). The lit stand sign on the pavement has a ring of little bulbs
   round each face. By night the sign
   throws a warm halo on the tiled building, and light spills onto the
   pavement from the doorway, the stairwell and the shop's window. The stairwell's street
   side is open over a railing, with a flowerbed along the pavement, so you
   look down the stairs as you pass. Turn right in at the door and go down:
   brown tiles to above head height, posters here and there, a flat, dark
-  ceiling. Reception is at the foot of the stair, in the middle of the
-  stairwell's end under its sign, its stool free to sit on.
+  ceiling. Reception is at the foot of the stair, a booth's front across
+  the stairwell's end under its sign: the counter, a monitor on the door
+  camera, and beside it a half gate that swings away as you walk into it,
+  so you can get behind to the stool and sit.
   On your left, a heavy soundproof door (shut it, and the band is muffled
   more on the stair and the street) leads to a narrower stair, papered in more posters,
   that turns and runs down beside the hall behind a balustrade. At its foot
@@ -76,7 +78,9 @@ signs are its own; it imitates no real business.
   staff room: sage and plaster walls under its own strip light, a desk
   with a PC (two screens), a little table with two chairs to sit on,
   lockers, shelves of cables and merch, road cases, a fridge with a kettle
-  on it, a clock, a framed gig photo and jackets on a hook.
+  on it, a TV on the stage camera, a clock, a framed gig photo and jackets
+  on a hook. Over the bar, a TV hangs from the ceiling on the stage camera
+  too.
 - **Seilter Studio, upstairs** (`client/SeilterUpstairs.tsx`): up a steel
   stair outside, along the building's east side, to a door on the first
   floor. Inside is a small lobby (a desk with a PC and the booking board,
@@ -85,7 +89,8 @@ signs are its own; it imitates no real business.
   bass traps and wooden diffusers, carpet, ceiling light panels, a kit,
   keys, a guitar and a bass on stands, two rental guitars on the wall,
   amps, mic stands, a small PA, a mixer cart, a sofa and a wall of
-  mirror. Click an instrument or a mic to try it. Shut, the room all but
+  mirror. The lobby has gig posters and a screen over its sofa with the
+  studio's rates. Click an instrument or a mic to try it. Shut, the room all but
   holds its noise in. The building's storeys are real: upstairs and the
   hall below are separate floors (`WorldFloor.above` and `Obstacle.under`
   in `src/scene/layout.ts`).
@@ -95,7 +100,8 @@ signs are its own; it imitates no real business.
   connection is slow (they catch up with everyone else's when it's back).
   Its mirrors (backstage and in the studio) are the main world's kind:
   only people are drawn live, over a still of the room, so they don't
-  cost a second drawing of the room. There are seats at the bar, on the
+  cost a second drawing of the room. Each draws only the people in its
+  own room (`reach` on `MirrorGlass`), not a hall full of them. There are seats at the bar, on the
   bench, backstage, in the staff room and upstairs.
 - **Seilter's people:** PA-san does the sound; the house band, Seisoku
   Band (星束バンド), hangs about the stage and the floor (their shy guitarist

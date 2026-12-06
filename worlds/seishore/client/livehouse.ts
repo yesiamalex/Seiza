@@ -62,12 +62,16 @@ export const STREET_OPENING = { x0: STAIR.x0, x1: DOOR[0] - 0.35, parapet: G + 0
 export const FLOWERBED = { x0: STAIR_END.x0, x1: STREET_OPENING.x1, z0: HALL.z0 - 0.42, z1: HALL.z0, h: 0.45 };
 /** The wall between the stairwell and everything north of it, the hall's door in it. */
 export const PARTITION = { x0: STAIR_END.x0, x1: HALL.x1 - WALL, z0: STAIR.z1, z1: STAIR.z1 + 0.15 };
-/** Reception: a counter across the stairwell's end, facing the stair, and its stool. */
-/** Reception's counter, in the middle of the stairwell's end under its
- *  sign, the stool behind it (click it to sit; getting up, you're out
- *  front by the hall's door). */
-export const RECEPTION = { x0: -58.3, x1: -57.8, z0: 78.65, z1: 79.15 };
-export const RECEPTION_STOOL: [number, number] = [-58.78, 78.9];
+/** Reception: a booth's front across the stairwell's end, under its sign,
+ *  facing the stair. The counter from the south wall; beside it, to the
+ *  partition, a half gate that swings as you walk into it (from either
+ *  side: the stairwell is too narrow for a way round a counter in its
+ *  middle). The stool behind the counter (click it to sit; getting up,
+ *  you're out front by the hall's door). */
+export const RECEPTION = { x0: -58.3, x1: -57.8, z0: STAIR.z0, z1: 78.7 };
+/** The gate: its hinge at the counter's end, the leaf to the partition. */
+export const RECEPTION_GATE = { x: (RECEPTION.x0 + RECEPTION.x1) / 2, z0: RECEPTION.z1, z1: STAIR.z1 };
+export const RECEPTION_STOOL: [number, number] = [-58.78, 78.45];
 /** Where you stand when you get up off its stool: out past the counter, by the gap. */
 export const RECEPTION_EXIT: [number, number] = [-57.3, 79.15];
 
@@ -285,8 +289,9 @@ export const STUDIO_LEAF_SHUT: Obstacle = { ...o(STUDIO_WALLS.between.x0, STUDIO
 export const EAST_LEAF_OPEN: Obstacle = { ...o(LOBBY2.x1 - (EAST_DOOR[1] - EAST_DOOR[0]), LOBBY2.x1, EAST_DOOR[0] - 0.05, EAST_DOOR[0] + 0.08), floorY: UP_Y, disabled: true };
 export const EAST_LEAF_SHUT: Obstacle = { ...o(LOBBY2.x1, HALL.x1, EAST_DOOR[0], EAST_DOOR[1]), floorY: UP_Y };
 
-/** A vending machine in the nook beside the building, facing the street, lit. */
-export const VENDING = { x0: HALL.x1 + 0.03, x1: HALL.x1 + 1.03, z0: HALL.z0 + 0.05, z1: HALL.z0 + 0.8 };
+/** A vending machine on the pavement by the outside stair, facing the street, lit. */
+/** (East of the outside stair's foot, clear of its first step.) */
+export const VENDING = { x0: HALL.x1 + 1.42, x1: HALL.x1 + 2.42, z0: HALL.z0 + 0.05, z1: HALL.z0 + 0.8 };
 
 /** Its walls (the doors open), the stairs' walls, the bar, the PA booth, the
  *  pillar, reception, lockers, the bench, backstage's things, and the gear

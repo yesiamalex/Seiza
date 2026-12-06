@@ -26,7 +26,7 @@ import { Builder, canvasTexture, Clickable, FONT, noRaycast, paint, type Vec3 } 
 import { G } from "./plan";
 import { Spot, useShop } from "./Shops";
 import { VendingMachine, type VendingLook } from "./VendingMachine";
-import { acousticTexture, carpetTexture, softGlow, SoundDoor, studioSignTexture } from "./LiveHouseScene";
+import { acousticTexture, carpetTexture, postersTexture, softGlow, SoundDoor, studioSignTexture } from "./LiveHouseScene";
 import {
   EAST_DOOR,
   EAST_DOOR_KEY,
@@ -366,7 +366,7 @@ export function SeilterUpstairs({ worldState, setWorldState, onTry }: { worldSta
   const materials = useMemo(() => {
     const white = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1);
     white.needsUpdate = true;
-    const textures = { acoustic: acousticTexture(), carpet: carpetTexture(), sign: studioSignTexture(), booking: bookingTexture(), plate: studioPlateTexture() };
+    const textures = { acoustic: acousticTexture(), carpet: carpetTexture(), sign: studioSignTexture(), booking: bookingTexture(), plate: studioPlateTexture(), posters: postersTexture() };
     const flat = { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 };
     return {
       white,
@@ -378,6 +378,7 @@ export function SeilterUpstairs({ worldState, setWorldState, onTry }: { worldSta
       carpet: new THREE.MeshLambertMaterial({ map: textures.carpet, lightMap: white, lightMapIntensity: 0.9, ...flat }),
       sign: new THREE.MeshBasicMaterial({ map: textures.sign, toneMapped: false, ...flat }),
       booking: new THREE.MeshLambertMaterial({ map: textures.booking, lightMap: white, lightMapIntensity: 1.0, ...flat }),
+      posters: new THREE.MeshLambertMaterial({ map: textures.posters, lightMap: white, lightMapIntensity: 1.0, ...flat }),
       plate: new THREE.MeshBasicMaterial({ map: textures.plate, toneMapped: false, ...flat }),
       glow: new THREE.MeshBasicMaterial({ map: softGlow(), color: "#fff1d6", transparent: true, opacity: 0.22, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, ...flat }),
     };
@@ -450,12 +451,16 @@ export function SeilterUpstairs({ worldState, setWorldState, onTry }: { worldSta
       <mesh position={[HALL.x1 + 0.012, G + 1.7, OUT_STAIR.z0 + 0.35]} rotation={[0, Math.PI / 2, 0]} material={materials.plate} raycast={noRaycast} userData={nav}>
         <planeGeometry args={[0.6, 0.225]} />
       </mesh>
+      {/* Gig posters along the lobby's east wall, between the corner and the door. */}
+      <mesh position={[L.x1 - 0.018, UP_Y + 1.6, (L.z0 + EAST_DOOR[0]) / 2]} rotation={[0, -Math.PI / 2, 0]} material={materials.posters} raycast={noRaycast} userData={nav}>
+        <planeGeometry args={[EAST_DOOR[0] - L.z0 - 0.3, (EAST_DOOR[0] - L.z0 - 0.3) / 3]} />
+      </mesh>
       {/* The booking board behind the desk; the rehearsal room's mirror. */}
       <mesh position={[(LOBBY_DESK.x0 + LOBBY_DESK.x1) / 2, UP_Y + 1.7, L.z1 - 0.015]} rotation={[0, Math.PI, 0]} material={materials.booking} raycast={noRaycast} userData={nav}>
         <planeGeometry args={[1.2, 0.8]} />
       </mesh>
       <group position={[-55.4, UP_Y + 1.35, S.z0 + 0.042]}>
-        <MirrorGlass width={1.9} height={1.8} active={inStudio} />
+        <MirrorGlass width={1.9} height={1.8} active={inStudio} reach={7} far={10} resolution={640} />
       </group>
       {/* The lobby's vending machine: a drink, as the street's. */}
       <Clickable onClick={() => shop("vending")}>
