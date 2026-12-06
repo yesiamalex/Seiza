@@ -32,7 +32,7 @@ import { LightSwitch } from "../../../src/scene/LightSwitch";
 import { setWorldViewWalls } from "../../../src/scene/layout";
 import { Builder, canvasTexture, FONT, lampNeed, noRaycast, paint, useDrawDistance, type Vec3 } from "../../../src/scene/kit";
 import { showCaption } from "./caption";
-import { Spot, useShop } from "./Shops";
+import { Spot, tapHandlers, useShop } from "./Shops";
 import { VendingMachine, type VendingLook } from "./VendingMachine";
 import { bandOnStage, useShowLights } from "./SeilterBand";
 import { parseShow, showSeconds, arrange as arrangeSong, showValue, SHOW_KEY, SONGS } from "./seilterBand";
@@ -301,7 +301,10 @@ function buildHall() {
   const railX = [W.x0 + 0.4, W.x0 + 1.9];
   for (const x of railX) out.bar([x, G, z0 - 1.15], [x, G + 1.45, z0 - 1.15], 0.02, STEEL);
   out.bar([railX[0], G + 1.45, z0 - 1.15], [railX[1], G + 1.45, z0 - 1.15], 0.015, STEEL);
-  for (let k = 0; k < 7; k++) out.box([0.06, 0.75, 0.45], [railX[0] + 0.12 + k * 0.2, G + 1.03, z0 - 1.15], ["#3f5f8a", "#c8572f", "#e8c37a", "#2f2f33", "#8a2f39", "#6b8f6a", "#d9d2c0"][k]);
+  {
+    const r = seeded(57);
+    for (let k = 0; k < 7; k++) hangGarment(out, railX[0] + 0.14 + k * 0.2, G + 1.45, z0 - 1.15, k, GARMENT_COLORS[(k * 3) % GARMENT_COLORS.length], r);
+  }
   // Inside the shop, seen through its window (another business's: lit
   // always, its own wash, not the venue's switches): a wood floor a step up
   // off the pavement, a ceiling, its side wall; the window's display, a
@@ -337,16 +340,13 @@ function buildHall() {
     }
   }
   // The rail behind, its garments hung side on.
-  const railZ = SHOP_BACK - 0.22;
+  const railZ = SHOP_BACK - 0.28;
   shopIn.bar([W.x0 + 0.1, G + 1.85, railZ], [W.x1 - 0.1, G + 1.85, railZ], 0.015, "#6b6f78");
   for (const x of [W.x0 + 0.1, W.x1 - 0.1]) shopIn.bar([x, G + 0.16, railZ], [x, G + 1.85, railZ], 0.015, "#6b6f78");
   {
     const r = seeded(91);
-    const colors = ["#3f5f8a", "#c8572f", "#e8c37a", "#2f2f33", "#8a2f39", "#6b8f6a", "#d9d2c0", "#5a4a8a", "#b8442f"];
-    for (let x = W.x0 + 0.22; x < W.x1 - 0.2; x += 0.075 + r() * 0.03) {
-      const len = 0.55 + r() * 0.4;
-      shopIn.box([0.045, len, 0.3], [x, G + 1.8 - len / 2, railZ], colors[Math.floor(r() * colors.length)]);
-    }
+    let k = 0;
+    for (let x = W.x0 + 0.24; x < W.x1 - 0.2; x += 0.1 + r() * 0.04) hangGarment(shopIn, x, G + 1.85, railZ, k++, GARMENT_COLORS[Math.floor(r() * GARMENT_COLORS.length)], r, 0.78);
   }
   for (let k = 0; k < 3; k++) {
     const x = W.x0 + 0.45 + k * 0.85;
@@ -1275,6 +1275,84 @@ function scrawlGeometry() {
     return g;
   });
   return mergeGeometries(parts);
+}
+
+const GARMENT_COLORS = ["#3f5f8a", "#c8572f", "#e8c37a", "#2f2f33", "#8a2f39", "#6b8f6a", "#d9d2c0", "#5a4a8a", "#b8442f", "#2f5d57"];
+const darker = (c: string, k = 0.7) => "#" + new THREE.Color(c).multiplyScalar(k).getHexString();
+/**
+ * One garment on a rail running along x, hung side on as rails hang them:
+ * its wire hanger (a hook over the rail, the triangle in its shoulders),
+ * and the garment by its kind (`kind` mod 4): a shirt (collar, placket,
+ * buttons, a breast pocket, sleeves hanging at its sides), a jacket (longer,
+ * lapels, two pockets), a dress (a fitted top flaring to a wide skirt), or
+ * trousers (a waistband, two legs folded over the bar). Some striped; a
+ * price tag on a string from most. `rail` is the rail's height; `scale`
+ * shrinks it (the shop's, seen from further).
+ */
+function hangGarment(b: Builder, x: number, rail: number, z: number, kind: number, color: string, r: () => number, scale = 1) {
+  const s = scale;
+  const kindOf = kind % 4;
+  // The hanger: a hook over the bar, its neck, the triangle.
+  const hook = rail + 0.015;
+  b.bar([x, hook, z - 0.012], [x, hook + 0.035 * s, z], 0.004, "#9aa0a6");
+  b.bar([x, hook + 0.035 * s, z], [x, hook - 0.02, z + 0.012], 0.004, "#9aa0a6");
+  const neck = rail - 0.06 * s;
+  b.bar([x, hook - 0.02, z], [x, neck, z], 0.004, "#9aa0a6");
+  const half = 0.2 * s;
+  for (const side of [-1, 1]) b.bar([x, neck, z], [x, neck - 0.07 * s, z + side * half], 0.005, "#8a6a4a");
+  b.bar([x, neck - 0.07 * s, z - half], [x, neck - 0.07 * s, z + half], 0.005, "#8a6a4a");
+  const top = neck - 0.04 * s;
+  const t = 0.055 * s;
+  const dark = darker(color);
+  if (kindOf === 3) {
+    // Trousers folded over the hanger's bar: the waist at the top, two legs hanging.
+    const len = (0.55 + r() * 0.15) * s;
+    b.box([t, 0.06 * s, 0.36 * s], [x, top - 0.09 * s, z], dark);
+    for (const side of [-1, 1]) b.box([t * 0.9, len, 0.16 * s], [x, top - 0.12 * s - len / 2, z + side * 0.09 * s], color);
+    b.box([t * 0.95, len * 0.9, 0.006], [x, top - 0.12 * s - len / 2, z], dark);
+    return;
+  }
+  const body = (kindOf === 1 ? 0.78 : kindOf === 2 ? 0.95 : 0.62 + r() * 0.08) * s;
+  const width = (kindOf === 2 ? 0.3 : 0.4) * s;
+  // Shoulders: a slope down from the neck to each sleeve.
+  for (const side of [-1, 1]) b.box([t, 0.05 * s, width / 2 + 0.02], [x, top - 0.06 * s, z + side * (width / 4)], color, [side * 0.28, 0, 0]);
+  if (kindOf === 2) {
+    // A dress: the bodice, then the skirt flaring out.
+    b.box([t, body * 0.35, width], [x, top - 0.08 * s - body * 0.175, z], color);
+    b.box([t * 1.1, body * 0.65, width * 1.55], [x, top - 0.08 * s - body * 0.35 - body * 0.325, z], color);
+    b.box([t * 1.15, 0.03 * s, width * 1.0], [x, top - 0.08 * s - body * 0.35, z], dark);
+  } else {
+    b.box([t, body, width], [x, top - 0.08 * s - body / 2, z], color);
+    // Sleeves hanging down its sides, a cuff at each end.
+    for (const side of [-1, 1]) {
+      const sleeve = body * (kindOf === 1 ? 0.85 : 0.75);
+      b.box([t * 0.8, sleeve, 0.08 * s], [x, top - 0.1 * s - sleeve / 2, z + side * (width / 2 + 0.035 * s)], color);
+      b.box([t * 0.85, 0.035 * s, 0.085 * s], [x, top - 0.1 * s - sleeve + 0.015 * s, z + side * (width / 2 + 0.035 * s)], dark);
+    }
+    // The collar; on both faces (it's seen from either side) a placket and buttons, or lapels; pockets.
+    b.box([t * 1.15, 0.05 * s, width * 0.45], [x, top - 0.08 * s, z], kindOf === 1 ? dark : "#f2efe6");
+    for (const face of [-1, 1]) {
+      const fx = x + face * (t / 2 + 0.002);
+      if (kindOf === 1) {
+        for (const side of [-1, 1]) b.box([0.004, body * 0.35, 0.06 * s], [fx, top - 0.1 * s - body * 0.175, z + side * 0.05 * s], dark, [side * 0.18, 0, 0]);
+        for (const side of [-1, 1]) b.box([0.004, 0.09 * s, 0.12 * s], [fx, top - 0.08 * s - body * 0.7, z + side * 0.1 * s], dark);
+      } else {
+        b.box([0.004, body * 0.95, 0.025 * s], [fx, top - 0.08 * s - body / 2, z], dark);
+        for (let k = 0; k < 4; k++) b.box([0.006, 0.014, 0.014], [fx + face * 0.002, top - 0.12 * s - k * body * 0.22, z], "#e8e2d2");
+        b.box([0.004, 0.08 * s, 0.09 * s], [fx, top - 0.18 * s, z + 0.1 * s], dark);
+      }
+    }
+    // Stripes on some.
+    if (kindOf === 0 && r() < 0.4)
+      for (let k = 1; k < 6; k++) for (const face of [-1, 1]) b.box([0.003, 0.012, width * 0.98], [x + face * (t / 2 + 0.001), top - 0.08 * s - k * (body / 6), z], "#f2efe6");
+  }
+  // A price tag on its string, off the sleeve.
+  if (r() < 0.75) {
+    const ty = top - 0.25 * s;
+    const tz = z + width / 2 + 0.06 * s;
+    b.bar([x, ty, tz], [x, ty - 0.06 * s, tz + 0.02], 0.002, "#f2efe6");
+    b.box([0.004, 0.05 * s, 0.035 * s], [x + 0.01, ty - 0.085 * s, tz + 0.02], "#f2efe6");
+  }
 }
 
 /** The flyers papering the pillar and the bar's front (the stairs' walls
@@ -3266,6 +3344,10 @@ function SoundDoor({ hinge, width, height, shut, onToggle, turn = 0, swing = -1 
     playDoorSwing();
     onToggle();
   };
+  // A click or a tap on the leaf itself (tapHandlers: a finger's tap acts too).
+  const toggleRef = useRef(toggle);
+  toggleRef.current = toggle;
+  const leafTap = useMemo(() => tapHandlers(() => toggleRef.current()), []);
   // The leaf turns about its hinge: 0 shut, swung through −90° open.
   useFrame((_, delta) => {
     if (!leaf.current) return;
@@ -3281,10 +3363,7 @@ function SoundDoor({ hinge, width, height, shut, onToggle, turn = 0, swing = -1 
           material={parts.material}
           castShadow
           userData={{ navIgnore: true }}
-          onClick={(e) => {
-            e.stopPropagation();
-            toggle();
-          }}
+          {...leafTap}
           onPointerOver={(e) => {
             e.stopPropagation();
             document.body.style.cursor = "pointer";

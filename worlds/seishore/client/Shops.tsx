@@ -9,7 +9,7 @@
 // yen, the konbini's ATM tops you up. Every register, the ATM, the shelves
 // and the tablets show their name over them as you come near.
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { useFrame, useThree } from "@react-three/fiber";
+import { useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
 import * as THREE from "three";
 import { busyConsuming, consume, type Consumable } from "../../../src/avatar/heat";
 import { speak } from "../../../src/guides/speech";
@@ -264,9 +264,49 @@ function labelTexture([ja, en]: [string, string]) {
  * with a label, its name over it when you're near, so you can tell what it
  * is before you try it.
  */
+/**
+ * Pointer handlers that act on a click with a mouse and on a tap with a
+ * finger or a pen: a press that's let go soon, where it began, acts on its
+ * release. (A touch's click from the browser didn't always come, mixed
+ * with the touch look, and a tap on a door only lit it up.) The same press
+ * never acts twice.
+ */
+export function tapHandlers(act: () => void) {
+  let down: { id: number; x: number; y: number; t: number } | null = null;
+  let actedAt = -Infinity;
+  const fire = () => {
+    actedAt = performance.now();
+    act();
+  };
+  return {
+    onPointerDown: (e: ThreeEvent<PointerEvent>) => {
+      if (e.nativeEvent.pointerType === "mouse") return;
+      e.stopPropagation();
+      down = { id: e.pointerId, x: e.nativeEvent.clientX, y: e.nativeEvent.clientY, t: performance.now() };
+    },
+    onPointerUp: (e: ThreeEvent<PointerEvent>) => {
+      const d = down;
+      down = null;
+      if (!d || d.id !== e.pointerId || e.nativeEvent.pointerType === "mouse") return;
+      if (Math.hypot(e.nativeEvent.clientX - d.x, e.nativeEvent.clientY - d.y) > 14 || performance.now() - d.t > 600) return;
+      e.stopPropagation();
+      fire();
+    },
+    onClick: (e: ThreeEvent<MouseEvent>) => {
+      e.stopPropagation();
+      // A tap already acted (its click, if the browser sends one, is the same press).
+      if (performance.now() - actedAt < 700) return;
+      fire();
+    },
+  };
+}
+
 export function Spot({ at, size, onClick, label }: { at: [number, number, number]; size: [number, number, number]; onClick: () => void; label?: [string, string] }) {
   const [hover, setHover] = useState(false);
   const tag = useRef<THREE.Sprite>(null);
+  const act = useRef(onClick);
+  act.current = onClick;
+  const tap = useMemo(() => tapHandlers(() => act.current()), []);
   const ja = label?.[0];
   const en = label?.[1];
   const material = useMemo(() => (ja && en ? new THREE.SpriteMaterial({ map: labelTexture([ja, en]), depthTest: false, transparent: true }) : null), [ja, en]);
@@ -295,10 +335,7 @@ export function Spot({ at, size, onClick, label }: { at: [number, number, number
           setHover(true);
         }}
         onPointerOut={() => setHover(false)}
-        onClick={(e) => {
-          e.stopPropagation();
-          onClick();
-        }}
+        {...tap}
       >
         <boxGeometry args={size} />
         <meshBasicMaterial color="#ffe6a8" transparent opacity={0.22} depthWrite={false} />
