@@ -169,8 +169,45 @@ export function wrapText(ctx: CanvasRenderingContext2D, text: string, x: number,
 
 // --- clickable parts --------------------------------------------------------------------------
 
-/** A group you can click: a pointer cursor on hover, and the click kept
- *  from also reaching the floor (which would walk you there). */
+/**
+ * Pointer handlers that act on a click with a mouse and on a tap with a
+ * finger or a pen: a press that's let go soon, where it began, acts on its
+ * release. On a phone the browser's click after a touch didn't always come
+ * (the touch look took the gesture), and a tap only lit a thing up. The
+ * same press never acts twice.
+ */
+export function tapHandlers(act: () => void) {
+  let down: { id: number; x: number; y: number; t: number } | null = null;
+  let actedAt = -Infinity;
+  const fire = () => {
+    actedAt = performance.now();
+    act();
+  };
+  return {
+    onPointerDown: (e: ThreeEvent<PointerEvent>) => {
+      if (e.nativeEvent.pointerType === "mouse") return;
+      e.stopPropagation();
+      down = { id: e.pointerId, x: e.nativeEvent.clientX, y: e.nativeEvent.clientY, t: performance.now() };
+    },
+    onPointerUp: (e: ThreeEvent<PointerEvent>) => {
+      const d = down;
+      down = null;
+      if (!d || d.id !== e.pointerId || e.nativeEvent.pointerType === "mouse") return;
+      if (Math.hypot(e.nativeEvent.clientX - d.x, e.nativeEvent.clientY - d.y) > 14 || performance.now() - d.t > 600) return;
+      e.stopPropagation();
+      fire();
+    },
+    onClick: (e: ThreeEvent<MouseEvent>) => {
+      e.stopPropagation();
+      // A tap already acted (the browser's click after it is the same press).
+      if (performance.now() - actedAt < 700) return;
+      fire();
+    },
+  };
+}
+
+/** A group you can click (or tap): a pointer cursor on hover, and the click
+ *  kept from also reaching the floor (which would walk you there). */
 export function Clickable({ onClick, children }: { onClick: () => void; children: ReactNode }) {
   const over = (cursor: string) => (event: ThreeEvent<PointerEvent>) => {
     event.stopPropagation();
@@ -182,12 +219,12 @@ export function Clickable({ onClick, children }: { onClick: () => void; children
     },
     []
   );
+  const act = useRef(onClick);
+  act.current = onClick;
+  const tap = useMemo(() => tapHandlers(() => act.current()), []);
   return (
     <group
-      onClick={(event) => {
-        event.stopPropagation();
-        onClick();
-      }}
+      {...tap}
       onDoubleClick={(event) => event.stopPropagation()}
       onPointerOver={over("pointer")}
       onPointerOut={over("")}

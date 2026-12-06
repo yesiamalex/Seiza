@@ -9,12 +9,12 @@
 // yen, the konbini's ATM tops you up. Every register, the ATM, the shelves
 // and the tablets show their name over them as you come near.
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
+import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import { busyConsuming, consume, type Consumable } from "../../../src/avatar/heat";
 import { speak } from "../../../src/guides/speech";
 import { L, useLang } from "../../../src/i18n/lang";
-import { Builder, canvasTexture, noRaycast, paint } from "../../seisugbo/client/kit";
+import { Builder, canvasTexture, noRaycast, paint, tapHandlers } from "../../../src/scene/kit";
 import { showCaption } from "./caption";
 import { ATM, CAFE_COUNTER, CAFE_TABLES, COUNTER, DINER_TABLES, DRINK_BAR, FRIDGES, GONDOLAS, Y } from "./plan";
 import { getBasket, getPayBy, onPayBy, setPayBy, getOpenShop, getWallet, konbiniWare, onBasket, onOpenShop, onWallet, openShop, pay, setBasket, setWallet, SHOPS, withdraw, yen, type ShopId, type Ware } from "./shop";
@@ -264,42 +264,8 @@ function labelTexture([ja, en]: [string, string]) {
  * with a label, its name over it when you're near, so you can tell what it
  * is before you try it.
  */
-/**
- * Pointer handlers that act on a click with a mouse and on a tap with a
- * finger or a pen: a press that's let go soon, where it began, acts on its
- * release. (A touch's click from the browser didn't always come, mixed
- * with the touch look, and a tap on a door only lit it up.) The same press
- * never acts twice.
- */
-export function tapHandlers(act: () => void) {
-  let down: { id: number; x: number; y: number; t: number } | null = null;
-  let actedAt = -Infinity;
-  const fire = () => {
-    actedAt = performance.now();
-    act();
-  };
-  return {
-    onPointerDown: (e: ThreeEvent<PointerEvent>) => {
-      if (e.nativeEvent.pointerType === "mouse") return;
-      e.stopPropagation();
-      down = { id: e.pointerId, x: e.nativeEvent.clientX, y: e.nativeEvent.clientY, t: performance.now() };
-    },
-    onPointerUp: (e: ThreeEvent<PointerEvent>) => {
-      const d = down;
-      down = null;
-      if (!d || d.id !== e.pointerId || e.nativeEvent.pointerType === "mouse") return;
-      if (Math.hypot(e.nativeEvent.clientX - d.x, e.nativeEvent.clientY - d.y) > 14 || performance.now() - d.t > 600) return;
-      e.stopPropagation();
-      fire();
-    },
-    onClick: (e: ThreeEvent<MouseEvent>) => {
-      e.stopPropagation();
-      // A tap already acted (its click, if the browser sends one, is the same press).
-      if (performance.now() - actedAt < 700) return;
-      fire();
-    },
-  };
-}
+/** (Taps act as clicks do: kit.ts's tapHandlers, re-exported for Seishore's scenes.) */
+export { tapHandlers };
 
 export function Spot({ at, size, onClick, label }: { at: [number, number, number]; size: [number, number, number]; onClick: () => void; label?: [string, string] }) {
   const [hover, setHover] = useState(false);
