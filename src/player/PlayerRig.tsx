@@ -62,6 +62,10 @@ const ORBIT_PIVOT_HEIGHT = 1.15;
  *  back of your head. */
 const CRAMPED_FAR = 0.95;
 const CRAMPED_NEAR = 0.45;
+/** The third-person camera under a ceiling: how far below it it keeps,
+ *  and how near it's drawn in before it comes down instead. */
+const CEILING_MARGIN = 0.3;
+const CEILING_REACH = 1.3;
 /** The same pivot while seated on a chair, above the seat (which is what
  *  `feetY` is while seated), and while kneeling in seiza, above the floor.
  *  A fixed standing-height pivot left a seated or kneeling avatar at the
@@ -1094,12 +1098,18 @@ export function PlayerRig({
           const line = from + (lifted - from) * k;
           if (ground > line) lifted = from + (ground - from) / k;
         }
-        // Under a ceiling: drawn in along the line to you rather than slid
-        // along the ceiling, so the angle you chose holds and the camera
-        // never sticks flat against it.
-        const ceiling = ceilingHeightAt(camera.position.x, camera.position.z, pivot.y);
+        // Under a ceiling: drawn in along the line to you, so the angle you
+        // chose holds, and kept a little under it (CEILING_MARGIN, less when
+        // there's little headroom), not flat against it. Only to arm's
+        // length (CEILING_REACH): in a small room, any nearer and it
+        // comes down instead, flatter, over your shoulder, rather than
+        // pinned to the ceiling looking down on your head.
+        const overhead = ceilingHeightAt(camera.position.x, camera.position.z, pivot.y);
+        const ceiling = overhead - Math.min(CEILING_MARGIN, Math.max(0, overhead - from - 0.1));
         if (lifted > ceiling && ceiling > from + 0.05) {
-          const t = (ceiling - from) / (lifted - from);
+          let t = (ceiling - from) / (lifted - from);
+          const reach = Math.hypot(camera.position.x - pivot.x, camera.position.z - pivot.z);
+          if (reach * t < CEILING_REACH) t = Math.min(1, CEILING_REACH / Math.max(reach, 1e-3));
           camera.position.x = pivot.x + (camera.position.x - pivot.x) * t;
           camera.position.z = pivot.z + (camera.position.z - pivot.z) * t;
         }
