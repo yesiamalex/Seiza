@@ -43,9 +43,10 @@ signs are its own; it imitates no real business.
 - **Seilter (セイルター), the live house** (`client/livehouse.ts`,
   `client/LiveHouseScene.tsx`): across the ring road's north side from the
   lantern alley, in the basement (B1) of a two-storey building with a vintage
-  clothes shop beside it and a rehearsal studio upstairs. Its name is lit
-  over the door, a letter to a colour, inside a slanted hexagon ringed with
-  chasing bulbs, and down the corner. Tonight's bill is chalked on a board,
+  clothes shop beside it (mannequins in its window, a rail of clothes
+  behind them) and a rehearsal studio upstairs. Its name runs down the
+  corner in a ring of chasing bulbs, and inside, over reception, in a
+  slanted hexagon of them. Tonight's bill is chalked on a board,
   and a vending machine stands in the nook beside it. By night the sign
   throws a warm halo on the tiled building, and light spills onto the
   pavement from the doorway, the stairwell and the shop's window. The stairwell's street
@@ -67,12 +68,16 @@ signs are its own; it imitates no real business.
   the walls, dust drifts through the light, and the walls carry posters for
   the town's (made-up) bands and years of bands' signatures. Facing the
   stage, a door on its left by the clock wall leads backstage (it shuts
-  too, and muffles the hall): a sofa, a mirror ringed with bulbs, a rack of
+  too, and muffles the hall): a sofa, a real mirror ringed with bulbs, a rack of
   clothes. Off backstage, through a door with 練習中 lit over it while it's
   shut, is the band's tiny practice room: padded walls, carpet, a kit in
   the corner, a bass cab and a guitar combo, a mic stand, a guitar on its
   stand and a mirror. It's soundproofed: shut, it all but holds the
-  practice in. There are seats at the bar,
+  practice in. South of the stage, behind a door marked STAFF ONLY, is the
+  staff room: a desk and its laptop, lockers, shelves of cables and merch,
+  road cases, a fridge with a kettle on it. Seilter's doors, light switches
+  and requests answer your click at once, even when the connection is slow
+  (they catch up with everyone else's when it's back). There are seats at the bar,
   on the bench and backstage. PA-san does the sound; the house band, Seisoku
   Band (星束バンド), hangs about the stage and the floor (their shy guitarist
   near a mango box in the corner), and a touring bassist drifts between the
