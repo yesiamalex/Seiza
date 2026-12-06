@@ -31,6 +31,8 @@ import type { PortalConfig } from "../config/worldConfig";
  */
 export const MIRROR = { width: 0.9, height: 1.7, foot: 0.12 };
 const MIRROR_RANGE = 7;
+/** How far in front of a mirror people are drawn in it, unless it says. */
+const MIRROR_REACH = 9;
 const FLAT_SIZE = 768;
 const XR_SIZE = 512;
 /** The room's still behind the people: pixels a cube face, and how often
@@ -115,7 +117,30 @@ function captureFace(gl: THREE.WebGLRenderer, scene: THREE.Scene, cube: THREE.Cu
  * given, says whether a viewer's eye is where the glass can be seen (in
  * its room), so it neither draws nor takes its still from anywhere else.
  */
-export function MirrorGlass({ width, height, y = 0, active, onStill }: { width: number; height: number; y?: number; active?: (eye: THREE.Vector3) => boolean; onStill?: () => void }) {
+export function MirrorGlass({
+  width,
+  height,
+  y = 0,
+  active,
+  onStill,
+  reach = MIRROR_REACH,
+  far = 600,
+  resolution,
+}: {
+  width: number;
+  height: number;
+  y?: number;
+  active?: (eye: THREE.Vector3) => boolean;
+  onStill?: () => void;
+  /** How far in front of it people are drawn, metres: the rest (in the
+   *  next room, across a hall) are left out, so a busy place doesn't
+   *  cost a mirror every avatar in it. */
+  reach?: number;
+  /** How far its still of the room sees: a room's own depth indoors. */
+  far?: number;
+  /** Its picture's longer side, pixels (in a headset, at most XR_SIZE). */
+  resolution?: number;
+}) {
   const { gl, scene, camera } = useThree();
   const presenting = useXrPresenting(gl);
   const tick = useRef(0);
@@ -126,12 +151,12 @@ export function MirrorGlass({ width, height, y = 0, active, onStill }: { width: 
   // The room's still: taking it a face a frame (face 0 to 5), or idle (-1).
   const env = useMemo(() => {
     const target = new THREE.WebGLCubeRenderTarget(ENV_SIZE, { generateMipmaps: false });
-    return { target, cube: new THREE.CubeCamera(0.1, 600, target), face: -1, at: -Infinity, ready: false };
-  }, []);
+    return { target, cube: new THREE.CubeCamera(0.1, far, target), face: -1, at: -Infinity, ready: false };
+  }, [far]);
   useEffect(() => () => env.target.dispose(), [env]);
 
   const reflector = useMemo(() => {
-    const size = presenting ? XR_SIZE : FLAT_SIZE;
+    const size = Math.min(resolution ?? FLAT_SIZE, presenting ? XR_SIZE : FLAT_SIZE);
     const long = Math.max(width, height);
     const reflector = new Reflector(new THREE.PlaneGeometry(width, height), {
       textureWidth: Math.round((size * width) / long),
@@ -148,6 +173,9 @@ export function MirrorGlass({ width, height, y = 0, active, onStill }: { width: 
     let skinnedOf: THREE.Object3D | null = null;
     const near = new THREE.Vector3();
     const at = new THREE.Vector3();
+    const facing = new THREE.Vector3();
+    const someone = new THREE.Vector3();
+    const outOfReach: THREE.Object3D[] = [];
     reflector.onBeforeRender = (renderer, scene, camera, geometry, material, group) => {
       // Not into another mirror's still.
       if (!reflector.visible) return;
@@ -162,10 +190,22 @@ export function MirrorGlass({ width, height, y = 0, active, onStill }: { width: 
       const hidden = head ? head.scale.x : 1;
       if (head) head.scale.setScalar(1);
       scanForMirrors(scene);
+      // Only the people in front of it and near: the rest left out of this pass.
+      reflector.getWorldDirection(facing);
+      for (const o of marked) {
+        if (!o.visible || !o.parent) continue;
+        o.getWorldPosition(someone).sub(at);
+        if (someone.dot(facing) < -0.3 || someone.length() > reach) {
+          o.visible = false;
+          outOfReach.push(o);
+        }
+      }
       const background = scene.background;
       scene.background = env.ready ? env.target.texture : BACKDROP;
       render.call(reflector, renderer, scene, camera, geometry, material, group);
       scene.background = background;
+      for (const o of outOfReach) o.visible = true;
+      outOfReach.length = 0;
       if (head) {
         // Hidden again before anything after this mirror is drawn: its
         // matrices, and the skeleton the skin reads them from.
@@ -181,7 +221,7 @@ export function MirrorGlass({ width, height, y = 0, active, onStill }: { width: 
       }
     };
     return reflector;
-  }, [presenting, env, width, height, y]);
+  }, [presenting, env, width, height, y, reach, resolution]);
 
   useEffect(() => {
     mirrorParts.add(reflector);
