@@ -16,11 +16,10 @@
 // end. Everything on the stage can be tried; with band mode on, it's yours
 // to play.
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useFrame, useThree } from "@react-three/fiber";
+import { useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { Reflector } from "three/examples/jsm/objects/Reflector.js";
-import { selfViewStore } from "../../../src/xr/body/selfViewStore";
+import { MirrorGlass } from "../../../src/scene/Mirror";
 import type { WorldStateValue } from "../../../src/multiplayer/types";
 import { buildKeyboard, buildKit, buildOnDisplay } from "../../../src/addons/band/BandLayer";
 import { holdNote, KIT, playNote, type Instrument } from "../../../src/addons/band/instruments";
@@ -30,10 +29,11 @@ import { playDoorSwing } from "../../../src/audio/sfx";
 import { PooledLight } from "../../../src/scene/LightPool";
 import { LightSwitch } from "../../../src/scene/LightSwitch";
 import { setWorldViewWalls } from "../../../src/scene/layout";
-import { Builder, canvasTexture, FONT, lampNeed, noRaycast, paint, useDrawDistance, type Vec3 } from "../../../src/scene/kit";
+import { Builder, canvasTexture, Clickable, FONT, lampNeed, noRaycast, paint, useDrawDistance, type Vec3 } from "../../../src/scene/kit";
 import { showCaption } from "./caption";
 import { Spot, tapHandlers, useShop } from "./Shops";
 import { VendingMachine, type VendingLook } from "./VendingMachine";
+import { SeilterUpstairs } from "./SeilterUpstairs";
 import { bandOnStage, useShowLights } from "./SeilterBand";
 import { parseShow, showSeconds, arrange as arrangeSong, showValue, SHOW_KEY, SONGS } from "./seilterBand";
 import { G } from "./plan";
@@ -68,15 +68,10 @@ import {
   SIDE_STEPS,
   sideShut,
   sideStepHeight,
-  STUDIO,
-  STUDIO_DOOR,
-  STUDIO_DOOR_HEIGHT,
-  STUDIO_DOOR_KEY,
-  STUDIO_KIT,
-  STUDIO_LEAF_OPEN,
-  STUDIO_LEAF_SHUT,
-  STUDIO_WALLS,
   studioShut,
+  eastShut,
+  EAST_DOOR,
+  UP_Y,
   FLOOR_Y,
   HALL,
   HALL_DOOR,
@@ -114,6 +109,8 @@ import {
   STAFF_LEAF_OPEN,
   STAFF_LEAF_SHUT,
   STAFF_ROOM,
+  STAFF_TABLE,
+  STAFF_TABLE_CHAIRS,
   staffShut,
   SWITCHES,
   VENDING,
@@ -125,6 +122,7 @@ import {
  *  edge), the slab over them near black, steel a gunmetal; oxide red and
  *  brass for the pipes and fittings, a warm wood. */
 const BLACK = "#2b2725";
+const WOOD_TOP = "#6a5240";
 /** The machine beside the venue: white, a green tea maker's. */
 const SEILTER_VENDING: VendingLook = { body: "#eef0f1", accent: "#2e7a4f", brand: "ほしづか茶 HOSHIZUKA", seed: 71 };
 const STEEL = "#4a4d52";
@@ -166,6 +164,13 @@ const PA_SCREENS = [86.95, 87.45];
 const BOARD_AT: Vec3 = [-53.7, G, HALL.z0 - 0.95];
 /** The lit stand sign on the pavement, east of the door, its faces up and down the street. */
 const STAND_SIGN: Vec3 = [-50.35, G, HALL.z0 - 0.45];
+/** The ring of little bulbs round each face of the standee. */
+const STANDEE_RING: [number, number][] = [
+  [-0.25, 0.54],
+  [0.25, 0.54],
+  [0.25, -0.54],
+  [-0.25, -0.54],
+];
 /** The street doorway's middle and width. */
 const DOOR_MID = (DOOR[0] + DOOR[1]) / 2;
 const DOOR_W = DOOR[1] - DOOR[0];
@@ -227,7 +232,15 @@ function buildHall() {
 
   // --- the building over it, at street level ---------------------------------------------------
   out.box([WALL, BUILDING.height, z1 - z0], [x0 + WALL / 2, G + BUILDING.height / 2, zc], TILE);
-  out.box([WALL, BUILDING.height, z1 - z0], [x1 - WALL / 2, G + BUILDING.height / 2, zc], TILE);
+  // The east wall, its upstairs door cut in it (to the outside stair's landing).
+  {
+    const [e0, e1] = EAST_DOOR;
+    const ex = x1 - WALL / 2;
+    out.box([WALL, BUILDING.height, e0 - z0], [ex, G + BUILDING.height / 2, (z0 + e0) / 2], TILE);
+    out.box([WALL, BUILDING.height, z1 - e1], [ex, G + BUILDING.height / 2, (e1 + z1) / 2], TILE);
+    out.box([WALL, UP_Y - G, e1 - e0], [ex, (G + UP_Y) / 2, (e0 + e1) / 2], TILE);
+    out.box([WALL, top - UP_Y - 2.1, e1 - e0], [ex, (UP_Y + 2.1 + top) / 2, (e0 + e1) / 2], TILE);
+  }
   out.box([x1 - x0, BUILDING.height, WALL], [xc, G + BUILDING.height / 2, z1 - WALL / 2], TILE);
   const front = (a: number, b: number, y0: number, y1: number, color: string) => out.box([b - a, y1 - y0, WALL], [(a + b) / 2, (y0 + y1) / 2, z0 + WALL / 2], color);
   const W = SHOP_WINDOW;
@@ -269,11 +282,13 @@ function buildHall() {
     out.box([0.9, 0.04, 0.4], [x + 0.35, up + 0.25, z0 - 0.18], STEEL);
   }
   // Along the building's sides, the upstairs windows, shut and dark: a frame, the glass set just proud of it.
+  // (Not where the east side has its door now.)
   for (const z of [83.5, 87.5]) {
     for (const [x, s] of [
       [x0, -1],
       [x1, 1],
     ] as [number, number][]) {
+      if (x === x1 && z === 83.5) continue;
       out.box([0.06, 1.3, 1.5], [x + s * 0.03, up + 1.9, z], "#9aa0a6");
       out.box([0.02, 1.16, 1.36], [x + s * 0.065, up + 1.9, z], "#2a3340");
     }
@@ -310,11 +325,13 @@ function buildHall() {
   // off the pavement, a ceiling, its side wall; the window's display, a
   // platform with two mannequins dressed for autumn; behind them a rail of
   // hung clothes, side on; spots in the ceiling. Its back wall is a mesh.
-  const shopX1 = STAIR_END.x0 - 0.05;
+  // (Its side wall stands well clear of the stairwell's black end wall
+  // behind it: a centimetre apart, the two flickered on a tablet.)
+  const shopX1 = STAIR_END.x0 - 0.08;
   const shopD = SHOP_BACK - iz0;
   shopIn.box([shopX1 - ix0, 0.15, shopD], [(ix0 + shopX1) / 2, G + 0.085, (iz0 + SHOP_BACK) / 2], "#7a5a3e");
   shopIn.box([shopX1 - ix0, 0.03, shopD], [(ix0 + shopX1) / 2, G + 3.2, (iz0 + SHOP_BACK) / 2], "#efe8da");
-  shopIn.box([0.02, 3.2, shopD], [shopX1, G + 1.6, (iz0 + SHOP_BACK) / 2], "#e6dcc8");
+  shopIn.box([0.06, 3.2, shopD], [shopX1 + 0.03, G + 1.6, (iz0 + SHOP_BACK) / 2], "#e6dcc8");
   const plat = { x0: W.x0 + 0.04, x1: W.x1 - 0.04, z0: iz0 + 0.02, z1: iz0 + 0.62 };
   shopIn.box([plat.x1 - plat.x0, W.y0 - 0.02 - G - 0.16, plat.z1 - plat.z0], [(plat.x0 + plat.x1) / 2, (G + 0.16 + W.y0 - 0.02) / 2, (plat.z0 + plat.z1) / 2], "#5a3e2c");
   shopIn.box([plat.x1 - plat.x0 - 0.04, 0.012, plat.z1 - plat.z0 - 0.04], [(plat.x0 + plat.x1) / 2, W.y0 - 0.014, (plat.z0 + plat.z1) / 2], "#c9b48a");
@@ -571,9 +588,22 @@ function buildHall() {
     const dx = SR.x0 + 0.35;
     inside.box([0.7, 0.04, 1.3], [dx, FLOOR_Y + 0.74, 81.25], "#6a5240");
     for (const z of [80.65, 81.85]) inside.box([0.6, 0.72, 0.04], [dx, FLOOR_Y + 0.36, z], "#3a2c24");
-    inside.box([0.32, 0.015, 0.24], [dx + 0.05, FLOOR_Y + 0.77, 81.15], "#2a2c30");
-    inside.box([0.015, 0.2, 0.3], [dx - 0.1, FLOOR_Y + 0.87, 81.15], "#2a2c30", [0, 0, 0.25]);
-    lit.always.box([0.004, 0.17, 0.27], [dx - 0.09, FLOOR_Y + 0.87, 81.15], "#8fb4e0", [0, 0, 0.25]);
+    // The PC: two screens on their stands (lit: a spreadsheet of bookings,
+    // the stage's camera), the tower under the desk, keyboard, mouse, speakers.
+    for (const [z, glowc] of [
+      [80.95, "#8fb4e0"],
+      [81.5, "#9fd6b0"],
+    ] as [number, string][]) {
+      inside.box([0.04, 0.32, 0.52], [dx - 0.22, FLOOR_Y + 1.02, z], "#141416");
+      lit.always.box([0.004, 0.28, 0.48], [dx - 0.198, FLOOR_Y + 1.02, z], glowc);
+      inside.bar([dx - 0.25, FLOOR_Y + 0.76, z], [dx - 0.25, FLOOR_Y + 0.86, z], 0.02, "#2a2c30");
+      inside.box([0.16, 0.012, 0.2], [dx - 0.25, FLOOR_Y + 0.766, z], "#2a2c30");
+    }
+    inside.box([0.16, 0.022, 0.46], [dx + 0.1, FLOOR_Y + 0.771, 81.22], "#1d1f22");
+    inside.box([0.1, 0.02, 0.06], [dx + 0.12, FLOOR_Y + 0.77, 81.6], "#1d1f22");
+    for (const z of [80.68, 81.78]) inside.box([0.12, 0.2, 0.12], [dx - 0.2, FLOOR_Y + 0.86, z], "#1a1a1c");
+    inside.box([0.45, 0.42, 0.2], [dx - 0.05, FLOOR_Y + 0.21, 80.85], "#1d1f22");
+    lit.always.box([0.004, 0.02, 0.02], [dx + 0.177, FLOOR_Y + 0.38, 80.85], "#4fd86a");
     for (let k = 0; k < 3; k++) inside.box([0.21, 0.004, 0.3], [dx + 0.08, FLOOR_Y + 0.763 + k * 0.004, 81.65 + k * 0.02], "#f2efe6", [0, 0.1 * k, 0]);
     inside.bar([dx - 0.2, FLOOR_Y + 0.76, 80.75], [dx - 0.05, FLOOR_Y + 1.15, 80.8], 0.01, STEEL);
     lit.always.cylinder(0.04, 0.07, 0.07, [dx - 0.02, FLOOR_Y + 1.13, 80.82], "#ffe2a8", undefined, 10);
@@ -603,8 +633,62 @@ function buildHall() {
     inside.cylinder(0.08, 0.09, 0.2, [SR.x1 - 0.32, FLOOR_Y + 0.95, 80.6], "#c9ccd0", undefined, 12);
     for (let k = 0; k < 2; k++) inside.cylinder(0.035, 0.03, 0.09, [SR.x1 - 0.15, FLOOR_Y + 0.895, 80.5 + k * 0.1], "#f0eee8", undefined, 8);
     // The cork board, papers pinned to it.
-    inside.box([0.02, 0.62, 0.95], [SR.x1 - 0.01, FLOOR_Y + 1.55, 81.7], "#b08a5a");
-    for (let k = 0; k < 4; k++) inside.box([0.004, 0.2, 0.15], [SR.x1 - 0.022, FLOOR_Y + 1.48 + (k % 2) * 0.22, 81.4 + k * 0.17], ["#f2efe6", "#ffd27a", "#f2efe6", "#9fd3ff"][k], [0.06 * (k - 1.5), 0, 0]);
+    inside.box([0.02, 0.62, 0.95], [SR.x1 - 0.022, FLOOR_Y + 1.55, 81.7], "#b08a5a");
+    for (let k = 0; k < 4; k++) inside.box([0.004, 0.2, 0.15], [SR.x1 - 0.034, FLOOR_Y + 1.48 + (k % 2) * 0.22, 81.4 + k * 0.17], ["#f2efe6", "#ffd27a", "#f2efe6", "#9fd3ff"][k], [0.06 * (k - 1.5), 0, 0]);
+    // The little table and its two chairs, mugs on it; a clock and a framed
+    // photo of a gig on the north wall; jackets on a hook; a bin.
+    {
+      const { x, z } = STAFF_TABLE;
+      inside.cylinder(0.3, 0.3, 0.03, [x, FLOOR_Y + 0.72, z], WOOD_TOP, undefined, 16);
+      inside.bar([x, FLOOR_Y, z], [x, FLOOR_Y + 0.71, z], 0.03, STEEL);
+      inside.cylinder(0.2, 0.2, 0.02, [x, FLOOR_Y + 0.01, z], STEEL, undefined, 12);
+      for (const k of [-1, 1]) inside.cylinder(0.04, 0.035, 0.09, [x + k * 0.1, FLOOR_Y + 0.78, z + k * 0.06], k > 0 ? "#c8302b" : "#f0eee8", undefined, 8);
+      for (const [cx2, cz2, yaw] of STAFF_TABLE_CHAIRS) {
+        const back = yaw < 0 ? -1 : 1;
+        inside.box([0.42, 0.04, 0.42], [cx2, FLOOR_Y + 0.45, cz2], "#2f5d57");
+        inside.box([0.04, 0.42, 0.42], [cx2 - back * 0.19, FLOOR_Y + 0.68, cz2], "#2f5d57");
+        for (const [lx, lz] of [
+          [-0.17, -0.17],
+          [0.17, -0.17],
+          [-0.17, 0.17],
+          [0.17, 0.17],
+        ])
+          inside.bar([cx2 + lx, FLOOR_Y, cz2 + lz], [cx2 + lx, FLOOR_Y + 0.44, cz2 + lz], 0.012, STEEL);
+      }
+    }
+    inside.cylinder(0.17, 0.17, 0.04, [-61.0, FLOOR_Y + 2.3, SR.z1 - 0.02], "#1d1d1f", [Math.PI / 2, 0, 0], 20);
+    inside.cylinder(0.15, 0.15, 0.01, [-61.0, FLOOR_Y + 2.3, SR.z1 - 0.045], "#f2efe6", [Math.PI / 2, 0, 0], 20);
+    inside.box([0.7, 0.5, 0.03], [-59.6, FLOOR_Y + 1.75, SR.z1 - 0.015], "#1d1d1f");
+    inside.box([0.62, 0.42, 0.01], [-59.6, FLOOR_Y + 1.75, SR.z1 - 0.035], "#6a4a8a");
+    inside.box([0.62, 0.12, 0.012], [-59.6, FLOOR_Y + 1.62, SR.z1 - 0.036], "#c9a227");
+    inside.box([0.5, 0.03, 0.06], [-62.2, FLOOR_Y + 1.85, SR.z1 - 0.03], STEEL);
+    for (const [k, c] of [
+      [0, "#1d2433"],
+      [1, "#8a2f39"],
+    ] as [number, string][])
+      inside.box([0.4, 0.75, 0.1], [-62.4 + k * 0.32, FLOOR_Y + 1.45, SR.z1 - 0.08], c);
+    inside.cylinder(0.14, 0.12, 0.34, [SR.x1 - 0.25, FLOOR_Y + 0.17, 82.8], "#3a3d42", undefined, 12);
+    // Its walls lined, an office's and not the hall's black: pale plaster
+    // over a sage wainscot, a wooden dado rail between (just off the walls,
+    // clear of the door, under what's hung on them).
+    {
+      const dado = FLOOR_Y + 1.0;
+      const lining = (axis: "x" | "z", at: number, from: number, to: number, out: number) => {
+        const mid = (from + to) / 2;
+        const len = to - from;
+        const face = at + out * 0.007;
+        const rail = at + out * 0.014;
+        const box = (len2: number, h: number, d: number, y: number, c: string, pos: number) =>
+          axis === "x" ? inside.box([d, h, len2], [pos, y, mid], c) : inside.box([len2, h, d], [mid, y, pos], c);
+        box(len, dado - FLOOR_Y, 0.01, (FLOOR_Y + dado) / 2, "#7d8a80", face);
+        box(len, CEILING_Y - dado, 0.01, (dado + CEILING_Y) / 2, "#d8d2c6", face);
+        box(len, 0.05, 0.025, dado, "#6a5240", rail);
+      };
+      lining("x", SR.x0, SR.z0, SR.z1, 1);
+      lining("x", SR.x1, SR.z0, SR.z1, -1);
+      lining("z", SR.z0, SR.x0, SR.x1, 1);
+      lining("z", SR.z1, SR.x0, STAFF_DOOR[0] - 0.1, -1);
+    }
     // The strip light.
     inside.box([1.3, 0.04, 0.14], [cx, CEILING_Y - 0.02, cz], "#3c4046");
     lit.always.box([1.22, 0.01, 0.1], [cx, CEILING_Y - 0.045, cz], "#f4f8ff");
@@ -988,23 +1072,22 @@ function buildHall() {
   inside.box([bw.x1 - BACKSTAGE_DOOR[1], CEILING_Y - STAGE_Y, bw.z1 - bw.z0], [(BACKSTAGE_DOOR[1] + bw.x1) / 2, (STAGE_Y + CEILING_Y) / 2, bwz], BLACK);
   inside.box([BACKSTAGE_DOOR[1] - BACKSTAGE_DOOR[0], CEILING_Y - STAGE_Y - 2.05, bw.z1 - bw.z0], [(BACKSTAGE_DOOR[0] + BACKSTAGE_DOOR[1]) / 2, (STAGE_Y + 2.05 + CEILING_Y) / 2, bwz], BLACK);
   for (const x of BACKSTAGE_DOOR) inside.box([0.06, 2.07, bw.z1 - bw.z0 + 0.04], [x, STAGE_Y + 1.035, bwz], "#3c4046");
-  // Its side wall, two doors in it (from the hall, up its steps; into the
-  // studio): the wall round them, over each doorway, their jambs and heads.
+  // Its side wall, its door from the hall in it (up the nook's steps): the
+  // wall either side and over the doorway, its jambs and head.
   const bside = BACKSTAGE_SIDE;
   const bsx = (bside.x0 + bside.x1) / 2;
   const bsw = bside.x1 - bside.x0;
-  const doorways = [SIDE_DOOR, STUDIO_DOOR];
+  const doorways = [SIDE_DOOR];
   for (const [a, c] of [
     [bside.z0, SIDE_DOOR[0]],
-    [SIDE_DOOR[1], STUDIO_DOOR[0]],
-    [STUDIO_DOOR[1], bside.z1],
+    [SIDE_DOOR[1], bside.z1],
   ])
     inside.box([bsw, CEILING_Y - FLOOR_Y, c - a], [bsx, (FLOOR_Y + CEILING_Y) / 2, (a + c) / 2], BLACK);
   for (const D of doorways) {
-    inside.box([bsw, CEILING_Y - STAGE_Y - STUDIO_DOOR_HEIGHT, D[1] - D[0]], [bsx, (STAGE_Y + STUDIO_DOOR_HEIGHT + CEILING_Y) / 2, (D[0] + D[1]) / 2], BLACK);
+    inside.box([bsw, CEILING_Y - STAGE_Y - 2.0, D[1] - D[0]], [bsx, (STAGE_Y + 2.0 + CEILING_Y) / 2, (D[0] + D[1]) / 2], BLACK);
     inside.box([bsw, STAGE_Y - FLOOR_Y, D[1] - D[0]], [bsx, (FLOOR_Y + STAGE_Y) / 2, (D[0] + D[1]) / 2], BLACK);
-    for (const z of D) inside.box([bsw + 0.04, STUDIO_DOOR_HEIGHT + 0.02, 0.06], [bsx, STAGE_Y + (STUDIO_DOOR_HEIGHT + 0.02) / 2, z], "#3c4046");
-    inside.box([bsw + 0.04, 0.06, D[1] - D[0] - 0.06], [bsx, STAGE_Y + STUDIO_DOOR_HEIGHT + 0.03, (D[0] + D[1]) / 2], "#3c4046");
+    for (const z of D) inside.box([bsw + 0.04, 2.02, 0.06], [bsx, STAGE_Y + 1.01, z], "#3c4046");
+    inside.box([bsw + 0.04, 0.06, D[1] - D[0] - 0.06], [bsx, STAGE_Y + 2.03, (D[0] + D[1]) / 2], "#3c4046");
   }
   // The steps up to it from the nook: concrete, a yellow nosing on each.
   const SS = SIDE_STEPS;
@@ -1019,54 +1102,6 @@ function buildHall() {
   inside.bar([SS.x1, FLOOR_Y + 0.9, SS.z0 + 0.04], [SS.x0 + 0.05, STAGE_Y + 0.9, SS.z0 + 0.04], 0.022, "#b9bdc2");
   for (const x of [SS.x1 - 0.05, SS.x0 + 0.1]) inside.bar([x, sideStepHeight(x), SS.z0 + 0.04], [x, sideStepHeight(x) + 0.9, SS.z0 + 0.04], 0.018, "#b9bdc2");
 
-  // --- the studio: a very small practice room off backstage ---------------------------------------
-  // In the house's colours: warm charcoal padding (see its texture), oxide
-  // red bass traps in its corners and a red rug under the kit, wood trim,
-  // brass. Its floor raised with backstage's; the kit in its east end, a
-  // bass cab and a guitar combo along the back wall, a mic stand, a guitar
-  // on its stand, a mirror, a speaker up in the corner, a light panel, the
-  // leads across the floor.
-  const ST = STUDIO;
-  for (const b of [STUDIO_WALLS.south, STUDIO_WALLS.east]) inside.box([b.x1 - b.x0, CEILING_Y - FLOOR_Y, b.z1 - b.z0], [(b.x0 + b.x1) / 2, (FLOOR_Y + CEILING_Y) / 2, (b.z0 + b.z1) / 2], BLACK);
-  inside.box([ST.x1 - ST.x0, STAGE.height, ST.z1 - ST.z0], [(ST.x0 + ST.x1) / 2, FLOOR_Y + STAGE.height / 2, (ST.z0 + ST.z1) / 2], "#2b2a28");
-  const OXIDE = "#6e2f25";
-  // The bass traps, upright in the corners; wood trim along the walls' foot.
-  for (const [x, z] of [
-    [ST.x0 + 0.12, ST.z1 - 0.12],
-    [ST.x1 - 0.12, ST.z1 - 0.12],
-    [ST.x1 - 0.12, ST.z0 + 0.12],
-  ])
-    inside.box([0.2, CEILING_Y - STAGE_Y - 0.1, 0.2], [x, (STAGE_Y + CEILING_Y - 0.1) / 2, z], OXIDE, [0, Math.PI / 4, 0]);
-  inside.box([ST.x1 - ST.x0, 0.08, 0.02], [(ST.x0 + ST.x1) / 2, STAGE_Y + 0.04, ST.z1 - 0.02], "#6a5240");
-  inside.box([ST.x1 - ST.x0, 0.08, 0.02], [(ST.x0 + ST.x1) / 2, STAGE_Y + 0.04, ST.z0 + 0.02], "#6a5240");
-  // The rug under the kit.
-  inside.box([1.3, 0.012, 1.05], [STUDIO_KIT[0] + 0.05, STAGE_Y + 0.012, STUDIO_KIT[1] - 0.3], OXIDE);
-  // The bass cab and the guitar combo against the back wall, grilles to the room, brass corners.
-  const amp = (x: number, w: number, h: number, d: number, grille: string) => {
-    const z = ST.z1 - 0.04 - d / 2;
-    inside.box([w, h, d], [x, STAGE_Y + h / 2, z], "#1d1b1a");
-    inside.box([w - 0.06, h - 0.1, 0.01], [x, STAGE_Y + h / 2 - 0.02, z - d / 2 - 0.005], grille);
-    for (const sx of [-1, 1]) inside.box([0.04, 0.04, 0.04], [x + sx * (w / 2 - 0.02), STAGE_Y + h - 0.02, z - d / 2 + 0.01], "#a8873a");
-  };
-  amp(ST.x0 + 0.95, 0.52, 0.72, 0.42, "#3a342c");
-  amp(ST.x0 + 0.42, 0.45, 0.45, 0.28, "#4a4036");
-  inside.box([0.4, 0.05, 0.012], [ST.x0 + 0.42, STAGE_Y + 0.4, ST.z1 - 0.05 - 0.28 - 0.006], "#c9a227");
-  // The mic stand, its boom over the room.
-  inside.cylinder(0.14, 0.14, 0.02, [-58.5, STAGE_Y + 0.01, 90.95], STEEL, undefined, 12);
-  inside.bar([-58.5, STAGE_Y, 90.95], [-58.5, STAGE_Y + 1.35, 90.95], 0.012, STEEL);
-  inside.bar([-58.5, STAGE_Y + 1.35, 90.95], [-58.25, STAGE_Y + 1.5, 91.0], 0.01, STEEL);
-  inside.cylinder(0.025, 0.02, 0.12, [-58.21, STAGE_Y + 1.52, 91.01], "#1d1f22", [0, 0, -1.0], 8);
-  // The mirror on the south wall, in a wood frame (its glass is a mesh).
-  inside.box([0.94, 1.5, 0.03], [-57.85, STAGE_Y + 1.2, ST.z0 + 0.015], "#6a5240");
-  // A speaker up in the north-east corner on its bracket; the light panel.
-  inside.box([0.26, 0.38, 0.24], [ST.x1 - 0.35, CEILING_Y - 0.45, ST.z1 - 0.2], "#1a1a1c", [0, -0.6, 0]);
-  inside.bar([ST.x1 - 0.17, CEILING_Y - 0.45, ST.z1 - 0.2], [ST.x1 - 0.27, CEILING_Y - 0.45, ST.z1 - 0.2], 0.015, STEEL);
-  inside.box([0.7, 0.04, 0.7], [(ST.x0 + ST.x1) / 2, CEILING_Y - 0.02, (ST.z0 + ST.z1) / 2], "#3c4046");
-  lit.always.box([0.62, 0.01, 0.62], [(ST.x0 + ST.x1) / 2, CEILING_Y - 0.045, (ST.z0 + ST.z1) / 2], "#fff1d6");
-  // The leads: the bass's and the guitar's from their amps, the mic's to the wall.
-  inside.bar([ST.x0 + 0.95, STAGE_Y + 0.008, ST.z1 - 0.5], [-58.2, STAGE_Y + 0.008, 90.8], 0.008, "#141416");
-  inside.bar([ST.x0 + 0.42, STAGE_Y + 0.008, ST.z1 - 0.36], [-58.6, STAGE_Y + 0.008, 90.7], 0.008, "#141416");
-  inside.bar([-58.5, STAGE_Y + 0.008, 90.95], [ST.x0 + 0.02, STAGE_Y + 0.008, 91.45], 0.008, "#141416");
   const so = SOFA;
   const sozc = (so.z0 + so.z1) / 2;
   inside.box([so.x1 - so.x0, 0.42, so.z1 - so.z0], [(so.x0 + so.x1) / 2, STAGE_Y + 0.21, sozc], "#5a2a2e");
@@ -1123,7 +1158,7 @@ function buildHall() {
   lit.always.box([0.64, 0.36, 0.005], [-62.6, STAGE_Y + 2.12, BACKSTAGE.z0 + 0.067], "#5a7aa8");
   inside.bar([-62.6, STAGE_Y + 2.34, BACKSTAGE.z0 + 0.03], [-62.6, CEILING_Y, BACKSTAGE.z0 + 0.03], 0.015, STEEL);
   inside.box([0.03, 0.74, 0.64], [BACKSTAGE.x0 + 0.015, STAGE_Y + 1.55, 91.35], "#d8dde2");
-  for (let k = 0; k < 3; k++) inside.box([0.02, 0.85, 0.42], [BACKSTAGE_SIDE.x0 - 0.06 - k * 0.035, STAGE_Y + 0.42, (SIDE_DOOR[1] + STUDIO_DOOR[0]) / 2], "#3a3d42", [0, 0, -0.12]);
+  for (let k = 0; k < 3; k++) inside.box([0.02, 0.85, 0.42], [BACKSTAGE_SIDE.x0 - 0.06 - k * 0.035, STAGE_Y + 0.42, SIDE_DOOR[1] + 0.35], "#3a3d42", [0, 0, -0.12]);
   inside.cylinder(0.05, 0.05, 0.12, [-61.7, CEILING_Y - 0.06, 90.6], "#1e1e22", undefined, 10);
   lit.always.cylinder(0.05, 0.05, 0.06, [-61.7, CEILING_Y - 0.14, 90.6], "#fff2cf", undefined, 10);
   // The sign by its door, on the stage's side: 楽屋 BACKSTAGE, staff only.
@@ -1532,10 +1567,7 @@ function posterQuads(): Poster[] {
     { from: 86.3, to: 88.5, along: "z", at: HALL.x1 - WALL - o, rot: FACING.west, floor: () => FLOOR_Y + 0.2, top: CEILING_Y - 0.4 },
     // The hall: over the lockers; the back wall either side of the clock and its pipes.
     { from: LOCKERS.z0 + 0.05, to: LOCKERS.z1 - 0.05, along: "z", at: HALL.x1 - WALL - o, rot: FACING.west, floor: () => FLOOR_Y + 0.85, top: CEILING_Y - 0.3 },
-    { from: STUDIO.z0 - 0.1, to: STUDIO.z1 - 0.1, along: "z", at: STUDIO_WALLS.east.x1 + o, rot: FACING.east, floor: () => FLOOR_Y + 0.1, top: CEILING_Y - 0.55 },
-    { from: SIDE_STEPS.x1 + 0.1, to: STUDIO_WALLS.east.x0 - 0.1, along: "x", at: STUDIO_WALLS.south.z0 - o, rot: FACING.south, floor: () => FLOOR_Y + 0.1, top: CEILING_Y - 0.4 },
-    // In the studio: a few over the kit, on its back wall.
-    { from: STUDIO.x0 + 0.25, to: STUDIO.x1 - 0.45, along: "x", at: STUDIO.z1 - o, rot: FACING.south, floor: () => STAGE_Y + 0.35, top: CEILING_Y - 0.3 },
+    { from: SIDE_STEPS.x1 + 0.2, to: -57.5, along: "x", at: HALL.z1 - WALL - o, rot: FACING.south, floor: () => FLOOR_Y + 0.1, top: CEILING_Y - 0.55 },
     { from: -53.3, to: HALL.x1 - WALL - 0.35, along: "x", at: HALL.z1 - WALL - o, rot: FACING.south, floor: () => FLOOR_Y + 0.1, top: CEILING_Y - 0.55 },
     { from: S2.x1 + 0.2, to: DRINK_STORE.x1 - 0.1, along: "x", at: STAIR2_WALLS.south.z1 + o, rot: FACING.north, floor: stair2, top: STAIR2_TOP - 0.3 },
     { from: PARTITION.z1 + 0.3, to: S2.turnZ - 0.3, along: "z", at: S2.x1 - o, rot: FACING.west, floor: () => LANDING_Y, top: STAIR2_TOP - 0.3 },
@@ -2500,7 +2532,7 @@ function grimeTexture() {
   );
 }
 
-function plasterTexture() {
+export function plasterTexture() {
   return canvasTexture(
     256,
     256,
@@ -2633,7 +2665,7 @@ function paScreenTexture(kind: "daw" | "meters") {
 
 /** The studio's walls: padded panels in grey-blue cloth, their seams, a
  *  few darker where hands have pushed off them. */
-function acousticTexture() {
+export function acousticTexture() {
   return canvasTexture(
     256,
     256,
@@ -2673,7 +2705,7 @@ function acousticTexture() {
 }
 
 /** The studio's carpet: dark, short-piled, a few worn paths and taped marks. */
-function carpetTexture() {
+export function carpetTexture() {
   return canvasTexture(
     256,
     256,
@@ -2694,7 +2726,7 @@ function carpetTexture() {
 }
 
 /** Over the studio's door: 練習中, practice on, lit while the door is shut. */
-function studioSignTexture() {
+export function studioSignTexture() {
   return canvasTexture(256, 96, (ctx, w, h) => {
     ctx.fillStyle = "#1a0d0d";
     ctx.fillRect(0, 0, w, h);
@@ -3102,52 +3134,17 @@ const VERTICAL_SIGN_HEX: [number, number][] = [
 ];
 
 /**
- * The dressing room's mirror: a real one (three's Reflector), drawn only
- * while you're in the room to see it, at a modest resolution, so it costs
- * nothing anywhere else.
+ * The dressing room's mirror: the base world's kind (MirrorGlass), the
+ * people in it drawn live over a still of the room, so it costs a handful
+ * of draws, not the room again. Only from backstage.
  */
+const inBackstage = (eye: THREE.Vector3) => eye.x < BACKSTAGE.x1 && eye.z > BACKSTAGE.z0 - 0.3 && eye.y > STAGE_Y && eye.y < CEILING_Y + 0.5;
 function DressingMirror({ at, width, height }: { at: Vec3; width: number; height: number }) {
-  const camera = useThree((st) => st.camera);
-  const glass = useMemo(() => {
-    const r = new Reflector(new THREE.PlaneGeometry(width, height), { textureWidth: 384, textureHeight: Math.round((384 * height) / width), color: new THREE.Color("#c9cdd2"), clipBias: 0.003 });
-    r.userData.navIgnore = true;
-    r.raycast = noRaycast;
-    // In first person your own head is hidden from your eyes; the mirror
-    // shows it (as the main world's does), then hides it again.
-    const render = r.onBeforeRender;
-    let skinned: THREE.SkinnedMesh[] = [];
-    let skinnedOf: THREE.Object3D | null = null;
-    r.onBeforeRender = (renderer, scene, cam, geometry, material, group) => {
-      const head = selfViewStore.hiddenHead;
-      const hidden = head ? head.scale.x : 1;
-      if (head) head.scale.setScalar(1);
-      render.call(r, renderer, scene, cam, geometry, material, group);
-      if (!head) return;
-      head.scale.setScalar(hidden);
-      head.updateMatrixWorld(true);
-      const avatar = selfViewStore.avatar;
-      if (avatar && avatar !== skinnedOf) {
-        skinnedOf = avatar;
-        skinned = [];
-        avatar.traverse((o) => (o as THREE.SkinnedMesh).isSkinnedMesh && skinned.push(o as THREE.SkinnedMesh));
-      }
-      for (const mesh of skinned) mesh.skeleton.update();
-    };
-    return r;
-  }, [width, height]);
-  useEffect(
-    () => () => {
-      glass.geometry.dispose();
-      glass.dispose();
-    },
-    [glass]
+  return (
+    <group position={at} rotation={[0, Math.PI / 2, 0]}>
+      <MirrorGlass width={width} height={height} active={inBackstage} />
+    </group>
   );
-  const eye = useMemo(() => new THREE.Vector3(), []);
-  useFrame(() => {
-    camera.getWorldPosition(eye);
-    glass.visible = eye.x < BACKSTAGE.x1 && eye.z > BACKSTAGE.z0 - 0.3 && eye.y > STAGE_Y && eye.y < CEILING_Y + 0.5;
-  });
-  return <primitive object={glass} position={at} rotation={[0, Math.PI / 2, 0]} />;
 }
 
 /** Over the staff room's door: an enamel plate, STAFF ONLY, 関係者以外立入禁止. */
@@ -3176,7 +3173,7 @@ function staffSignTexture() {
 
 let glowTexture: THREE.CanvasTexture | null = null;
 /** A soft round of light, for glows laid on the ground and the wall. */
-function softGlow() {
+export function softGlow() {
   if (glowTexture) return glowTexture;
   glowTexture = canvasTexture(64, 64, (ctx, w, h) => {
     const g = ctx.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2);
@@ -3314,33 +3311,61 @@ function StageClock({ face }: { face: THREE.Material }) {
 /**
  * A heavy soundproof door, hinged at one jamb (hinge: the jamb's foot, in
  * the wall's middle), the leaf along +x from it turned by `turn` when shut,
- * swinging a quarter turn `swing`-wise open: the hall's, backstage's (both
- * in to the north), the studio's (into the room).
+ * swinging `swing`-wise open just past square, eased as the main world's
+ * garden doors are; its levers dip when it's worked. Click or tap the
+ * leaf, or the doorway; no label, no glow: a door. `stickers` (a seed)
+ * gives its faces their own band stickers and a poster, so no two doors
+ * look alike.
  */
-function SoundDoor({ hinge, width, height, shut, onToggle, turn = 0, swing = -1 }: { hinge: Vec3; width: number; height: number; shut: boolean; onToggle: () => void; turn?: number; swing?: 1 | -1 }) {
+export function SoundDoor({ hinge, width, height, shut, onToggle, turn = 0, swing = -1, stickers }: { hinge: Vec3; width: number; height: number; shut: boolean; onToggle: () => void; turn?: number; swing?: 1 | -1; stickers?: number }) {
   const leaf = useRef<THREE.Group>(null);
+  const levers = useRef<THREE.Mesh>(null);
+  const worked = useRef(-10);
   const parts = useMemo(() => {
     const b = new Builder();
     b.box([width - 0.02, height - 0.04, 0.07], [width / 2, height / 2, 0], "#4b5058");
     b.box([width - 0.01, height - 0.03, 0.012], [width / 2, height / 2, 0.041], "#161618");
     for (const y of [0.25, 1.85]) b.box([0.05, 0.14, 0.09], [0.01, y, 0], "#8a8e93");
-    // Lever latches on both faces, near the free edge.
-    for (const side of [-1, 1])
-      for (const y of [0.85, 1.45]) {
-        b.box([0.16, 0.05, 0.06], [width - 0.14, y, side * 0.06], "#9aa0a6");
-        b.bar([width - 0.14, y, side * 0.09], [width - 0.36, y - 0.03, side * 0.1], 0.016, "#c9ccd0");
+    // The latch plates, both faces; the levers are their own (they dip).
+    for (const side of [-1, 1]) for (const y of [0.85, 1.45]) b.box([0.16, 0.05, 0.06], [width - 0.14, y, side * 0.06], "#9aa0a6");
+    // Stickers and a poster, a door's own: on both faces, a little crooked.
+    if (stickers !== undefined) {
+      const r = seeded(stickers);
+      const colors = ["#c8302b", "#f2c14e", "#2f6fd0", "#f2efe6", "#1d1d1d", "#57b36a", "#e993b8", "#ff8a3c"];
+      for (const face of [-1, 1]) {
+        const z = face > 0 ? 0.049 : -0.037;
+        const n = 4 + Math.floor(r() * 5);
+        for (let k = 0; k < n; k++) {
+          const w = 0.06 + r() * 0.08;
+          const h = w * (0.5 + r() * 0.7);
+          b.box([w, h, 0.002], [0.12 + r() * (width - 0.3), 0.35 + r() * (height - 0.7), z + face * (k % 3) * 0.0015], colors[Math.floor(r() * colors.length)], [0, 0, (r() - 0.5) * 0.6]);
+        }
+        if (r() < 0.7) {
+          const pw = 0.24 + r() * 0.06;
+          b.box([pw, pw * 1.4, 0.002], [width * 0.45, 1.3 + r() * 0.2, z + face * 0.005], colors[Math.floor(r() * colors.length)], [0, 0, (r() - 0.5) * 0.08]);
+          b.box([pw * 0.8, pw * 0.25, 0.002], [width * 0.45, 1.2 + r() * 0.1, z + face * 0.0065], "#f2efe6");
+        }
       }
-    return { geometry: b.build(), material: paint({ lightMap: (() => { const t = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1); t.needsUpdate = true; return t; })(), lightMapIntensity: 0.6 }) };
-  }, [width, height]);
+    }
+    const lever = new Builder();
+    for (const side of [-1, 1]) for (const y of [0.85, 1.45]) lever.bar([0, y, side * 0.09], [-0.22, y - 0.03, side * 0.1], 0.016, "#c9ccd0");
+    return {
+      geometry: b.build(),
+      lever: lever.build(),
+      material: paint({ lightMap: (() => { const t = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1); t.needsUpdate = true; return t; })(), lightMapIntensity: 0.6 }),
+    };
+  }, [width, height, stickers]);
   useEffect(
     () => () => {
       parts.geometry.dispose();
+      parts.lever.dispose();
       parts.material.lightMap?.dispose();
       parts.material.dispose();
     },
     [parts]
   );
   const toggle = () => {
+    worked.current = performance.now() / 1000;
     playDoorSwing();
     onToggle();
   };
@@ -3348,34 +3373,36 @@ function SoundDoor({ hinge, width, height, shut, onToggle, turn = 0, swing = -1 
   const toggleRef = useRef(toggle);
   toggleRef.current = toggle;
   const leafTap = useMemo(() => tapHandlers(() => toggleRef.current()), []);
-  // The leaf turns about its hinge: 0 shut, swung through −90° open.
+  const OPEN = Math.PI * 0.52;
   useFrame((_, delta) => {
     if (!leaf.current) return;
-    const target = turn + (shut ? 0 : swing * (Math.PI / 2 - 0.06));
-    leaf.current.rotation.y = THREE.MathUtils.damp(leaf.current.rotation.y, target, 5, Math.min(delta, 0.1));
+    const target = turn + (shut ? 0 : swing * OPEN);
+    const amount = 1 - Math.exp(-7 * Math.min(delta, 0.05));
+    leaf.current.rotation.y += (target - leaf.current.rotation.y) * amount;
+    // The levers: down as it's worked, back up after.
+    if (levers.current) {
+      const t = performance.now() / 1000 - worked.current;
+      levers.current.rotation.z = t < 0.5 ? -0.55 * Math.sin(Math.min(1, t / 0.5) * Math.PI) : 0;
+    }
   });
+  const pointer = {
+    onPointerOver: (e: ThreeEvent<PointerEvent>) => {
+      e.stopPropagation();
+      document.body.style.cursor = "pointer";
+    },
+    onPointerOut: () => (document.body.style.cursor = ""),
+  };
   return (
     <>
-      <group ref={leaf} position={hinge} rotation={[0, turn + (shut ? 0 : swing * (Math.PI / 2 - 0.06)), 0]}>
-        {/* The leaf itself takes a click too: open, it stands clear of the doorway's spot. */}
-        <mesh
-          geometry={parts.geometry}
-          material={parts.material}
-          castShadow
-          userData={{ navIgnore: true }}
-          {...leafTap}
-          onPointerOver={(e) => {
-            e.stopPropagation();
-            document.body.style.cursor = "pointer";
-          }}
-          onPointerOut={() => (document.body.style.cursor = "")}
-        />
+      <group ref={leaf} position={hinge} rotation={[0, turn + (shut ? 0 : swing * OPEN), 0]}>
+        <mesh geometry={parts.geometry} material={parts.material} castShadow userData={{ navIgnore: true }} {...leafTap} {...pointer} />
+        <mesh ref={levers} geometry={parts.lever} material={parts.material} position={[width - 0.14, 0, 0]} userData={{ navIgnore: true }} {...leafTap} {...pointer} />
       </group>
       <Spot
         at={[hinge[0] + (Math.cos(turn) * width) / 2, hinge[1] + height / 2, hinge[2] - (Math.sin(turn) * width) / 2]}
         size={Math.abs(Math.sin(turn)) > 0.5 ? [1.1, height, width] : [width, height, 1.1]}
         onClick={toggle}
-        label={shut ? ["ドアを開ける", "Door: open it"] : ["ドアを閉める", "Door: shut it"]}
+        plain
       />
     </>
   );
@@ -3396,6 +3423,7 @@ export function LiveHouseScene({ worldState, setWorldState }: { worldState: Reco
   const shut = doorShut(worldState);
   const backShut = backstageShut(worldState);
   const practice = studioShut(worldState);
+  const eastClosed = eastShut(worldState);
   const shop = useShop();
   // A show on now (asked for and not yet over): no second request till it's done.
   const lastShow = parseShow(worldState[SHOW_KEY]);
@@ -3418,15 +3446,13 @@ export function LiveHouseScene({ worldState, setWorldState }: { worldState: Reco
     LEAF_SHUT.disabled = !shut;
     BACKSTAGE_LEAF_OPEN.disabled = backShut;
     BACKSTAGE_LEAF_SHUT.disabled = !backShut;
-    STUDIO_LEAF_OPEN.disabled = practice;
-    STUDIO_LEAF_SHUT.disabled = !practice;
     SIDE_LEAF_OPEN.disabled = sideClosed;
     SIDE_LEAF_SHUT.disabled = !sideClosed;
     STAFF_LEAF_OPEN.disabled = staffClosed;
     STAFF_LEAF_SHUT.disabled = !staffClosed;
     setLiveHouseDoors(shut, backShut, practice, sideClosed);
-    setWorldViewWalls(liveHouseViewWalls(shut, backShut, practice, sideClosed, staffClosed));
-  }, [shut, backShut, practice, sideClosed, staffClosed]);
+    setWorldViewWalls(liveHouseViewWalls(shut, backShut, practice, sideClosed, staffClosed, eastClosed));
+  }, [shut, backShut, practice, sideClosed, staffClosed, eastClosed]);
   useEffect(() => () => setWorldViewWalls([]), []);
 
   const geometry = useMemo(() => {
@@ -3439,26 +3465,6 @@ export function LiveHouseScene({ worldState, setWorldState }: { worldState: Reco
       ...hall,
       flyers: tiledQuads(flyerQuads(), [2.0, 1.0]),
       scrawls: scrawlGeometry(),
-      // The studio's padded walls (the door's gap left open) and its carpet.
-      studioWalls: (() => {
-        const ST = STUDIO;
-        const o = 0.008;
-        const h = CEILING_Y - STAGE_Y;
-        const y = (STAGE_Y + CEILING_Y) / 2;
-        const dh = CEILING_Y - STAGE_Y - STUDIO_DOOR_HEIGHT;
-        return tiledQuads(
-          [
-            { w: ST.x1 - ST.x0, h, at: [(ST.x0 + ST.x1) / 2, y, ST.z1 - o], rot: FACING.south },
-            { w: ST.x1 - ST.x0, h, at: [(ST.x0 + ST.x1) / 2, y, ST.z0 + o], rot: FACING.north },
-            { w: ST.z1 - ST.z0, h, at: [ST.x1 - o, y, (ST.z0 + ST.z1) / 2], rot: FACING.west },
-            { w: STUDIO_DOOR[0] - ST.z0, h, at: [ST.x0 + o, y, (ST.z0 + STUDIO_DOOR[0]) / 2], rot: FACING.east },
-            { w: ST.z1 - STUDIO_DOOR[1], h, at: [ST.x0 + o, y, (STUDIO_DOOR[1] + ST.z1) / 2], rot: FACING.east },
-            { w: STUDIO_DOOR[1] - STUDIO_DOOR[0], h: dh, at: [ST.x0 + o, CEILING_Y - dh / 2, (STUDIO_DOOR[0] + STUDIO_DOOR[1]) / 2], rot: FACING.east },
-          ],
-          [0.6, 0.6]
-        );
-      })(),
-      studioFloor: tiledQuads([{ w: STUDIO.x1 - STUDIO.x0, h: STUDIO.z1 - STUDIO.z0, at: [(STUDIO.x0 + STUDIO.x1) / 2, STAGE_Y + 0.004, (STUDIO.z0 + STUDIO.z1) / 2], rot: FACING.up }], [1.0, 1.0]),
       tiles: tileGeometry(),
       shell: shellGeometry(),
       posters: postersGeometry(posterQuads()),
@@ -3474,7 +3480,11 @@ export function LiveHouseScene({ worldState, setWorldState }: { worldState: Reco
       mosaic: tiledQuads(
         [
           { w: HALL.x1 - HALL.x0, h: BUILDING.height - BUILDING.storey, at: [(HALL.x0 + HALL.x1) / 2, G + (BUILDING.storey + BUILDING.height) / 2, HALL.z0 - 0.006], rot: FACING.south },
-          { w: HALL.z1 - HALL.z0, h: BUILDING.height, at: [HALL.x1 + 0.006, G + BUILDING.height / 2, (HALL.z0 + HALL.z1) / 2], rot: FACING.east },
+          // (The east side round its upstairs door.)
+          { w: EAST_DOOR[0] - HALL.z0, h: BUILDING.height, at: [HALL.x1 + 0.006, G + BUILDING.height / 2, (HALL.z0 + EAST_DOOR[0]) / 2], rot: FACING.east },
+          { w: HALL.z1 - EAST_DOOR[1], h: BUILDING.height, at: [HALL.x1 + 0.006, G + BUILDING.height / 2, (EAST_DOOR[1] + HALL.z1) / 2], rot: FACING.east },
+          { w: EAST_DOOR[1] - EAST_DOOR[0], h: UP_Y - G, at: [HALL.x1 + 0.006, (G + UP_Y) / 2, (EAST_DOOR[0] + EAST_DOOR[1]) / 2], rot: FACING.east },
+          { w: EAST_DOOR[1] - EAST_DOOR[0], h: G + BUILDING.height - UP_Y - 2.1, at: [HALL.x1 + 0.006, (UP_Y + 2.1 + G + BUILDING.height) / 2, (EAST_DOOR[0] + EAST_DOOR[1]) / 2], rot: FACING.east },
           { w: HALL.z1 - HALL.z0, h: BUILDING.height, at: [HALL.x0 - 0.006, G + BUILDING.height / 2, (HALL.z0 + HALL.z1) / 2], rot: FACING.west },
         ],
         [0.72, 0.72]
@@ -3517,7 +3527,6 @@ export function LiveHouseScene({ worldState, setWorldState }: { worldState: Reco
       edges: edgeShadeTexture(),
       acoustic: acousticTexture(),
       carpet: carpetTexture(),
-      studioSign: studioSignTexture(),
       timetable: timetableTexture(),
       staffSign: staffSignTexture(),
       request: requestTexture(),
@@ -3567,7 +3576,6 @@ export function LiveHouseScene({ worldState, setWorldState }: { worldState: Reco
       shopIn: paint({ lightMap: white, lightMapIntensity: 1.05 }),
       acoustic: house(t.acoustic, 0.9, flat),
       carpet: house(t.carpet, 0.85, flat),
-      studioSign: glow(t.studioSign, { ...flat }),
       timetable: house(t.timetable, 1.0, flat),
       staffSign: house(t.staffSign, 1.0, flat),
       request: glow(t.request, { ...flat }),
@@ -3624,18 +3632,12 @@ export function LiveHouseScene({ worldState, setWorldState }: { worldState: Reco
     const bass = buildOnDisplay("bass", "stand");
     bass.position.set(STAGE_GEAR.bass[0], STAGE_Y, STAGE_GEAR.bass[1]);
     bass.rotation.y = Math.PI / 2;
-    // The studio's: a kit in its back corner facing the room, a guitar on its stand beside it.
-    const studioKit = buildKit();
-    studioKit.position.set(STUDIO_KIT[0], STAGE_Y, STUDIO_KIT[1]);
-    const studioGuitar = buildOnDisplay("electric", "stand");
-    studioGuitar.position.set(STUDIO.x1 - 0.22, STAGE_Y, STUDIO.z0 + 0.2);
-    studioGuitar.rotation.y = -Math.PI / 2;
     // Backstage: a spare bass on its stand in the corner by the sofa.
     const spareBass = buildOnDisplay("bass", "stand");
     spareBass.position.set(BACKSTAGE.x0 + 0.25, STAGE_Y, BACKSTAGE.z1 - 0.25);
     spareBass.rotation.y = Math.PI / 2;
-    for (const g of [kit, keys, guitar, bass, studioKit, studioGuitar, spareBass]) g.traverse((o) => (o.userData.navIgnore = true));
-    return { kit, keys, guitar, bass, studioKit, studioGuitar, spareBass };
+    for (const g of [kit, keys, guitar, bass, spareBass]) g.traverse((o) => (o.userData.navIgnore = true));
+    return { kit, keys, guitar, bass, spareBass };
   }, []);
   useEffect(
     () => () => {
@@ -3674,7 +3676,6 @@ export function LiveHouseScene({ worldState, setWorldState }: { worldState: Reco
     L.outside.color.setScalar(level(outsideOn));
     for (const m of [materials.vertical, materials.stand, materials.stairNeon]) m.color.setScalar(level(outsideOn) * day);
     for (const m of [materials.signStage, materials.nameNeon]) m.color.setScalar(level(signsOn));
-    materials.studioSign.color.setScalar(practice ? 1 : 0.15);
     for (const m of [materials.menu, materials.neon, materials.fridge]) m.color.setScalar(level(barOn));
     for (const m of [materials.daw, materials.meters]) m.color.setScalar(level(paOn));
     for (const m of [materials.shop, materials.studio]) m.color.setScalar(day);
@@ -3772,7 +3773,13 @@ export function LiveHouseScene({ worldState, setWorldState }: { worldState: Reco
         <planeGeometry args={[W.x1 - W.x0, W.y1 - W.y0]} />
       </mesh>
       {/* The vending machine in the nook, its glow on the pavement. */}
-      <VendingMachine at={[(VENDING.x0 + VENDING.x1) / 2, G, (VENDING.z0 + VENDING.z1) / 2]} size={[VENDING.x1 - VENDING.x0, 1.83, VENDING.z1 - VENDING.z0]} look={SEILTER_VENDING} />
+      <Clickable onClick={() => shop("vending")}>
+        <VendingMachine at={[(VENDING.x0 + VENDING.x1) / 2, G, (VENDING.z0 + VENDING.z1) / 2]} size={[VENDING.x1 - VENDING.x0, 1.83, VENDING.z1 - VENDING.z0]} look={SEILTER_VENDING} />
+      </Clickable>
+      {/* The standee by the street: a ring of little bulbs round each face. */}
+      {[-1, 1].map((s) => (
+        <SignBulbs key={`standee-${s}`} on={outsideOn} hex={STANDEE_RING} at={[STAND_SIGN[0], G + 0.68, STAND_SIGN[2]]} rotY={(s * Math.PI) / 2} out={0.085} inset={0.03} step={0.075} />
+      ))}
       {/* Upstairs: the studio's windows lit, the rest dark behind the glass. */}
       {UPPER_WINDOWS.map((x, i) => (
         <mesh key={x} position={[x, up + 1.9, z0 - 0.025]} rotation={[0, Math.PI, 0]} material={i === 1 || i === 2 ? materials.studio : materials.dark} raycast={noRaycast} userData={nav}>
@@ -3792,6 +3799,7 @@ export function LiveHouseScene({ worldState, setWorldState }: { worldState: Reco
       {/* The staff room's door, its sign over it on the hall's side. */}
       <SoundDoor
         hinge={[STAFF_DOOR[0], FLOOR_Y, (STAIR2_WALLS.north.z0 + STAIR2_WALLS.north.z1) / 2]}
+        stickers={41}
         width={STAFF_DOOR[1] - STAFF_DOOR[0]}
         height={2.05}
         swing={1}
@@ -3801,9 +3809,21 @@ export function LiveHouseScene({ worldState, setWorldState }: { worldState: Reco
       <mesh position={[(STAFF_DOOR[0] + STAFF_DOOR[1]) / 2, FLOOR_Y + 2.42, STAIR2_WALLS.north.z1 + 0.012]} material={materials.staffSign} raycast={noRaycast} userData={nav}>
         <planeGeometry args={[0.8, 0.3]} />
       </mesh>
-      <SoundDoor hinge={[HALL_DOOR[0], LANDING_Y, (PARTITION.z0 + PARTITION.z1) / 2]} width={HALL_DOOR[1] - HALL_DOOR[0]} height={HALL_DOOR_HEIGHT} shut={shut} onToggle={() => setWorldState?.(DOOR_KEY, shut ? "open" : "shut")} />
+      <SoundDoor hinge={[HALL_DOOR[0], LANDING_Y, (PARTITION.z0 + PARTITION.z1) / 2]} width={HALL_DOOR[1] - HALL_DOOR[0]} height={HALL_DOOR_HEIGHT} shut={shut} stickers={11} onToggle={() => setWorldState?.(DOOR_KEY, shut ? "open" : "shut")} />
+      {/* The staff room's light (its own, on whatever the hall's switches say), and its glow on the floor and the desk. */}
+      <PooledLight position={[(STAFF_ROOM.x0 + STAFF_ROOM.x1) / 2, CEILING_Y - 0.3, (STAFF_ROOM.z0 + STAFF_ROOM.z1) / 2]} color="#f4f8ff" intensity={2.6} distance={6} />
+      {[
+        [(STAFF_ROOM.x0 + STAFF_ROOM.x1) / 2, FLOOR_Y + 0.012, (STAFF_ROOM.z0 + STAFF_ROOM.z1) / 2, 3.6, "#f4f8ff"],
+        [STAFF_ROOM.x0 + 0.35, FLOOR_Y + 0.775, 80.9, 0.9, "#ffe2a8"],
+      ].map(([x, y, z, size, c], i) => (
+        <mesh key={i} position={[x as number, y as number, z as number]} rotation={[-Math.PI / 2, 0, 0]} scale={[size as number, size as number, 1]} raycast={noRaycast} userData={nav}>
+          <planeGeometry args={[1, 1]} />
+          <meshBasicMaterial map={softGlow()} color={c as string} transparent opacity={0.22} blending={THREE.AdditiveBlending} depthWrite={false} toneMapped={false} polygonOffset polygonOffsetFactor={-2} polygonOffsetUnits={-4} />
+        </mesh>
+      ))}
       <SoundDoor
         hinge={[BACKSTAGE_DOOR[1], STAGE_Y, (BACKSTAGE_WALL.z0 + BACKSTAGE_WALL.z1) / 2]}
+        stickers={23}
         width={BACKSTAGE_DOOR[1] - BACKSTAGE_DOOR[0]}
         height={BACKSTAGE_DOOR_HEIGHT}
         turn={Math.PI}
@@ -3818,8 +3838,9 @@ export function LiveHouseScene({ worldState, setWorldState }: { worldState: Reco
       </mesh>
       <SoundDoor
         hinge={[(BACKSTAGE_SIDE.x0 + BACKSTAGE_SIDE.x1) / 2, STAGE_Y, SIDE_DOOR[0]]}
+        stickers={37}
         width={SIDE_DOOR[1] - SIDE_DOOR[0]}
-        height={STUDIO_DOOR_HEIGHT}
+        height={2.0}
         turn={-Math.PI / 2}
         swing={-1}
         shut={sideClosed}
@@ -3828,24 +3849,8 @@ export function LiveHouseScene({ worldState, setWorldState }: { worldState: Reco
       <mesh position={[BACKSTAGE_SIDE.x1 + 0.012, STAGE_Y + 2.28, (SIDE_DOOR[0] + SIDE_DOOR[1]) / 2]} rotation={[0, Math.PI / 2, 0]} material={materials.backstage} raycast={noRaycast} userData={nav}>
         <planeGeometry args={[0.6, 0.22]} />
       </mesh>
-      {/* The studio's door, its sign over it lit while it's shut (practice on), the mirror's glass inside. */}
-      <SoundDoor
-        hinge={[(BACKSTAGE_SIDE.x0 + BACKSTAGE_SIDE.x1) / 2, STAGE_Y, STUDIO_DOOR[0]]}
-        width={STUDIO_DOOR[1] - STUDIO_DOOR[0]}
-        height={STUDIO_DOOR_HEIGHT}
-        turn={-Math.PI / 2}
-        swing={1}
-        shut={practice}
-        onToggle={() => setWorldState?.(STUDIO_DOOR_KEY, practice ? "open" : "shut")}
-      />
-      <mesh position={[BACKSTAGE_SIDE.x0 - 0.012, STAGE_Y + 2.28, (STUDIO_DOOR[0] + STUDIO_DOOR[1]) / 2]} rotation={[0, -Math.PI / 2, 0]} material={materials.studioSign} raycast={noRaycast} userData={nav}>
-        <planeGeometry args={[0.62, 0.22]} />
-      </mesh>
-      <mesh position={[-57.85, STAGE_Y + 1.2, STUDIO.z0 + 0.032]} material={materials.mirrorGlass} raycast={noRaycast} userData={nav}>
-        <planeGeometry args={[0.86, 1.42]} />
-      </mesh>
-      <mesh geometry={geometry.studioWalls} material={materials.acoustic} raycast={noRaycast} userData={nav} />
-      <mesh geometry={geometry.studioFloor} material={materials.carpet} receiveShadow raycast={noRaycast} userData={nav} />
+      {/* Upstairs: Seilter Studio, up the outside stair (SeilterUpstairs.tsx). */}
+      <SeilterUpstairs worldState={worldState} setWorldState={setWorldState} onTry={tryOnStage} />
       {/* The exit signs: over the hall's door on its far side, and at the stair's foot, for the way out. */}
       <mesh position={[HALL_DOOR_MID, LANDING_Y + HALL_DOOR_HEIGHT + 0.36, PARTITION.z1 + 0.04]} material={materials.exit} raycast={noRaycast} userData={nav}>
         <planeGeometry args={[0.36, 0.18]} />
@@ -3920,8 +3925,6 @@ export function LiveHouseScene({ worldState, setWorldState }: { worldState: Reco
       <primitive object={gear.keys} />
       <primitive object={gear.guitar} />
       <primitive object={gear.bass} />
-      <primitive object={gear.studioKit} />
-      <primitive object={gear.studioGuitar} />
       <primitive object={gear.spareBass} />
       <Beams on={stageOn} />
       <MirrorBall map={materials.textures.mirror} on={stageOn} />

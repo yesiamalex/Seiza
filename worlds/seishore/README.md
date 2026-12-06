@@ -47,13 +47,16 @@ signs are its own; it imitates no real business.
   behind them) and a rehearsal studio upstairs. Its name runs down the
   corner in a ring of chasing bulbs, and inside, over reception, in a
   slanted hexagon of them. Tonight's bill is chalked on a board,
-  and a vending machine stands in the nook beside it. By night the sign
+  and a vending machine stands in the nook beside it (click it for a
+  drink). The lit stand sign on the pavement has a ring of little bulbs
+  round each face. By night the sign
   throws a warm halo on the tiled building, and light spills onto the
   pavement from the doorway, the stairwell and the shop's window. The stairwell's street
   side is open over a railing, with a flowerbed along the pavement, so you
   look down the stairs as you pass. Turn right in at the door and go down:
   brown tiles to above head height, posters here and there, a flat, dark
-  ceiling. Reception is at the foot of the stair, its stool free to sit on.
+  ceiling. Reception is at the foot of the stair, in the middle of the
+  stairwell's end under its sign, its stool free to sit on.
   On your left, a heavy soundproof door (shut it, and the band is muffled
   more on the stair and the street) leads to a narrower stair, papered in more posters,
   that turns and runs down beside the hall behind a balustrade. At its foot
@@ -68,17 +71,33 @@ signs are its own; it imitates no real business.
   the walls, dust drifts through the light, and the walls carry posters for
   the town's (made-up) bands and years of bands' signatures. Facing the
   stage, a door on its left by the clock wall leads backstage (it shuts
-  too, and muffles the hall): a sofa, a real mirror ringed with bulbs, a rack of
-  clothes. Off backstage, through a door with 練習中 lit over it while it's
-  shut, is the band's tiny practice room: padded walls, carpet, a kit in
-  the corner, a bass cab and a guitar combo, a mic stand, a guitar on its
-  stand and a mirror. It's soundproofed: shut, it all but holds the
-  practice in. South of the stage, behind a door marked STAFF ONLY, is the
-  staff room: a desk and its laptop, lockers, shelves of cables and merch,
-  road cases, a fridge with a kettle on it. Seilter's doors, light switches
-  and requests answer your click at once, even when the connection is slow
-  (they catch up with everyone else's when it's back). There are seats at the bar,
-  on the bench and backstage. PA-san does the sound; the house band, Seisoku
+  too, and muffles the hall): a sofa, a mirror ringed with bulbs, a rack of
+  clothes. South of the stage, behind a door marked STAFF ONLY, is the
+  staff room: sage and plaster walls under its own strip light, a desk
+  with a PC (two screens), a little table with two chairs to sit on,
+  lockers, shelves of cables and merch, road cases, a fridge with a kettle
+  on it, a clock, a framed gig photo and jackets on a hook.
+- **Seilter Studio, upstairs** (`client/SeilterUpstairs.tsx`): up a steel
+  stair outside, along the building's east side, to a door on the first
+  floor. Inside is a small lobby (a desk with a PC and the booking board,
+  a sofa, a plant, a vending machine) and, through a heavy door with
+  練習中 lit over it while it's shut, the rehearsal room: padded walls,
+  bass traps and wooden diffusers, carpet, ceiling light panels, a kit,
+  keys, a guitar and a bass on stands, two rental guitars on the wall,
+  amps, mic stands, a small PA, a mixer cart, a sofa and a wall of
+  mirror. Click an instrument or a mic to try it. Shut, the room all but
+  holds its noise in. The building's storeys are real: upstairs and the
+  hall below are separate floors (`WorldFloor.above` and `Obstacle.under`
+  in `src/scene/layout.ts`).
+- Seilter's doors are ordinary doors: click or tap one and it swings open
+  or shut, its lever dipping. Each carries its own stickers and a flyer.
+  The doors, light switches and requests answer at once, even when the
+  connection is slow (they catch up with everyone else's when it's back).
+  Its mirrors (backstage and in the studio) are the main world's kind:
+  only people are drawn live, over a still of the room, so they don't
+  cost a second drawing of the room. There are seats at the bar, on the
+  bench, backstage, in the staff room and upstairs.
+- **Seilter's people:** PA-san does the sound; the house band, Seisoku
   Band (星束バンド), hangs about the stage and the floor (their shy guitarist
   near a mango box in the corner), and a touring bassist drifts between the
   bar and the stage, drink in hand. Now and then the band gathers round the

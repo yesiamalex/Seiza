@@ -245,7 +245,7 @@ export function Scene({ warp, getSelfPosition, sit, occupiedSeatId, playGesture,
     setWorldCeilings([...seishoreCeilings(), ...nishiCeilings(), ...liveHouseCeilings()]);
     setMovingShelter(inVehicle);
     // Voices from inside a shop are muffled outside it, and the other way.
-    setWorldSoundZones((x, z) => roomAt(x, z) ?? nishiRoomAt(x, z) ?? liveHouseRoomAt(x, z));
+    setWorldSoundZones((x, z, y) => liveHouseRoomAt(x, z, y) ?? roomAt(x, z) ?? nishiRoomAt(x, z));
     // And the live house's doors, open or shut.
     setWorldSoundWalls(liveHouseSoundWalls);
     // The town's collision now; the bus and train add theirs when they come (Transit).

@@ -267,7 +267,9 @@ function labelTexture([ja, en]: [string, string]) {
 /** (Taps act as clicks do: kit.ts's tapHandlers, re-exported for Seishore's scenes.) */
 export { tapHandlers };
 
-export function Spot({ at, size, onClick, label }: { at: [number, number, number]; size: [number, number, number]; onClick: () => void; label?: [string, string] }) {
+/** Somewhere to click (or tap): a soft glow while the pointer's over it, its
+ *  label near it; `plain`, neither (a door is just a door). */
+export function Spot({ at, size, onClick, label, plain = false }: { at: [number, number, number]; size: [number, number, number]; onClick: () => void; label?: [string, string]; plain?: boolean }) {
   const [hover, setHover] = useState(false);
   const tag = useRef<THREE.Sprite>(null);
   const act = useRef(onClick);
@@ -294,7 +296,7 @@ export function Spot({ at, size, onClick, label }: { at: [number, number, number
     <>
       <mesh
         position={at}
-        visible={hover}
+        visible={hover && !plain}
         userData={{ navIgnore: true }}
         onPointerOver={(e) => {
           e.stopPropagation();
