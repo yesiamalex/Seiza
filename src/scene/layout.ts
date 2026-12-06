@@ -339,8 +339,8 @@ export function shoreY(d: number): number {
 /** The ground a camera must stay above, which is more than where you can
  *  walk: Mt. Makiling's whole surface, wherever it's drawn (its walkable
  *  part stops short of its edges), and the sea's surface over the water. */
-export function viewFloorAt(x: number, z: number): number {
-  let floor = floorHeightAt(x, z);
+export function viewFloorAt(x: number, z: number, y?: number): number {
+  let floor = floorHeightAt(x, z, y);
   const hill = mountainHeight(x, z);
   if (mountain && hill > 0) floor = Math.max(floor, MOUNTAIN.y + hill);
   if (onShore(x, z) && x - coastX(z) > SHORE.toWater) floor = Math.max(floor, SHORE.seaY);
@@ -682,6 +682,9 @@ export interface Obstacle {
    *  a walker on that floor. Absent means every floor (Seiza's own rooms
    *  have one). */
   floorY?: number;
+  /** Only for walkers on a floor below this height: the ground floor's and
+   *  the basement's things, under a storey upstairs where they aren't. */
+  under?: number;
   /** True while this obstacle shouldn't block anyone — an open door's
    *  footprint, most often. A plain mutable field rather than something
    *  reactive on purpose: resolveObstacles runs once a frame from
@@ -926,7 +929,7 @@ export function deriveObstaclesFromObject(root: THREE.Object3D): Obstacle[] {
  * axis of that piece they're least far inside — the cheap, stable way to
  * resolve a box overlap without a physics engine.
  */
-export function resolveObstacles(position: THREE.Vector3, radius = PLAYER_RADIUS): void {
+export function resolveObstacles(position: THREE.Vector3, radius = PLAYER_RADIUS, floorY?: number): void {
   // The built-in room's furniture isn't there in a model world.
   if (!ground) {
     pushOutOf(activeObstacles, position, radius);
@@ -934,8 +937,8 @@ export function resolveObstacles(position: THREE.Vector3, radius = PLAYER_RADIUS
     pushOutOf(treeObstacles, position, radius);
     pushOutOf(sharedObstacles, position, radius);
   }
-  pushOutOf(worldObstacles, position, radius);
-  pushOutOf(placedObstacles, position, radius, ground ? undefined : floorHeightAt(position.x, position.z));
+  pushOutOf(worldObstacles, position, radius, floorY);
+  pushOutOf(placedObstacles, position, radius, ground ? undefined : (floorY ?? floorHeightAt(position.x, position.z)));
 }
 
 // --- a world's own ground ------------------------------------------------------
@@ -1008,9 +1011,10 @@ export function constrainWalker(position: THREE.Vector3): number {
     pushOutOf(placedObstacles, position, PLAYER_RADIUS, floor);
     return floor;
   }
+  // (The walker's eyes say which storey they're on: see WorldFloor.above.)
   clampToRooms(position);
-  resolveObstacles(position);
-  return floorHeightAt(position.x, position.z);
+  resolveObstacles(position, PLAYER_RADIUS, floorHeightAt(position.x, position.z, position.y));
+  return floorHeightAt(position.x, position.z, position.y);
 }
 
 /**
@@ -1036,6 +1040,8 @@ function pushOutOf(obstacles: readonly Obstacle[], position: THREE.Vector3, radi
     if (box.disabled) continue; // an open door — nothing to bump into here right now
     // On another storey: a table upstairs doesn't block the hall below.
     if (box.floorY !== undefined && floorY !== undefined && Math.abs(box.floorY - floorY) > 1.2) continue;
+    // Something downstairs doesn't block a walker up a storey.
+    if (box.under !== undefined && floorY !== undefined && floorY >= box.under) continue;
     const sin = Math.sin(box.rotationY);
     const cos = Math.cos(box.rotationY);
     const dx = position.x - box.x;
@@ -1058,12 +1064,12 @@ function pushOutOf(obstacles: readonly Obstacle[], position: THREE.Vector3, radi
 }
 
 /** True if a walker of this radius would be inside a wall or some furniture. */
-export function isBlocked(x: number, z: number, radius = PLAYER_RADIUS): boolean {
+export function isBlocked(x: number, z: number, radius = PLAYER_RADIUS, y?: number): boolean {
   if (ground) return !ground.isWalkable(x, z);
   const probe = new THREE.Vector3(x, 0, z);
   clampToRooms(probe);
   if (probe.distanceTo(new THREE.Vector3(x, 0, z)) > 1e-4) return true;
-  resolveObstacles(probe, radius);
+  resolveObstacles(probe, radius, y === undefined ? undefined : floorHeightAt(x, z, y));
   return probe.distanceTo(new THREE.Vector3(x, 0, z)) > 1e-4;
 }
 
@@ -1091,12 +1097,13 @@ export function standUpSpot(position: [number, number, number], rotationY: numbe
   ];
   // Only somewhere in the same room as the seat: a spot behind a chair with
   // its back to a window is clear, but it's out in the street, past the wall.
-  const zone = soundZoneAt(position[0], position[2]);
+  const eye = position[1] + 1.4;
+  const zone = soundZoneAt(position[0], position[2], eye);
   for (const distance of [0.85, 1.2, 1.6]) {
     for (const [dx, dz] of directions) {
       const x = position[0] + dx * distance;
       const z = position[2] + dz * distance;
-      if (!isBlocked(x, z) && soundZoneAt(x, z) === zone) return [x, position[1], z];
+      if (!isBlocked(x, z, PLAYER_RADIUS, eye) && soundZoneAt(x, z, eye) === zone) return [x, position[1], z];
     }
   }
   // Nowhere clear: up where the seat is, rather than through a wall.
@@ -1172,6 +1179,11 @@ export interface WorldFloor {
   /** A finer test than the rectangle, for a shape that isn't one (a bus,
    *  turned on the road): the floor is only where this says. */
   holds?: (x: number, z: number) => boolean;
+  /** An upper storey's floor, over rooms below: it's under a walker only
+   *  when they're up there (asked with a height at or over this: their
+   *  eyes, say). Asked with no height, or a lower one, it's as if it
+   *  weren't there, and the floor below is. */
+  above?: number;
 }
 let worldFloors: WorldFloor[] = [];
 export function setWorldFloors(next: WorldFloor[]): void {
@@ -1182,9 +1194,14 @@ export function getWorldFloors(): readonly WorldFloor[] {
   return worldFloors;
 }
 
-export function floorHeightAt(x: number, z: number): number {
+/** The floor at (x, z); with `y` (a height on the walker's storey, their
+ *  eyes), an upper storey's floor too when they're up on it (WorldFloor.above). */
+export function floorHeightAt(x: number, z: number, y?: number): number {
   if (ground) return ground.floorAt(x, z);
-  for (const w of worldFloors) if (contains(w.rect, x, z) && (!w.holds || w.holds(x, z))) return typeof w.height === "number" ? w.height : w.height(x, z);
+  for (const w of worldFloors) {
+    if (w.above !== undefined && (y === undefined || y < w.above)) continue;
+    if (contains(w.rect, x, z) && (!w.holds || w.holds(x, z))) return typeof w.height === "number" ? w.height : w.height(x, z);
+  }
   for (const w of sharedFloors) if (contains(w.rect, x, z) && (!w.holds || w.holds(x, z))) return typeof w.height === "number" ? w.height : w.height(x, z);
   if (contains(TATAMI, x, z)) return TATAMI.height;
   // The steps walk as an even slope from the deck to the meadow, which
@@ -1327,10 +1344,12 @@ export function jumpCeilingAt(x: number, z: number): number {
   return ground?.ceilingAt?.(x, z) ?? Infinity;
 }
 
-export function ceilingHeightAt(x: number, z: number): number {
+/** The ceiling over (x, z), for the camera; with `y`, not one below it
+ *  (up a storey, the room under you has its ceiling under your feet). */
+export function ceilingHeightAt(x: number, z: number, y?: number): number {
   // A model world's buildings aren't known here: no ceiling for the camera.
   if (ground) return Infinity;
-  for (const c of worldCeilings) if (contains(c.rect, x, z)) return c.height;
+  for (const c of worldCeilings) if (contains(c.rect, x, z) && (y === undefined || c.height > y)) return c.height;
   if (contains(CLASSROOM, x, z)) return CLASSROOM_WALL_HEIGHT - 0.25;
   if (contains(CORRIDOR, x, z)) return 2.95;
   // Open sky over the garden and the meadow: the camera may rise to look
@@ -1355,14 +1374,15 @@ export function ceilingHeightAt(x: number, z: number): number {
  * names with setWorldSoundZones. A world of its own model has no walls
  * known here, so everything in it is "open".
  */
-let worldSoundZone: ((x: number, z: number) => string | null) | null = null;
-export function setWorldSoundZones(zoneAt: ((x: number, z: number) => string | null) | null): void {
+let worldSoundZone: ((x: number, z: number, y?: number) => string | null) | null = null;
+export function setWorldSoundZones(zoneAt: ((x: number, z: number, y?: number) => string | null) | null): void {
   worldSoundZone = zoneAt;
 }
 
-export function soundZoneAt(x: number, z: number): string {
+/** The room a voice is in; with `y` (a height there), which storey's. */
+export function soundZoneAt(x: number, z: number, y?: number): string {
   if (ground) return "open";
-  const own = worldSoundZone?.(x, z);
+  const own = worldSoundZone?.(x, z, y);
   if (own) return own;
   if (contains(CLASSROOM, x, z)) return "classroom";
   if (contains(CORRIDOR, x, z)) return "corridor";

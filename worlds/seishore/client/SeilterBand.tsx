@@ -359,7 +359,7 @@ export function SeilterNights({ worldState }: { worldState: Record<string, World
     setShowLights(!!(live && moment && moment.phase !== "gather" && moment.phase !== "done"));
     if (playing && away < HEAR_RANGE) {
       // Through the walls it's quieter, as voices are.
-      const walls = wallsBetween(soundZoneAt(ear.x, ear.z), soundZoneAt(STAGE_MIDDLE.x, STAGE_MIDDLE.z));
+      const walls = wallsBetween(soundZoneAt(ear.x, ear.z, ear.y), soundZoneAt(STAGE_MIDDLE.x, STAGE_MIDDLE.z, STAGE_MIDDLE.y));
       const distance = away * (walls === 0 ? 1 : walls === 1 ? 2.4 : 4.5);
       const t = performance.now() / 1000;
       if (moment!.phase === "count") {

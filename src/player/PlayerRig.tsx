@@ -851,7 +851,7 @@ export function PlayerRig({
       // Stand on whatever is underfoot. Without this the whole playspace
       // stays at spawn height and the tatami platform's step up is a
       // surface you walk through rather than onto.
-      const xrFloorY = floorHeightAt(xrCorrected.x, xrCorrected.z);
+      const xrFloorY = floorHeightAt(xrCorrected.x, xrCorrected.z, origin.position.y + 1.5);
       // How tall this player physically is, measured rather than assumed,
       // so sitting lands their eyes on the seat whoever they are.
       const standingEye = Math.max(0.4, xrHead.y - origin.position.y);
@@ -1072,14 +1072,16 @@ export function PlayerRig({
         // The view's own floor: the hill's whole surface and the sea's, not
         // just where you can walk (viewFloorAt), so it never ends up inside
         // either, at any speed or zoom.
-        const floor = viewFloorAt(camera.position.x, camera.position.z);
+        // (Floors and ceilings on your storey: see WorldFloor.above.)
+        const storey = pivot.y + 0.45;
+        const floor = viewFloorAt(camera.position.x, camera.position.z, storey);
         let lifted = Math.max(camera.position.y, floor + 0.4);
         // Swimming, you're in the sea up to your eyes, so the point the
         // camera turns round is under the view's floor (the water's top).
         // The line to the camera then starts at the water, not under it:
         // measured from under it, the whole sea looked like a hill in the
         // way, and the camera was thrown up into the sky.
-        const pivotFloor = viewFloorAt(pivot.x, pivot.z) + 0.4;
+        const pivotFloor = viewFloorAt(pivot.x, pivot.z, storey) + 0.4;
         const swimming = pivotFloor - 0.4 > feetY + 0.3;
         const from = Math.max(pivot.y, pivotFloor);
         // On a hill (Mt. Makiling): not looking up at you from down the
@@ -1088,14 +1090,14 @@ export function PlayerRig({
         if (!swimming && Math.abs(floor - feetY) > 0.3) lifted = Math.max(lifted, pivot.y - 0.3);
         for (let i = 1; i < 6; i++) {
           const k = i / 6;
-          const ground = viewFloorAt(pivot.x + (camera.position.x - pivot.x) * k, pivot.z + (camera.position.z - pivot.z) * k) + 0.4;
+          const ground = viewFloorAt(pivot.x + (camera.position.x - pivot.x) * k, pivot.z + (camera.position.z - pivot.z) * k, storey) + 0.4;
           const line = from + (lifted - from) * k;
           if (ground > line) lifted = from + (ground - from) / k;
         }
         // Under a ceiling: drawn in along the line to you rather than slid
         // along the ceiling, so the angle you chose holds and the camera
         // never sticks flat against it.
-        const ceiling = ceilingHeightAt(camera.position.x, camera.position.z);
+        const ceiling = ceilingHeightAt(camera.position.x, camera.position.z, pivot.y);
         if (lifted > ceiling && ceiling > from + 0.05) {
           const t = (ceiling - from) / (lifted - from);
           camera.position.x = pivot.x + (camera.position.x - pivot.x) * t;

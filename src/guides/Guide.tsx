@@ -376,7 +376,7 @@ export function Guide({ id, name, avatarUrl, stops, speed = 1, pathsOnPatrol = f
       const [sx, sy, sz] = getSelfPosition();
       const toVisitor = Math.hypot(sx - pos.x, sz - pos.z);
       if (toVisitor < 9) {
-        const walls = wallsBetween(soundZoneAt(sx, sz), soundZoneAt(pos.x, pos.z));
+        const walls = wallsBetween(soundZoneAt(sx, sz, sy + 1.5), soundZoneAt(pos.x, pos.z, pos.y + 1.5));
         const through = (walls === 0 ? 1 : walls === 1 ? 0.35 : 0.12) * (Math.abs(sy - pos.y) > 2.5 ? 0.2 : 1);
         speak(say.line.ja, "ja-JP", { volume: (1 - toVisitor / 10) * through, pitch, who: id, temperament, feeling: say.line.mood ?? feelingOf(say.line.ja) });
       }
@@ -517,7 +517,7 @@ export function Guide({ id, name, avatarUrl, stops, speed = 1, pathsOnPatrol = f
         c.shown = 0;
         if (aloud && toVisitor < 7) {
           // Quieter through a wall, and from another storey (a basement under the street).
-          const walls = wallsBetween(soundZoneAt(sx, sz), soundZoneAt(pos.x, pos.z));
+          const walls = wallsBetween(soundZoneAt(sx, sz, sy + 1.5), soundZoneAt(pos.x, pos.z, pos.y + 1.5));
           const through = (walls === 0 ? 1 : walls === 1 ? 0.35 : 0.12) * (Math.abs(sy - pos.y) > 2.5 ? 0.2 : 1);
           speak(chatter[c.line].ja, "ja-JP", { volume: (1 - toVisitor / 8) * through, pitch, who: id, temperament, feeling: chatter[c.line].mood ?? feelingOf(chatter[c.line].ja) });
         }

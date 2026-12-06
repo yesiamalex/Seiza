@@ -1031,7 +1031,7 @@ export function useRealtimeMedia({ selfId, players, sendSignal }: UseRealtimeMed
       }
 
       const levels: Record<string, number> = {};
-      const localZone = soundZoneAt(localPosition[0], localPosition[2]);
+      const localZone = soundZoneAt(localPosition[0], localPosition[2], localPosition[1] + 1.5);
       for (const [peerId, peer] of peersRef.current.entries()) {
         const player = playersRef.current[peerId];
         if (player) {
@@ -1041,7 +1041,7 @@ export function useRealtimeMedia({ selfId, players, sendSignal }: UseRealtimeMed
           const volume = isPlayerBlocked(peerId) ? 0 : player.media?.megaphone ? Math.max(near, MEGAPHONE_VOLUME) : near;
           // Walls between you (layout.ts): quieter and muffled from the next
           // room, more so further. The megaphone carries through them.
-          const wall = player.media?.megaphone ? throughWalls(0) : throughWalls(wallsBetween(soundZoneAt(player.position[0], player.position[2]), localZone));
+          const wall = player.media?.megaphone ? throughWalls(0) : throughWalls(wallsBetween(soundZoneAt(player.position[0], player.position[2], player.position[1] + 1.5), localZone));
           for (const audio of peer.audio.values()) {
             const now = audio.gain.context.currentTime;
             audio.gain.gain.setTargetAtTime(volume, now, 0.1);
