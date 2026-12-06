@@ -108,10 +108,21 @@ function captureFace(gl: THREE.WebGLRenderer, scene: THREE.Scene, cube: THREE.Cu
   for (const o of hidden) o.visible = true;
 }
 
-export function Mirror() {
+/**
+ * A mirror's glass, any size, facing +z, its middle `y` up: the people,
+ * drawn live over a still of the room (as the free-standing mirror's).
+ * For a mirror on a wall, a dressing table's, a studio's. `active`, if
+ * given, says whether a viewer's eye is where the glass can be seen (in
+ * its room), so it neither draws nor takes its still from anywhere else.
+ */
+export function MirrorGlass({ width, height, y = 0, active, onStill }: { width: number; height: number; y?: number; active?: (eye: THREE.Vector3) => boolean; onStill?: () => void }) {
   const { gl, scene, camera } = useThree();
   const presenting = useXrPresenting(gl);
   const tick = useRef(0);
+  const gate = useRef(active);
+  gate.current = active;
+  const still = useRef(onStill);
+  still.current = onStill;
   // The room's still: taking it a face a frame (face 0 to 5), or idle (-1).
   const env = useMemo(() => {
     const target = new THREE.WebGLCubeRenderTarget(ENV_SIZE, { generateMipmaps: false });
@@ -119,15 +130,16 @@ export function Mirror() {
   }, []);
   useEffect(() => () => env.target.dispose(), [env]);
 
-  const { reflector, frame } = useMemo(() => {
+  const reflector = useMemo(() => {
     const size = presenting ? XR_SIZE : FLAT_SIZE;
-    const reflector = new Reflector(new THREE.PlaneGeometry(MIRROR.width, MIRROR.height), {
-      textureWidth: Math.round(size * (MIRROR.width / MIRROR.height)),
-      textureHeight: size,
+    const long = Math.max(width, height);
+    const reflector = new Reflector(new THREE.PlaneGeometry(width, height), {
+      textureWidth: Math.round((size * width) / long),
+      textureHeight: Math.round((size * height) / long),
       color: new THREE.Color("#c9cdd2"),
       clipBias: 0.003,
     });
-    reflector.position.y = MIRROR.foot + MIRROR.height / 2;
+    reflector.position.y = y;
     reflector.camera.layers.set(MIRROR_LAYER);
     reflector.userData.navIgnore = true;
     const render = reflector.onBeforeRender;
@@ -142,7 +154,9 @@ export function Mirror() {
       // Once a frame: the second eye uses what the first saw.
       if (renderedAt === tick.current) return;
       reflector.getWorldPosition(at);
-      if (camera.getWorldPosition(near).distanceTo(at) > MIRROR_RANGE) return;
+      camera.getWorldPosition(near);
+      if (near.distanceTo(at) > MIRROR_RANGE) return;
+      if (gate.current && !gate.current(near)) return;
       renderedAt = tick.current;
       const head = selfViewStore.hiddenHead;
       const hidden = head ? head.scale.x : 1;
@@ -166,7 +180,48 @@ export function Mirror() {
         for (const mesh of skinned) mesh.skeleton.update();
       }
     };
+    return reflector;
+  }, [presenting, env, width, height, y]);
 
+  useEffect(() => {
+    mirrorParts.add(reflector);
+    return () => {
+      mirrorParts.delete(reflector);
+      reflector.geometry.dispose();
+      reflector.dispose();
+    };
+  }, [reflector]);
+
+  useFrame((state) => {
+    tick.current++;
+    const now = state.clock.elapsedTime;
+    if (env.face < 0) {
+      if (now - env.at < ENV_REFRESH) return;
+      reflector.getWorldPosition(envAt);
+      camera.getWorldPosition(envNear);
+      if (envNear.distanceTo(envAt) > ENV_RANGE) return;
+      if (gate.current && !gate.current(envNear)) return;
+      // From just in front of the glass, what it faces.
+      reflector.getWorldDirection(envDir);
+      env.cube.position.copy(envAt).addScaledVector(envDir, 0.08);
+      env.cube.updateMatrixWorld(true);
+      env.face = 0;
+    }
+    captureFace(gl, scene, env.cube, env.face);
+    if (++env.face === 6) {
+      env.face = -1;
+      env.at = now;
+      env.ready = true;
+      still.current?.();
+    }
+  });
+
+  return <primitive object={reflector} />;
+}
+
+/** The free-standing mirror: its glass in a wooden frame, on two feet. */
+export function Mirror() {
+  const frame = useMemo(() => {
     // The frame round the glass, and two feet to stand on.
     const t = 0.045;
     const { width: w, height: h, foot } = MIRROR;
@@ -182,68 +237,36 @@ export function Mirror() {
       new THREE.BoxGeometry(0.05, foot + 0.04, 0.05).translate(-w / 2, (foot + 0.04) / 2, -t * 0.6),
       new THREE.BoxGeometry(0.05, foot + 0.04, 0.05).translate(w / 2, (foot + 0.04) / 2, -t * 0.6),
     ];
-    // The floor the people in it stand on, seen only in the glass.
+    // The floor the people in it stand on, seen only in the glass, until
+    // the room's still (with the room's own floor) is taken.
     const floor = new THREE.Mesh(new THREE.CircleGeometry(3, 24).rotateX(-Math.PI / 2).translate(0, 0.004, 1.6), new THREE.MeshStandardMaterial({ color: "#a79f93", roughness: 1 }));
     floor.layers.set(MIRROR_LAYER);
     const frame = new THREE.Group();
     frame.add(floor);
     frame.userData.floor = floor;
-    floor.visible = !env.ready;
     for (const g of parts) {
       const mesh = new THREE.Mesh(g, frameMaterial());
       mesh.castShadow = true;
       frame.add(mesh);
     }
-    return { reflector, frame };
-  }, [presenting, env]);
+    return frame;
+  }, []);
 
   useEffect(() => {
-    mirrorParts.add(reflector);
     mirrorParts.add(frame);
     return () => {
-      mirrorParts.delete(reflector);
       mirrorParts.delete(frame);
-    };
-  }, [reflector, frame]);
-
-  useFrame((state) => {
-    tick.current++;
-    const now = state.clock.elapsedTime;
-    if (env.face < 0) {
-      if (now - env.at < ENV_REFRESH) return;
-      reflector.getWorldPosition(envAt);
-      if (camera.getWorldPosition(envNear).distanceTo(envAt) > ENV_RANGE) return;
-      // From just in front of the glass, what it faces.
-      reflector.getWorldDirection(envDir);
-      env.cube.position.copy(envAt).addScaledVector(envDir, 0.08);
-      env.cube.updateMatrixWorld(true);
-      env.face = 0;
-    }
-    captureFace(gl, scene, env.cube, env.face);
-    if (++env.face === 6) {
-      env.face = -1;
-      env.at = now;
-      env.ready = true;
-      // The room's own floor is in the still now.
-      (frame.userData.floor as THREE.Object3D).visible = false;
-    }
-  });
-
-  useEffect(
-    () => () => {
-      reflector.dispose();
       frame.traverse((o) => {
         const mesh = o as THREE.Mesh;
         mesh.geometry?.dispose();
         (mesh.material as THREE.Material | undefined)?.dispose?.();
       });
-    },
-    [reflector, frame]
-  );
+    };
+  }, [frame]);
 
   return (
     <group>
-      <primitive object={reflector} />
+      <MirrorGlass width={MIRROR.width} height={MIRROR.height} y={MIRROR.foot + MIRROR.height / 2} onStill={() => ((frame.userData.floor as THREE.Object3D).visible = false)} />
       <primitive object={frame} />
     </group>
   );
