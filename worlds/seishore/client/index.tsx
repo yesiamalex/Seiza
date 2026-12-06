@@ -62,6 +62,7 @@ import { BookReader } from "./BookReader";
 import { LiveHouseScene } from "./LiveHouseScene";
 import { PERSONAL_TOPICS, TEMPERAMENTS } from "./backstories";
 import { registerCrewAvatar, SeilterNights, useCrewOrders } from "./SeilterBand";
+import { useLocalFirst } from "./localFirst";
 import { liveHouseCeilings, liveHouseClearings, liveHouseFloors, liveHouseHoles, liveHouseObstacles, liveHouseRoomAt, liveHouseSeats, liveHouseSoundWalls } from "./livehouse";
 import { track } from "../../../src/analytics/track";
 
@@ -358,6 +359,8 @@ export function Scene({ warp, getSelfPosition, sit, occupiedSeatId, playGesture,
 
   // Seilter's night: who's asked where, to do and say what (SeilterBand.tsx).
   const crew = useCrewOrders();
+  // Seilter's doors, switches and requests answer your click at once (localFirst.ts).
+  const [seilterState, setSeilterState] = useLocalFirst(worldState, setWorldState);
   return (
     <>
       <Town onVending={buy} onShrine={atShrine} onTemple={atTemple} onOmikuji={drawFortune} />
@@ -365,8 +368,8 @@ export function Scene({ warp, getSelfPosition, sit, occupiedSeatId, playGesture,
       <TemizuyaRite warp={warp} faceToward={faceToward} players={players} selfId={selfId} sendWorldMessage={sendWorldMessage} getSelfPosition={getSelfPosition} />
       <TownSounds getSelfPosition={getSelfPosition} />
       <ShopsScene />
-      <LiveHouseScene worldState={worldState} setWorldState={setWorldState} />
-      <SeilterNights worldState={worldState} />
+      <LiveHouseScene worldState={seilterState} setWorldState={setSeilterState} />
+      <SeilterNights worldState={seilterState} />
       <NishiScene worldState={worldState} getSelfPosition={getSelfPosition} players={players} selfId={selfId} playGesture={playGesture} />
       <Steam at={kitchenSteam} rise={0.7} size={0.14} opacity={0.3} />
       <Steam at={incense} rise={1.6} size={0.22} color="#d9dcd6" opacity={0.28} rate={0.6} />
