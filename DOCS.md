@@ -2240,7 +2240,10 @@ these hooks in `src/scene/layout.ts` and elsewhere, as Seishore does:
 - **People:** guides (`src/guides/Guide.tsx`) with a `role` for their name
   tag, `chatter` lines shown in a bubble in Japanese with English under it,
   and `speak` to say them aloud (`src/guides/speech.ts`, the browser's own
-  voices). A knowledge base with `bilingual: true` shows every answer in
+  voices). Each speaker keeps one voice, picked from those that sound like a
+  person: macOS also lists novelty voices (a robot, a pipe organ, a deep
+  "Bad News"), which desktop Chrome offers with the rest, and those are
+  skipped (`isPersonVoice`). A knowledge base with `bilingual: true` shows every answer in
   both languages.
 
 ### Effects are math, not extra rendering

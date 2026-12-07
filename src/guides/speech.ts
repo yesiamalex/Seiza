@@ -29,8 +29,24 @@ function hash(text: string): number {
  * asked for (fading with distance), where some browsers' online voices
  * speak at full volume whatever is asked.
  */
+/**
+ * Voices that aren't anyone's voice: macOS's novelty ones (a robot, a
+ * bubbling one, a whisper, a pipe organ, a deep slow "Bad News") and its
+ * old Eloquence set (Eddy, Grandpa…), which desktop Chrome lists with the
+ * rest. Chosen by a speaker's name, one of these made an announcement
+ * sound like Darth Vader for people on a Mac, while phones, which have
+ * none, were fine. Pitch is left alone: the low, laid-back voices are
+ * meant. Matched on the name's first part ("Eddy (English (US))").
+ */
+const NOT_A_PERSON = new Set([
+  "albert", "bad news", "bahh", "bells", "boing", "bubbles", "cellos", "deranged", "good news", "hysterical", "jester", "organ", "pipe organ",
+  "superstar", "trinoids", "whisper", "wobble", "zarvox", "fred", "junior", "kathy", "ralph", "princess",
+  "eddy", "flo", "grandma", "grandpa", "reed", "rocko", "sandy", "shelley",
+]);
+export const isPersonVoice = (v: Pick<SpeechSynthesisVoice, "name">) => !NOT_A_PERSON.has(v.name.split(" (")[0].trim().toLowerCase());
+
 function voiceFor(lang: string, who?: string): SpeechSynthesisVoice | null {
-  const voices = synth?.getVoices() ?? [];
+  const voices = (synth?.getVoices() ?? []).filter(isPersonVoice);
   const base = lang.slice(0, 2);
   const ok = (v: SpeechSynthesisVoice) => v.lang === lang || v.lang.startsWith(base);
   const local = voices.filter((v) => v.localService && ok(v));
