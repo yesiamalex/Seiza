@@ -2,18 +2,28 @@
 // house, up the steel stair outside the building's east side.
 //
 // The stair climbs from the pavement to a landing at the building's door
-// (SEILTER STUDIO 2F on a plate over it). Inside, the lobby: the front desk
-// with its computer and the booking board, a sofa, rental guitars on the
-// wall, a vending machine, a plant. West of it, through a soundproof door
-// (練習中 lit over it while it's shut), the rehearsal room: padded walls in
-// the house's warm charcoal, carpet, wood diffusers and oxide red bass
-// traps; a full kit on its rug, two guitar amps, a bass rig, keys, a guitar
-// and a bass on stands, mic stands, PA speakers on poles and a mixer on a
-// cart; a sofa, a big mirror, a clock. Real light from the ceiling panels
-// (the shared pool's), and soft baked glows under them.
+// (SEILTER STUDIO 2F on a plate over it). Inside, the lobby: oak boards,
+// green tiles to the rail and warm plaster over them, the front desk with
+// its booking screen (Studio A's state on it, from its door) under three
+// pendant lamps, the booking board, the house's neon, a sofa, rental guitars
+// on the wall, a vending machine, a plant. West of it, through a soundproof
+// door (練習中 lit over it while it's shut), the rehearsal room: fabric
+// panels in warm charcoal under acoustic tiles, carpet, wood diffusers, a
+// worn rug under the kit; a full kit, two guitar amps, a bass rig, keys, a
+// guitar and a bass on stands, mic stands, PA speakers and a mixer; a sofa,
+// a big mirror under STUDIO A, a clock, the rules by the door.
+//
+// Light: each room's own switches (kept by the room, as the hall's are).
+// The studio's ceiling panels, and its colour: an LED bar up each corner's
+// bass trap (magenta, violet, amber, cyan), a strip round the ceiling
+// fading from one to the next, their washes down the walls; with the panels
+// off, the room goes to the colours. The lobby's panel, pendants and warm
+// cove on one switch; its neon always on. Real light from the shared pool
+// for the brightest of each, soft baked glows for the rest, and each room's
+// ambient tinted by what's on.
 //
 // Its layout (floors, walls, doors, a storey of its own) is livehouse.ts's.
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
@@ -21,12 +31,32 @@ import type { WorldStateValue } from "../../../src/multiplayer/types";
 import { buildKeyboard, buildKit, buildOnDisplay } from "../../../src/addons/band/BandLayer";
 import type { Instrument } from "../../../src/addons/band/instruments";
 import { PooledLight } from "../../../src/scene/LightPool";
+import { LightSwitch } from "../../../src/scene/LightSwitch";
 import { MirrorGlass } from "../../../src/scene/Mirror";
 import { Builder, canvasTexture, Clickable, FONT, noRaycast, paint, type Vec3 } from "../../../src/scene/kit";
 import { G } from "./plan";
 import { Spot, useShop } from "./Shops";
 import { VendingMachine, type VendingLook } from "./VendingMachine";
-import { acousticTexture, carpetTexture, postersTexture, softGlow, SoundDoor, studioSignTexture } from "./LiveHouseScene";
+import { carpetTexture, postersTexture, softGlow, SoundDoor, studioSignTexture } from "./LiveHouseScene";
+import {
+  ceilingTileTexture,
+  deskFrontTexture,
+  doormatTexture,
+  drawBookingScreen,
+  drumRugTexture,
+  keycapsTexture,
+  lobbyFloorTexture,
+  lobbyNeonTexture,
+  lobbyPlasterTexture,
+  rulesTexture,
+  setlistTexture,
+  STUDIO_ACCENTS,
+  studioASignTexture,
+  studioPanelTexture,
+  switchPlateTexture,
+  wainscotTexture,
+  washGradientTexture,
+} from "./seilterUpstairsTextures";
 import {
   EAST_DOOR,
   EAST_DOOR_KEY,
@@ -51,6 +81,8 @@ import {
   STUDIO_WALLS,
   studioShut,
   UP_CEILING,
+  UP_LIGHTS,
+  upLightOn,
   UP_Y,
   WALL,
 } from "./livehouse";
@@ -87,10 +119,54 @@ function quads(list: Quad[], tile: number) {
   return merged;
 }
 
-/** Everything that doesn't move: the rooms (lit by their own wash), the lit panels, the stair outside. */
+/** Planes, merged, each its own colour (vertex colours): glows and washes, in one draw. */
+function tinted(list: (Quad & { color: THREE.Color })[]) {
+  const parts = list.map(({ w, h, at, rot, color }) => {
+    const g = new THREE.PlaneGeometry(w, h);
+    const colors = new Float32Array(g.attributes.position.count * 3);
+    for (let k = 0; k < g.attributes.position.count; k++) colors.set([color.r, color.g, color.b], k * 3);
+    g.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+    g.applyMatrix4(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(...rot)));
+    g.translate(...at);
+    return g;
+  });
+  const merged = mergeGeometries(parts)!;
+  parts.forEach((p) => p.dispose());
+  return merged;
+}
+
+/** The studio's corners, each its bass trap's LED colour; the room's way in from each. */
+const CORNERS: { x: number; z: number; in: [number, number]; color: THREE.Color }[] = [
+  { x: STUDIO.x0 + 0.13, z: STUDIO.z0 + 0.13, in: [1, 1], color: STUDIO_ACCENTS.magenta },
+  { x: STUDIO.x1 - 0.13, z: STUDIO.z0 + 0.13, in: [-1, 1], color: STUDIO_ACCENTS.amber },
+  { x: STUDIO.x1 - 0.13, z: STUDIO.z1 - 0.13, in: [-1, -1], color: STUDIO_ACCENTS.cyan },
+  { x: STUDIO.x0 + 0.13, z: STUDIO.z1 - 0.13, in: [1, -1], color: STUDIO_ACCENTS.violet },
+];
+/** Round the walls at the ceiling, corner to corner (south, east, north, west), the strip's colour at `u` (0 to 4). */
+function coveColor(u: number) {
+  const i = Math.floor(u) % 4;
+  return CORNERS[i].color.clone().lerp(CORNERS[(i + 1) % 4].color, u - Math.floor(u));
+}
+
+/** Where the studio's switches are (on its door's wall, inside), and the lobby's (by the stair's door). */
+const STUDIO_SWITCHES = { x: STUDIO.x1 - 0.03, y: UP_Y + 1.3, z: [STUDIO_DOOR[0] - 0.5, STUDIO_DOOR[0] - 0.26] };
+const LOBBY_SWITCH = { x: LOBBY2.x1 - 0.03, y: UP_Y + 1.3, z: EAST_DOOR[1] + 0.3 };
+/** The lobby's pendants over the desk. */
+const PENDANTS = [-53.05, -52.6, -52.15];
+
+/**
+ * Everything that doesn't move, by what lights it: the studio (its ambient
+ * the studio's), the lobby (the lobby's), the stair outside (the street's);
+ * what glows on the studio's ceiling switch, its colour switch, the lobby's,
+ * and always (an amp's lamps, the mixer's meters).
+ */
 function buildUpstairs() {
   const room = new Builder();
+  const lobby = new Builder();
   const lit = new Builder();
+  const panels = new Builder();
+  const colour = new Builder();
+  const lobbyLit = new Builder();
   const out = new Builder();
   const S = STUDIO;
   const L = LOBBY2;
@@ -100,9 +176,9 @@ function buildUpstairs() {
 
   // --- the rooms' shell ----------------------------------------------------------------------------
   room.box([S.x1 - S.x0, 0.05, S.z1 - S.z0], [(S.x0 + S.x1) / 2, UP_Y - 0.025, (S.z0 + S.z1) / 2], "#2b2a28");
-  room.box([L.x1 - L.x0, 0.05, L.z1 - L.z0], [(L.x0 + L.x1) / 2, UP_Y - 0.025, (L.z0 + L.z1) / 2], "#7a5a3e");
+  lobby.box([L.x1 - L.x0, 0.05, L.z1 - L.z0], [(L.x0 + L.x1) / 2, UP_Y - 0.025, (L.z0 + L.z1) / 2], "#5a3e26");
   room.box([S.x1 - S.x0 + 0.4, 0.05, S.z1 - S.z0 + 0.4], [(S.x0 + S.x1) / 2, UP_CEILING + 0.025, (S.z0 + S.z1) / 2], "#1f1c1b");
-  room.box([L.x1 - L.x0 + 0.2, 0.05, L.z1 - L.z0 + 0.4], [(L.x0 + L.x1) / 2, UP_CEILING + 0.025, (L.z0 + L.z1) / 2], "#efe8da");
+  lobby.box([L.x1 - L.x0 + 0.2, 0.05, L.z1 - L.z0 + 0.4], [(L.x0 + L.x1) / 2, UP_CEILING + 0.025, (L.z0 + L.z1) / 2], "#efe8da");
   for (const b of [SW.south, SW.north, SW.west]) room.box([b.x1 - b.x0, wallH, b.z1 - b.z0], [(b.x0 + b.x1) / 2, wy, (b.z0 + b.z1) / 2], CHARCOAL);
   const bx = (SW.between.x0 + SW.between.x1) / 2;
   const bw = SW.between.x1 - SW.between.x0;
@@ -114,37 +190,53 @@ function buildUpstairs() {
   room.box([bw, wallH - STUDIO_DOOR_HEIGHT, STUDIO_DOOR[1] - STUDIO_DOOR[0]], [bx, (UP_Y + STUDIO_DOOR_HEIGHT + UP_CEILING) / 2, (STUDIO_DOOR[0] + STUDIO_DOOR[1]) / 2], CHARCOAL);
   for (const z of STUDIO_DOOR) room.box([bw + 0.04, STUDIO_DOOR_HEIGHT + 0.02, 0.06], [bx, UP_Y + (STUDIO_DOOR_HEIGHT + 0.02) / 2, z], "#3c4046");
   room.box([bw + 0.04, 0.06, STUDIO_DOOR[1] - STUDIO_DOOR[0] - 0.06], [bx, UP_Y + STUDIO_DOOR_HEIGHT + 0.03, (STUDIO_DOOR[0] + STUDIO_DOOR[1]) / 2], "#3c4046");
-  // The lobby's walls: pale plaster panels on the building's walls, a wood rail at hand height.
-  const lob = (w: number, at: Vec3, rot: "x" | "z") => room.box(rot === "x" ? [w, wallH, 0.01] : [0.01, wallH, w], at, LOBBY_WALL);
-  lob(L.x1 - L.x0, [(L.x0 + L.x1) / 2, wy, L.z0 + 0.005], "x");
-  lob(L.x1 - L.x0, [(L.x0 + L.x1) / 2, wy, L.z1 - 0.005], "x");
-  for (const [a, c] of [
-    [L.z0, EAST_DOOR[0]],
-    [EAST_DOOR[1], L.z1],
-  ])
-    lob(c - a, [L.x1 - 0.005, wy, (a + c) / 2], "z");
-  for (const [a, c] of [
-    [L.z0, STUDIO_DOOR[0]],
-    [STUDIO_DOOR[1], L.z1],
-  ])
-    lob(c - a, [L.x0 + 0.005, wy, (a + c) / 2], "z");
+  // The lobby's rail at hand height, round its walls but its doors; a skirting board.
   for (const [w, at, along] of [
     [L.x1 - L.x0, [(L.x0 + L.x1) / 2, UP_Y + 0.95, L.z0 + 0.02], "x"],
     [L.x1 - L.x0, [(L.x0 + L.x1) / 2, UP_Y + 0.95, L.z1 - 0.02], "x"],
-  ] as [number, Vec3, "x" | "z"][])
-    room.box(along === "x" ? [w, 0.05, 0.03] : [0.03, 0.05, w], at, WOOD);
+    [EAST_DOOR[0] - L.z0, [L.x1 - 0.02, UP_Y + 0.95, (L.z0 + EAST_DOOR[0]) / 2], "z"],
+    [L.z1 - EAST_DOOR[1], [L.x1 - 0.02, UP_Y + 0.95, (EAST_DOOR[1] + L.z1) / 2], "z"],
+    [STUDIO_DOOR[0] - L.z0, [L.x0 + 0.02, UP_Y + 0.95, (L.z0 + STUDIO_DOOR[0]) / 2], "z"],
+    [L.z1 - STUDIO_DOOR[1], [L.x0 + 0.02, UP_Y + 0.95, (STUDIO_DOOR[1] + L.z1) / 2], "z"],
+  ] as [number, Vec3, "x" | "z"][]) {
+    lobby.box(along === "x" ? [w, 0.05, 0.03] : [0.03, 0.05, w], at, WOOD);
+    lobby.box(along === "x" ? [w, 0.08, 0.02] : [0.02, 0.08, w], [at[0], UP_Y + 0.04, at[2]], "#2e2622");
+  }
 
   // --- the rehearsal room ---------------------------------------------------------------------------
-  // Bass traps in its corners, wood diffusers on the wall behind the kit, a red rug under the kit.
-  for (const [x, z] of [
-    [S.x0 + 0.13, S.z0 + 0.13],
-    [S.x0 + 0.13, S.z1 - 0.13],
-    [S.x1 - 0.13, S.z0 + 0.13],
-    [S.x1 - 0.13, S.z1 - 0.13],
-  ])
-    room.box([0.24, wallH - 0.2, 0.24], [x, wy - 0.1, z], OXIDE, [0, Math.PI / 4, 0]);
+  // Bass traps in its corners, an LED bar up each's face; wood diffusers on
+  // the wall behind the kit and over the sofa.
+  for (const c of CORNERS) {
+    const yaw = Math.atan2(c.in[0], c.in[1]);
+    room.box([0.24, wallH - 0.2, 0.24], [c.x, wy - 0.1, c.z], OXIDE, [0, Math.PI / 4, 0]);
+    const k = 0.125 / Math.SQRT2;
+    room.box([0.05, wallH - 0.44, 0.012], [c.x + c.in[0] * k, wy - 0.1, c.z + c.in[1] * k], "#141416", [0, yaw, 0]);
+    colour.box([0.022, wallH - 0.5, 0.012], [c.x + c.in[0] * (k + 0.006), wy - 0.1, c.z + c.in[1] * (k + 0.006)], c.color, [0, yaw, 0]);
+  }
   for (let k = 0; k < 9; k++) room.box([0.06, 0.6 + (k % 3) * 0.12, 0.09], [S.x0 + 0.04, UP_Y + 1.9, STUDIO_KIT[1] - 0.6 + k * 0.15], k % 2 ? "#8a6a4a" : WOOD);
-  room.box([1.9, 0.012, 1.7], [STUDIO_KIT[0] + 0.55, UP_Y + 0.006, STUDIO_KIT[1]], OXIDE);
+  for (let k = 0; k < 11; k++) room.box([0.09, 0.5 + ((k * 7) % 4) * 0.1, 0.06], [STUDIO_SOFA.x0 + 0.25 + k * 0.15, UP_Y + 1.75, S.z1 - 0.04], k % 2 ? WOOD : "#8a6a4a");
+  // The strip round the ceiling, its colour fading corner to corner, in a black channel.
+  {
+    const y = UP_CEILING - 0.06;
+    const segs = 8;
+    const runs: [Vec3, Vec3, number][] = [
+      [[S.x0 + 0.3, y, S.z0 + 0.03], [S.x1 - 0.3, y, S.z0 + 0.03], 0],
+      [[S.x1 - 0.03, y, S.z0 + 0.3], [S.x1 - 0.03, y, S.z1 - 0.3], 1],
+      [[S.x1 - 0.3, y, S.z1 - 0.03], [S.x0 + 0.3, y, S.z1 - 0.03], 2],
+      [[S.x0 + 0.03, y, S.z1 - 0.3], [S.x0 + 0.03, y, S.z0 + 0.3], 3],
+    ];
+    for (const [a, b, side] of runs) {
+      const alongX = a[2] === b[2];
+      const len = Math.hypot(b[0] - a[0], b[2] - a[2]);
+      room.box(alongX ? [len, 0.05, 0.05] : [0.05, 0.05, len], [(a[0] + b[0]) / 2, y + 0.01, (a[2] + b[2]) / 2], "#141416");
+      for (let k = 0; k < segs; k++) {
+        const t0 = k / segs;
+        const at: Vec3 = [a[0] + (b[0] - a[0]) * (t0 + 0.5 / segs), y - 0.018, a[2] + (b[2] - a[2]) * (t0 + 0.5 / segs)];
+        colour.box(alongX ? [len / segs + 0.002, 0.012, 0.03] : [0.03, 0.012, len / segs + 0.002], at, coveColor(side + t0 + 0.5 / segs));
+      }
+    }
+  }
+  room.box([1.9, 0.01, 1.7], [STUDIO_KIT[0] + 0.55, UP_Y + 0.005, STUDIO_KIT[1]], "#1b1416");
   // The amps: a guitar half stack (head on its cab) in the south-west corner, a combo in the north-west, the bass rig on the north wall.
   const amp = (x: number, z: number, w: number, h: number, d: number, y0: number, grille: string, face: "x" | "-z") => {
     room.box(face === "x" ? [d, h, w] : [w, h, d], [x, y0 + h / 2, z], "#1b1a19");
@@ -158,6 +250,16 @@ function buildUpstairs() {
   room.box([0.012, 0.05, 0.56], [S.x0 + 0.355, UP_Y + 0.46, 87.0], "#c9a227");
   amp(-58.0, S.z1 - 0.25, 0.6, 0.9, 0.45, UP_Y, "#3a342c", "-z");
   room.box([0.55, 0.16, 0.36], [-58.0, UP_Y + 0.98, S.z1 - 0.25], "#1b1a19");
+  // Stickers on the amps, a band's and a shop's, a little crooked; a strip of gaffer tape.
+  for (const [at, size, color, tilt] of [
+    [[S.x0 + 0.405, UP_Y + 0.62, 82.78], [0.002, 0.07, 0.1], "#c8302b", 0.2],
+    [[S.x0 + 0.405, UP_Y + 0.6, 83.2], [0.002, 0.06, 0.06], "#f2c14e", -0.3],
+    [[S.x0 + 0.405, UP_Y + 0.18, 83.25], [0.002, 0.05, 0.12], "#2f6fd0", 0.1],
+    [[S.x0 + 0.355, UP_Y + 0.3, 86.85], [0.002, 0.06, 0.09], "#e993b8", -0.2],
+    [[-57.85, UP_Y + 0.7, S.z1 - 0.48], [0.1, 0.06, 0.002], "#57b36a", 0.25],
+    [[-58.15, UP_Y + 0.35, S.z1 - 0.48], [0.14, 0.035, 0.002], "#d8d2c2", 0],
+  ] as [Vec3, Vec3, string, number][])
+    room.box(size, at, color, size[0] < 0.01 ? [tilt, 0, 0] : [0, 0, tilt]);
   // The keys' stand (the keys themselves are a model: see the meshes).
   for (const s of [-1, 1]) room.bar([-57.0 + s * 0.35, UP_Y, S.z0 + 0.3], [-57.0 - s * 0.35, UP_Y + 0.72, S.z0 + 0.3], 0.015, STEEL);
   // Mic stands round the room, their booms toward the kit.
@@ -195,12 +297,15 @@ function buildUpstairs() {
   ])
     room.box([0.04, 0.36, 0.04], [(so.x0 + so.x1) / 2 + dx, UP_Y + 0.18, so.z0 - 0.4 + dz], "#2e2622");
   for (let k = 0; k < 3; k++) room.cylinder(0.03, 0.03, 0.2, [(so.x0 + so.x1) / 2 - 0.15 + k * 0.12, UP_Y + 0.5, so.z0 - 0.4], "#cfe6f2", undefined, 8);
-  // The mirror's frame on the south wall (its glass: see the meshes); the clock over the door.
+  // The mirror's frame on the south wall (its glass: see the meshes), STUDIO A's box over it; the clock over the door.
   room.box([2.0, 1.9, 0.04], [-55.4, UP_Y + 1.35, S.z0 + 0.02], WOOD);
+  room.box([0.98, 0.28, 0.05], [-55.4, UP_Y + 2.62, S.z0 + 0.025], "#141416");
   room.cylinder(0.24, 0.24, 0.05, [S.x1 - 0.03, UP_Y + 2.55, (STUDIO_DOOR[0] + STUDIO_DOOR[1]) / 2], "#1d1d1f", [0, 0, Math.PI / 2], 24);
   room.cylinder(0.21, 0.21, 0.01, [S.x1 - 0.06, UP_Y + 2.55, (STUDIO_DOOR[0] + STUDIO_DOOR[1]) / 2], "#f2efe6", [0, 0, Math.PI / 2], 24);
   room.box([0.012, 0.13, 0.015], [S.x1 - 0.07, UP_Y + 2.6, (STUDIO_DOOR[0] + STUDIO_DOOR[1]) / 2], "#1d1d1f");
   room.box([0.012, 0.015, 0.16], [S.x1 - 0.07, UP_Y + 2.55, (STUDIO_DOOR[0] + STUDIO_DOOR[1]) / 2 + 0.06], "#1d1d1f");
+  // The switches' plate.
+  room.box([0.012, 0.32, 0.5], [S.x1 - 0.014, STUDIO_SWITCHES.y + 0.02, (STUDIO_SWITCHES.z[0] + STUDIO_SWITCHES.z[1]) / 2], "#1d1d1f");
   // The leads across the carpet.
   for (const [a, b] of [
     [[S.x0 + 0.4, 83.0], [-57.6, 84.7]],
@@ -209,39 +314,68 @@ function buildUpstairs() {
     [[-54.4, 83.4], [-57.4, 85.0]],
   ] as [number, number][][])
     room.bar([a[0], UP_Y + 0.008, a[1]], [b[0], UP_Y + 0.008, b[1]], 0.008, "#141416");
-  // The light panels, lit.
+  // The light panels.
   for (const x of [-59.2, -56.4]) {
     room.box([1.2, 0.04, 1.2], [x, UP_CEILING - 0.02, (S.z0 + S.z1) / 2], "#3c4046");
-    lit.box([1.1, 0.01, 1.1], [x, UP_CEILING - 0.045, (S.z0 + S.z1) / 2], "#fff4de");
+    panels.box([1.1, 0.01, 1.1], [x, UP_CEILING - 0.045, (S.z0 + S.z1) / 2], "#fff4de");
   }
 
   // --- the lobby ---------------------------------------------------------------------------------
-  // The front desk: its top, its front panel, the computer (its screen lit), a bell, the booking binder.
+  // The front desk: its body, its top; the booking screen on its stand (the
+  // screen itself is a mesh), keyboard and mouse, a bell, the booking binder,
+  // a tray of picks.
   const D = LOBBY_DESK;
   const dz = (D.z0 + D.z1) / 2;
-  room.box([D.x1 - D.x0, 1.0, D.z1 - D.z0], [(D.x0 + D.x1) / 2, UP_Y + 0.5, dz], "#2e2622");
-  room.box([D.x1 - D.x0 + 0.06, 0.04, D.z1 - D.z0 + 0.08], [(D.x0 + D.x1) / 2, UP_Y + 1.02, dz - 0.02], WOOD);
-  room.box([0.42, 0.28, 0.03], [D.x0 + 0.45, UP_Y + 1.25, dz + 0.1], "#1a1c1f");
-  lit.box([0.38, 0.24, 0.004], [D.x0 + 0.45, UP_Y + 1.25, dz + 0.083], "#8fb4e0");
-  room.bar([D.x0 + 0.45, UP_Y + 1.04, dz + 0.11], [D.x0 + 0.45, UP_Y + 1.12, dz + 0.11], 0.015, "#2a2c30");
-  room.box([0.36, 0.015, 0.12], [D.x0 + 0.45, UP_Y + 1.045, dz - 0.08], "#2a2c30");
-  room.cylinder(0.04, 0.05, 0.04, [D.x1 - 0.2, UP_Y + 1.06, dz - 0.1], "#c9a227", undefined, 12);
-  room.box([0.28, 0.04, 0.22], [D.x1 - 0.55, UP_Y + 1.06, dz - 0.05], "#2f5d57");
+  lobby.box([D.x1 - D.x0, 1.0, D.z1 - D.z0], [(D.x0 + D.x1) / 2, UP_Y + 0.5, dz], "#1b1819");
+  lobby.box([D.x1 - D.x0 + 0.06, 0.04, D.z1 - D.z0 + 0.08], [(D.x0 + D.x1) / 2, UP_Y + 1.02, dz - 0.02], WOOD);
+  lobby.box([0.5, 0.33, 0.025], [D.x0 + 0.45, UP_Y + 1.3, dz + 0.1], "#111214");
+  lobby.box([0.5, 0.02, 0.026], [D.x0 + 0.45, UP_Y + 1.13, dz + 0.1], "#1d1f22");
+  lobby.bar([D.x0 + 0.45, UP_Y + 1.04, dz + 0.13], [D.x0 + 0.45, UP_Y + 1.2, dz + 0.12], 0.018, "#2a2c30");
+  lobby.box([0.18, 0.012, 0.14], [D.x0 + 0.45, UP_Y + 1.046, dz + 0.13], "#2a2c30");
+  lobby.box([0.38, 0.016, 0.13], [D.x0 + 0.45, UP_Y + 1.048, dz - 0.09], "#18191c");
+  lobby.box([0.06, 0.02, 0.1], [D.x0 + 0.76, UP_Y + 1.05, dz - 0.08], "#1d1f22");
+  lobby.box([0.2, 0.003, 0.18], [D.x0 + 0.76, UP_Y + 1.041, dz - 0.08], "#2f5d57");
+  lobby.cylinder(0.04, 0.05, 0.04, [D.x1 - 0.2, UP_Y + 1.06, dz - 0.1], "#c9a227", undefined, 12);
+  lobby.box([0.28, 0.04, 0.22], [D.x1 - 0.55, UP_Y + 1.06, dz - 0.05], "#2f5d57");
+  lobby.cylinder(0.06, 0.06, 0.02, [D.x1 - 0.32, UP_Y + 1.05, dz + 0.12], "#2a2c30", undefined, 12);
+  for (let k = 0; k < 5; k++) lobby.box([0.022, 0.003, 0.026], [D.x1 - 0.34 + (k % 3) * 0.02, UP_Y + 1.062 + Math.floor(k / 3) * 0.003, dz + 0.11 + (k % 2) * 0.02], ["#c8302b", "#f2c14e", "#2f6fd0", "#57b36a", "#e993b8"][k], [0, k * 0.7, 0]);
   // The sofa on the south wall; a plant in the corner by the door.
   const ls = LOBBY_SOFA;
-  room.box([ls.x1 - ls.x0, 0.42, ls.z1 - ls.z0], [(ls.x0 + ls.x1) / 2, UP_Y + 0.21, (ls.z0 + ls.z1) / 2], "#8a2f39");
-  room.box([ls.x1 - ls.x0, 0.45, 0.2], [(ls.x0 + ls.x1) / 2, UP_Y + 0.64, ls.z0 + 0.1], "#8a2f39");
-  for (const x of [ls.x0 + 0.05, ls.x1 - 0.05]) room.box([0.1, 0.58, ls.z1 - ls.z0], [x, UP_Y + 0.29, (ls.z0 + ls.z1) / 2], "#6e2430");
-  room.cylinder(0.18, 0.14, 0.4, [L.x1 - 0.3, UP_Y + 0.2, L.z0 + 0.35], "#b08a5a", undefined, 12);
+  lobby.box([ls.x1 - ls.x0, 0.42, ls.z1 - ls.z0], [(ls.x0 + ls.x1) / 2, UP_Y + 0.21, (ls.z0 + ls.z1) / 2], "#8a2f39");
+  lobby.box([ls.x1 - ls.x0, 0.45, 0.2], [(ls.x0 + ls.x1) / 2, UP_Y + 0.64, ls.z0 + 0.1], "#8a2f39");
+  for (const x of [ls.x0 + 0.05, ls.x1 - 0.05]) lobby.box([0.1, 0.58, ls.z1 - ls.z0], [x, UP_Y + 0.29, (ls.z0 + ls.z1) / 2], "#6e2430");
+  for (let k = 0; k < 2; k++) lobby.box([0.38, 0.32, 0.12], [ls.x0 + 0.5 + k * 0.85, UP_Y + 0.6, ls.z0 + 0.26], k ? "#e8c37a" : "#2f5d57", [0.25, (k - 0.5) * 0.4, 0]);
+  lobby.cylinder(0.18, 0.14, 0.4, [L.x1 - 0.3, UP_Y + 0.2, L.z0 + 0.35], "#b08a5a", undefined, 12);
   const r = seeded(7);
   for (let k = 0; k < 7; k++) {
     const leaf = new THREE.DodecahedronGeometry(0.16 + r() * 0.06, 0);
     leaf.translate(L.x1 - 0.3 + (r() - 0.5) * 0.3, UP_Y + 0.6 + r() * 0.6, L.z0 + 0.35 + (r() - 0.5) * 0.3);
-    room.raw(leaf, r() < 0.5 ? "#3f6b3a" : "#557f45");
+    lobby.raw(leaf, r() < 0.5 ? "#3f6b3a" : "#557f45");
   }
-  // The light panel; the lobby's posters are a mesh.
-  room.box([1.0, 0.04, 1.0], [(L.x0 + L.x1) / 2, UP_CEILING - 0.02, (L.z0 + L.z1) / 2], "#c9ccd0");
-  lit.box([0.92, 0.01, 0.92], [(L.x0 + L.x1) / 2, UP_CEILING - 0.045, (L.z0 + L.z1) / 2], "#fff1d6");
+  // The light panel; the pendants over the desk, their cords and green
+  // enamel shades; the warm strip round the ceiling, in its channel.
+  lobby.box([1.0, 0.04, 1.0], [(L.x0 + L.x1) / 2, UP_CEILING - 0.02, (L.z0 + L.z1) / 2 - 0.6], "#c9ccd0");
+  lobbyLit.box([0.92, 0.01, 0.92], [(L.x0 + L.x1) / 2, UP_CEILING - 0.045, (L.z0 + L.z1) / 2 - 0.6], "#fff1d6");
+  for (const x of PENDANTS) {
+    lobby.bar([x, UP_CEILING, dz - 0.05], [x, UP_Y + 2.2, dz - 0.05], 0.006, "#1d1d1f");
+    lobby.cylinder(0.035, 0.035, 0.05, [x, UP_CEILING - 0.02, dz - 0.05], "#1d1d1f", undefined, 10);
+    lobby.cylinder(0.04, 0.15, 0.14, [x, UP_Y + 2.13, dz - 0.05], "#1f3b33", undefined, 16);
+    lobbyLit.raw(new THREE.SphereGeometry(0.045, 12, 8).translate(x, UP_Y + 2.05, dz - 0.05), "#ffe2a8");
+  }
+  {
+    const y = UP_CEILING - 0.06;
+    for (const [w, at, along] of [
+      [L.x1 - L.x0 - 0.1, [(L.x0 + L.x1) / 2, y, L.z0 + 0.03], "x"],
+      [L.x1 - L.x0 - 0.1, [(L.x0 + L.x1) / 2, y, L.z1 - 0.03], "x"],
+      [L.z1 - L.z0 - 0.1, [L.x1 - 0.03, y, (L.z0 + L.z1) / 2], "z"],
+      [L.z1 - L.z0 - 0.1, [L.x0 + 0.03, y, (L.z0 + L.z1) / 2], "z"],
+    ] as [number, Vec3, "x" | "z"][]) {
+      lobby.box(along === "x" ? [w, 0.05, 0.05] : [0.05, 0.05, w], [at[0], y + 0.01, at[2]], "#2e2622");
+      lobbyLit.box(along === "x" ? [w, 0.012, 0.03] : [0.03, 0.012, w], [at[0], y - 0.018, at[2]], "#ffc477");
+    }
+  }
+  // The lobby's switch plate's back.
+  lobby.box([0.012, 0.3, 0.2], [L.x1 - 0.014, LOBBY_SWITCH.y + 0.02, LOBBY_SWITCH.z], "#2e2622");
 
   // --- the stair outside, up the building's east side -------------------------------------------
   const O = OUT_STAIR;
@@ -278,7 +412,73 @@ function buildUpstairs() {
   out.box([0.7, 0.04, 1.5], [HALL.x1 + 0.35, UP_Y + 2.55, (EAST_DOOR[0] + EAST_DOOR[1]) / 2], "#3c4046", [0, 0, -0.12]);
   lit.box([0.06, 0.04, 0.2], [HALL.x1 + 0.12, UP_Y + 2.42, (EAST_DOOR[0] + EAST_DOOR[1]) / 2], "#fff1d2");
 
-  return { room: room.build(), lit: lit.build(), out: out.build() };
+  return { room: room.build(), lobby: lobby.build(), lit: lit.build(), panels: panels.build(), colour: colour.build(), lobbyLit: lobbyLit.build(), out: out.build() };
+}
+
+/** The lobby's walls: tiles to the rail, plaster over them, round its two doors. */
+function lobbyWalls() {
+  const L = LOBBY2;
+  const wallH = UP_CEILING - UP_Y;
+  const rail = 0.95;
+  const o = 0.006;
+  const low: Quad[] = [];
+  const high: Quad[] = [];
+  const face = (from: number, to: number, side: "south" | "north" | "east" | "west", bottom = 0, door = 0) => {
+    const w = to - from;
+    const mid = (from + to) / 2;
+    const at = (y: number): Vec3 =>
+      side === "south" ? [mid, y, L.z0 + o] : side === "north" ? [mid, y, L.z1 - o] : side === "east" ? [L.x1 - o, y, mid] : [L.x0 + o, y, mid];
+    const rot = side === "south" ? NORTH : side === "north" ? SOUTH : side === "east" ? WEST : EAST;
+    if (door) {
+      high.push({ w, h: wallH - door, at: at(UP_Y + (door + wallH) / 2), rot });
+      return;
+    }
+    if (bottom < rail) low.push({ w, h: rail - bottom, at: at(UP_Y + (bottom + rail) / 2), rot });
+    high.push({ w, h: wallH - rail, at: at(UP_Y + (rail + wallH) / 2), rot });
+  };
+  face(L.x0, L.x1, "south");
+  face(L.x0, L.x1, "north");
+  face(L.z0, EAST_DOOR[0], "east");
+  face(EAST_DOOR[1], L.z1, "east");
+  face(EAST_DOOR[0], EAST_DOOR[1], "east", 0, 2.15);
+  face(L.z0, STUDIO_DOOR[0], "west");
+  face(STUDIO_DOOR[1], L.z1, "west");
+  face(STUDIO_DOOR[0], STUDIO_DOOR[1], "west", 0, STUDIO_DOOR_HEIGHT + 0.06);
+  return { wainscot: quads(low, 0.3), plaster: quads(high, 1.2) };
+}
+
+/** The studio's light thrown about by its colours: a wash down the walls
+ *  under the strip, the corners' glow up their walls and on the floor. */
+function studioGlows() {
+  const S = STUDIO;
+  const washes: (Quad & { color: THREE.Color })[] = [];
+  const h = 1.0;
+  const y = UP_CEILING - 0.08 - h / 2;
+  const segs = 6;
+  const o = 0.014;
+  const sides: { from: [number, number]; to: [number, number]; rot: Vec3; side: number }[] = [
+    { from: [S.x0, S.z0 + o], to: [S.x1, S.z0 + o], rot: NORTH, side: 0 },
+    { from: [S.x1 - o, S.z0], to: [S.x1 - o, S.z1], rot: WEST, side: 1 },
+    { from: [S.x1, S.z1 - o], to: [S.x0, S.z1 - o], rot: SOUTH, side: 2 },
+    { from: [S.x0 + o, S.z1], to: [S.x0 + o, S.z0], rot: EAST, side: 3 },
+  ];
+  for (const { from, to, rot, side } of sides) {
+    const len = Math.hypot(to[0] - from[0], to[1] - from[1]);
+    for (let k = 0; k < segs; k++) {
+      const t = (k + 0.5) / segs;
+      washes.push({ w: len / segs + 0.01, h, at: [from[0] + (to[0] - from[0]) * t, y, from[1] + (to[1] - from[1]) * t], rot, color: coveColor(side + t).multiplyScalar(0.7) });
+    }
+  }
+  const rounds: (Quad & { color: THREE.Color })[] = [];
+  for (const c of CORNERS) {
+    // Up the two walls either side of the corner, and on the floor before it.
+    const xWall = c.in[0] > 0 ? S.x0 + o : S.x1 - o;
+    const zWall = c.in[1] > 0 ? S.z0 + o : S.z1 - o;
+    rounds.push({ w: 1.1, h: 2.8, at: [xWall, UP_Y + 1.5, c.z + c.in[1] * 0.45], rot: c.in[0] > 0 ? EAST : WEST, color: c.color.clone().multiplyScalar(0.8) });
+    rounds.push({ w: 1.1, h: 2.8, at: [c.x + c.in[0] * 0.45, UP_Y + 1.5, zWall], rot: c.in[1] > 0 ? NORTH : SOUTH, color: c.color.clone().multiplyScalar(0.8) });
+    rounds.push({ w: 1.8, h: 1.8, at: [c.x + c.in[0] * 0.55, UP_Y + 0.014, c.z + c.in[1] * 0.55], rot: UP, color: c.color.clone().multiplyScalar(0.6) });
+  }
+  return { washes: tinted(washes), rounds: tinted(rounds) };
 }
 
 /** The booking board behind the front desk: this week's slots, band names in marker. */
@@ -328,9 +528,24 @@ function studioPlateTexture() {
   });
 }
 
+/** A 1×1 light map whose colour is a room's ambient: what its lights on make of it. */
+function ambientMap() {
+  const t = new THREE.DataTexture(new Uint8Array([242, 236, 224, 255]), 1, 1);
+  t.needsUpdate = true;
+  return t;
+}
+function setAmbient(map: THREE.DataTexture, color: THREE.Color) {
+  const data = map.image.data as Uint8Array;
+  data.set([Math.round(Math.min(1, color.r) * 255), Math.round(Math.min(1, color.g) * 255), Math.round(Math.min(1, color.b) * 255), 255]);
+  map.needsUpdate = true;
+}
+
 export function SeilterUpstairs({ worldState, setWorldState, onTry }: { worldState: Record<string, WorldStateValue>; setWorldState?: (key: string, value: WorldStateValue) => void; onTry: (instrument: Instrument | "mic") => void }) {
   const practice = studioShut(worldState);
   const outShut = eastShut(worldState);
+  const ceilingOn = upLightOn(worldState, UP_LIGHTS.studio);
+  const colourOn = upLightOn(worldState, UP_LIGHTS.studioColour);
+  const lobbyOn = upLightOn(worldState, UP_LIGHTS.lobby);
   const shop = useShop();
   // The doors' say over walking (their view walls are the live house's: liveHouseViewWalls).
   useEffect(() => {
@@ -346,9 +561,12 @@ export function SeilterUpstairs({ worldState, setWorldState, onTry }: { worldSta
     const wallH = UP_CEILING - UP_Y;
     const wy = (UP_Y + UP_CEILING) / 2;
     const dh = UP_CEILING - UP_Y - STUDIO_DOOR_HEIGHT;
+    const L = LOBBY2;
     return {
       ...buildUpstairs(),
-      // The rehearsal room's padding (round its door) and carpet.
+      ...lobbyWalls(),
+      ...studioGlows(),
+      // The rehearsal room's panels (round its door), carpet and ceiling tiles.
       padded: quads(
         [
           { w: S.x1 - S.x0, h: wallH, at: [(S.x0 + S.x1) / 2, wy, S.z0 + o], rot: NORTH },
@@ -361,40 +579,129 @@ export function SeilterUpstairs({ worldState, setWorldState, onTry }: { worldSta
         0.6
       ),
       carpet: quads([{ w: S.x1 - S.x0, h: S.z1 - S.z0, at: [(S.x0 + S.x1) / 2, UP_Y + 0.003, (S.z0 + S.z1) / 2], rot: UP }], 1.0),
+      ceiling: quads([{ w: S.x1 - S.x0, h: S.z1 - S.z0, at: [(S.x0 + S.x1) / 2, UP_CEILING - 0.002, (S.z0 + S.z1) / 2], rot: [Math.PI / 2, 0, 0] }], 0.6),
+      boards: quads([{ w: L.x1 - L.x0, h: L.z1 - L.z0, at: [(L.x0 + L.x1) / 2, UP_Y + 0.003, (L.z0 + L.z1) / 2], rot: UP }], 1.2),
     };
   }, []);
+  const screen = useMemo(() => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 512;
+    canvas.height = 320;
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    return { canvas, texture };
+  }, []);
+  useEffect(() => {
+    const ctx = screen.canvas.getContext("2d");
+    if (!ctx) return;
+    drawBookingScreen(ctx, screen.canvas.width, screen.canvas.height, practice);
+    screen.texture.needsUpdate = true;
+  }, [screen, practice]);
   const materials = useMemo(() => {
-    const white = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1);
-    white.needsUpdate = true;
-    const textures = { acoustic: acousticTexture(), carpet: carpetTexture(), sign: studioSignTexture(), booking: bookingTexture(), plate: studioPlateTexture(), posters: postersTexture() };
-    const flat = { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 };
-    return {
-      white,
-      textures,
-      room: paint({ lightMap: white, lightMapIntensity: 0.95 }),
-      lit: new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }),
-      out: paint(),
-      padded: new THREE.MeshLambertMaterial({ map: textures.acoustic, lightMap: white, lightMapIntensity: 0.95, ...flat }),
-      carpet: new THREE.MeshLambertMaterial({ map: textures.carpet, lightMap: white, lightMapIntensity: 0.9, ...flat }),
-      sign: new THREE.MeshBasicMaterial({ map: textures.sign, toneMapped: false, ...flat }),
-      booking: new THREE.MeshLambertMaterial({ map: textures.booking, lightMap: white, lightMapIntensity: 1.0, ...flat }),
-      posters: new THREE.MeshLambertMaterial({ map: textures.posters, lightMap: white, lightMapIntensity: 1.0, ...flat }),
-      plate: new THREE.MeshBasicMaterial({ map: textures.plate, toneMapped: false, ...flat }),
-      glow: new THREE.MeshBasicMaterial({ map: softGlow(), color: "#fff1d6", transparent: true, opacity: 0.22, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, ...flat }),
+    const studioAmbient = ambientMap();
+    const lobbyAmbient = ambientMap();
+    const textures = {
+      panel: studioPanelTexture(),
+      carpet: carpetTexture(),
+      ceiling: ceilingTileTexture(),
+      rug: drumRugTexture(),
+      rules: rulesTexture(),
+      setlist: setlistTexture(),
+      studioA: studioASignTexture(),
+      switches: switchPlateTexture(["照明|LIGHTS", "LED|COLOUR"]),
+      sign: studioSignTexture(),
+      booking: bookingTexture(),
+      plate: studioPlateTexture(),
+      posters: postersTexture(),
+      wainscot: wainscotTexture(),
+      plaster: lobbyPlasterTexture(),
+      boards: lobbyFloorTexture(),
+      desk: deskFrontTexture(),
+      mat: doormatTexture(),
+      neon: lobbyNeonTexture(),
+      keys: keycapsTexture(),
+      wash: washGradientTexture(),
     };
-  }, []);
+    const flat = { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 };
+    const studio = (map: THREE.Texture | null, extra: THREE.MeshLambertMaterialParameters = {}) => new THREE.MeshLambertMaterial({ map, lightMap: studioAmbient, lightMapIntensity: 1, ...extra });
+    const lobby = (map: THREE.Texture | null, extra: THREE.MeshLambertMaterialParameters = {}) => new THREE.MeshLambertMaterial({ map, lightMap: lobbyAmbient, lightMapIntensity: 1, ...extra });
+    const added = (map: THREE.Texture, extra: THREE.MeshBasicMaterialParameters = {}) =>
+      new THREE.MeshBasicMaterial({ map, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, ...flat, ...extra });
+    const litVertex = () => new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false });
+    return {
+      studioAmbient,
+      lobbyAmbient,
+      textures,
+      room: paint({ lightMap: studioAmbient, lightMapIntensity: 1 }),
+      lobby: paint({ lightMap: lobbyAmbient, lightMapIntensity: 1 }),
+      lit: litVertex(),
+      panels: litVertex(),
+      colour: litVertex(),
+      lobbyLit: litVertex(),
+      out: paint(),
+      padded: studio(textures.panel, flat),
+      carpet: studio(textures.carpet, flat),
+      ceiling: studio(textures.ceiling, flat),
+      rug: studio(textures.rug, { ...flat, polygonOffsetFactor: -2, polygonOffsetUnits: -8 }),
+      rules: studio(textures.rules, flat),
+      setlist: studio(textures.setlist, { ...flat, polygonOffsetFactor: -3, polygonOffsetUnits: -12 }),
+      switches: studio(textures.switches, flat),
+      studioA: new THREE.MeshBasicMaterial({ map: textures.studioA, toneMapped: false, ...flat }),
+      sign: new THREE.MeshBasicMaterial({ map: textures.sign, toneMapped: false, ...flat }),
+      booking: lobby(textures.booking, flat),
+      posters: lobby(textures.posters, flat),
+      wainscot: lobby(textures.wainscot, flat),
+      plaster: lobby(textures.plaster, flat),
+      boards: lobby(textures.boards, flat),
+      desk: lobby(textures.desk, flat),
+      mat: lobby(textures.mat, { ...flat, polygonOffsetFactor: -2, polygonOffsetUnits: -8 }),
+      keys: lobby(textures.keys, flat),
+      screen: new THREE.MeshBasicMaterial({ map: screen.texture, toneMapped: false, ...flat }),
+      plate: new THREE.MeshBasicMaterial({ map: textures.plate, toneMapped: false, ...flat }),
+      neon: added(textures.neon),
+      glow: added(softGlow(), { color: "#fff1d6", opacity: 0.22 }),
+      lobbyGlow: added(softGlow(), { color: "#ffd9a0", opacity: 0.2 }),
+      neonGlow: added(softGlow(), { color: "#ff4fa3", opacity: 0.18 }),
+      washes: added(textures.wash, { vertexColors: true, opacity: 0.32 }),
+      rounds: added(softGlow(), { vertexColors: true, opacity: 0.4 }),
+    };
+  }, [screen]);
   useEffect(
     () => () => {
       for (const g of Object.values(geometry)) g.dispose();
-      const { white, textures, ...rest } = materials;
-      white.dispose();
+      const { studioAmbient, lobbyAmbient, textures, ...rest } = materials;
+      studioAmbient.dispose();
+      lobbyAmbient.dispose();
       for (const t of Object.values(textures)) t.dispose();
       for (const m of Object.values(rest)) m.dispose();
+      screen.texture.dispose();
     },
-    [geometry, materials]
+    [geometry, materials, screen]
   );
+  // Each room's ambient, from what's on: the studio's panels warm white, its
+  // colours a violet-pink; the lobby's lamps warm, its neon a little pink.
+  useEffect(() => {
+    const studio = new THREE.Color(0.05, 0.045, 0.05);
+    if (ceilingOn) studio.add(new THREE.Color(0.9, 0.87, 0.82));
+    if (colourOn) studio.add(new THREE.Color(ceilingOn ? 0.08 : 0.26, ceilingOn ? 0.04 : 0.12, ceilingOn ? 0.1 : 0.32));
+    setAmbient(materials.studioAmbient, studio);
+    const lobby = lobbyOn ? new THREE.Color(0.95, 0.9, 0.82) : new THREE.Color(0.16, 0.09, 0.14);
+    setAmbient(materials.lobbyAmbient, lobby);
+    materials.panels.color.setScalar(ceilingOn ? 1 : 0.07);
+    materials.colour.color.setScalar(colourOn ? 1 : 0.06);
+    materials.lobbyLit.color.setScalar(lobbyOn ? 1 : 0.07);
+    materials.studioA.color.setScalar(ceilingOn || colourOn ? 1 : 0.25);
+  }, [materials, ceilingOn, colourOn, lobbyOn]);
   // The practice sign: lit while the door's shut.
   useFrame(() => materials.sign.color.setScalar(practice ? 1 : 0.15));
+  // The neon's hum: a slow, faint flicker now and then.
+  const neonClock = useRef(0);
+  useFrame((_, delta) => {
+    neonClock.current += delta;
+    const t = neonClock.current;
+    const flick = Math.sin(t * 0.7) > 0.985 ? 0.55 + 0.45 * Math.abs(Math.sin(t * 40)) : 1;
+    materials.neon.opacity = flick;
+  });
 
   const gear = useMemo(() => {
     const kit = buildKit();
@@ -421,18 +728,60 @@ export function SeilterUpstairs({ worldState, setWorldState, onTry }: { worldSta
   const nav = { navIgnore: true };
   const S = STUDIO;
   const L = LOBBY2;
+  const D = LOBBY_DESK;
+  const dz = (D.z0 + D.z1) / 2;
   const doorMid = (STUDIO_DOOR[0] + STUDIO_DOOR[1]) / 2;
   const eastMid = (EAST_DOOR[0] + EAST_DOOR[1]) / 2;
+  const neonAt: Vec3 = [-51.05, UP_Y + 2.2, L.z1 - 0.02];
+  const flip = (key: string) => setWorldState && ((v: boolean) => setWorldState(key, v));
   return (
     <group>
       <mesh geometry={geometry.room} material={materials.room} receiveShadow raycast={noRaycast} userData={nav} />
+      <mesh geometry={geometry.lobby} material={materials.lobby} receiveShadow raycast={noRaycast} userData={nav} />
       <mesh geometry={geometry.lit} material={materials.lit} raycast={noRaycast} userData={nav} />
+      <mesh geometry={geometry.panels} material={materials.panels} raycast={noRaycast} userData={nav} />
+      <mesh geometry={geometry.colour} material={materials.colour} raycast={noRaycast} userData={nav} />
+      <mesh geometry={geometry.lobbyLit} material={materials.lobbyLit} raycast={noRaycast} userData={nav} />
       <mesh geometry={geometry.out} material={materials.out} castShadow receiveShadow />
       <mesh geometry={geometry.padded} material={materials.padded} raycast={noRaycast} userData={nav} />
       <mesh geometry={geometry.carpet} material={materials.carpet} receiveShadow raycast={noRaycast} userData={nav} />
+      <mesh geometry={geometry.ceiling} material={materials.ceiling} raycast={noRaycast} userData={nav} />
+      <mesh geometry={geometry.wainscot} material={materials.wainscot} raycast={noRaycast} userData={nav} />
+      <mesh geometry={geometry.plaster} material={materials.plaster} raycast={noRaycast} userData={nav} />
+      <mesh geometry={geometry.boards} material={materials.boards} receiveShadow raycast={noRaycast} userData={nav} />
+      <mesh geometry={geometry.washes} material={materials.washes} visible={colourOn} raycast={noRaycast} userData={nav} />
+      <mesh geometry={geometry.rounds} material={materials.rounds} visible={colourOn} raycast={noRaycast} userData={nav} />
       {gear.map((g, i) => (
         <primitive key={i} object={g} />
       ))}
+      {/* The kit's rug; the set list taped by the mic; the rules by the door; STUDIO A over the mirror. */}
+      <mesh position={[STUDIO_KIT[0] + 0.55, UP_Y + 0.012, STUDIO_KIT[1]]} rotation={[-Math.PI / 2, 0, Math.PI / 2]} material={materials.rug} raycast={noRaycast} userData={nav}>
+        <planeGeometry args={[1.7, 1.9]} />
+      </mesh>
+      <mesh position={[-57.05, UP_Y + 0.014, 85.25]} rotation={[-Math.PI / 2, 0, Math.PI / 2 + 0.12]} material={materials.setlist} raycast={noRaycast} userData={nav}>
+        <planeGeometry args={[0.21, 0.28]} />
+      </mesh>
+      <mesh position={[S.x1 - 0.016, UP_Y + 1.5, 86.75]} rotation={[0, -Math.PI / 2, 0]} material={materials.rules} raycast={noRaycast} userData={nav}>
+        <planeGeometry args={[0.36, 0.5]} />
+      </mesh>
+      <mesh position={[-55.4, UP_Y + 2.62, S.z0 + 0.052]} material={materials.studioA} raycast={noRaycast} userData={nav}>
+        <planeGeometry args={[0.92, 0.23]} />
+      </mesh>
+      {/* The studio's switches, under their plate: the ceiling panels, the colours. */}
+      <mesh position={[S.x1 - 0.022, STUDIO_SWITCHES.y + 0.135, (STUDIO_SWITCHES.z[0] + STUDIO_SWITCHES.z[1]) / 2]} rotation={[0, -Math.PI / 2, 0]} material={materials.switches} raycast={noRaycast} userData={nav}>
+        <planeGeometry args={[0.46, 0.0725]} />
+      </mesh>
+      {[
+        [UP_LIGHTS.studio, ceilingOn, STUDIO_SWITCHES.z[0]],
+        [UP_LIGHTS.studioColour, colourOn, STUDIO_SWITCHES.z[1]],
+      ].map(([key, on, z]) => (
+        <group key={key as string} position={[STUDIO_SWITCHES.x, STUDIO_SWITCHES.y, z as number]} rotation={[0, -Math.PI / 2, 0]}>
+          <LightSwitch on={on as boolean} onToggle={flip(key as string)} />
+        </group>
+      ))}
+      <group position={[LOBBY_SWITCH.x, LOBBY_SWITCH.y, LOBBY_SWITCH.z]} rotation={[0, -Math.PI / 2, 0]}>
+        <LightSwitch on={lobbyOn} onToggle={flip(UP_LIGHTS.lobby)} />
+      </group>
       {/* Try what's there, as on the stage. */}
       <Spot at={[STUDIO_KIT[0] + 0.45, UP_Y + 0.7, STUDIO_KIT[1]]} size={[1.2, 1.2, 1.3]} onClick={() => onTry("kit")} label={["ドラム", "Drums: play a beat"]} />
       <Spot at={[-57.0, UP_Y + 0.9, S.z0 + 0.35]} size={[1.1, 0.4, 0.5]} onClick={() => onTry("keys")} label={["キーボード", "Keys: play a chord"]} />
@@ -455,10 +804,30 @@ export function SeilterUpstairs({ worldState, setWorldState, onTry }: { worldSta
       <mesh position={[L.x1 - 0.018, UP_Y + 1.6, (L.z0 + EAST_DOOR[0]) / 2]} rotation={[0, -Math.PI / 2, 0]} material={materials.posters} raycast={noRaycast} userData={nav}>
         <planeGeometry args={[EAST_DOOR[0] - L.z0 - 0.3, (EAST_DOOR[0] - L.z0 - 0.3) / 3]} />
       </mesh>
-      {/* The booking board behind the desk; the rehearsal room's mirror. */}
-      <mesh position={[(LOBBY_DESK.x0 + LOBBY_DESK.x1) / 2, UP_Y + 1.7, L.z1 - 0.015]} rotation={[0, Math.PI, 0]} material={materials.booking} raycast={noRaycast} userData={nav}>
+      {/* The booking board behind the desk; the desk's front; its screen and keyboard; the mat by the door. */}
+      <mesh position={[(D.x0 + D.x1) / 2, UP_Y + 1.7, L.z1 - 0.015]} rotation={[0, Math.PI, 0]} material={materials.booking} raycast={noRaycast} userData={nav}>
         <planeGeometry args={[1.2, 0.8]} />
       </mesh>
+      <mesh position={[(D.x0 + D.x1) / 2, UP_Y + 0.5, D.z0 - 0.004]} rotation={[0, Math.PI, 0]} material={materials.desk} raycast={noRaycast} userData={nav}>
+        <planeGeometry args={[D.x1 - D.x0, 1.0]} />
+      </mesh>
+      <mesh position={[D.x0 + 0.45, UP_Y + 1.3, dz + 0.1 - 0.0135]} rotation={[0, Math.PI, 0]} material={materials.screen} raycast={noRaycast} userData={nav}>
+        <planeGeometry args={[0.47, 0.294]} />
+      </mesh>
+      <mesh position={[D.x0 + 0.45, UP_Y + 1.057, dz - 0.09]} rotation={[-Math.PI / 2, 0, Math.PI]} material={materials.keys} raycast={noRaycast} userData={nav}>
+        <planeGeometry args={[0.37, 0.12]} />
+      </mesh>
+      <mesh position={[L.x1 - 0.42, UP_Y + 0.008, eastMid]} rotation={[-Math.PI / 2, 0, Math.PI / 2]} material={materials.mat} raycast={noRaycast} userData={nav}>
+        <planeGeometry args={[1.0, 0.62]} />
+      </mesh>
+      {/* The neon on the north wall, its glow on the wall round it. */}
+      <mesh position={[neonAt[0], neonAt[1], neonAt[2] + 0.004]} rotation={[0, Math.PI, 0]} scale={[2.2, 1.3, 1]} material={materials.neonGlow} raycast={noRaycast} userData={nav}>
+        <planeGeometry args={[1, 1]} />
+      </mesh>
+      <mesh position={neonAt} rotation={[0, Math.PI, 0]} material={materials.neon} raycast={noRaycast} userData={nav}>
+        <planeGeometry args={[1.5, 0.586]} />
+      </mesh>
+      {/* The studio's mirror. */}
       <group position={[-55.4, UP_Y + 1.35, S.z0 + 0.042]}>
         <MirrorGlass width={1.9} height={1.8} active={inStudio} reach={7} far={10} resolution={640} />
       </group>
@@ -466,16 +835,26 @@ export function SeilterUpstairs({ worldState, setWorldState, onTry }: { worldSta
       <Clickable onClick={() => shop("vending")}>
         <VendingMachine at={[(LOBBY_VENDING.x0 + LOBBY_VENDING.x1) / 2, UP_Y, (LOBBY_VENDING.z0 + LOBBY_VENDING.z1) / 2]} rotationY={Math.PI / 2} size={[LOBBY_VENDING.z1 - LOBBY_VENDING.z0, 1.84, LOBBY_VENDING.x1 - LOBBY_VENDING.x0]} look={LOBBY_VENDING_LOOK} light={false} />
       </Clickable>
-      {/* Light: real from the ceiling panels (the shared pool), soft baked rounds under them. */}
-      <PooledLight position={[-59.2, UP_CEILING - 0.3, (S.z0 + S.z1) / 2]} color="#fff1dc" intensity={3} distance={7} />
-      <PooledLight position={[-56.4, UP_CEILING - 0.3, (S.z0 + S.z1) / 2]} color="#fff1dc" intensity={3} distance={7} />
-      <PooledLight position={[(L.x0 + L.x1) / 2, UP_CEILING - 0.3, (L.z0 + L.z1) / 2]} color="#fff4e4" intensity={2.5} distance={6} />
+      {/* Light: real from the panels, the colours and the lobby's lamps (the shared pool), soft baked rounds under them. */}
+      <PooledLight position={[-59.2, UP_CEILING - 0.3, (S.z0 + S.z1) / 2]} color="#fff1dc" intensity={ceilingOn ? 3 : 0} distance={7} />
+      <PooledLight position={[-56.4, UP_CEILING - 0.3, (S.z0 + S.z1) / 2]} color="#fff1dc" intensity={ceilingOn ? 3 : 0} distance={7} />
+      <PooledLight position={[S.x0 + 0.7, UP_Y + 2.3, S.z0 + 0.7]} color="#ff3d9a" intensity={colourOn ? 2.4 : 0} distance={5.5} />
+      <PooledLight position={[S.x1 - 0.7, UP_Y + 2.3, S.z1 - 0.7]} color="#3de0ff" intensity={colourOn ? 2.4 : 0} distance={5.5} />
+      <PooledLight position={[(L.x0 + L.x1) / 2, UP_CEILING - 0.3, (L.z0 + L.z1) / 2]} color="#ffe6c4" intensity={lobbyOn ? 2.6 : 0} distance={6} />
+      <PooledLight position={[neonAt[0], neonAt[1], neonAt[2] - 0.4]} color="#ff6fb5" intensity={0.8} distance={3} />
       {[
         [-59.2, (S.z0 + S.z1) / 2, 3.4],
         [-56.4, (S.z0 + S.z1) / 2, 3.4],
-        [(L.x0 + L.x1) / 2, (L.z0 + L.z1) / 2, 3.0],
       ].map(([x, z, size], i) => (
-        <mesh key={i} position={[x, UP_Y + 0.012, z]} rotation={[-Math.PI / 2, 0, 0]} scale={[size, size, 1]} material={materials.glow} raycast={noRaycast} userData={nav}>
+        <mesh key={i} visible={ceilingOn} position={[x, UP_Y + 0.012, z]} rotation={[-Math.PI / 2, 0, 0]} scale={[size, size, 1]} material={materials.glow} raycast={noRaycast} userData={nav}>
+          <planeGeometry args={[1, 1]} />
+        </mesh>
+      ))}
+      {[
+        [(L.x0 + L.x1) / 2, UP_Y + 0.012, (L.z0 + L.z1) / 2 - 0.6, 2.8, -Math.PI / 2],
+        [-52.6, UP_Y + 1.045, dz - 0.05, 1.6, -Math.PI / 2],
+      ].map(([x, y, z, size, rx], i) => (
+        <mesh key={i} visible={lobbyOn} position={[x, y, z]} rotation={[rx, 0, 0]} scale={[size, size * (i ? 0.5 : 1), 1]} material={materials.lobbyGlow} raycast={noRaycast} userData={nav}>
           <planeGeometry args={[1, 1]} />
         </mesh>
       ))}

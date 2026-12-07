@@ -5,7 +5,7 @@
 // regulars come down the stairs to cheer. Everyone's own lines, in their
 // own voices, along the way.
 //
-// What happens when (the songs, the cues, the talks) is seilterBand.ts; this
+// What happens when (the songs, the cues, the talks) is seilterSongs.ts; this
 // puts it in the world. Where people go and what they do and say goes out
 // through a little store (useCrewOrders) to the townspeople's Guides; the
 // music is band mode's own instruments, scheduled off the shared clock; and
@@ -19,7 +19,9 @@ import type { VRM } from "@pixiv/three-vrm";
 import type { WorldStateValue } from "../../../src/multiplayer/types";
 import type { Chatter, GuidePost } from "../../../src/guides/Guide";
 import { buildKit, buildLightStick, buildStick, buildWorn, guitarPose, kitPose, newHands, stickPose, type Hands } from "../../../src/addons/band/BandLayer";
-import { KIT, playNote, type Instrument } from "../../../src/addons/band/instruments";
+import { KIT, playNote, warmNote, type Instrument } from "../../../src/addons/band/instruments";
+import { scheduled, silence } from "../../../src/addons/sound";
+import { sfxOutput } from "../../../src/audio/sfx";
 import { bandBody, bandFace, updateGroove, type Groove } from "../../../src/addons/band/moves";
 import { blendBody, copyBody, newBodyPose, poseBody, type BodyPose } from "../../../src/addons/body";
 import { disposeTree, feetAndEye, holdInHand, poseHands, rigFor, toTrackedHand, wearOnChest, type HandTarget } from "../../../src/addons/rig";
@@ -27,7 +29,7 @@ import { sharedOverlay } from "../../../src/xr/body/bodyIk";
 import { setFaceCue, type FaceCue } from "../../../src/avatar/useFacialExpressions";
 import { soundZoneAt, wallsBetween } from "../../../src/scene/layout";
 import { FLOOR_Y, LANDING_Y, PA_DESK, PILLAR, STAGE_GEAR, STAGE_Y, STAIR2 } from "./livehouse";
-import { arrange, CUES, cueSeconds, hangoutAt, lyricTimes, MEMBERS, parseShow, showAt, showSeconds, SHOW_KEY, SONGS, TALKS, type Arrangement, type Member } from "./seilterBand";
+import { arrange, CUES, cueSeconds, hangoutAt, lyricTimes, MEMBERS, MUTE, parseShow, showAt, showSeconds, SHOW_KEY, SONGS, stepSeconds, TALKS, type Arrangement, type Member, type SongEvent } from "./seilterSongs";
 
 type Point = [number, number, number];
 
@@ -236,12 +238,39 @@ const arrangementOf = (song: number) => {
 /** How far the music carries before it isn't worth playing, and the hands before they aren't worth posing. */
 const HEAR_RANGE = 45;
 const SEE_RANGE = 24;
+/** How far ahead notes are scheduled on the audio clock (seconds): more than a slow frame. */
+const LOOKAHEAD = 0.18;
+
+/** Whose ringing a note stops: each guitarist's and the bass's own last note, and the hi-hat's (closing it chokes it open). */
+function chokeOf(e: SongEvent): string | undefined {
+  if (e.instrument === "kit") return e.note === KIT.hat || e.note === KIT.openHat ? "seilter-hat" : undefined;
+  return `seilter-${e.who}`;
+}
+
+/** Each song's string notes, once each, in the order they're first played: what to warm. */
+const warmLists = new Map<number, SongEvent[]>();
+function warmList(song: number, arrangement: Arrangement): SongEvent[] {
+  let list = warmLists.get(song);
+  if (!list) {
+    const seen = new Set<string>();
+    list = arrangement.events.filter((e) => {
+      if (e.instrument === "kit" || e.note === MUTE) return false;
+      const key = `${e.instrument}:${e.note}`;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+    warmLists.set(song, list);
+  }
+  return list;
+}
 const STAGE_MIDDLE = new THREE.Vector3(-61.2, STAGE_Y + 1.2, 86.5);
 
 export function SeilterNights({ worldState }: { worldState: Record<string, WorldStateValue> }) {
   const camera = useThree((s) => s.camera);
   // (In development, ?seilterShow=1@20 starts song 1, twenty seconds in, to
-  // look at; @-30 starts it thirty seconds from now.)
+  // look at; @-30 starts it thirty seconds from now. A script filming it can
+  // set window.__seilterShow = { song, start } instead, when it's ready.)
   const devShow = useRef(
     import.meta.env.DEV && typeof location !== "undefined"
       ? (() => {
@@ -250,7 +279,7 @@ export function SeilterNights({ worldState }: { worldState: Record<string, World
         })()
       : null
   ).current;
-  const show = parseShow(worldState[SHOW_KEY]) ?? devShow;
+  const show = devShow ?? parseShow(worldState[SHOW_KEY]);
   const showRef = useRef(show);
   showRef.current = show;
   const state = useRef({
@@ -261,6 +290,11 @@ export function SeilterNights({ worldState }: { worldState: Record<string, World
     step: -1,
     eventAt: 0,
     countBeat: -1,
+    /** The strings warmed for this show so far (a few a frame while everyone gathers). */
+    warmed: "",
+    warmAt: 0,
+    /** Hands to move when their notes sound (scheduled a little ahead). */
+    poses: [] as { at: number; who: Member; note: number; kick: boolean }[],
     lastPublish: 0,
     talkLine: "",
   });
@@ -289,7 +323,8 @@ export function SeilterNights({ worldState }: { worldState: Record<string, World
     frame.current++;
     const now = Date.now();
     const s = state.current;
-    const sh = showRef.current;
+    const pinned = import.meta.env.DEV ? (window as unknown as { __seilterShow?: { song: number; start: number } }).__seilterShow : undefined;
+    const sh = pinned ?? showRef.current;
     const song = sh ? SONGS[sh.song] : null;
     const arrangement = sh ? arrangementOf(sh.song) : null;
     const seconds = sh ? (now - sh.start) / 1000 : 0;
@@ -312,17 +347,17 @@ export function SeilterNights({ worldState }: { worldState: Record<string, World
         const o = order(m);
         // Off the stage, up onto it at its front.
         const z = ON_STAGE[m][2];
-        o.post = { key, arrive: !!devShow, at: ON_STAGE[m], face: STAGE_FACE, path: m === "hikari" || m === "michi" ? undefined : upOnto(z) };
+        o.post = { key, arrive: !!devShow || !!pinned, at: ON_STAGE[m], face: STAGE_FACE, path: m === "hikari" || m === "michi" ? undefined : upOnto(z) };
         o.act = null;
       }
       for (const [id, spot] of Object.entries(STAFF)) {
         const o = order(id);
-        o.post = { key, arrive: !!devShow, at: spot.at, face: spot.face, path: spot.path };
+        o.post = { key, arrive: !!devShow || !!pinned, at: spot.at, face: spot.face, path: spot.path };
         o.act = null;
       }
       for (const [id, spot] of Object.entries(AUDIENCE)) {
         const o = order(id);
-        o.post = { key, arrive: !!devShow, at: spot.at, face: HALL_FACE, path: spot.path, via: LANDING };
+        o.post = { key, arrive: !!devShow || !!pinned, at: spot.at, face: HALL_FACE, path: spot.path, via: LANDING };
         o.act = null;
       }
       // The cues and Akane's words, as their moments come (not ones long past, joining late).
@@ -357,11 +392,23 @@ export function SeilterNights({ worldState }: { worldState: Record<string, World
     const playing = !!(live && moment && (moment.phase === "play" || moment.phase === "count"));
     bandOnStage.current = !!(live && moment && moment.phase !== "gather");
     setShowLights(!!(live && moment && moment.phase !== "gather" && moment.phase !== "done"));
+    // Warm the song's strings while the band walks on, a few a frame, so
+    // the first chorus doesn't stall a frame making them.
+    if (live && song && arrangement) {
+      const key = `${sh!.song}`;
+      if (s.warmed !== key) {
+        s.warmed = key;
+        s.warmAt = 0;
+      }
+      const notes = warmList(sh!.song, arrangement);
+      for (let k = 0; k < 3 && s.warmAt < notes.length; k++, s.warmAt++) warmNote(notes[s.warmAt].instrument, notes[s.warmAt].note);
+    }
+    const t = performance.now() / 1000;
     if (playing && away < HEAR_RANGE) {
       // Through the walls it's quieter, as voices are.
       const walls = wallsBetween(soundZoneAt(ear.x, ear.z, ear.y), soundZoneAt(STAGE_MIDDLE.x, STAGE_MIDDLE.z, STAGE_MIDDLE.y));
       const distance = away * (walls === 0 ? 1 : walls === 1 ? 2.4 : 4.5);
-      const t = performance.now() / 1000;
+      const ctx = sfxOutput()?.ctx;
       if (moment!.phase === "count") {
         const beat = Math.floor((moment!.t * song!.bpm) / 60);
         if (beat !== s.countBeat) {
@@ -370,28 +417,50 @@ export function SeilterNights({ worldState }: { worldState: Record<string, World
         }
         s.step = -1;
         s.eventAt = 0;
-      } else {
-        const step = moment!.step;
-        if (step < s.step) s.eventAt = 0;
+      } else if (ctx) {
+        // Scheduled on the audio clock a little ahead, each note at its own
+        // moment: a slow frame can't drag the band, and none comes late.
+        const each = stepSeconds(song!);
+        const songT = moment!.songT;
+        const until = Math.floor((songT + LOOKAHEAD) / each);
         const events = arrangement!.events;
-        // Catch up only a little: a frame's worth, not a backlog after a stall.
-        while (s.eventAt < events.length && events[s.eventAt].step <= step) {
+        if (until < s.step) s.eventAt = 0;
+        // Joining late (or back from a stall), only what's still to come.
+        while (s.eventAt < events.length && events[s.eventAt].step * each < songT - 0.05) s.eventAt++;
+        while (s.eventAt < events.length && events[s.eventAt].step <= until) {
           const e = events[s.eventAt++];
-          if (e.step < step - 2) continue;
-          playNote(e.instrument, e.note, distance);
-          const p = players.current.get(e.who);
-          // Kicks are the foot's: the hands stay where they were.
-          if (p && !(e.instrument === "kit" && e.note === KIT.kick)) {
-            p.prev = p.note;
-            p.note = { n: e.note, at: t };
+          const lead = Math.max(0, e.step * each - songT);
+          const at = ctx.currentTime + lead;
+          const choke = chokeOf(e);
+          if (e.note === MUTE) {
+            if (choke) silence(choke, at);
+            continue;
           }
+          scheduled(at, { velocity: e.v, choke }, () => playNote(e.instrument, e.note, distance));
+          s.poses.push({ at: t + lead, who: e.who, note: e.note, kick: e.instrument === "kit" && e.note === KIT.kick });
         }
-        s.step = step;
+        s.step = until;
       }
     } else {
       s.step = -1;
       s.eventAt = 0;
       s.countBeat = -1;
+    }
+    // The hands, as their notes sound. (Kicks are the foot's: the hands stay where they were.)
+    if (s.poses.length) {
+      let keep = 0;
+      for (const pose of s.poses) {
+        if (pose.at > t) {
+          s.poses[keep++] = pose;
+          continue;
+        }
+        const p = players.current.get(pose.who);
+        if (p && !pose.kick) {
+          p.prev = p.note;
+          p.note = { n: pose.note, at: pose.at };
+        }
+      }
+      s.poses.length = keep;
     }
 
     // --- the players' bodies and hands ------------------------------------------------------------

@@ -34,9 +34,10 @@ import { showCaption } from "./caption";
 import { Spot, tapHandlers, useShop } from "./Shops";
 import { VendingMachine, type VendingLook } from "./VendingMachine";
 import { SeilterUpstairs } from "./SeilterUpstairs";
+import { SeilterBackrooms } from "./SeilterBackrooms";
 import { SeilterScreens } from "./SeilterScreens";
 import { bandOnStage, useShowLights } from "./SeilterBand";
-import { parseShow, showSeconds, arrange as arrangeSong, showValue, SHOW_KEY, SONGS } from "./seilterBand";
+import { parseShow, showSeconds, arrange as arrangeSong, showValue, SHOW_KEY, SONGS } from "./seilterSongs";
 import { G } from "./plan";
 import {
   BACKBAR,
@@ -3322,7 +3323,7 @@ function StageClock({ face }: { face: THREE.Material }) {
  */
 export function SoundDoor({ hinge, width, height, shut, onToggle, turn = 0, swing = -1, stickers }: { hinge: Vec3; width: number; height: number; shut: boolean; onToggle: () => void; turn?: number; swing?: 1 | -1; stickers?: number }) {
   const leaf = useRef<THREE.Group>(null);
-  const levers = useRef<THREE.Mesh>(null);
+  const levers = useRef<(THREE.Mesh | null)[]>([]);
   const worked = useRef(-10);
   const parts = useMemo(() => {
     const b = new Builder();
@@ -3350,8 +3351,14 @@ export function SoundDoor({ hinge, width, height, shut, onToggle, turn = 0, swin
         }
       }
     }
+    // One lever's pair (both faces), built round its own spindle, so it
+    // turns where it's fixed to the door: a short boss out of the plate,
+    // then the grip along the door toward the hinge.
     const lever = new Builder();
-    for (const side of [-1, 1]) for (const y of [0.85, 1.45]) lever.bar([0, y, side * 0.09], [-0.22, y - 0.03, side * 0.1], 0.016, "#c9ccd0");
+    for (const side of [-1, 1]) {
+      lever.cylinder(0.022, 0.022, 0.05, [0, 0, side * 0.075], "#b9bdc2", [Math.PI / 2, 0, 0], 12);
+      lever.bar([0, 0, side * 0.095], [-0.2, -0.012, side * 0.095], 0.016, "#c9ccd0");
+    }
     return {
       geometry: b.build(),
       lever: lever.build(),
@@ -3385,11 +3392,10 @@ export function SoundDoor({ hinge, width, height, shut, onToggle, turn = 0, swin
     const target = turn + (shut ? 0 : swing * OPEN);
     const amount = 1 - Math.exp(-7 * Math.min(delta, 0.05));
     leaf.current.rotation.y += (target - leaf.current.rotation.y) * amount;
-    // The levers: down as it's worked, back up after.
-    if (levers.current) {
-      const t = performance.now() / 1000 - worked.current;
-      levers.current.rotation.z = t < 0.5 ? -0.55 * Math.sin(Math.min(1, t / 0.5) * Math.PI) : 0;
-    }
+    // The levers: turned down about their spindles as it's worked, back up after.
+    const t = performance.now() / 1000 - worked.current;
+    const dip = t < 0.5 ? 0.6 * Math.sin(Math.min(1, t / 0.5) * Math.PI) : 0;
+    for (const lever of levers.current) if (lever) lever.rotation.z = dip;
   });
   const pointer = {
     onPointerOver: (e: ThreeEvent<PointerEvent>) => {
@@ -3402,7 +3408,9 @@ export function SoundDoor({ hinge, width, height, shut, onToggle, turn = 0, swin
     <>
       <group ref={leaf} position={hinge} rotation-y={start}>
         <mesh geometry={parts.geometry} material={parts.material} castShadow userData={{ navIgnore: true }} {...leafTap} {...pointer} />
-        <mesh ref={levers} geometry={parts.lever} material={parts.material} position={[width - 0.14, 0, 0]} userData={{ navIgnore: true }} {...leafTap} {...pointer} />
+        {[0.85, 1.45].map((y, i) => (
+          <mesh key={y} ref={(m) => void (levers.current[i] = m)} geometry={parts.lever} material={parts.material} position={[width - 0.14, y, 0]} userData={{ navIgnore: true }} {...leafTap} {...pointer} />
+        ))}
       </group>
       <Spot
         at={[hinge[0] + (Math.cos(turn) * width) / 2, hinge[1] + height / 2, hinge[2] - (Math.sin(turn) * width) / 2]}
@@ -3859,6 +3867,7 @@ export function LiveHouseScene({
       </mesh>
       <ReceptionGate getSelfPosition={getSelfPosition} />
       <SeilterScreens />
+      <SeilterBackrooms />
       <SignBulbs on={signsOn} hex={RECEPTION_SIGN_HEX} at={[STAIR.x0 + 0.005, LANDING_Y + 2.55, 78.9]} rotY={Math.PI / 2} out={0.055} step={0.08} />
       <PooledLight position={[STAIR.x0 + 0.8, LANDING_Y + 2.4, 78.9]} color="#ffb3d9" intensity={signsOn ? 1.4 : 0} distance={4} />
       {/* The staff room's door, its sign over it on the hall's side. */}

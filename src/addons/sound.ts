@@ -12,24 +12,61 @@ export interface Voice {
   t: number;
 }
 
+/** What the next sounds made inside `scheduled` take: when, how hard, and whose. */
+let pending: { at: number; velocity: number; choke?: string } | null = null;
+/** The last sound of each choke group, so the next one can stop it. */
+const chokes = new Map<string, { node: GainNode; ctx: AudioContext }>();
+
+/**
+ * Plays whatever `play` makes at `at` (the audio clock's seconds, ahead of
+ * now: notes scheduled a little early land exactly on time, whatever the
+ * frame rate does), `velocity` times as loud. With a `choke`, it cuts off
+ * the last sound of the same choke first, as a player's next note stops
+ * the last one ringing: tighter, and fewer sounds at once.
+ */
+export function scheduled<T>(at: number, options: { velocity?: number; choke?: string }, play: () => T): T {
+  pending = { at, velocity: options.velocity ?? 1, choke: options.choke };
+  try {
+    return play();
+  } finally {
+    pending = null;
+  }
+}
+
+/** Stops the last sound of a choke group at `at` (a hand on the strings). */
+export function silence(choke: string, at: number) {
+  const last = chokes.get(choke);
+  if (!last) return;
+  last.node.gain.setTargetAtTime(0, Math.max(last.ctx.currentTime, at), 0.02);
+  chokes.delete(choke);
+}
+
 /** `wet`: how much of it goes to the room's reverb too (0 none, 1 as much
  *  as is heard dry), for what rings in a real hall: a taiko. */
 export function voice(gain = 1, distance?: number, falloff = 18, life = 4, wet = 0): Voice | null {
   const output = sfxOutput();
   if (!output || output.ctx.state !== "running") return null;
-  const level = gain * (distance === undefined ? 1 : Math.max(0, 1 - distance / falloff));
+  const level = gain * (pending?.velocity ?? 1) * (distance === undefined ? 1 : Math.max(0, 1 - distance / falloff));
   if (level <= 0.01) return null;
-  const node = output.ctx.createGain();
+  const ctx = output.ctx;
+  const t = Math.max(ctx.currentTime, pending?.at ?? 0);
+  const node = ctx.createGain();
   node.gain.value = level;
   node.connect(output.out);
   if (wet > 0) {
-    const send = output.ctx.createGain();
+    const send = ctx.createGain();
     send.gain.value = wet;
-    node.connect(send).connect(reverb(output.ctx, output.out));
+    node.connect(send).connect(reverb(ctx, output.out));
   }
-  // Let the chain go once everything on it has finished (`life` seconds).
-  setTimeout(() => node.disconnect(), life * 1000);
-  return { ctx: output.ctx, out: node, t: output.ctx.currentTime };
+  if (pending?.choke) {
+    const last = chokes.get(pending.choke);
+    // A quick fade, not a click.
+    if (last && last.ctx === ctx) last.node.gain.setTargetAtTime(0, t, 0.02);
+    chokes.set(pending.choke, { node, ctx });
+  }
+  // Let the chain go once everything on it has finished (`life` seconds after it starts).
+  setTimeout(() => node.disconnect(), (life + (t - ctx.currentTime)) * 1000);
+  return { ctx, out: node, t };
 }
 
 /** One reverb for everything that asks: a convolver whose echo is decaying

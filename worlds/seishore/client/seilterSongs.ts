@@ -118,8 +118,13 @@ export interface SongEvent {
   step: number;
   who: Member;
   instrument: "kit" | "electric" | "bass";
+  /** The note; MUTE stops what the player's ringing (a stop, a palm on the strings). */
   note: number;
+  /** How hard: 1 an ordinary hit, less a ghost note or a palm-muted chug, more an accent. */
+  v: number;
 }
+/** A player's hand on the strings: what was ringing stops. */
+export const MUTE = -1;
 export interface Arrangement {
   events: SongEvent[];
   steps: number;
@@ -128,70 +133,227 @@ export interface Arrangement {
 
 const seeded = (seed: number) => () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
 
-/** The song, every note of it, in order. */
+/**
+ * The song, every note of it, in order, played the way a band plays one:
+ *
+ * - Intro: Michi's riff alone over Hikari's hats counting, a snare pickup,
+ *   then everyone in on a crash.
+ * - Verse: tight. Akane palm-mutes eighths, Sora locks to the kick, a ghost
+ *   note on the snare here and there, Michi answering the vocal every other
+ *   bar. Its last two bars build (four on the floor, then a snare roll
+ *   swelling), and the whole band pushes the chorus's first chord in early,
+ *   on the "and" of four.
+ * - Chorus: open. Ringing chords on a syncopated pattern, the ride, the bass
+ *   driving octaves and walking into each change, Michi's hook (a two-bar
+ *   call and its answer, the same every chorus).
+ * - Solo: half-time for two bars under long notes, then the beat back and
+ *   Michi's runs climbing to the top E, held.
+ * - Last chorus: as the first, then a stop: three hits together and
+ *   silence, Hikari's roll, and back in.
+ * - Outro: big hits, a tom roll, and the last chord, let ring.
+ *
+ * Each song's own seed picks its riff and its variations, the same every
+ * time; velocities make it breathe.
+ */
 export function arrange(song: Song): Arrangement {
   const r = seeded(song.seed);
   const events: SongEvent[] = [];
   const sections: Arrangement["sections"] = [];
-  const push = (step: number, who: Member, instrument: SongEvent["instrument"], note: number) => events.push({ step, who, instrument, note });
-  // Michi's hook: two bars of lead notes, made once, played in each chorus.
-  const hook: (number | null)[] = Array.from({ length: 32 }, (_, i) => (i % 2 === 0 || r() < 0.3 ? 0 : null)).map((v, i) => (v === null ? null : i));
-  const hookNotes = hook.map(() => Math.floor(r() * 4));
+  const push = (step: number, who: Member, instrument: SongEvent["instrument"], note: number, v = 1) => events.push({ step, who, instrument, note, v: Math.round(v * 100) / 100 });
+  const drum = (step: number, piece: number, v = 1) => push(step, "hikari", "kit", piece, v);
+  const tones = (chord: number) => CHORD_TONES[chord];
+  const tone = (chord: number, i: number) => tones(chord)[((i % tones(chord).length) + tones(chord).length) % tones(chord).length];
+
+  // The song's own: the riff (a bar of the pentatonic, eighths and a few
+  // sixteenths), the hook's two bars (call, then answer), the chorus's
+  // strum pattern and kick.
+  const RIFFS = [
+    [[0, 6], [2, 7], [3, 8], [6, 9], [8, 8], [10, 7], [12, 6], [14, 10]],
+    [[0, 6], [3, 6], [4, 7], [6, 8], [8, 9], [11, 8], [12, 7], [14, 9]],
+    [[0, 11], [2, 10], [4, 9], [6, 7], [7, 8], [8, 9], [10, 7], [12, 6]],
+  ];
+  const riff = RIFFS[Math.floor(r() * RIFFS.length)];
+  const CALLS = [
+    [0, 2, 3, 6, 8, 10, 12],
+    [0, 3, 6, 8, 11, 12, 14],
+    [0, 2, 4, 6, 7, 10, 12],
+  ];
+  const call = CALLS[Math.floor(r() * CALLS.length)];
+  const callNotes = call.map(() => Math.floor(r() * 4));
+  const answer = [0, 2, 4, 7, 8];
+  const answerNotes = answer.map((_, i) => (i === answer.length - 1 ? 0 : Math.floor(r() * 4)));
+  const strumAt = r() < 0.5 ? [0, 3, 6, 8, 11, 14] : [0, 3, 6, 10, 12, 14];
+  const chorusKick = r() < 0.5 ? [0, 3, 6, 8, 11] : [0, 6, 8, 10];
+
   let bar = 0;
-  for (const [name, bars] of FORM) {
+  const form = FORM;
+  for (let si = 0; si < form.length; si++) {
+    const [name, bars] = form[si];
+    const nextName = form[si + 1]?.[0];
     sections.push({ name, start: bar * 16, bars });
+    const chorusish = name === "chorus" || name === "chorus2";
+    const prog = chorusish ? song.chorus : song.verse;
     for (let b = 0; b < bars; b++, bar++) {
       const s0 = bar * 16;
-      const prog = name === "chorus" || name === "chorus2" ? song.chorus : song.verse;
-      const chord = name === "outro" ? E5 : prog[b % prog.length];
       const last = b === bars - 1;
-      const big = name === "chorus" || name === "chorus2" || name === "solo";
-      // Drums: kick and snare's eight-beat, the hats on the eighths (the
-      // ride in the choruses), a crash to open each section and every two
-      // bars of a chorus; a fill of toms in a section's last bar.
-      if (name === "outro") {
-        for (const k of [0, 4, 8]) {
-          push(s0 + k, "hikari", "kit", KIT.crash);
-          push(s0 + k, "hikari", "kit", KIT.kick);
-        }
-        if (b === bars - 1) push(s0 + 12, "hikari", "kit", KIT.crash);
-      } else {
-        for (let k = 0; k < 16; k += 2) push(s0 + k, "hikari", "kit", big ? KIT.ride : k % 4 === 2 && r() < 0.15 ? KIT.openHat : KIT.hat);
-        for (const k of big ? [0, 3, 6, 8, 11] : [0, 6, 8]) push(s0 + k, "hikari", "kit", KIT.kick);
-        if (last && name !== "intro") {
-          push(s0 + 4, "hikari", "kit", KIT.snare);
-          for (let k = 8; k < 16; k++) push(s0 + k, "hikari", "kit", [KIT.hiTom, KIT.hiTom, KIT.midTom, KIT.midTom, KIT.floorTom, KIT.floorTom, KIT.snare, KIT.snare][k - 8]);
-        } else for (const k of [4, 12]) push(s0 + k, "hikari", "kit", KIT.snare);
-        if (b === 0 || (big && b % 2 === 0)) push(s0, "hikari", "kit", KIT.crash);
-      }
-      // Bass: eighths on the root, up the octave on the off-beats in a chorus.
-      if (name === "outro") for (const k of [0, 4, 8]) push(s0 + k, "sora", "bass", BASS_CHORD[chord]);
-      else for (let k = 0; k < 16; k += 2) push(s0 + k, "sora", "bass", big && k % 4 === 2 ? bassPick(BASS_CHORD[chord], 2) : BASS_CHORD[chord]);
-      // Akane: the chord on each beat in a verse, driving eighths in a
-      // chorus, held under the solo, big hits at the end.
-      if (name === "outro") for (const k of [0, 4, 8]) push(s0 + k, "akane", "electric", chord);
-      else if (name === "solo") for (const k of [0, 8]) push(s0 + k, "akane", "electric", chord);
-      else for (let k = 0; k < 16; k += big ? 2 : 4) push(s0 + k, "akane", "electric", chord);
-      // Michi: the intro's riff, fills at the end of verse bars, the hook
-      // in the choruses, a solo of quick runs over the chords.
+      const chord = name === "outro" ? E5 : prog[b % prog.length];
+      const nextChord = last ? (nextName === "chorus" || nextName === "chorus2" ? song.chorus[0] : nextName === "outro" ? E5 : song.verse[0]) : prog[(b + 1) % prog.length];
+      // The push: the next section's chord, an eighth early.
+      const pushes = last && (nextName === "chorus" || nextName === "chorus2");
+
       if (name === "intro") {
-        for (let k = 0; k < 16; k += 2) push(s0 + k, "michi", "electric", k % 8 === 0 ? chord : CHORD_TONES[chord][(k / 2 + b) % CHORD_TONES[chord].length]);
-      } else if (name === "verse") {
-        if (b % 2 === 1) for (const k of [10, 12, 14]) push(s0 + k, "michi", "electric", CHORD_TONES[chord][Math.floor(r() * CHORD_TONES[chord].length)]);
-      } else if (name === "chorus" || name === "chorus2") {
-        const half = (b % 2) * 16;
-        for (let k = 0; k < 16; k++) {
-          if (hook[half + k] === null) continue;
-          const tones = CHORD_TONES[chord];
-          push(s0 + k, "michi", "electric", tones[hookNotes[half + k] % tones.length]);
+        const alone = b < 2;
+        // Michi's riff: alone, then over the band (its notes over the chord).
+        for (const [k, n] of riff) push(s0 + k, "michi", "electric", alone ? n : k === 0 ? tone(chord, 0) : n, alone ? (k % 4 === 0 ? 0.85 : 0.7) : k % 4 === 0 ? 0.9 : 0.75);
+        if (alone) {
+          for (const k of [0, 4, 8, 12]) drum(s0 + k, KIT.hat, k === 0 ? 0.55 : 0.4);
+          if (b === 1) for (let k = 12; k < 16; k++) drum(s0 + k, KIT.snare, 0.45 + (k - 12) * 0.17);
+        } else {
+          if (b === 2) drum(s0, KIT.crash, 1.1);
+          for (let k = 0; k < 16; k += 2) drum(s0 + k, KIT.hat, k % 4 === 0 ? 0.8 : 0.55);
+          for (const k of [0, 6, 8]) drum(s0 + k, KIT.kick, 1);
+          if (last) for (let k = 8; k < 16; k++) drum(s0 + k, [KIT.hiTom, KIT.hiTom, KIT.midTom, KIT.midTom, KIT.floorTom, KIT.floorTom, KIT.snare, KIT.snare][k - 8], 0.7 + (k - 8) * 0.05);
+          else for (const k of [4, 12]) drum(s0 + k, KIT.snare, 1);
+          for (let k = 0; k < 16; k += 2) push(s0 + k, "akane", "electric", chord, k === 0 ? 1 : k % 4 === 0 ? 0.8 : 0.65);
+          for (let k = 0; k < 16; k += 2) push(s0 + k, "sora", "bass", BASS_CHORD[chord], k === 0 ? 1 : 0.75);
         }
+        continue;
+      }
+
+      if (name === "verse") {
+        const build = b >= bars - 2;
+        // Drums: hats on the eighths, accented on the beat; the kick and
+        // snare's beat with a ghost note or two; building at the end.
+        if (b === 0) drum(s0, KIT.crash, 1);
+        if (b === bars - 2) {
+          for (const k of [0, 4, 8, 12]) drum(s0 + k, KIT.kick, 1);
+          for (let k = 0; k < 16; k += 2) drum(s0 + k, k === 14 ? KIT.openHat : KIT.hat, k % 4 === 0 ? 0.85 : 0.6);
+          for (const k of [4, 12]) drum(s0 + k, KIT.snare, 1);
+        } else if (last) {
+          // The roll: eighths, then sixteenths, louder and louder; out on the push.
+          for (let k = 0; k < 12; k += 2) drum(s0 + k, KIT.snare, 0.4 + k * 0.035);
+          for (let k = 12; k < 14; k++) drum(s0 + k, KIT.snare, 0.85 + (k - 12) * 0.08);
+          for (const k of [0, 8]) drum(s0 + k, KIT.kick, 0.9);
+        } else {
+          for (let k = 0; k < 16; k += 2) drum(s0 + k, KIT.hat, k % 4 === 0 ? 0.75 : 0.5);
+          for (const k of [0, 6, 8]) drum(s0 + k, KIT.kick, k === 0 ? 1 : 0.85);
+          if (r() < 0.4) drum(s0 + 11, KIT.kick, 0.7);
+          for (const k of [4, 12]) drum(s0 + k, KIT.snare, 0.95);
+          if (r() < 0.6) drum(s0 + (r() < 0.5 ? 7 : 15), KIT.snare, 0.28);
+          if (b % 4 === 3 && r() < 0.5) drum(s0 + 14, KIT.openHat, 0.6);
+        }
+        // Bass: on the kick, eighths between, quieter.
+        for (let k = 0; k < (pushes ? 14 : 16); k += 2) push(s0 + k, "sora", "bass", BASS_CHORD[chord], k === 0 || k === 6 || k === 8 ? 0.95 : 0.65);
+        // Akane: palm-muted eighths (short, soft), the first of the bar open.
+        for (let k = 0; k < (pushes ? 14 : 16); k += 2) push(s0 + k, "akane", "electric", chord, k === 0 ? 0.85 : build ? 0.55 + (b === bars - 1 ? k * 0.02 : 0) : 0.5);
+        // Michi: answering the vocal at the ends of every other bar, quiet in the build.
+        if (b % 2 === 1 && !build) {
+          const start = Math.floor(r() * 4);
+          [10, 12, 14].forEach((k, i) => push(s0 + k, "michi", "electric", tone(chord, start - i), 0.6 + i * 0.05));
+        }
+        if (b === bars - 2) push(s0, "michi", "electric", MUTE, 1);
+      } else if (chorusish) {
+        const stop = name === "chorus2" && b === bars - 2;
+        const roll = name === "chorus2" && last;
+        if (stop) {
+          // Three hits together, and nothing.
+          for (const k of [0, 6, 8]) {
+            drum(s0 + k, KIT.crash, 1);
+            drum(s0 + k, KIT.kick, 1);
+            push(s0 + k, "akane", "electric", chord, 1);
+            push(s0 + k, "sora", "bass", BASS_CHORD[chord], 1);
+            push(s0 + k, "michi", "electric", tone(chord, 0), 0.9);
+          }
+          for (const who of ["akane", "sora", "michi"] as Member[]) push(s0 + 11, who, who === "sora" ? "bass" : "electric", MUTE, 1);
+          continue;
+        }
+        if (roll) {
+          for (let k = 0; k < 16; k++) if (k >= 4) drum(s0 + k, k < 12 ? KIT.snare : [KIT.hiTom, KIT.midTom, KIT.floorTom, KIT.floorTom][k - 12], 0.35 + (k - 4) * 0.055);
+          continue;
+        }
+        // Drums: the ride on the eighths, the beat's kick and snare, a crash
+        // halfway (the first's came early, with the push).
+        if (b === 4) drum(s0, KIT.crash, 1.05);
+        for (let k = 0; k < 16; k += 2) drum(s0 + k, KIT.ride, k % 4 === 0 ? 0.9 : 0.65);
+        for (const k of chorusKick) drum(s0 + k, KIT.kick, k === 0 ? 1.05 : 0.9);
+        if (last) {
+          // Into the solo, or the outro: a fill round the toms, getting louder.
+          drum(s0 + 4, KIT.snare, 1);
+          for (let k = 8; k < 16; k++) drum(s0 + k, [KIT.snare, KIT.snare, KIT.hiTom, KIT.hiTom, KIT.midTom, KIT.midTom, KIT.floorTom, KIT.floorTom][k - 8], 0.7 + (k - 8) * 0.05);
+        } else for (const k of [4, 12]) drum(s0 + k, KIT.snare, 1.05);
+        // Bass: driving eighths, up the octave on the off-beats; walking into the next chord.
+        for (let k = 0; k < 16; k += 2) {
+          const walk = k === 14 && nextChord !== chord;
+          push(s0 + k, "sora", "bass", walk ? bassPick(BASS_CHORD[chord], 1) : k % 4 === 2 ? bassPick(BASS_CHORD[chord], 2) : BASS_CHORD[chord], k === 0 ? 1.05 : k % 4 === 0 ? 0.9 : 0.75);
+        }
+        // Akane: open, ringing chords on the pattern, accented on the one.
+        for (const k of strumAt) push(s0 + k, "akane", "electric", chord, k === 0 ? 1.05 : 0.85);
+        // Michi's hook: the call on even bars, its answer (home on the root, held) on odd.
+        const odd = b % 2 === 1;
+        const lift = name === "chorus2" ? 1 : 0;
+        (odd ? answer : call).forEach((k, i) => push(s0 + k, "michi", "electric", tone(chord, (odd ? answerNotes : callNotes)[i] + lift), k === 0 ? 0.95 : 0.8));
       } else if (name === "solo") {
-        let at = 6 + Math.floor(r() * 6);
-        for (let k = 0; k < 16; k++) {
-          at = Math.min(11, Math.max(6, at + (r() < 0.5 ? -1 : 1)));
-          push(s0 + k, "michi", "electric", at);
+        const half = b < 2;
+        if (b === 0) drum(s0, KIT.crash, 1);
+        for (let k = 0; k < 16; k += 2) drum(s0 + k, KIT.ride, k % 4 === 0 ? 0.8 : 0.55);
+        if (half) {
+          // Half-time: the snare on three, the kick on one and the "and" of two.
+          drum(s0, KIT.kick, 1);
+          drum(s0 + 6, KIT.kick, 0.8);
+          drum(s0 + 8, KIT.snare, 1);
+        } else if (last) {
+          for (const k of [0, 6]) drum(s0 + k, KIT.kick, 1);
+          drum(s0 + 4, KIT.snare, 1);
+          for (let k = 8; k < 16; k++) drum(s0 + k, KIT.snare, 0.5 + (k - 8) * 0.07);
+        } else {
+          for (const k of [0, 6, 8, 11]) drum(s0 + k, KIT.kick, 0.95);
+          for (const k of [4, 12]) drum(s0 + k, KIT.snare, 1);
         }
-      } else if (name === "outro") push(s0, "michi", "electric", E5);
+        // Akane holds the chords under it, quieter; Sora: quarters, then eighths.
+        for (const k of half ? [0] : [0, 8]) push(s0 + k, "akane", "electric", chord, 0.7);
+        for (let k = 0; k < 16; k += half ? 4 : 2) push(s0 + k, "sora", "bass", k === 12 && last ? bassPick(BASS_CHORD[chord], 1) : BASS_CHORD[chord], k === 0 ? 1 : 0.8);
+        // Michi: long notes, then eighths, then sixteenths climbing to the top E.
+        if (b === 0) [0, 6, 8, 12].forEach((k, i) => push(s0 + k, "michi", "electric", tone(chord, i + 1), 0.85));
+        else if (b === 1) for (let k = 0; k < 16; k += 2) push(s0 + k, "michi", "electric", tone(chord, Math.floor(r() * 4)), k % 4 === 0 ? 0.9 : 0.75);
+        else if (b === 2) {
+          let at = 6 + Math.floor(r() * 3);
+          for (let k = 0; k < 16; k++) {
+            at = Math.min(11, Math.max(6, at + (r() < 0.6 ? 1 : -1)));
+            push(s0 + k, "michi", "electric", at, k % 4 === 0 ? 0.95 : 0.7);
+          }
+        } else {
+          for (let k = 0; k < 12; k++) push(s0 + k, "michi", "electric", 6 + Math.min(5, Math.floor(k / 2)), 0.75 + k * 0.025);
+          push(s0 + 12, "michi", "electric", 11, 1.1);
+        }
+      } else if (name === "outro") {
+        if (b === 0) {
+          for (const k of [0, 6, 8]) {
+            drum(s0 + k, KIT.crash, 1.05);
+            drum(s0 + k, KIT.kick, 1);
+            push(s0 + k, "akane", "electric", chord, 1);
+            push(s0 + k, "sora", "bass", BASS_CHORD[chord], 1);
+          }
+          push(s0, "michi", "electric", 11, 1);
+          drum(s0 + 12, KIT.snare, 0.9);
+          drum(s0 + 14, KIT.snare, 1);
+        } else {
+          // The tom roll under the held chord, and the last hit, let ring.
+          for (let k = 0; k < 12; k++) drum(s0 + k, k % 2 ? KIT.midTom : KIT.floorTom, 0.5 + k * 0.04);
+          drum(s0 + 12, KIT.china, 1.1);
+          drum(s0 + 12, KIT.crash, 1.1);
+          drum(s0 + 12, KIT.kick, 1.1);
+          push(s0 + 12, "akane", "electric", E5, 1.1);
+          push(s0 + 12, "sora", "bass", BASS_CHORD[E5], 1.1);
+          push(s0 + 12, "michi", "electric", 6, 1);
+        }
+      }
+      // The push itself: everyone on the next chord, an eighth early, with a crash.
+      if (pushes) {
+        drum(s0 + 14, KIT.crash, 1.1);
+        drum(s0 + 14, KIT.kick, 1);
+        push(s0 + 14, "akane", "electric", nextChord, 1.05);
+        push(s0 + 14, "sora", "bass", BASS_CHORD[nextChord], 1);
+      }
     }
   }
   events.sort((a, b) => a.step - b.step);

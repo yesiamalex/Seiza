@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { arrange, CUES, cueSeconds, hangoutAt, lyricTimes, parseShow, showAt, showSeconds, showValue, SONGS } from "./seilterBand";
+import { arrange, CUES, cueSeconds, hangoutAt, lyricTimes, parseShow, showAt, showSeconds, showValue, SONGS } from "./seilterSongs";
 
 describe("Seisoku Band's songs", () => {
   it("arranges each song for all four, the same every time", () => {

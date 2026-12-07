@@ -813,6 +813,24 @@ export function noteCount(instrument: Instrument): number {
   return PADS[instrument]?.length ?? 0;
 }
 
+/** Warms one note's strings (the electric's, the bass's) without a sound, so
+ *  its first time doesn't stall a frame: one at a time, a few a frame, for a
+ *  song that's about to start. The drums are made as they play, and cheap. */
+export function warmNote(instrument: Instrument, note: number) {
+  const output = sfxOutput();
+  if (!output) return;
+  const ctx = output.ctx;
+  const pick = unpick(note);
+  if (instrument === "electric") {
+    const notes = pick ? [pickedMidi("electric", pick.chord, pick.string)] : ELECTRIC[note]?.notes ?? [];
+    const lead = notes.length === 1;
+    for (const midi of notes) if (midi !== null) pluck(ctx, midi, { sustain: lead ? 1.2 : 0.4 });
+  } else if (instrument === "bass") {
+    const midi = pick ? pickedMidi("bass", pick.chord, pick.string) : CHORDS[note]?.root;
+    if (midi !== null && midi !== undefined) pluck(ctx, midi, { sustain: 0.8, soft: 0.6 });
+  }
+}
+
 /** Warms the strings, so the first strum doesn't stall a frame. */
 export function prepareGuitar() {
   const output = sfxOutput();

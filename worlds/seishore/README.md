@@ -109,7 +109,7 @@ signs are its own; it imitates no real business.
   bar and the stage, drink in hand. Now and then the band gathers round the
   pillar's ledge to talk (set lists, crepes, who's hungry). Click the
   REQUEST panel on the stage's front and they play one of their own songs
-  (`client/seilterBand.ts`, `client/SeilterBand.tsx`): they walk to their
+  (`client/seilterSongs.ts`, `client/SeilterBand.tsx`): they walk to their
   places, the house lights go down and the stage's come up (back to the
   switches after the bows), Akane says hello, Hikari counts it in, and they
   play it, each

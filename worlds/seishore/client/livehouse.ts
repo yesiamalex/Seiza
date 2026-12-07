@@ -580,4 +580,13 @@ export const LIGHT_GROUPS = [
   { key: "light.seilter.outside", en: "Outside: signs and door", ja: "外:看板と入口" },
 ] as const;
 export type LightGroup = (typeof LIGHT_GROUPS)[number]["key"];
+
+/** Upstairs, each room's own switches (by the studio's door, inside; by the
+ *  stair's door in the lobby): kept by the room too, on unless switched off. */
+export const UP_LIGHTS = {
+  studio: "light.seilter.studio",
+  studioColour: "light.seilter.studio-colour",
+  lobby: "light.seilter.lobby",
+} as const;
+export const upLightOn = (state: Record<string, unknown>, key: (typeof UP_LIGHTS)[keyof typeof UP_LIGHTS]) => state[key] !== false;
 export const lightOn = (state: Record<string, unknown>, key: LightGroup) => state[key] !== false;
