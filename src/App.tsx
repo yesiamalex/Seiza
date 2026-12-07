@@ -574,7 +574,23 @@ export default function App() {
     setAddonAvatar(LOCAL_AVATAR, localVrm);
     return () => setAddonAvatar(LOCAL_AVATAR, null);
   }, [localVrm]);
-  const media = useRealtimeMedia({ selfId, players, sendSignal });
+  // Who is on a world screen, as a stable set: the media mesh reaches them
+  // (and they reach everyone) past its usual budget.
+  const presenterKey = Object.values(objects)
+    .map((object) => (object.kind === "screen" ? object.presenterId : null))
+    .filter((id): id is string => !!id)
+    .sort()
+    .join(" ");
+  const presenters = useMemo(() => new Set(presenterKey ? presenterKey.split(" ") : []), [presenterKey]);
+  // And where their screens are: a shared tab's sound plays from there.
+  const screenSpots = useMemo(() => {
+    const spots = new Map<string, [number, number, number]>();
+    for (const object of Object.values(objects)) {
+      if (object.kind === "screen" && object.presenterId && (object.presenterSource ?? "screen") === "screen") spots.set(object.presenterId, object.position);
+    }
+    return spots;
+  }, [objects]);
+  const media = useRealtimeMedia({ selfId, players, sendSignal, presenters, screenSpots });
   // The relay also carries a world's own private messages (WorldExtension).
   voiceSignalHandlerRef.current = (from, data) => {
     const world = unwrapWorldMessage(data);
@@ -1171,11 +1187,19 @@ export default function App() {
 
   // A share can also end on its own, from the browser's own "Stop sharing"
   // button. Give the screen back rather than leaving it claimed and blank.
+  // Only when a screen share actually ends (on to off), and only a screen
+  // showing it: run on anything else, this gave back a screen showing your
+  // camera, or one you'd only just claimed.
   const screenOn = media.screenOn;
+  const wasSharingRef = useRef(screenOn);
   useEffect(() => {
-    if (screenOn) return;
+    const ended = wasSharingRef.current && !screenOn;
+    wasSharingRef.current = screenOn;
+    if (!ended) return;
     const id = myScreenIdRef.current;
-    if (id) presentOnObject(id, false);
+    const mine = id ? objects[id] : null;
+    if (id && (mine?.presenterSource ?? "screen") === "screen") presentOnObject(id, false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [screenOn, presentOnObject]);
 
   // Most recent message per speaker, for the bubbles over their heads
@@ -1211,16 +1235,20 @@ export default function App() {
 
   // The zoom overlay closes itself if the presentation ends underneath
   // it — the object is deleted, the presenter leaves, or they stop
-  // sharing — rather than leaving a frozen last frame on screen.
+  // sharing — rather than leaving a frozen last frame on screen. Not
+  // while the picture is only on its way: it used to close the instant
+  // it opened whenever the stream hadn't arrived yet, so zooming in on
+  // a share that had just started (or restarted) did nothing.
   const zoomedScreen = zoomedScreenId ? objects[zoomedScreenId] : null;
   const zoomedStream = zoomedScreen ? resolveScreenStream(zoomedScreen) : null;
   const zoomedPresenterName =
     zoomedScreen?.presenterId === selfId
       ? L("Your screen", "あなたの画面")
       : L(`${players[zoomedScreen?.presenterId ?? ""]?.displayName ?? "Someone"}'s screen`, `${players[zoomedScreen?.presenterId ?? ""]?.displayName ?? "だれか"} さんの画面`);
+  const zoomedPresenting = !!zoomedScreen?.presenterId && (zoomedScreen.presenterId === selfId || !!players[zoomedScreen.presenterId]);
   useEffect(() => {
-    if (zoomedScreenId && !zoomedStream) setZoomedScreenId(null);
-  }, [zoomedScreenId, zoomedStream]);
+    if (zoomedScreenId && !zoomedPresenting) setZoomedScreenId(null);
+  }, [zoomedScreenId, zoomedPresenting]);
 
   // The screen awaiting a choice. Closes itself if that screen is
   // deleted, or claimed by somebody else while the prompt is open.
@@ -1865,7 +1893,7 @@ export default function App() {
         />
       )}
 
-      {zoomedScreen && zoomedStream && (
+      {zoomedScreen && zoomedPresenting && (
         <ScreenZoomOverlay
           stream={zoomedStream}
           label={zoomedPresenterName}

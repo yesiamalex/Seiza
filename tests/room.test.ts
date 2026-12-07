@@ -251,7 +251,9 @@ describe.skipIf(!built)("room server", () => {
     const b = await client(room, "B", ["batch"]);
     const stranger = await rawSocket(room);
     stranger.send(JSON.stringify({ type: "voiceSignal", to: b.selfId, data: { kind: "busy" } }));
-    a.send({ type: "voiceSignal", to: b.selfId, data: { kind: "sdp", padding: "x".repeat(40_000) } });
+    // Over the signal cap (112 KB), under the message cap (128 KB): a real
+    // offer with a camera and a share in it (tens of KB) is let through.
+    a.send({ type: "voiceSignal", to: b.selfId, data: { kind: "sdp", padding: "x".repeat(120_000) } });
     a.send({ type: "voiceSignal", to: b.selfId, data: null as never });
     await sleep(400);
     expect(b.received.some((m) => m.type === "voiceSignal")).toBe(false);

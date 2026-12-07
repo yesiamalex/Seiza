@@ -1,9 +1,10 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { CloseIcon } from "../ui/icons";
 import { L, useLang } from "../i18n/lang";
 
 interface ScreenZoomOverlayProps {
-  stream: MediaStream;
+  /** Null while the share is still on its way to this viewer. */
+  stream: MediaStream | null;
   /** Shown in the corner so it's clear whose screen this is. */
   label: string;
   onClose: () => void;
@@ -28,9 +29,15 @@ export function ScreenZoomOverlay({ stream, label, onClose }: ScreenZoomOverlayP
   useLang();
   const videoRef = useRef<HTMLVideoElement>(null);
 
+  // A picture on the way: "Connecting…" over the black until it paints.
+  const [painting, setPainting] = useState(false);
   useEffect(() => {
     const video = videoRef.current;
-    if (!video) return;
+    setPainting(false);
+    if (!video || !stream) return;
+    const painted = () => setPainting(video.videoWidth > 0);
+    video.addEventListener("loadeddata", painted);
+    video.addEventListener("resize", painted);
 
     // Same re-attach dance as VideoPanel: a screen share's tracks can
     // arrive in separate `ontrack` events against one MediaStream, and
@@ -62,6 +69,8 @@ export function ScreenZoomOverlay({ stream, label, onClose }: ScreenZoomOverlayP
     return () => {
       stream.removeEventListener("addtrack", onAddTrack);
       watched.forEach((track) => track.removeEventListener("unmute", attach));
+      video.removeEventListener("loadeddata", painted);
+      video.removeEventListener("resize", painted);
       video.pause();
       video.srcObject = null;
     };
@@ -140,6 +149,11 @@ export function ScreenZoomOverlay({ stream, label, onClose }: ScreenZoomOverlayP
           <CloseIcon size={13} /> Close
         </button>
       </div>
+      {!painting && (
+        <span role="status" style={{ color: "white", opacity: 0.75, fontFamily: "system-ui, sans-serif", fontSize: 14 }}>
+          {L("Connecting to the shared screen…", "共有画面に接続しています…")}
+        </span>
+      )}
       <video
         ref={videoRef}
         muted

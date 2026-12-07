@@ -36,10 +36,11 @@ export const isSending = (media: PlayerMedia | undefined) =>
  * listening. Voice fades to nothing at a distance, so the people left out
  * are the ones who couldn't be heard anyway.
  */
-export function rankPeers(candidates: { id: string; distance: number; sending: boolean; megaphone?: boolean }[]): string[] {
+export function rankPeers(candidates: { id: string; distance: number; sending: boolean; megaphone?: boolean; presenting?: boolean }[]): string[] {
   return candidates
-    // Whoever's on the megaphone comes before anyone: everyone hears them.
-    .map((candidate) => ({ id: candidate.id, score: candidate.megaphone ? -1e6 : candidate.distance - (candidate.sending ? SPEAKER_PRIORITY_METRES : 0) }))
+    // Whoever's on the megaphone or presenting comes before anyone:
+    // everyone hears or sees them, however far.
+    .map((candidate) => ({ id: candidate.id, score: candidate.megaphone || candidate.presenting ? -1e6 : candidate.distance - (candidate.sending ? SPEAKER_PRIORITY_METRES : 0) }))
     .sort((a, b) => a.score - b.score || a.id.localeCompare(b.id))
     .map((candidate) => candidate.id);
 }
@@ -51,6 +52,11 @@ export interface PeerPlanInput {
   localActive: boolean;
   /** This client is on the megaphone: it reaches everyone, past the budget. */
   localMegaphone?: boolean;
+  /** This client is presenting (on a world screen): it reaches everyone,
+   *  past the budget, or the people it left out would see nothing. */
+  localPresenting?: boolean;
+  /** Who else is presenting: they come first, past the budget. */
+  presenters?: ReadonlySet<string>;
   /** Where this client is, or null before the first position tick. */
   here: [number, number, number] | null;
   /** Current connections, by peer id, with when each was opened. */
@@ -94,7 +100,7 @@ export function planPeers(input: PeerPlanInput): PeerPlan {
   const wanted = Object.keys(players).filter(
     (id) => id !== selfId && (localActive || hasAnyMedia(players[id]?.media)) && (busyUntil.get(id) ?? 0) <= now
   );
-  if (wanted.length <= VOICE_MESH_SOFT_CAP || input.localMegaphone) {
+  if (wanted.length <= VOICE_MESH_SOFT_CAP || input.localMegaphone || input.localPresenting) {
     plan.create = wanted.filter((id) => !kept.has(id));
     return plan;
   }
@@ -103,7 +109,8 @@ export function planPeers(input: PeerPlanInput): PeerPlan {
     wanted.map((id) => {
       const position = players[id].position;
       const distance = here ? Math.hypot(position[0] - here[0], position[1] - here[1], position[2] - here[2]) : 0;
-      return { id, distance, sending: isSending(players[id]?.media), megaphone: !!players[id]?.media?.megaphone };
+      const presenting = !!players[id]?.media?.screen || !!input.presenters?.has(id);
+      return { id, distance, sending: isSending(players[id]?.media), megaphone: !!players[id]?.media?.megaphone, presenting };
     })
   );
   const chosen = new Set(ranked.slice(0, VOICE_MESH_SOFT_CAP));
@@ -180,6 +187,18 @@ export const VOICE_SILENT_DISTANCE = 16;
  */
 /** How loud someone on the megaphone is, wherever you are. */
 export const MEGAPHONE_VOLUME = 0.9;
+
+/** A shared tab's sound plays from the screen it's on: full across a room. */
+export const SCREEN_SOUND_FULL_DISTANCE = 10;
+/** And fades to silence about as far as a screen still reads. */
+export const SCREEN_SOUND_SILENT_DISTANCE = 40;
+
+/** How loud a presented screen's own sound is at a distance, 0 to 1. */
+export function screenVolume(dx: number, dz: number): number {
+  const d = Math.hypot(dx, dz);
+  const t = Math.min(1, Math.max(0, (d - SCREEN_SOUND_FULL_DISTANCE) / (SCREEN_SOUND_SILENT_DISTANCE - SCREEN_SOUND_FULL_DISTANCE)));
+  return 1 - t * t * (3 - 2 * t);
+}
 
 export function voiceVolume(dx: number, dz: number): number {
   const d = Math.hypot(dx, dz);

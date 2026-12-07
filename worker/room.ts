@@ -118,10 +118,15 @@ const AVATAR_CHANGE_MIN_INTERVAL_MS = 1500;
 // characters; the cap only bounds abuse. Receivers re-validate every field.
 const DESIGNER_AVATAR_URL = /^seiza-avatar:v1:[A-Za-z0-9_-]{1,1200}$/;
 /** No real message comes near this (a full board's text is 600
- *  characters, an SDP offer a few KB). Anything bigger is dropped unread. */
-const MAX_MESSAGE_CHARS = 64 * 1024;
-/** Signalling payloads (SDP and ICE) are a few KB at most. */
-const MAX_SIGNAL_CHARS = 32 * 1024;
+ *  characters, an SDP offer a few KB, more with a camera and a share in
+ *  it). Anything bigger is dropped unread. */
+const MAX_MESSAGE_CHARS = 128 * 1024;
+/** Signalling payloads: ICE is tiny, but an SDP offer is a few KB a stream
+ *  (a video one the most), and one dropped here was a share that never
+ *  arrived, silently. Above the client's own cap (MAX_SDP_CHARS in
+ *  src/media/useRealtimeMedia.ts), so that one decides. Still bounded,
+ *  and rate-limited by SIGNAL_RATE. */
+const MAX_SIGNAL_CHARS = 112 * 1024;
 /** A world's own private messages (`{ world: ... }` on the signalling
  *  relay; see src/worlds/WorldExtension.tsx) are small and structured, a
  *  consent request or a choice from a list, so they get a far tighter size

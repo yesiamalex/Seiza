@@ -611,6 +611,8 @@ function VideoObject({ object }: { object: WorldObject }) {
 const scratchPosition = new THREE.Vector3();
 
 const SCREEN_WIDTH = 3.2;
+/** How far a presented screen keeps playing, for a screen at scale 1. */
+const SCREEN_VIEW_DISTANCE = 80;
 const SCREEN_HEIGHT = 1.8;
 
 /** A display someone can present a shared screen on. */
@@ -634,7 +636,10 @@ function ScreenObject({ object, stream }: { object: WorldObject; stream: MediaSt
         </mesh>
       )}
       <group position={[0, 0, 0.012]}>
-        <VideoPanel stream={stream} width={SCREEN_WIDTH} height={SCREEN_HEIGHT} maxDistance={40} />
+        {/* Shown as far as it still reads, a big screen further: a
+            presentation matters, and one stream decodes cheaply (and three
+            uploads it only while the screen is in view). */}
+        <VideoPanel stream={stream} width={SCREEN_WIDTH} height={SCREEN_HEIGHT} maxDistance={SCREEN_VIEW_DISTANCE * Math.max(1, object.scale ?? 1)} />
       </group>
     </group>
   );

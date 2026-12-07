@@ -214,6 +214,28 @@ guarantee yet.
   silence, is turned off: it clipped the start of words and dropped quiet
   speech, so voices popped in and out (`tuneOpus` in
   `src/media/meshPolicy.ts`). A muted microphone still sends nothing.
+- **Presenting on a screen.** Share your screen or camera onto a wall
+  screen, and everyone in the room can watch it or click it to see it full
+  size. A presenter connects to everyone, past the voice budget below, and
+  everyone connects to a presenter first, so the back row sees what the
+  front row sees. A screen keeps playing out to 80 m (more for a scaled-up
+  screen). A shared tab's sound plays from the screen, not the presenter:
+  full within 10 m, fading to silence at 40 m, muffled through walls
+  (`screenVolume` in `src/media/meshPolicy.ts`). The presenter's voice is
+  still a voice; a host can use the megaphone to reach the whole room.
+
+  Each viewer gets their own copy of the stream (there is no media server),
+  so past six viewers a presenter's 8 Mbps upload budget is split between
+  them, down to 200 kbps each. A slide stays sharp; the encoder lowers the
+  frame rate first.
+
+  Every connection is watched. One whose offer goes unanswered for 10
+  seconds, that never connects within 20, or that stays disconnected for
+  8, is closed on both sides and opened again, with back-off. Each side
+  tags its messages with a session, so a message meant for a connection
+  that's gone is dropped instead of breaking the new one. Stopping and
+  starting a share reuses the same connection slots, so a session's
+  description doesn't grow with every share.
 - **Reconnecting.** If your connection drops and comes back, Seiza rejoins
   automatically. Each page load has a private session ID, so the room
   replaces your old connection instead of showing a frozen copy of you
@@ -2432,7 +2454,8 @@ it isn't production-hardened. These limitations are known:
   number of connected people. Each client connects to at most about 12
   peers, the nearest first, with anyone who can be heard ranked ahead of
   someone only listening (see `src/media/useRealtimeMedia.ts`). In a bigger
-  room you hear the people around you, as in a hall. This suits
+  room you hear the people around you, as in a hall. Presenters and the
+  megaphone are the exception: they reach everyone. This suits
   classroom-sized rooms, not large events. Because the server never carries
   media, it can't enforce muting: an admin's "mute" is a request that the
   other browser follows. There's no recording or server-side audio

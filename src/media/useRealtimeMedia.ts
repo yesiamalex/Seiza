@@ -8,6 +8,7 @@ import {
   tuneOpus,
   VOICE_MAX_BITRATE,
   voiceVolume,
+  screenVolume,
   MEGAPHONE_VOLUME,
 } from "./meshPolicy";
 import type { PlayerMedia, PlayerState } from "../multiplayer/types";
@@ -103,6 +104,23 @@ const SCREEN_MAX_BITRATE = 1_200_000;
  */
 const RELAYED_CAMERA_MAX_BITRATE = 120_000;
 const RELAYED_SCREEN_MAX_BITRATE = 600_000;
+/**
+ * What one sender's video may add up to across all its connections.
+ *
+ * Every viewer gets their own copy (there is no server in the middle), so
+ * a presenter seen by a whole class sends the screen thirty times. Past a
+ * handful of viewers the per-connection ceiling is divided between them,
+ * down to a floor that still reads: a screen is mostly still, and the
+ * encoder ("detail") lowers the frame rate before the sharpness.
+ */
+const SCREEN_UPLOAD_BUDGET = 8_000_000;
+const SCREEN_MIN_BITRATE = 200_000;
+const CAMERA_UPLOAD_BUDGET = 3_000_000;
+const CAMERA_MIN_BITRATE = 80_000;
+/** A sender's ceiling on one of `peers` connections (see the budgets above). */
+export function shareOf(cap: number, budget: number, floor: number, peers: number): number {
+  return Math.min(cap, Math.max(floor, Math.floor(budget / Math.max(1, peers))));
+}
 
 /**
  * ICE servers, in order of preference.
@@ -212,7 +230,34 @@ interface Peer {
    *  (nothing is sent) rather than sending silence. */
   micSender: RTCRtpSender | null;
   createdAt: number;
+  /** This connection's own id, sent with every signal from it, so the
+   *  other side can tell it from an earlier connection between the two of
+   *  us (see handleSignal). */
+  session: string;
+  /** The other side's connection id, once it has sent one. */
+  remoteSession: string | null;
+  /** Signals from them, handled one at a time, in order. */
+  queue: Promise<void>;
+  /** When we last sent an offer (an answer should follow). */
+  offerAt: number;
+  /** When the connection last went "disconnected", or 0. */
+  disconnectedAt: number;
 }
+
+/** A fresh connection id. */
+const newSession = () => (typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`);
+
+/**
+ * How long a connection may sit stuck before it's dropped and made again:
+ * an offer with no answer, a connection that never connects, or one
+ * that's lost the other side. And how long to wait before trying again
+ * (doubling each time, up to the most).
+ */
+const OFFER_TIMEOUT_MS = 10_000;
+const CONNECT_TIMEOUT_MS = 20_000;
+const DISCONNECTED_TIMEOUT_MS = 8_000;
+const RETRY_MS = 1_500;
+const RETRY_MAX_MS = 30_000;
 
 export interface RealtimeMediaState {
   micEnabled: boolean;
@@ -267,9 +312,24 @@ interface UseRealtimeMediaArgs {
   selfId: string | null;
   players: Record<string, PlayerState>;
   sendSignal: (to: string, data: unknown) => void;
+  /** Who is presenting on a world screen (a shared screen or a camera).
+   *  A presenter connects to everyone, past the voice budget, and everyone
+   *  connects to a presenter first: otherwise, in a big class, the people
+   *  furthest away would see an empty screen. */
+  presenters?: ReadonlySet<string>;
+  /** Where each presenter's screen is: a shared tab's sound plays from
+   *  there, across the room, rather than from the presenter's avatar. */
+  screenSpots?: ReadonlyMap<string, [number, number, number]>;
 }
 
-export function useRealtimeMedia({ selfId, players, sendSignal }: UseRealtimeMediaArgs): RealtimeMediaState {
+const NO_SPOTS: ReadonlyMap<string, [number, number, number]> = new Map();
+
+const NO_PRESENTERS: ReadonlySet<string> = new Set();
+
+/** Which outgoing stream each slot was opened for (see outgoing in the hook). */
+const slotOwner = new WeakMap<RTCRtpTransceiver, string>();
+
+export function useRealtimeMedia({ selfId, players, sendSignal, presenters = NO_PRESENTERS, screenSpots = NO_SPOTS }: UseRealtimeMediaArgs): RealtimeMediaState {
   // Read synchronously by createPeer, so it has to be a ref rather than
   // state: a peer connection is built the instant someone joins, which
   // can easily be before the credential fetch resolves. It starts as
@@ -345,6 +405,8 @@ export function useRealtimeMedia({ selfId, players, sendSignal }: UseRealtimeMed
   sendSignalRef.current = sendSignal;
   const playersRef = useRef(players);
   playersRef.current = players;
+  const screenSpotsRef = useRef(screenSpots);
+  screenSpotsRef.current = screenSpots;
   const mutedRef = useRef(muted);
   mutedRef.current = muted;
   /** Where we are, as of the last updateSpatial call (for peer ranking). */
@@ -354,6 +416,15 @@ export function useRealtimeMedia({ selfId, players, sendSignal }: UseRealtimeMed
   /** When the room has more peers than the budget, the ones we'd accept
    *  a connection from; null while everyone fits. */
   const acceptableRef = useRef<Set<string> | null>(null);
+  /** How many connections the send caps were last worked out for. */
+  const capsForRef = useRef(0);
+  /** Connections to someone that have had to be dropped and made again,
+   *  in a row, for the back-off. */
+  const failuresRef = useRef(new Map<string, number>());
+  /** Bumped to have the roster effect plan connections again (after one
+   *  is dropped by the other side, or a retry's wait is over). */
+  const [replanTick, setReplanTick] = useState(0);
+  const replan = useCallback(() => setReplanTick((n) => n + 1), []);
 
   const bumpStreams = useCallback(() => setStreamsVersion((version) => version + 1), []);
 
@@ -396,12 +467,33 @@ export function useRealtimeMedia({ selfId, players, sendSignal }: UseRealtimeMed
   /** The camera was on when the phone stopped it: start it again on return. */
   const resumeCameraRef = useRef(false);
 
+  /**
+   * What each kind of local media goes out as: one stream id each, for the
+   * hook's whole life, whatever is captured underneath.
+   *
+   * A stopped share leaves its slot (a transceiver) behind, and the next
+   * share reuses it rather than adding another, so the session's
+   * description doesn't grow with every share. But Chrome keeps the
+   * stream id a slot was first opened with, whatever setStreams says:
+   * the second share arrived filed under the first one's id, and nobody
+   * found it. So the id is never meant to change: a slot is reused only
+   * by the kind it was opened for, and the id published is that kind's.
+   */
+  const outgoingRef = useRef<Record<"mic" | "camera" | "screen", MediaStream> | null>(null);
+  const outgoing = useCallback(() => (outgoingRef.current ??= { mic: new MediaStream(), camera: new MediaStream(), screen: new MediaStream() }), []);
+  /** The stream a captured one goes out as (see outgoing above). */
+  const outFor = useCallback(
+    (stream: MediaStream) =>
+      stream === micStreamRef.current ? outgoing().mic : stream === cameraStreamRef.current ? outgoing().camera : stream === screenStreamRef.current ? outgoing().screen : stream,
+    [outgoing]
+  );
+
   const publishLocalMedia = useCallback(() => {
     const paused = pausedRef.current;
     setLocalMedia({
-      mic: micStreamRef.current?.id ?? null,
-      camera: paused.camera ? null : (cameraStreamRef.current?.id ?? null),
-      screen: screenStreamRef.current?.id ?? null,
+      mic: micStreamRef.current ? outgoing().mic.id : null,
+      camera: paused.camera || !cameraStreamRef.current ? null : outgoing().camera.id,
+      screen: screenStreamRef.current ? outgoing().screen.id : null,
       ...(micStreamRef.current && (mutedRef.current || paused.mic) ? { micMuted: true } : {}),
       ...(micStreamRef.current && megaphoneRef.current ? { megaphone: true } : {}),
     });
@@ -432,16 +524,44 @@ export function useRealtimeMedia({ selfId, players, sendSignal }: UseRealtimeMed
     [publishLocalMedia]
   );
 
-  /** Adds our tracks to a connection, holding the mic back while muted. */
+  /**
+   * Adds our tracks to a connection, holding the mic back while muted.
+   *
+   * A track goes into a slot (transceiver) this side has stopped sending on
+   * where it can, rather than a new one: every new slot adds to the offer,
+   * which grew with each share stopped and started until it was too big to
+   * relay, and the second or third share silently never arrived. Where the
+   * browser can't relabel a reused slot's stream (setStreams), a new slot.
+   */
   const addLocalTracks = useCallback((peer: Peer, stream: MediaStream) => {
+    const out = outFor(stream);
     for (const track of stream.getTracks()) {
-      const sender = peer.connection.addTrack(track, stream);
+      const transceivers = peer.connection.getTransceivers();
+      const free = transceivers.find(
+        (t) =>
+          slotOwner.get(t) === out.id &&
+          t.currentDirection !== "stopped" &&
+          (t.direction === "recvonly" || t.direction === "inactive") &&
+          t.sender.track === null &&
+          t.sender !== peer.micSender &&
+          t.receiver.track?.kind === track.kind
+      );
+      let sender: RTCRtpSender;
+      if (free) {
+        free.direction = free.direction === "recvonly" ? "sendrecv" : "sendonly";
+        void free.sender.replaceTrack(track).catch(() => {});
+        sender = free.sender;
+      } else {
+        sender = peer.connection.addTrack(track, out);
+        const opened = peer.connection.getTransceivers().find((t) => t.sender === sender);
+        if (opened) slotOwner.set(opened, out.id);
+      }
       if (stream === micStreamRef.current && track.kind === "audio") {
         peer.micSender = sender;
         if (mutedRef.current) void sender.replaceTrack(null);
       }
     }
-  }, []);
+  }, [outFor]);
 
   /** Starts or stops actually sending the mic on every connection. */
   const syncMicSending = useCallback((isMuted: boolean) => {
@@ -474,9 +594,10 @@ export function useRealtimeMedia({ selfId, players, sendSignal }: UseRealtimeMed
       const isScreen = screenStreamRef.current?.getTracks().includes(sender.track) ?? false;
       const parameters = sender.getParameters();
       if (!parameters.encodings || parameters.encodings.length === 0) parameters.encodings = [{}];
+      const peers = peersRef.current.size;
       parameters.encodings[0].maxBitrate = isScreen
-        ? (relayed ? RELAYED_SCREEN_MAX_BITRATE : SCREEN_MAX_BITRATE)
-        : (relayed ? RELAYED_CAMERA_MAX_BITRATE : CAMERA_MAX_BITRATE);
+        ? shareOf(relayed ? RELAYED_SCREEN_MAX_BITRATE : SCREEN_MAX_BITRATE, SCREEN_UPLOAD_BUDGET, SCREEN_MIN_BITRATE, peers)
+        : shareOf(relayed ? RELAYED_CAMERA_MAX_BITRATE : CAMERA_MAX_BITRATE, CAMERA_UPLOAD_BUDGET, CAMERA_MIN_BITRATE, peers);
       sender.setParameters(parameters).catch(() => {
         // Not fatal: some browsers refuse mid-negotiation, and the stream
         // still works, just without our ceiling.
@@ -570,10 +691,17 @@ export function useRealtimeMedia({ selfId, players, sendSignal }: UseRealtimeMed
     [ensureAudioContext]
   );
 
+  /**
+   * Closes our connection with someone. Unless it was their side that
+   * ended it, they're told ("bye", to their connection), so both ends let
+   * go together: before, one side could close while the other kept a dead
+   * connection, and the next share's offer went into it and was lost.
+   */
   const closePeer = useCallback(
-    (peerId: string) => {
+    (peerId: string, tell = true) => {
       const peer = peersRef.current.get(peerId);
       if (!peer) return;
+      if (tell) sendSignalRef.current(peerId, { kind: "bye", session: peer.session, ...(peer.remoteSession ? { to: peer.remoteSession } : {}) });
       for (const streamId of Array.from(peer.audio.keys())) detachAudio(peer, streamId);
       peer.connection.close();
       peersRef.current.delete(peerId);
@@ -587,6 +715,25 @@ export function useRealtimeMedia({ selfId, players, sendSignal }: UseRealtimeMed
     },
     [detachAudio, bumpStreams]
   );
+
+  /** A connection that's stuck or failed: dropped, and made again after a
+   *  wait that doubles each time in a row it happens. */
+  const resetPeer = useCallback(
+    (peerId: string) => {
+      const failures = (failuresRef.current.get(peerId) ?? 0) + 1;
+      failuresRef.current.set(peerId, failures);
+      closePeer(peerId);
+      const wait = Math.min(RETRY_MAX_MS, RETRY_MS * 2 ** (failures - 1));
+      busyUntilRef.current.set(peerId, Date.now() + wait);
+      window.setTimeout(replan, wait + 50);
+    },
+    [closePeer, replan]
+  );
+
+  /** A signal to someone on this connection, marked with whose it is. */
+  const signalPeer = useCallback((peerId: string, peer: Peer, data: Record<string, unknown>) => {
+    sendSignalRef.current(peerId, { ...data, session: peer.session, ...(peer.remoteSession ? { to: peer.remoteSession } : {}) });
+  }, []);
 
   const createPeer = useCallback(
     (peerId: string) => {
@@ -606,11 +753,16 @@ export function useRealtimeMedia({ selfId, players, sendSignal }: UseRealtimeMed
         pendingCandidates: [],
         micSender: null,
         createdAt: Date.now(),
+        session: newSession(),
+        remoteSession: null,
+        queue: Promise.resolve(),
+        offerAt: 0,
+        disconnectedAt: 0,
       };
       peersRef.current.set(peerId, peer);
 
       connection.onicecandidate = (event) => {
-        if (event.candidate) sendSignalRef.current(peerId, { kind: "ice", candidate: event.candidate.toJSON() });
+        if (event.candidate) signalPeer(peerId, peer, { kind: "ice", candidate: event.candidate.toJSON() });
       };
 
       // Fires whenever tracks are added or removed on either side, which is
@@ -620,7 +772,8 @@ export function useRealtimeMedia({ selfId, players, sendSignal }: UseRealtimeMed
           peer.makingOffer = true;
           await setTunedLocalDescription(connection);
           if (connection.localDescription) {
-            sendSignalRef.current(peerId, { kind: "sdp", description: connection.localDescription.toJSON() });
+            if (connection.localDescription.type === "offer") peer.offerAt = Date.now();
+            signalPeer(peerId, peer, { kind: "sdp", description: connection.localDescription.toJSON() });
           }
         } catch (err) {
           console.warn("Media negotiation failed:", err);
@@ -630,10 +783,12 @@ export function useRealtimeMedia({ selfId, players, sendSignal }: UseRealtimeMed
       };
 
       connection.onconnectionstatechange = () => {
+        if (peersRef.current.get(peerId) !== peer) return;
         if (connection.connectionState === "connected") {
           applySendCaps(peer);
           void checkRelayed(peer);
           peer.restartedIce = false;
+          failuresRef.current.delete(peerId);
           return;
         }
         if (connection.connectionState !== "failed") return;
@@ -653,7 +808,7 @@ export function useRealtimeMedia({ selfId, players, sendSignal }: UseRealtimeMed
             console.warn("ICE restart failed:", err);
           }
         }
-        closePeer(peerId);
+        resetPeer(peerId);
       };
 
       connection.ontrack = (event) => {
@@ -680,7 +835,7 @@ export function useRealtimeMedia({ selfId, players, sendSignal }: UseRealtimeMed
       for (const stream of localStreams()) addLocalTracks(peer, stream);
       return peer;
     },
-    [applySendCaps, attachAudio, closePeer, detachAudio, localStreams, bumpStreams, addLocalTracks]
+    [applySendCaps, attachAudio, resetPeer, signalPeer, detachAudio, localStreams, bumpStreams, addLocalTracks]
   );
 
   /** Sends a newly started local stream to everyone already connected. */
@@ -719,60 +874,99 @@ export function useRealtimeMedia({ selfId, players, sendSignal }: UseRealtimeMed
         // They're over budget and we didn't make their cut: leave it a
         // while rather than retrying at once.
         busyUntilRef.current.set(from, Date.now() + BUSY_BACKOFF_MS);
-        closePeer(from);
+        closePeer(from, false);
         return;
       }
+      let peer = peersRef.current.get(from);
+      if (data.kind === "bye") {
+        // They've closed their end. Ours goes too, if it's the one they
+        // mean (an old bye for a connection since replaced is ignored),
+        // and connections are planned again: if either of us still has
+        // something to send, a fresh one is made at once.
+        if (peer && (!data.to || data.to === peer.session)) {
+          closePeer(from, false);
+          replan();
+        }
+        return;
+      }
+      const offer = data.kind === "sdp" && data.description.type === "offer";
+      if (peer && data.session) {
+        // From a newer connection of theirs than the one ours is paired
+        // with: they started over. An offer replaces ours with a fresh
+        // connection; anything else from it is stray and dropped.
+        if (peer.remoteSession && data.session !== peer.remoteSession) {
+          if (!offer) return;
+          closePeer(from, false);
+          peer = undefined;
+        } else if (data.to && data.to !== peer.session) {
+          // Meant for a connection of ours that's gone (they'll have had
+          // its bye, and will start over).
+          return;
+        }
+      }
+      // A signal for a connection we don't have: only an offer starts one
+      // (an older client marks none, and is let through as before).
+      if (!peer && data.session && !offer) return;
       // An offer can arrive before we know the sender has media, so accept
       // the connection and let the roster effect tidy up if it's unwanted,
       // unless the room is over budget and they aren't among the peers
       // this side would choose.
       const acceptable = acceptableRef.current;
-      if (!peersRef.current.has(from) && acceptable && !acceptable.has(from)) {
+      if (!peer && acceptable && !acceptable.has(from)) {
         sendSignalRef.current(from, { kind: "busy" });
         return;
       }
-      const peer = peersRef.current.get(from) ?? createPeer(from);
-      const { connection } = peer;
+      const current = peer ?? createPeer(from);
+      if (data.session && data.kind === "sdp") current.remoteSession = data.session;
+      const { connection } = current;
 
-      void (async () => {
+      // One at a time, in the order they came: an answer and the
+      // candidates after it, or two offers close together, must not
+      // overlap (setRemoteDescription is asynchronous).
+      current.queue = current.queue.then(async () => {
+        if (peersRef.current.get(from) !== current) return;
         try {
-          if (data.kind === "sdp" && data.description) {
+          if (data.kind === "sdp") {
             const description = data.description;
-            const collision = description.type === "offer" && (peer.makingOffer || connection.signalingState !== "stable");
-            peer.ignoreOffer = !peer.polite && collision;
-            if (peer.ignoreOffer) return;
+            const collision = description.type === "offer" && (current.makingOffer || connection.signalingState !== "stable");
+            current.ignoreOffer = !current.polite && collision;
+            if (current.ignoreOffer) return;
+            // An answer when we aren't waiting for one is a late answer to
+            // an offer already superseded: applying it would throw.
+            if (description.type === "answer" && connection.signalingState !== "have-local-offer") return;
             await connection.setRemoteDescription(description);
             // Anything that arrived early can go in now that there's a
             // remote description to attach it to.
-            for (const candidate of peer.pendingCandidates.splice(0)) {
+            for (const candidate of current.pendingCandidates.splice(0)) {
               await connection.addIceCandidate(candidate).catch(() => {});
             }
             if (description.type === "offer") {
               await setTunedLocalDescription(connection);
-              if (connection.localDescription) {
-                sendSignalRef.current(from, { kind: "sdp", description: connection.localDescription.toJSON() });
-              }
+              if (connection.localDescription) signalPeer(from, current, { kind: "sdp", description: connection.localDescription.toJSON() });
             }
-            applySendCaps(peer);
-          } else if (data.kind === "ice" && data.candidate) {
+            applySendCaps(current);
+          } else {
             if (!connection.remoteDescription) {
               // Bounded, so a peer can't fill memory with candidates for an
               // offer it never sends.
-              if (peer.pendingCandidates.length < MAX_PENDING_CANDIDATES) peer.pendingCandidates.push(data.candidate);
+              if (current.pendingCandidates.length < MAX_PENDING_CANDIDATES) current.pendingCandidates.push(data.candidate);
               return;
             }
             try {
               await connection.addIceCandidate(data.candidate);
             } catch (err) {
-              if (!peer.ignoreOffer) throw err;
+              if (!current.ignoreOffer) throw err;
             }
           }
         } catch (err) {
           console.warn("Media signalling failed:", err);
+          // A connection that can't take the other side's description is
+          // no use to either of us: start over, both ends.
+          if (data.kind === "sdp" && peersRef.current.get(from) === current) resetPeer(from);
         }
-      })();
+      });
     },
-    [applySendCaps, createPeer, closePeer]
+    [applySendCaps, createPeer, closePeer, resetPeer, replan, signalPeer]
   );
 
   const enableMic = useCallback(async () => {
@@ -1025,6 +1219,8 @@ export function useRealtimeMedia({ selfId, players, sendSignal }: UseRealtimeMed
       players,
       localActive,
       localMegaphone: megaphoneRef.current && micEnabled,
+      localPresenting: screenOn || presenters.has(selfId),
+      presenters,
       here: localPositionRef.current,
       existing: peersRef.current,
       busyUntil: busyUntilRef.current,
@@ -1038,7 +1234,33 @@ export function useRealtimeMedia({ selfId, players, sendSignal }: UseRealtimeMed
       closePeer(id);
     }
     for (const id of plan.create) createPeer(id);
-  }, [players, selfId, localActive, megaphone, createPeer, closePeer]);
+    // More or fewer viewers: each one's share of the upload changes.
+    if (peersRef.current.size !== capsForRef.current) {
+      capsForRef.current = peersRef.current.size;
+      for (const peer of peersRef.current.values()) applySendCaps(peer);
+    }
+  }, [players, selfId, localActive, screenOn, presenters, megaphone, createPeer, closePeer, applySendCaps, replanTick]);
+
+  // A watchdog over every connection: one stuck (an offer never answered,
+  // never connecting, or the other side lost for a while) is dropped and
+  // made again, so a share always gets through in the end instead of
+  // waiting on a connection that will never carry it.
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      const now = Date.now();
+      for (const [id, peer] of Array.from(peersRef.current.entries())) {
+        const { connection } = peer;
+        const state = connection.connectionState;
+        if (state === "disconnected") peer.disconnectedAt ||= now;
+        else peer.disconnectedAt = 0;
+        const unanswered = connection.signalingState === "have-local-offer" && peer.offerAt > 0 && now - peer.offerAt > OFFER_TIMEOUT_MS;
+        const neverConnected = (state === "new" || state === "connecting") && now - peer.createdAt > CONNECT_TIMEOUT_MS;
+        const lost = peer.disconnectedAt > 0 && now - peer.disconnectedAt > DISCONNECTED_TIMEOUT_MS;
+        if (unanswered || neverConnected || lost) resetPeer(id);
+      }
+    }, 2000);
+    return () => window.clearInterval(timer);
+  }, [resetPeer]);
 
   useEffect(
     () => () => {
@@ -1084,11 +1306,20 @@ export function useRealtimeMedia({ selfId, players, sendSignal }: UseRealtimeMed
           // Walls between you (layout.ts): quieter and muffled from the next
           // room, more so further. The megaphone carries through them.
           const wall = player.media?.megaphone ? throughWalls(0) : throughWalls(wallsBetween(soundZoneAt(player.position[0], player.position[2], player.position[1] + 1.5), localZone));
-          for (const audio of peer.audio.values()) {
+          // A shared tab's sound comes from the screen showing it, heard
+          // across the room (a video in a lesson reaches the back row).
+          const spot = player.media?.screen ? screenSpotsRef.current.get(peerId) : undefined;
+          for (const [streamId, audio] of peer.audio.entries()) {
             const now = audio.gain.context.currentTime;
-            audio.gain.gain.setTargetAtTime(volume, now, 0.1);
-            audio.walls.gain.setTargetAtTime(wall.volume, now, 0.25);
-            audio.muffle.frequency.setTargetAtTime(wall.cutoff, now, 0.25);
+            let level = volume;
+            let through = wall;
+            if (spot && streamId === player.media?.screen && !isPlayerBlocked(peerId)) {
+              level = Math.max(volume, screenVolume(spot[0] - localPosition[0], spot[2] - localPosition[2]));
+              through = throughWalls(wallsBetween(soundZoneAt(spot[0], spot[2], spot[1] + 1.5), localZone));
+            }
+            audio.gain.gain.setTargetAtTime(level, now, 0.1);
+            audio.walls.gain.setTargetAtTime(through.volume, now, 0.25);
+            audio.muffle.frequency.setTargetAtTime(through.cutoff, now, 0.25);
           }
         }
         // Speaking means their microphone, not the audio from a shared tab.
@@ -1162,29 +1393,46 @@ function rmsLevel(analyser: AnalyserNode): number {
 /** ICE candidates kept for a peer before its offer arrives. A real call
  *  gathers a handful per network interface. */
 const MAX_PENDING_CANDIDATES = 64;
-/** A real SDP offer or answer is a few KB. */
-const MAX_SDP_CHARS = 24 * 1024;
+/** A real SDP offer or answer is a few KB, a bit more per stream in it.
+ *  (Stopped streams' slots are reused, so it doesn't grow with each share;
+ *  this is room to spare. The room server's own cap is above it.) */
+const MAX_SDP_CHARS = 80 * 1024;
 
-type Signal =
-  | { kind: "busy" }
-  | { kind: "sdp"; description: RTCSessionDescriptionInit }
-  | { kind: "ice"; candidate: RTCIceCandidateInit };
+/** Which connections a signal is between: the sender's (`session`) and,
+ *  once it knows it, the receiver's (`to`). Absent from older clients. */
+type Sessions = { session?: string; to?: string };
+type Signal = Sessions &
+  (
+    | { kind: "busy" }
+    | { kind: "bye" }
+    | { kind: "sdp"; description: RTCSessionDescriptionInit }
+    | { kind: "ice"; candidate: RTCIceCandidateInit }
+  );
+
+const sessionField = (value: unknown) => (typeof value === "string" && value.length > 0 && value.length <= 64 ? value : undefined);
 
 /** A signal from another browser, checked, or null to ignore it. */
-function parseSignal(raw: unknown): Signal | null {
+export function parseSignal(raw: unknown): Signal | null {
   if (typeof raw !== "object" || raw === null) return null;
   const data = raw as Record<string, unknown>;
-  if (data.kind === "busy") return { kind: "busy" };
+  const ids: Sessions = {};
+  const session = sessionField(data.session);
+  const to = sessionField(data.to);
+  if (session) ids.session = session;
+  if (to) ids.to = to;
+  if (data.kind === "busy") return { kind: "busy", ...ids };
+  if (data.kind === "bye") return { kind: "bye", ...ids };
   if (data.kind === "sdp") {
     const d = data.description as Record<string, unknown> | undefined;
     if (!d || (d.type !== "offer" && d.type !== "answer") || typeof d.sdp !== "string" || d.sdp.length > MAX_SDP_CHARS) return null;
-    return { kind: "sdp", description: { type: d.type, sdp: d.sdp } };
+    return { kind: "sdp", description: { type: d.type, sdp: d.sdp }, ...ids };
   }
   if (data.kind === "ice") {
     const c = data.candidate as Record<string, unknown> | undefined;
     if (!c || typeof c.candidate !== "string" || c.candidate.length > 1024) return null;
     return {
       kind: "ice",
+      ...ids,
       candidate: {
         candidate: c.candidate,
         sdpMid: typeof c.sdpMid === "string" ? c.sdpMid : null,

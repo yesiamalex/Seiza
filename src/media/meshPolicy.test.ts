@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { PlayerMedia } from "../multiplayer/types";
-import { BUSY_BACKOFF_MS, PEER_MIN_LIFETIME_MS, planPeers, rankPeers, tuneOpus, VOICE_FULL_DISTANCE, VOICE_MESH_SOFT_CAP, VOICE_SILENT_DISTANCE, voiceVolume, type PeerPlanInput, MEGAPHONE_VOLUME } from "./meshPolicy";
+import { BUSY_BACKOFF_MS, PEER_MIN_LIFETIME_MS, planPeers, rankPeers, tuneOpus, VOICE_FULL_DISTANCE, VOICE_MESH_SOFT_CAP, VOICE_SILENT_DISTANCE, voiceVolume, type PeerPlanInput, MEGAPHONE_VOLUME, screenVolume } from "./meshPolicy";
 
 const MIC: PlayerMedia = { mic: "m" };
 const MUTED: PlayerMedia = { mic: "m", micMuted: true };
@@ -61,6 +61,33 @@ describe("planPeers within the budget", () => {
 
 describe("planPeers over the budget", () => {
   const crowd = room(20);
+
+  it("a presenter reaches everyone in a big class, not only the nearest", () => {
+    expect(plan({ players: room(30), localPresenting: true }).create).toHaveLength(30);
+    expect(plan({ players: room(30), localPresenting: true }).acceptable).toBeNull();
+  });
+
+  it("everyone connects to a presenter first, however far away", () => {
+    const players = room(30, MUTED);
+    players.p30.media = { screen: "s" };
+    const result = plan({ players, localActive: false });
+    expect(result.create).toContain("p30");
+    expect(result.acceptable?.has("p30")).toBe(true);
+  });
+
+  it("a camera on a world screen counts as presenting too", () => {
+    const players = room(30, MUTED);
+    players.p29.media = { camera: "c" };
+    expect(plan({ players, presenters: new Set(["p29"]) }).create).toContain("p29");
+    expect(plan({ players }).create).not.toContain("p29");
+  });
+
+  it("keeps a far presenter it already has, past the hysteresis", () => {
+    const players = room(30, MUTED);
+    players.p30.media = { screen: "s" };
+    const result = plan({ players, existing: new Map([["p30", { createdAt: 0 }]]) });
+    expect(result.closeBusy).not.toContain("p30");
+  });
 
   it("connects to the nearest, not whoever came first in the roster", () => {
     const result = plan({ players: crowd });
@@ -168,5 +195,14 @@ describe("the megaphone", () => {
   it("is heard wherever you are", () => {
     expect(voiceVolume(40, 0)).toBe(0);
     expect(Math.max(voiceVolume(40, 0), MEGAPHONE_VOLUME)).toBeGreaterThan(0.8);
+  });
+});
+
+describe("screenVolume", () => {
+  it("fills a room, then fades out about as far as a screen still reads", () => {
+    expect(screenVolume(0, 9)).toBe(1);
+    expect(screenVolume(0, 20)).toBeGreaterThan(voiceVolume(0, 20));
+    expect(screenVolume(0, 25)).toBeGreaterThan(0.3);
+    expect(screenVolume(0, 41)).toBe(0);
   });
 });
