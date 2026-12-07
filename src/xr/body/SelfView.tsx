@@ -91,6 +91,9 @@ export function SelfView({ vrm, firstPerson, lying = false }: { vrm: VRM | null;
       restQuat: new THREE.Quaternion(),
       eye: new THREE.Vector3(),
       turn: new THREE.Quaternion(),
+      head: new THREE.Matrix4(),
+      headPos: new THREE.Vector3(),
+      headScale: new THREE.Vector3(),
       groundPos: new THREE.Vector3(),
       lastGroundPos: null as THREE.Vector3 | null,
       speed: 0,
@@ -136,8 +139,18 @@ export function SelfView({ vrm, firstPerson, lying = false }: { vrm: VRM | null;
       scratch.lastGroundPos = null;
       return;
     }
-    head.updateWorldMatrix(true, false);
-    const eye = head.localToWorld(scratch.eye.copy(rig.eyeOffset));
+    // The head as the animation posed it, without the moods layered on for
+    // others to see (selfViewStore.calmHead): a seiza shiver shook the
+    // whole view, a shared screen with it.
+    const calm = selfViewStore.calmHead;
+    if (calm.valid) {
+      vrm.scene.updateWorldMatrix(true, false);
+      scratch.head.multiplyMatrices(vrm.scene.matrixWorld, calm.matrix);
+    } else {
+      head.updateWorldMatrix(true, false);
+      scratch.head.copy(head.matrixWorld);
+    }
+    const eye = scratch.eye.copy(rig.eyeOffset).applyMatrix4(scratch.head);
     parent.worldToLocal(eye);
 
     // The head's turn away from rest, in the group's space. Normalized
@@ -146,7 +159,8 @@ export function SelfView({ vrm, firstPerson, lying = false }: { vrm: VRM | null;
     // turn as seen from the group. The local avatar's head is never given
     // the look pitch (the camera has that already), so all of it is
     // animation.
-    const turn = head.getWorldQuaternion(scratch.turn);
+    const turn = scratch.turn;
+    scratch.head.decompose(scratch.headPos, turn, scratch.headScale);
     turn.premultiply(parent.getWorldQuaternion(scratch.parentQuat).invert());
     turn.multiply(scratch.restQuat.copy(vrm.scene.quaternion).invert());
     const angle = 2 * Math.acos(Math.min(1, Math.abs(turn.w)));

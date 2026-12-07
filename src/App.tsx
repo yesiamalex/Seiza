@@ -52,6 +52,7 @@ import { XrBodyTracker } from "./xr/body/XrBodyTracker";
 import { TrackedBody } from "./xr/body/TrackedBody";
 import { reachScale, setAvatarReach } from "./avatar/avatarReach";
 import { SelfView } from "./xr/body/SelfView";
+import { selfViewStore } from "./xr/body/selfViewStore";
 import { LOCAL_TRACKING_SOURCE } from "./xr/body/trackingStore";
 import { XrHud, type XrHudModel } from "./xr/hud/XrHud";
 import { setXrControls, useXrControls } from "./xr/controls";
@@ -1832,6 +1833,7 @@ export default function App() {
               pant={heatReactions && localHeat >= 2 ? (localHeat === 3 ? 1 : 0.6) : 0}
               doze={seiza.phase === "dozing"}
               tremble={numbLegs ? 0.6 : enduranceTremble(seiza.phase)}
+              calmHead={selfViewStore.calmHead}
             />
             {/* VR only: your own hands and body following yours. */}
             <TrackedBody vrm={localVrm} source={LOCAL_TRACKING_SOURCE} layerWeightsRef={localLayerWeightsRef} />

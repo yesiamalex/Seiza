@@ -342,6 +342,13 @@ guarantee yet.
   fallen asleep, you walk slowly for a few seconds. Your best time is saved
   in the browser.
 
+  In first person, your own view stays steady through all of it: the nod,
+  the trembling, and the panting after a hot walk are for others to see.
+  Your eyes follow the head as the animation poses it, before those are
+  layered on (`calmHead` in `src/xr/body/selfViewStore.ts`), so a shared
+  screen you're watching doesn't shake. A bow or a nod you choose still
+  moves your view.
+
   Everyone sees these phases on your avatar, timed by their own browser from
   when you knelt, so the phases add nothing to the network protocol. The
   readout can fold to one line or a badge in the top bar. Its power button,

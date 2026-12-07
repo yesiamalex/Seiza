@@ -401,6 +401,10 @@ export interface AvatarAnimatorProps {
   /** Heat reactions (heat.ts): quick, shallow breaths after a hot walk, 0 to 1. */
   pant?: number;
   tremble?: number;
+  /** Your own avatar only: where to write the head's pose before the
+   *  moods above are added (selfViewStore.calmHead), so your first-person
+   *  view doesn't shiver, heave, or nod off with them. */
+  calmHead?: { matrix: THREE.Matrix4; valid: boolean };
   /** Update every Nth frame instead of every frame (see RemotePlayers'
    *  detail planner): for avatars far away or out of view. Time still
    *  advances in full, so gestures and reactions keep their timing. */
@@ -461,8 +465,17 @@ export function AvatarAnimator({
   doze = false,
   pant = 0,
   tremble = 0,
+  calmHead,
   updateEvery,
 }: AvatarAnimatorProps) {
+  const calmHeadRef = useRef(calmHead);
+  calmHeadRef.current = calmHead;
+  useEffect(
+    () => () => {
+      if (calmHead) calmHead.valid = false;
+    },
+    [calmHead]
+  );
   const dozeRef = useRef(doze);
   dozeRef.current = doze;
   const trembleRef = useRef(tremble);
@@ -1077,6 +1090,18 @@ export function AvatarAnimator({
       // pitch (looking up) is a negative rotation about X here.
       if (neck) neck.rotation.x -= state.headPitch * NECK_PITCH_SHARE;
       if (head) head.rotation.x -= state.headPitch * (1 - NECK_PITCH_SHARE);
+    }
+
+    // The head as posed so far, for your own first-person view (calmHead):
+    // what's added below is for others to see.
+    const calm = calmHeadRef.current;
+    if (calm) {
+      const head = vrm.humanoid.getNormalizedBoneNode("head");
+      if (head) {
+        head.updateWorldMatrix(true, false);
+        calm.matrix.copy(vrm.scene.matrixWorld).invert().multiply(head.matrixWorld);
+        calm.valid = true;
+      } else calm.valid = false;
     }
 
     // --- seiza endurance -------------------------------------------------

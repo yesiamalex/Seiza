@@ -23,4 +23,10 @@ export const selfViewStore = {
    *  (scene/Mirror.tsx) shows the head for its own pass. */
   hiddenHead: null as THREE.Object3D | null,
   avatar: null as THREE.Object3D | null,
+  /** The head as the animation posed it, before the moods layered on top
+   *  (a seiza shiver, panting, a dozing nod), relative to the avatar's
+   *  scene: AvatarAnimator writes it for your own avatar, and SelfView
+   *  sees from it. Those moods are for others to see; riding them, your
+   *  own view shook, and a shared screen with it. */
+  calmHead: { matrix: new THREE.Matrix4(), valid: false },
 };
