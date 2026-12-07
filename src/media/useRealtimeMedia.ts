@@ -142,22 +142,36 @@ function buildStaticIceServers(): RTCIceServer[] {
 /** Shape of the Worker's /api/turn-credentials response. */
 interface IceServerResponse {
   iceServers?: RTCIceServer | RTCIceServer[];
+  /** Seconds the credential lasts. */
+  ttl?: number;
 }
 
-async function fetchIceServers(signal: AbortSignal): Promise<RTCIceServer[] | null> {
+/** A credential's life when the server doesn't say. */
+const DEFAULT_TURN_TTL_SECONDS = 7200;
+
+/**
+ * TURN credentials from this deployment's Worker: the list and how long
+ * it lasts; "none" when the deployment has no TURN key (404), so it isn't
+ * asked again; null when it failed this time (try again).
+ */
+async function fetchIceServers(signal: AbortSignal): Promise<{ servers: RTCIceServer[]; ttl: number } | "none" | null> {
   try {
-    const response = await fetch("/api/turn-credentials", { signal });
+    const response = await fetch("/api/turn-credentials", { signal, cache: "no-store" });
     // 404 is the documented "this deployment has no TURN key" answer,
     // not a failure worth logging.
+    if (response.status === 404) return "none";
     if (!response.ok) return null;
     const body = (await response.json()) as IceServerResponse;
-    // Cloudflare returns a single object; the spec-shaped answer is an
-    // array. Accept either.
+    // Cloudflare's current endpoint answers with an array, its older one
+    // with a single object. Accept either.
     const list = Array.isArray(body.iceServers) ? body.iceServers : body.iceServers ? [body.iceServers] : [];
     if (list.length === 0) return null;
     // Keep STUN in the list: TURN relaying costs bandwidth, so a direct
-    // path should still win when one exists.
-    return [...STUN_ONLY, ...list];
+    // path should still win when one exists. TURN is the fallback ICE
+    // turns to by itself when no direct path works (UDP 3478 and 443,
+    // TCP 80, TLS 443 and 5349, for networks that block the others).
+    const ttl = typeof body.ttl === "number" && body.ttl > 0 ? body.ttl : DEFAULT_TURN_TTL_SECONDS;
+    return { servers: [...STUN_ONLY, ...list], ttl };
   } catch {
     return null;
   }
@@ -265,12 +279,40 @@ export function useRealtimeMedia({ selfId, players, sendSignal }: UseRealtimeMed
   // actually fails.
   const iceServersRef = useRef<RTCIceServer[]>(buildStaticIceServers());
 
+  // Fetched on load, again (backing off) if that fails, and fresh before
+  // each runs out: Cloudflare disconnects a relayed connection soon after
+  // its credential expires, so a long meeting on a relay would drop at
+  // the two-hour mark. Fresh credentials go to every live connection too
+  // (setConfiguration, as Cloudflare's docs say), for its next ICE
+  // restart or relay refresh.
   useEffect(() => {
     const controller = new AbortController();
-    void fetchIceServers(controller.signal).then((servers) => {
-      if (servers) iceServersRef.current = servers;
-    });
-    return () => controller.abort();
+    let timer = 0;
+    let failures = 0;
+    const load = async () => {
+      const got = await fetchIceServers(controller.signal);
+      if (controller.signal.aborted || got === "none") return;
+      if (!got) {
+        failures += 1;
+        timer = window.setTimeout(() => void load(), Math.min(120_000, 5_000 * 2 ** (failures - 1)));
+        return;
+      }
+      failures = 0;
+      iceServersRef.current = got.servers;
+      for (const peer of peersRef.current.values()) {
+        try {
+          peer.connection.setConfiguration({ ...peer.connection.getConfiguration(), iceServers: got.servers });
+        } catch {
+          // A closing connection; the next one is made with the new list.
+        }
+      }
+      timer = window.setTimeout(() => void load(), Math.max(60_000, got.ttl * 1000 * 0.75));
+    };
+    void load();
+    return () => {
+      controller.abort();
+      window.clearTimeout(timer);
+    };
   }, []);
 
   const [micEnabled, setMicEnabled] = useState(false);

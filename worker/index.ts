@@ -86,9 +86,11 @@ export interface Env {
   CLOUDFLARE_TURN_KEY_API_TOKEN?: string;
 }
 
-/** How long a minted TURN credential stays valid. Two hours comfortably
- *  outlives a class or a meeting while keeping a leaked credential
- *  short-lived; the client re-fetches on reload. */
+/** How long a minted TURN credential stays valid. Kept short so a leaked
+ *  one is soon useless; the client fetches a fresh one before it runs out
+ *  (it's told the TTL) and hands it to its live connections, since
+ *  Cloudflare disconnects a relayed connection soon after its credential
+ *  expires. */
 const TURN_CREDENTIAL_TTL_SECONDS = 7200;
 
 /**
@@ -112,7 +114,10 @@ const TURN_CREDENTIAL_TTL_SECONDS = 7200;
  * is per-isolate rather than global — good enough to stop a loop, not a
  * distributed abuse defence.
  */
-const TURN_MINTS_PER_WINDOW = 20;
+/* A whole classroom or office can share one public IP, and those are just
+ * the networks that need the relay; each page mints one on load and one
+ * every hour and a half after. */
+const TURN_MINTS_PER_WINDOW = 300;
 const turnMintCounts = new Map<string, { count: number; windowStart: number }>();
 
 function isTurnRateLimited(ip: string): boolean {
@@ -184,7 +189,24 @@ async function handleTurnCredentials(request: Request, env: Env): Promise<Respon
     });
   }
 
-  return new Response(await upstream.text(), {
+  // Cloudflare's generate-ice-servers answers with an array (a STUN entry
+  // and a TURN one); its older endpoint with one object. Either way the
+  // client gets an array, and how long the credential lasts, so it can
+  // fetch the next one in time.
+  let iceServers: unknown;
+  try {
+    iceServers = ((await upstream.json()) as { iceServers?: unknown }).iceServers;
+  } catch {
+    iceServers = undefined;
+  }
+  const list = Array.isArray(iceServers) ? iceServers : iceServers ? [iceServers] : [];
+  if (list.length === 0) {
+    return new Response(JSON.stringify({ iceServers: [] }), {
+      status: 502,
+      headers: { "content-type": "application/json", "cache-control": "no-store" },
+    });
+  }
+  return new Response(JSON.stringify({ iceServers: list, ttl: TURN_CREDENTIAL_TTL_SECONDS }), {
     headers: {
       "content-type": "application/json",
       // Credentials are per-browser and time-limited: never let a shared

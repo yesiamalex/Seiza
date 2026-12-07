@@ -879,7 +879,8 @@ own account.
    variables.
 3. Redeploy, unless saving the secrets already created a new version. The
    client fetches credentials from `/api/turn-credentials` when the page
-   loads.
+   loads. If that fails, it tries again after 5 seconds, then less often,
+   up to every 2 minutes.
 4. Check that it works: open `https://<your-worker>/api/turn-credentials`.
    - A list of `iceServers` with `turn:` URLs means TURN is on.
    - `404` with `{"iceServers":[]}` means the Worker can't see one or both
@@ -887,7 +888,11 @@ own account.
 
 The API token never reaches the browser. It stays in the Worker, which is why
 the `/api/turn-credentials` endpoint exists. Credentials sent to a browser
-expire after two hours and are marked `no-store`.
+expire after two hours and are marked `no-store`. The response says how long
+they last (`ttl`), and the browser gets fresh ones at three quarters of that
+and hands them to every open connection (`setConfiguration`). Cloudflare
+cuts a relayed connection soon after its credentials expire, so without the
+refresh a class longer than two hours would lose everyone on the relay.
 
 TURN is optional. Without it, the endpoint returns an empty list, the client
 uses STUN only, and anyone whose network allows a direct connection is
@@ -926,9 +931,11 @@ Four safeguards keep costs under control:
    reading the selected ICE candidate pair from `getStats()`. The picture is
    softer on those connections, in exchange for a predictable bill.
 3. **Credentials are short-lived and rate-limited.** Each lasts two hours, is
-   marked `no-store`, and one IP address can create at most 20 per hour. A
-   browser needs one per page load, so this limit only stops a script that
-   tries to collect credentials.
+   marked `no-store`, and one IP address can create at most 300 per hour.
+   A browser needs one per page load and one more every 90 minutes. A whole
+   classroom often shares one IP address, so the limit is set for a class
+   reloading at once, and still stops a script that tries to collect
+   credentials.
 4. **The API token never reaches the browser.**
 
 In the Cloudflare dashboard, also:
