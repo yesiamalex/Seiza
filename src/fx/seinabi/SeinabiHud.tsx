@@ -7,6 +7,7 @@ import { L, useLang } from "../../i18n/lang";
 import { useStore } from "../../addons/store";
 import { panelStyle, pillButtonStyle } from "../../ui/styles";
 import { launchSeinabi, seinabi } from "./seinabi";
+import { FireworkIcon } from "../../ui/icons";
 import type { SeinabiShow } from "../../multiplayer/types";
 
 const SHOWS: { id: SeinabiShow; en: string; ja: string; hint: [string, string] }[] = [
@@ -20,7 +21,9 @@ export function SeinabiLauncher({ disabled }: { disabled?: boolean }) {
   useLang();
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 6, borderTop: "1px solid rgba(255,255,255,0.12)", paddingTop: 8 }}>
-      <strong>🎆 {L("Seinabi: fireworks", "セイナビ:花火")}</strong>
+      <strong style={{ display: "inline-flex", alignItems: "center", gap: 7 }}>
+        <FireworkIcon size={18} /> {L("Seinabi: fireworks", "セイナビ:花火")}
+      </strong>
       <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
         {SHOWS.map((s) => (
           <button key={s.id} type="button" style={pillButtonStyle} disabled={disabled} title={L(...s.hint)} onClick={() => launchSeinabi(s.id)}>
@@ -50,8 +53,8 @@ export function SeinabiNotice() {
   }, [notice, noticeAt]);
   if (!notice || performance.now() - noticeAt > 4000) return null;
   return (
-    <div role="status" style={{ ...panelStyle, position: "fixed", left: "50%", top: 64, transform: "translateX(-50%)", padding: "8px 14px", fontSize: 13.5, zIndex: 35, pointerEvents: "none", maxWidth: "calc(100vw - 32px)" }}>
-      🎆 {notice}
+    <div role="status" style={{ ...panelStyle, position: "fixed", left: "50%", top: "max(64px, 14svh)", transform: "translateX(-50%)", padding: "8px 14px", fontSize: 13.5, zIndex: 35, pointerEvents: "none", maxWidth: "calc(100vw - 32px)", display: "flex", alignItems: "center", gap: 8 }}>
+      <FireworkIcon size={16} /> {notice}
     </div>
   );
 }

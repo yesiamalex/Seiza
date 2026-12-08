@@ -8,6 +8,7 @@ import { L, useLang } from "../../i18n/lang";
 import { useStore } from "../../addons/store";
 import { panelStyle, pillButtonStyle } from "../../ui/styles";
 import { buy, FLAVORS, openMenu, sorbetes } from "./sorbetes";
+import { IceCreamIcon } from "../../ui/icons";
 
 const MAX_FLAVORS = 3;
 
@@ -34,7 +35,9 @@ export function SorbetesMenu() {
       style={{ ...panelStyle, position: "fixed", left: "50%", top: "50%", transform: "translate(-50%, -50%)", width: "min(360px, calc(100vw - 32px))", padding: 16, display: "flex", flexDirection: "column", gap: 12, zIndex: 41 }}
     >
       <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 8 }}>
-        <strong style={{ fontSize: 17 }}>🍦 {L("Sorbetes", "ソルベテス")}</strong>
+        <strong style={{ fontSize: 17, display: "inline-flex", alignItems: "center", gap: 7 }}>
+          <IceCreamIcon size={18} /> {L("Sorbetes", "ソルベテス")}
+        </strong>
         <span style={{ fontSize: 12.5, opacity: 0.75 }}>{L("Mang Isko · up to 3 flavours", "イスコおじさん · 3種まで")}</span>
       </div>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 8 }}>

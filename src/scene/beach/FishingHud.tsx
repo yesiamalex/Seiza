@@ -11,6 +11,7 @@ import { useStore } from "../../addons/store";
 import { panelStyle, pillButtonStyle } from "../../ui/styles";
 import { cast, fishing, fishLog, KINDS, kindsCaught, openLog, reelIn, strike, totalCaught } from "./fishing";
 import { FISH, RARITY_LABEL, type FishKind } from "./fish";
+import { BookIcon, FishingRodIcon, ReelIcon, StrikeIcon } from "../../ui/icons";
 
 /** A fish, drawn: its body (slim, deep or long), its tail and fins, its pattern, an eye. */
 export function FishPicture({ kind, width = 140, dark = false }: { kind: FishKind; width?: number; dark?: boolean }) {
@@ -88,8 +89,8 @@ function CatchCard() {
         </>
       )}
       <div style={{ display: "flex", gap: 8, marginTop: 6 }}>
-        <button type="button" style={pillButtonStyle} onClick={cast}>
-          🎣 {L("Cast again", "もう一度")}
+        <button type="button" style={{ ...pillButtonStyle, display: "inline-flex", alignItems: "center", gap: 6 }} onClick={cast}>
+          <FishingRodIcon size={16} /> {L("Cast again", "もう一度")}
         </button>
         <button type="button" style={pillButtonStyle} onClick={reelIn}>
           {L("Done", "やめる")}
@@ -150,7 +151,7 @@ export function FishingHud({ touch = false }: { touch?: boolean }) {
   return (
     <>
       {s.spot && (
-        <div style={{ position: "fixed", right: 16, bottom: touch ? 210 : 96, display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 8, zIndex: 30, pointerEvents: "auto" }}>
+        <div style={{ position: "fixed", right: "calc(16px + env(safe-area-inset-right, 0px))", bottom: touch ? "calc(210px + env(safe-area-inset-bottom, 0px))" : 96, display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 8, zIndex: 30, pointerEvents: "auto", maxWidth: "calc(100vw - 32px)" }}>
           {out && (
             <span style={{ ...panelStyle, padding: "6px 10px", fontSize: 12.5 }}>
               {biting ? L("A bite! Strike now!", "アタリ!今だ!") : L("Waiting for a bite…", "アタリを待っています…")}
@@ -179,13 +180,11 @@ export function FishingHud({ touch = false }: { touch?: boolean }) {
               gap: 2,
             }}
           >
-            <span style={{ fontSize: 24 }} aria-hidden>
-              🎣
-            </span>
+            {biting ? <StrikeIcon size={26} /> : out ? <ReelIcon size={26} /> : <FishingRodIcon size={26} />}
             {label}
           </button>
-          <button type="button" onClick={() => openLog(!s.logOpen)} style={{ ...pillButtonStyle, padding: "6px 12px", fontSize: 12.5 }}>
-            📖 Seisda · {totalCaught(log)}
+          <button type="button" onClick={() => openLog(!s.logOpen)} style={{ ...pillButtonStyle, padding: "6px 12px", fontSize: 12.5, display: "inline-flex", alignItems: "center", gap: 6 }} aria-label={L(`Seisda fish log: ${totalCaught(log)} caught`, `セイスダ釣りの記録:${totalCaught(log)}匹`)}>
+            <BookIcon size={15} /> Seisda · {totalCaught(log)}
           </button>
           <style>{`@keyframes seiza-fish-bite { from { transform: scale(1); } to { transform: scale(1.08); } } @media (prefers-reduced-motion: reduce) { [aria-label="${label}"] { animation: none !important; } }`}</style>
         </div>

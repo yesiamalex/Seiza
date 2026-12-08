@@ -26,7 +26,11 @@ const loungeX = (z: number) => coastX(z) + 4.2;
 const PAIR = [-0.55, 0.55];
 
 /** Where the moored bangka lies, and where you're put in it to take it out (past the pier's end). */
-const MOORED: [number, number] = [PIER.x1 + 1.9, (PIER.z0 + PIER.z1) / 2];
+/** Where the bangka is tied up (its driver's seat): alongside the pier's north
+ *  side, bow to the sea, so the water off the pier's end is clear to cast
+ *  into (moored across the end, every cast landed in the boat). Its hull
+ *  runs from 0.75 m behind this to 3.45 m ahead. */
+const MOORED: [number, number] = [PIER.x1 - 3.0, PIER.z1 + 2.0];
 
 export function resortSeats(): Seat[] {
   const seats: Seat[] = [];
@@ -176,7 +180,8 @@ function build() {
     b.box([0.44, 0.06, 0.045], [P.x1 - 0.6, P.deck + 1.16, P.z0 + 0.06], "#2f6fd0");
     // A cleat at the end, the mooring line down to the boat.
     b.box([0.2, 0.06, 0.08], [P.x1 - 0.2, P.deck + 0.03, zc], "#3a3d42");
-    b.bar([P.x1 - 0.2, P.deck + 0.05, zc], [MOORED[0] - 0.4, SHORE.seaY + 0.4, MOORED[1]], 0.012, "#d9c39a");
+    b.box([0.2, 0.06, 0.08], [MOORED[0] + 2.2, P.deck + 0.03, P.z1 - 0.12], "#3a3d42");
+    b.bar([MOORED[0] + 2.2, P.deck + 0.05, P.z1 - 0.12], [MOORED[0] + 2.4, SHORE.seaY + 0.42, MOORED[1] - 0.25], 0.012, "#d9c39a");
   }
   return { solid: b.build(), canvas: canvas.build() };
 }
@@ -259,7 +264,7 @@ export function Resort({ onSit, occupiedSeatId }: { onSit?: (seat: Seat) => void
       <mesh geometry={parts.canvas} material={materials.canvas} castShadow raycast={noRaycast} userData={{ navIgnore: true }} />
       <primitive object={boat} />
       <Clickable onClick={takeBoat}>
-        <mesh position={[MOORED[0] - 1.2, SHORE.seaY + 0.5, MOORED[1]]} visible={false} userData={{ navIgnore: true, label: L("Take the bangka out", "バンカーで海へ") }}>
+        <mesh position={[MOORED[0] + 1.35, SHORE.seaY + 0.5, MOORED[1]]} visible={false} userData={{ navIgnore: true, label: L("Take the bangka out", "バンカーで海へ") }}>
           <boxGeometry args={[4.4, 1.2, 1.6]} />
           <meshBasicMaterial />
         </mesh>

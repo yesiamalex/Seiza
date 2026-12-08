@@ -20,6 +20,7 @@ import { fishing, setFishingSpot, tickFishing, type FishingPhase } from "./fishi
 import { sendFx } from "../../fx/bus";
 import { L } from "../../i18n/lang";
 import { catchLabel, disposeObject, fishTrophy } from "./fishModel";
+import { armAt, drawLine, FLIGHT_S, floatBob, floatFlight, newHand, newLine, newSplash, poseAngler, RELEASE_S, splashAt, type ArmMove } from "./angler";
 
 /** How long your catch is held up. */
 const SHOW_MS = 6000;
@@ -36,8 +37,7 @@ export function buildRod() {
   tip.position.set(0, 1.83, 0);
   tip.name = "tip";
   g.add(cork, blank, reel, tip);
-  // Tipped up and out ahead of the hand, as a rod's held waiting for a bite.
-  g.rotation.x = -0.55;
+  // Along the thumb: the arm's pose (angler.ts) points it.
   g.traverse((o) => (o.userData.navIgnore = true));
   return g;
 }
@@ -56,14 +56,9 @@ export function buildFloat() {
 export function FishingRig() {
   const rod = useMemo(buildRod, []);
   const float = useMemo(buildFloat, []);
-  const line = useMemo(() => {
-    const geometry = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]);
-    const l = new THREE.Line(geometry, new THREE.LineBasicMaterial({ color: "#e8eef2", transparent: true, opacity: 0.7 }));
-    l.frustumCulled = false;
-    l.visible = false;
-    l.raycast = noRaycast;
-    return l;
-  }, []);
+  const line = useMemo(newLine, []);
+  const splash = useMemo(newSplash, []);
+  const tip = useMemo(() => rod.getObjectByName("tip")!, [rod]);
   useEffect(
     () => () => {
       setFishingSpot(null);
@@ -75,6 +70,7 @@ export function FishingRig() {
       line.geometry.dispose();
       (line.material as THREE.Material).dispose();
       disposeObject(float);
+      disposeObject(splash);
       shown.current?.drop();
       if (shown.current) {
         disposeObject(shown.current.model);
@@ -91,10 +87,25 @@ export function FishingRig() {
   const held = useRef<{ vrm: unknown; drop: () => void } | null>(null);
   const landing = useMemo(() => new THREE.Vector3(), []);
   const tipAt = useMemo(() => new THREE.Vector3(), []);
+  const releasedFrom = useMemo(() => new THREE.Vector3(), []);
   const me = useMemo(() => new THREE.Vector3(), []);
   const ahead = useMemo(() => new THREE.Vector3(), []);
   const q = useMemo(() => new THREE.Quaternion(), []);
   const castFrom = useRef(new THREE.Vector3());
+  // The arm: which move, since when, and how much of it is laid on.
+  const arm = useRef({ move: "hold" as ArmMove, since: 0, weight: 0, released: false });
+  const hand = useMemo(newHand, []);
+
+  // The arm, after the idle animation (-1) and before the avatar's bones are set (0).
+  useFrame((state, delta) => {
+    const vrm = getAddonAvatar(LOCAL_AVATAR);
+    const a = arm.current;
+    const now = performance.now() / 1000;
+    const holding = !!held.current;
+    a.weight += ((holding ? 1 : 0) - a.weight) * (1 - Math.exp(-8 * Math.min(delta, 0.1)));
+    if (!vrm || a.weight < 0.01) return;
+    poseAngler(vrm, armAt(a.move, now - a.since, hand), a.weight, state.clock.elapsedTime);
+  }, -0.5);
 
   useFrame(({ clock }) => {
     const vrm = getAddonAvatar(LOCAL_AVATAR);
@@ -109,7 +120,9 @@ export function FishingRig() {
     setFishingSpot(spot);
     tickFishing();
     const s = fishing.get();
-    // Each step, once, to the room.
+    const nowS = performance.now() / 1000;
+    const a = arm.current;
+    // Each step, once, to the room; and the arm's move for it.
     if (s.phase !== sent.current) {
       const was = sent.current;
       sent.current = s.phase;
@@ -120,6 +133,12 @@ export function FishingRig() {
       } else if (s.phase === "bite") sendFx("fish", { k: "b" });
       else if (s.phase === "result") sendFx("fish", s.result ? { k: "r", f: s.result.kind.id, cm: Math.round(s.result.cm * 10) / 10 } : { k: "i" });
       else if (s.phase === "idle" && was !== "result") sendFx("fish", { k: "i" });
+      const move: ArmMove = s.phase === "cast" ? "cast" : s.phase === "result" ? (s.result ? "lift" : "strike") : "hold";
+      if (move !== a.move || s.phase === "cast") {
+        a.move = move;
+        a.since = nowS;
+      }
+      if (s.phase === "cast") a.released = false;
     }
     // Your catch, held up in your other hand, its sign over you.
     const catchNow = s.phase === "result" && s.result && performance.now() - s.since < SHOW_MS && vrm ? s.result : null;
@@ -152,38 +171,49 @@ export function FishingRig() {
       held.current.drop();
       held.current = null;
     }
-    // The float: thrown out ahead of you as you cast, then on the water.
+    // The float: on the tip, then thrown out at the flick, then on the water.
     if (vrm && out) {
-      if (s.phase === "cast" && performance.now() - s.since < 60) castFrom.current.copy(me);
+      tip.getWorldPosition(tipAt);
+      const sinceCast = (performance.now() - s.since) / 1000;
+      const t = s.phase === "cast" ? sinceCast : Infinity;
+      if (s.phase === "cast" && sinceCast < 0.06) castFrom.current.copy(me);
       vrm.scene.getWorldQuaternion(q);
       // An avatar faces −z in its own frame... and its scene +z here: take the scene's forward.
       ahead.set(0, 0, 1).applyQuaternion(q).setY(0).normalize();
       landing.copy(castFrom.current).addScaledVector(ahead, CAST);
-      const t = Math.min(1, (performance.now() - s.since) / 900);
-      const bob = Math.sin(clock.elapsedTime * 2.2) * 0.012;
-      const dip = s.phase === "bite" ? -0.07 + 0.04 * Math.sin(clock.elapsedTime * 22) : 0;
-      if (s.phase === "cast") {
-        // Its arc out over the water.
-        rod.getObjectByName("tip")!.getWorldPosition(tipAt);
-        float.position.lerpVectors(tipAt, landing, t);
-        float.position.y = THREE.MathUtils.lerp(tipAt.y, SHORE.seaY, t) + Math.sin(t * Math.PI) * 1.2;
-      } else float.position.set(landing.x, SHORE.seaY + 0.01 + bob + dip, landing.z);
+      landing.y = SHORE.seaY + 0.01;
+      let sag = 0.04;
+      if (t < RELEASE_S) {
+        float.position.copy(tipAt).y -= 0.25;
+      } else if (t < RELEASE_S + FLIGHT_S) {
+        if (!a.released) {
+          a.released = true;
+          releasedFrom.copy(tipAt);
+        }
+        floatFlight(releasedFrom, landing, t - RELEASE_S, float.position);
+      } else {
+        const landedAgo = s.phase === "cast" ? t - RELEASE_S - FLIGHT_S : nowS - (a.since + RELEASE_S + FLIGHT_S);
+        const biteAgo = s.phase === "bite" ? (performance.now() - s.since) / 1000 : null;
+        float.position.set(landing.x, landing.y + floatBob(clock.elapsedTime, Math.max(0, landedAgo), biteAgo), landing.z);
+        sag = biteAgo !== null ? 0.03 : Math.min(0.45, tipAt.distanceTo(landing) * 0.06);
+      }
+      splashAt(splash, landing, t === Infinity ? nowS - (a.since + RELEASE_S + FLIGHT_S) : t - RELEASE_S - FLIGHT_S);
       float.visible = true;
-      rod.getObjectByName("tip")!.getWorldPosition(tipAt);
-      const pos = line.geometry.attributes.position as THREE.BufferAttribute;
-      pos.setXYZ(0, tipAt.x, tipAt.y, tipAt.z);
-      pos.setXYZ(1, float.position.x, float.position.y + 0.06, float.position.z);
-      pos.needsUpdate = true;
+      ahead.copy(float.position);
+      ahead.y += 0.06;
+      drawLine(line, tipAt, ahead, sag);
       line.visible = true;
     } else {
       float.visible = false;
       line.visible = false;
+      splash.visible = false;
     }
   });
   return (
     <>
       <primitive object={float} />
       <primitive object={line} />
+      <primitive object={splash} />
     </>
   );
 }

@@ -433,3 +433,71 @@ export function PowerIcon(props: IconProps) {
     </Svg>
   );
 }
+
+/** A rod, its line hanging to a float: Seisda's cast. */
+export function FishingRodIcon(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path d="M4 20 18.5 4.5" />
+      <path d="M6.6 17.2l-1.8-1.8" />
+      <circle cx="8.4" cy="15.6" r="1.6" />
+      <path d="M18.5 4.5v9.2" strokeWidth={1.2} />
+      <path d="M17.2 15.4a1.3 1.3 0 0 1 2.6 0v1.4a1.3 1.3 0 0 1-2.6 0z" fill="currentColor" stroke="none" />
+    </Svg>
+  );
+}
+
+/** A float pulled under, with a flash: strike now. */
+export function StrikeIcon(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path d="M13 2.5 7 13h4.5L10 21.5 17 10h-4.6z" fill="currentColor" stroke="none" />
+    </Svg>
+  );
+}
+
+/** A reel and its handle: winding the line back in. */
+export function ReelIcon(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <circle cx="11" cy="12" r="6.5" />
+      <circle cx="11" cy="12" r="2" />
+      <path d="M11 12l6.5-4.5" />
+      <circle cx="18.6" cy="7" r="1.6" fill="currentColor" stroke="none" />
+    </Svg>
+  );
+}
+
+/** An open book: the fish log. */
+export function BookIcon(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path d="M3 5.5c3-1 6-1 9 1v13c-3-2-6-2-9-1z" />
+      <path d="M21 5.5c-3-1-6-1-9 1v13c3-2 6-2 9-1z" />
+    </Svg>
+  );
+}
+
+/** A cone with two scoops: sorbetes. */
+export function IceCreamIcon(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path d="M8 12.5 12 21.5l4-9" />
+      <path d="M8.3 15.5h7.4M9.6 18.4h4.8" strokeWidth={1.2} />
+      <circle cx="9.6" cy="10" r="3" />
+      <circle cx="14.4" cy="10" r="3" />
+      <circle cx="12" cy="6.2" r="2.8" />
+    </Svg>
+  );
+}
+
+/** A burst on a rising trail: fireworks. */
+export function FireworkIcon(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path d="M12 21.5v-6" strokeDasharray="1.5 2" />
+      <path d="M12 3v3M12 12v3M5 9h3M16 9h3M7 4l2 2M17 4l-2 2M7 14l2-2M17 14l-2-2" />
+      <circle cx="12" cy="9" r="1.4" fill="currentColor" stroke="none" />
+    </Svg>
+  );
+}
