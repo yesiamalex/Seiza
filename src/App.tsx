@@ -91,6 +91,7 @@ import { OVERHEAD, Overhead } from "./admin/Overhead";
 import { guardXrFrames } from "./xr/frameGuard";
 import { takeTraveller } from "./worlds/handoff";
 import { registerSelfWarp } from "./player/selfWarp";
+import { connectFx } from "./fx/bus";
 import { unlockAudio } from "./media/audioContext";
 import { castsShadows, PIXEL_CAP, useGraphicsLevel } from "./scene/graphics";
 import { Toast } from "./ui/Toast";
@@ -575,11 +576,13 @@ export default function App() {
   // Room modes (src/addons/): their events go out on the room socket.
   useEffect(() => {
     connectAddonBus(connected ? (mode, data) => send({ type: "addon", mode, data }) : null);
+    connectFx(connected ? (kind, data) => send({ type: "fx", kind, data }) : null);
     connectDrinks(connected ? (item) => send({ type: "drink", item }) : null);
     // A world's own things done, for the room's research counts, only where it keeps them.
     connectTrack(connected && worldState["stats.on"] === true ? (key, label) => send({ type: "track", key, ...(label ? { label } : {}) }) : null);
     return () => {
       connectAddonBus(null);
+      connectFx(null);
       connectDrinks(null);
       connectTrack(null);
     };

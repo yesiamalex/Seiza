@@ -32,6 +32,7 @@ const PAGE_SESSION_ID =
 import { trackingStore } from "../xr/body/trackingStore";
 import { receiveTogether } from "../interactions/together";
 import { deliverAddonEvent } from "../addons/bus";
+import { deliverFx } from "../fx/bus";
 import { seeDrink } from "../avatar/heat";
 
 // The production Worker serves both the app and the Durable Object route, so
@@ -589,6 +590,9 @@ export function useRoomSocket(
             break;
           case "addonEvent":
             deliverAddonEvent(msg.from, msg.mode, msg.data);
+            break;
+          case "fxEvent":
+            deliverFx(msg.from, msg.kind, msg.data);
             break;
         }
       });

@@ -10,6 +10,7 @@ import { L, useLang } from "../i18n/lang";
 import type { RoomSky } from "../multiplayer/types";
 import type { SkyConfig } from "../sky/skyState";
 import { BAR_LABEL_CLASS, barButtonActiveStyle, barButtonStyle, inputStyle, panelStyle, pillButtonActiveStyle, pillButtonStyle, popoverStyle } from "../ui/styles";
+import { SeinabiLauncher } from "../fx/seinabi/SeinabiHud";
 import { BallIcon, BedIcon, ChairIcon, MirrorIcon, TableIcon, CloseIcon, EditIcon, MinimizeIcon, ScreenShareIcon, SignIcon, TextBoardIcon } from "../ui/icons";
 
 interface EditToolbarProps {
@@ -531,6 +532,8 @@ export function EditToolbar({
               "使うときは編集モードを終えます。ボードやメモをクリックすると書き込み、スクリーンで発表、椅子に座り、ベッドで横になれます。"
             )}
           </small>
+
+          <SeinabiLauncher disabled={!connected} />
 
           {/* Your own 3D models: their own section, beside the objects above.
               (The upload sat under the Skybox section, with no heading, and

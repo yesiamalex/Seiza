@@ -17,6 +17,8 @@ import { ExerLayer } from "./exer/ExerLayer";
 import { ExerButton, ExerStatus, RideAlong } from "./exer/ExerHud";
 import { FishingHud } from "../scene/beach/FishingHud";
 import { SorbetesMenu } from "../scene/beach/SorbetesMenu";
+import { Seinabi } from "../fx/seinabi/SeinabiSky";
+import { SeinabiNotice } from "../fx/seinabi/SeinabiHud";
 import { FallbackGuideHud } from "../guides/GuideHud";
 import { SkateHud } from "./exer/SkateHud";
 import { ride, ridesWithMe, ridingNow, ringBell, setVehicle } from "./exer/ride";
@@ -97,6 +99,8 @@ export function AddonScene({
       {on(worldState, "band") && <BandLayer selfId={props.selfId} players={props.players} editMode={props.editMode} selfSeated={props.selfSeated} />}
       {on(worldState, "exer") && <ExerLayer selfId={props.selfId} players={props.players} getSelfPosition={props.getSelfPosition} selfSeated={props.selfSeated} />}
       {on(worldState, "pet") && <PetLayer selfId={props.selfId} players={props.players} selfSeated={props.selfSeated} />}
+      {/* Seinabi: anyone's fireworks, in every world. */}
+      <Seinabi />
     </>
   );
 }
@@ -132,6 +136,7 @@ export function AddonOverlay({ worldState, touch }: { worldState: WorldState; to
       {/* Fishing, where there's somewhere to fish from (the beach's boat and pier). */}
       <FishingHud touch={touch} />
       <SorbetesMenu />
+      <SeinabiNotice />
       {/* A guide added to this world (the beach's sorbetero), where the world has no guide chat of its own. */}
       <FallbackGuideHud />
     </>

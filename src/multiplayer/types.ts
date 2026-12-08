@@ -292,6 +292,10 @@ export type ClientMessage =
   // to everyone else in the room, never read or stored, and only while an
   // editor has that mode switched on (see ADDON_MODES).
   | { type: "addon"; mode: AddonMode; data: Record<string, unknown> }
+  // Something everyone in the room sees, whatever modes are on (src/fx/):
+  // a catch held up on the beach, a fireworks show. Rate-limited, and the
+  // fireworks one show at a time (worker/room.ts).
+  | { type: "fx"; kind: FxKind; data: Record<string, unknown> }
   /** A world's own thing done, for the room's research counts (worker/stats.ts):
    *  "image.court-3", say. Only counted, never relayed or kept with anyone. */
   | { type: "track"; key: string; label?: string };
@@ -407,7 +411,8 @@ export type ServerMessage =
   // A lasting together gesture (the slow dance) ended: the partner stopped,
   // walked away, or left. Your side stops too.
   | { type: "togetherEnded"; partner: string }
-  | { type: "addonEvent"; from: string; mode: AddonMode; data: Record<string, unknown> };
+  | { type: "addonEvent"; from: string; mode: AddonMode; data: Record<string, unknown> }
+  | { type: "fxEvent"; from: string; kind: FxKind; data: Record<string, unknown> };
 
 /**
  * Room modes: add-ons an editor (or admin) switches on for everyone, which
@@ -420,6 +425,16 @@ export type AddonMode = (typeof ADDON_MODES)[number];
 export const addonModeKey = (mode: AddonMode) => `mode.${mode}`;
 /** Largest add-on event, as JSON. A swing or a note is a few dozen bytes. */
 export const MAX_ADDON_EVENT_CHARS = 512;
+
+/** What anyone can show the whole room (src/fx/): fishing, and Seinabi's fireworks. */
+export const FX_KINDS = ["fish", "fireworks"] as const;
+export type FxKind = (typeof FX_KINDS)[number];
+/** Seinabi's shows (src/fx/seinabi). */
+export const SEINABI_SHOWS = ["matsuri", "yanagi", "senrin"] as const;
+export type SeinabiShow = (typeof SEINABI_SHOWS)[number];
+/** One show at a time in a room, and each person once a minute at most. */
+export const SEINABI_SHOW_MS = 20_000;
+export const SEINABI_COOLDOWN_MS = 60_000;
 
 /** Places with a light switch in the built-in world. */
 /** `camp` is the campfire on the meadow: a light switch too, so it's lit

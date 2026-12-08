@@ -7,6 +7,10 @@ import {
   ADDON_MODES,
   addonModeKey,
   MAX_ADDON_EVENT_CHARS,
+  FX_KINDS,
+  SEINABI_SHOWS,
+  SEINABI_SHOW_MS,
+  SEINABI_COOLDOWN_MS,
   isLightZone,
   MAX_WORLD_LIGHTS,
   MAX_OBJECT_TEXT_LENGTH,
@@ -135,6 +139,14 @@ const MAX_WORLD_MESSAGE_CHARS = 1024;
 const WORLD_MESSAGE_RATE = { perSecond: 4, burst: 20 };
 /** Room-mode events (src/addons/): a drum roll is the fastest real use. */
 const ADDON_RATE = { perSecond: 12, burst: 24 };
+/** Fishing's events (a cast, a bite, a catch): a few a second at most. */
+const FISH_RATE = { perSecond: 2, burst: 6 };
+/** Exer's events the beach's bangka needs, relayed even with Exer off:
+ *  getting in or out of a boat, riding up front, the horn, a hello. */
+function boatEvent(data: Record<string, unknown>): boolean {
+  if (data.k === "lo") return data.v === "boat" || data.v === "";
+  return data.k === "pa" || data.k === "off" || data.k === "hu" || data.k === "hi";
+}
 /** Drinks of water: the client allows one every 20 s; a little slack. */
 const DRINK_RATE = { perSecond: 0.2, burst: 3 };
 /** Room password guesses per connection before it's closed. */
@@ -264,6 +276,9 @@ export class SeizaRoom extends DurableObject<Env> {
   /** Token buckets for rate limits, per connection, in memory like
    *  lastTrackingAt: losing one to hibernation only refills it. */
   private buckets = new Map<string, { tokens: number; at: number }>();
+  /** Seinabi: when the room's last show began, and when each person last launched one. */
+  private seinabiAt = 0;
+  private seinabiBy = new Map<string, number>();
   // Together gestures (see TOGETHER in src/multiplayer/types.ts). In memory
   // only: a request lives for seconds, and one lost when the room sleeps
   // simply expires.
@@ -1070,6 +1085,38 @@ export class SeizaRoom extends DurableObject<Env> {
         }
         break;
       }
+      case "fx": {
+        // What everyone sees whatever modes are on (src/fx/): a catch on the
+        // beach, a fireworks show. Only these, small, rate-limited.
+        if (!attachment.player) return;
+        const { kind, data } = message;
+        if (!(FX_KINDS as readonly unknown[]).includes(kind) || typeof data !== "object" || data === null || Array.isArray(data)) return;
+        if (JSON.stringify(data).length > MAX_ADDON_EVENT_CHARS) return;
+        if (kind === "fish") {
+          if (!this.allow(attachment.connId, "fx.fish", FISH_RATE)) return;
+          this.broadcast({ type: "fxEvent", from: attachment.connId, kind, data }, attachment.connId);
+          break;
+        }
+        // Fireworks: one show at a time in the room, each person once a
+        // minute; whoever's turned away is told how long to wait.
+        const now = Date.now();
+        const mine = this.seinabiBy.get(attachment.connId) ?? 0;
+        const wait = Math.max(this.seinabiAt + SEINABI_SHOW_MS - now, mine + SEINABI_COOLDOWN_MS - now);
+        if (wait > 0) {
+          ws.send(JSON.stringify({ type: "fxEvent", from: "", kind, data: { k: "busy", wait } } satisfies ServerMessage));
+          return;
+        }
+        const d = data as Record<string, unknown>;
+        const at = Array.isArray(d.at) && d.at.length === 3 && d.at.every((n) => typeof n === "number" && Number.isFinite(n) && Math.abs(n) < 1e4) ? (d.at as number[]) : null;
+        const show = (SEINABI_SHOWS as readonly unknown[]).includes(d.show) ? (d.show as string) : null;
+        if (!at || !show) return;
+        this.seinabiAt = now;
+        this.seinabiBy.set(attachment.connId, now);
+        const seed = Math.floor(Math.random() * 1e9);
+        // To everyone, the one who launched it too: all see the same show.
+        this.broadcast({ type: "fxEvent", from: attachment.connId, kind, data: { k: "launch", at, show, seed, by: attachment.player.displayName } });
+        break;
+      }
       case "addon": {
         // A room mode's event (src/addons/): relayed to everyone else, and
         // otherwise never kept, but for the counts below. Only while an
@@ -1077,8 +1124,12 @@ export class SeizaRoom extends DurableObject<Env> {
         // passes none of it.
         if (!attachment.player) return;
         const { mode, data } = message;
-        if (!(ADDON_MODES as readonly unknown[]).includes(mode) || this.worldState[addonModeKey(mode)] !== true) return;
+        if (!(ADDON_MODES as readonly unknown[]).includes(mode)) return;
         if (typeof data !== "object" || data === null || Array.isArray(data)) return;
+        // The beach's bangka rides on Exer's events whether or not Exer is
+        // on (it's the beach's own boat): getting in and out, the horn,
+        // riding up front. Everything else of a mode only while it's on.
+        if (this.worldState[addonModeKey(mode)] !== true && !(mode === "exer" && boatEvent(data as Record<string, unknown>))) return;
         if (!this.allow(attachment.connId, "addon", ADDON_RATE)) return;
         if (JSON.stringify(data).length > MAX_ADDON_EVENT_CHARS) return;
         this.countAddon(attachment.connId, mode, data as Record<string, unknown>);

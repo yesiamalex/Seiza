@@ -1,0 +1,57 @@
+/**
+ * Seinabi's controls in the Edit panel (anyone editing can launch a show
+ * for the room), and its notices: who launched one, or how long to wait.
+ */
+import { useEffect, useState } from "react";
+import { L, useLang } from "../../i18n/lang";
+import { useStore } from "../../addons/store";
+import { panelStyle, pillButtonStyle } from "../../ui/styles";
+import { launchSeinabi, seinabi } from "./seinabi";
+import type { SeinabiShow } from "../../multiplayer/types";
+
+const SHOWS: { id: SeinabiShow; en: string; ja: string; hint: [string, string] }[] = [
+  { id: "matsuri", en: "Matsuri", ja: "祭り", hint: ["A festival's show: one by one, a crescendo, a golden willow to end", "一発ずつ、だんだん盛り上がり、最後は金色の柳"] },
+  { id: "yanagi", en: "Yanagi", ja: "柳", hint: ["Slow golden willows and chrysanthemums", "ゆっくりした金の柳と菊"] },
+  { id: "senrin", en: "Senrin", ja: "千輪", hint: ["A thousand little rings, then a big one", "小さな輪がたくさん、最後に大輪"] },
+];
+
+/** In the Edit panel: the three shows, and what Seinabi is. */
+export function SeinabiLauncher({ disabled }: { disabled?: boolean }) {
+  useLang();
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 6, borderTop: "1px solid rgba(255,255,255,0.12)", paddingTop: 8 }}>
+      <strong>🎆 {L("Seinabi: fireworks", "セイナビ:花火")}</strong>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+        {SHOWS.map((s) => (
+          <button key={s.id} type="button" style={pillButtonStyle} disabled={disabled} title={L(...s.hint)} onClick={() => launchSeinabi(s.id)}>
+            {L(s.en, s.ja)}
+          </button>
+        ))}
+      </div>
+      <small style={{ opacity: 0.7 }}>
+        {L(
+          "A summer festival's fireworks, 70 m ahead of you, for everyone in the room. One show at a time, and once a minute each. Best at night.",
+          "夏祭りの花火を、前方70mに、部屋の全員へ。打ち上げは一度にひとつ、お一人様1分に1回。夜がおすすめ。"
+        )}
+      </small>
+    </div>
+  );
+}
+
+/** Who launched a show, or how long to wait: a few seconds at the top. */
+export function SeinabiNotice() {
+  useLang();
+  const { notice, noticeAt } = useStore(seinabi);
+  const [, tick] = useState(0);
+  useEffect(() => {
+    if (!notice) return;
+    const timer = window.setTimeout(() => tick((n) => n + 1), 4200);
+    return () => window.clearTimeout(timer);
+  }, [notice, noticeAt]);
+  if (!notice || performance.now() - noticeAt > 4000) return null;
+  return (
+    <div role="status" style={{ ...panelStyle, position: "fixed", left: "50%", top: 64, transform: "translateX(-50%)", padding: "8px 14px", fontSize: 13.5, zIndex: 35, pointerEvents: "none", maxWidth: "calc(100vw - 32px)" }}>
+      🎆 {notice}
+    </div>
+  );
+}
