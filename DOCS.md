@@ -123,7 +123,8 @@ Two things to know before upgrading:
 #### Media
 
 TURN relays and Cloudflare's media forwarding service (its Realtime SFU,
-which Seiza doesn't use yet) share one allowance: the first 1,000 GB each
+which Seiza doesn't use yet; see
+[How many people a room holds](#how-many-people-a-room-holds)) share one allowance: the first 1,000 GB each
 month is free, then $0.05 per GB of egress. A relayed participant uses about
 0.16 GB an hour for voice and about 0.75 GB with cameras on, so the free
 allowance covers well over a thousand relayed person-hours a month. Check
@@ -880,6 +881,41 @@ Image and video URLs go through the same checks as model and avatar URLs
 (`sanitizeAssetUrl` in `worker/room.ts`). Placing an object makes every other
 browser in the room fetch its URL, so `javascript:`, `data:`, and
 protocol-relative URLs are rejected.
+
+### How many people a room holds
+
+Voice, cameras, and screen sharing go straight from browser to browser: a
+mesh, with no media server in the middle. It costs nothing to run, and it
+suits a class of about 30.
+
+Its limit is the presenter's upload. Every viewer gets their own copy, so a
+screen shared to 20 people is sent 20 times. Seiza keeps that within a home
+connection: a share uses about 3.5 Mbps in all, divided among its viewers
+(the picture stays sharp and the frame rate drops first), voice goes first
+when the uplink is full, and each browser loads the full avatars of only the
+nearest 16 people (12 on Medium, 8 on Low or in a headset).
+
+**TURN doesn't change this.** A TURN relay only passes packets along when two
+browsers can't reach each other directly; the presenter still sends one
+copy per viewer, now to the relay.
+
+**An SFU would.** A selective forwarding unit takes one copy from the
+presenter and forwards it to everyone, which is how large-event platforms
+work. Cloudflare's Realtime SFU charges nothing for data sent in, and for
+data sent out shares TURN's allowance: 1,000 GB a month free, then $0.05 a
+GB (December 2026). Estimated from Seiza's bitrates (voice about 40 kbps on
+the wire per stream, a screen share about 800 kbps per viewer):
+
+| Session | Sent out per hour | Past the free tier |
+|---|---|---|
+| Hangout, 15 people, voice | about 1.6 GB | $0.08 an hour |
+| Class, 30 people, one screen share | about 13 GB | $0.66 an hour |
+| Event, 60 people, one screen share | about 37 GB | $1.87 an hour |
+
+So the free 1,000 GB covers roughly 75 class-hours a month: a daily class
+plus a few events stays free, and three classes a day would cost about $10–15
+a month. Seiza doesn't use an SFU yet; if it does, small rooms would likely
+stay on the free direct mesh.
 
 ### Voice and video across networks
 
@@ -2479,7 +2515,8 @@ scripts/        Motion clip generator, KV setup, and asset fetching
 Seiza works, including movement, voice, editing, and avatar uploads, but
 it isn't production-hardened. These limitations are known:
 
-- **Voice is a WebRTC mesh, not an SFU.** Cost grows with the square of the
+- **Voice is a WebRTC mesh, not an SFU** (see
+  [How many people a room holds](#how-many-people-a-room-holds)). Cost grows with the square of the
   number of connected people. Each client connects to at most about 12
   peers, the nearest first, with anyone who can be heard ranked ahead of
   someone only listening (see `src/media/useRealtimeMedia.ts`). In a bigger

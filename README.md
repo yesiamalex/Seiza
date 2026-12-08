@@ -275,8 +275,10 @@ Two limits apply:
 
 [Seiza](https://home.seiza.cc) works, but it isn't production-hardened yet.
 
-- Voice is a peer-to-peer mesh, so it suits rooms of about 12 people, not
-  large events.
+- Voice and screen sharing go directly between browsers (a mesh, no media
+  server). That's free and suits a class of about 30, but a presenter sends a
+  copy to every viewer, so large events outgrow a home connection. See
+  [How many people a room holds](DOCS.md#how-many-people-a-room-holds).
 - Nothing has been load-tested with a full room.
 - "Admin" and "editor" are shared passwords, not individual logins.
 - There is no drawing whiteboard, no chat history, and no physics for placed
