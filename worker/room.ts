@@ -11,7 +11,7 @@ import {
   SEINABI_SHOWS,
   SEINABI_SHOW_MS,
   SEINABI_QUEUE,
-  SEINABI_COOLDOWN_MS,
+  SEINABI_PER_PERSON,
   isLightZone,
   MAX_WORLD_LIGHTS,
   MAX_OBJECT_TEXT_LENGTH,
@@ -140,6 +140,8 @@ const MAX_WORLD_MESSAGE_CHARS = 1024;
 const WORLD_MESSAGE_RATE = { perSecond: 4, burst: 20 };
 /** Room-mode events (src/addons/): a drum roll is the fastest real use. */
 const ADDON_RATE = { perSecond: 12, burst: 24 };
+/** Asking for fireworks: a few in a row at most (each a show, or a "wait"). */
+const SEINABI_RATE = { perSecond: 0.5, burst: 3 };
 /** Fishing's events (a cast, a bite, a catch): a few a second at most. */
 const FISH_RATE = { perSecond: 2, burst: 6 };
 /** Exer's events the beach's bangka needs, relayed even with Exer off:
@@ -279,7 +281,7 @@ export class SeizaRoom extends DurableObject<Env> {
   private buckets = new Map<string, { tokens: number; at: number }>();
   /** Seinabi: when the room's line-up of shows is done, and when each person last launched one. */
   private seinabiAt = 0;
-  private seinabiBy = new Map<string, number>();
+  private seinabiBy = new Map<string, number[]>();
   // Together gestures (see TOGETHER in src/multiplayer/types.ts). In memory
   // only: a request lives for seconds, and one lost when the room sleeps
   // simply expires.
@@ -1100,13 +1102,16 @@ export class SeizaRoom extends DurableObject<Env> {
         }
         // Fireworks: one show after another, never two at once. One launched
         // while another's on goes next in line; a few at most wait, and each
-        // person launches once a minute, so nobody's in the line twice.
-        // Whoever's turned away is told how long to wait.
+        // person has two in the line at most (when their own end, the next
+        // can go in: one person can keep a whole festival going). Asking
+        // faster than that is dropped; whoever's turned away is told how
+        // long to wait.
+        if (!this.allow(attachment.connId, "fx.fireworks", SEINABI_RATE)) return;
         const now = Date.now();
-        const mine = this.seinabiBy.get(attachment.connId) ?? 0;
+        const mine = (this.seinabiBy.get(attachment.connId) ?? []).filter((end) => end > now);
         const startAt = Math.max(now, this.seinabiAt);
         const full = startAt - now > SEINABI_QUEUE * SEINABI_SHOW_MS;
-        const wait = Math.max(full ? startAt - now - SEINABI_QUEUE * SEINABI_SHOW_MS : 0, mine + SEINABI_COOLDOWN_MS - now);
+        const wait = Math.max(full ? startAt - now - SEINABI_QUEUE * SEINABI_SHOW_MS : 0, mine.length >= SEINABI_PER_PERSON ? Math.min(...mine) - now : 0);
         if (wait > 0) {
           ws.send(JSON.stringify({ type: "fxEvent", from: "", kind, data: { k: "busy", wait } } satisfies ServerMessage));
           return;
@@ -1117,7 +1122,7 @@ export class SeizaRoom extends DurableObject<Env> {
         if (!at || !show) return;
         // When this one goes up: now, or when the last in line is done.
         this.seinabiAt = startAt + SEINABI_SHOW_MS;
-        this.seinabiBy.set(attachment.connId, now);
+        this.seinabiBy.set(attachment.connId, [...mine, this.seinabiAt]);
         const seed = Math.floor(Math.random() * 1e9);
         // To everyone, the one who launched it too: all see the same show, at the same moment.
         this.broadcast({ type: "fxEvent", from: attachment.connId, kind, data: { k: "launch", at, show, seed, delay: startAt - now, by: attachment.player.displayName } });

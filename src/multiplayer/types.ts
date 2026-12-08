@@ -433,11 +433,13 @@ export type FxKind = (typeof FX_KINDS)[number];
 export const SEINABI_SHOWS = ["matsuri", "yanagi", "senrin"] as const;
 export type SeinabiShow = (typeof SEINABI_SHOWS)[number];
 /** A show's slot in the room's line-up: shows play one after another, never
- *  over each other. At most a few wait their turn, and each person launches
- *  once a minute (so never twice in the line). */
+ *  over each other, so the room never sees more than one every 20 s. At most
+ *  a few wait their turn, and each person has at most two in the line (one
+ *  going up, the next ready: enough to keep the sky going, and room for
+ *  others to get theirs in between). */
 export const SEINABI_SHOW_MS = 20_000;
 export const SEINABI_QUEUE = 3;
-export const SEINABI_COOLDOWN_MS = 60_000;
+export const SEINABI_PER_PERSON = 2;
 
 /** Places with a light switch in the built-in world. */
 /** `camp` is the campfire on the meadow: a light switch too, so it's lit

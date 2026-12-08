@@ -3,8 +3,9 @@
  * launched by anyone from the Edit panel, seen by everyone in the room at
  * once. Shows play one after another, never over each other: one launched
  * while another's on goes next in line (worker/room.ts). A few at most
- * wait, and each person launches once a minute; this side says so rather
- * than sending in vain.
+ * wait, and each person has two in the line at most (one going up, the next
+ * ready), so one person can keep a festival going and others still get
+ * their turn. The server says when to try again.
  *
  * A show is a few shells on a schedule, the same for everyone: the server
  * picks its seed, and each browser builds the shells from it. They ease in,
@@ -14,7 +15,7 @@
 import { createStore } from "../../addons/store";
 import { fxConnected, onFx, sendFx } from "../bus";
 import { noiseHit, toneHit, voice } from "../../addons/sound";
-import { SEINABI_COOLDOWN_MS, SEINABI_QUEUE, SEINABI_SHOW_MS, SEINABI_SHOWS, type SeinabiShow } from "../../multiplayer/types";
+import { SEINABI_QUEUE, SEINABI_SHOW_MS, SEINABI_SHOWS, type SeinabiShow } from "../../multiplayer/types";
 import { L } from "../../i18n/lang";
 
 export type Vec3 = [number, number, number];
@@ -111,14 +112,13 @@ export function buildShow(show: SeinabiShow, at: Vec3, seed: number): Shell[] {
 }
 
 let lastMine = -Infinity;
+const TAP_MS = 1500;
 
 /** Launches a show for the room (or, offline, just here). */
 export function launchSeinabi(show: SeinabiShow) {
   const now = performance.now();
-  if (now - lastMine < SEINABI_COOLDOWN_MS) {
-    tell(L(`Seinabi: once a minute each. Again in ${Math.ceil((SEINABI_COOLDOWN_MS - (now - lastMine)) / 1000)} s.`, `セイナビ:お一人様1分に1回。あと${Math.ceil((SEINABI_COOLDOWN_MS - (now - lastMine)) / 1000)}秒。`));
-    return;
-  }
+  // A double tap, or a held-down click, is one launch.
+  if (now - lastMine < TAP_MS) return;
   lastMine = now;
   const [ex, ey, ez] = viewer.eye;
   const [fx, , fz] = viewer.forward;
@@ -140,7 +140,7 @@ onFx("fireworks", (_from, data) => {
   if (data.k === "busy") {
     const wait = typeof data.wait === "number" && Number.isFinite(data.wait) ? Math.ceil(Math.min(120_000, Math.max(0, data.wait)) / 1000) : 20;
     lastMine = -Infinity;
-    tell(L(`Seinabi: the line-up's full, or you've just launched one. Try again in ${wait} s.`, `セイナビ:順番待ちがいっぱいか、打ち上げたばかりです。${wait}秒後にどうぞ。`));
+    tell(L(`Seinabi: the line-up's full, or two of yours are already in it. Try again in ${wait} s.`, `セイナビ:順番待ちがいっぱいか、あなたの花火がすでに2つ並んでいます。${wait}秒後にどうぞ。`));
     return;
   }
   if (data.k !== "launch") return;
