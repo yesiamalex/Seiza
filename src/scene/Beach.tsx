@@ -35,6 +35,7 @@ import { setShoreVehicles } from "../addons/exer/vehicles";
 import { Resort } from "./beach/Resort";
 import { Reef } from "./beach/Reef";
 import { FishingRig } from "./beach/FishingRig";
+import { RemoteFishing } from "./beach/RemoteFishing";
 import { BeachLife } from "./beach/BeachLife";
 import { Sorbetes } from "./beach/SorbetesCart";
 import { viewerPosition } from "../xr/viewer";
@@ -342,6 +343,7 @@ export function Beach({ onSit, occupiedSeatId }: { onSit?: (seat: Seat) => void;
       <Reef />
       <Sorbetes />
       <FishingRig />
+      <RemoteFishing />
       <BeachLife />
     </group>
   );
