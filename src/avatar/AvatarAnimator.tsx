@@ -727,7 +727,9 @@ export function AvatarAnimator({
     // them as one step. The cap scales with the rate, so a far-off wave
     // finishes on time rather than slowing down.
     const throttle = throttleRef.current;
-    const every = Math.max(1, Math.round(updateEveryRef.current?.() ?? 1));
+    // Its own rate, or the one VrmAvatar's detail planner set for it (out
+    // of view, or far off in a crowd), whichever is slower.
+    const every = Math.max(1, Math.round(updateEveryRef.current?.() ?? 1), (state.vrm.scene.userData.seizaDetailEvery as number | undefined) ?? 1);
     throttle.frame += 1;
     throttle.pending += frameDelta;
     if (every > 1 && throttle.frame % every !== 0) {

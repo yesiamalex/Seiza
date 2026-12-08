@@ -2266,7 +2266,14 @@ to), nothing under the canvas is suspended, the world's own code has
 arrived, your avatar is built, and then every shader the first frames will
 need has compiled off the main thread: as drawn to the screen, as drawn
 into a texture (mirrors), and the shadow pass's own. If compiling hasn't
-finished after 8 seconds, the world is shown anyway. Worlds can help by
+finished after 8 seconds, the world is shown anyway.
+
+The same goes for anyone who arrives later: an avatar is shown once its
+shaders are compiled (`src/scene/warmPrograms.ts`), the grey stand-in until
+then, so someone joining in their own VRM doesn't stop everyone else's
+world. A build doesn't check each shader for errors either (development
+does): on Windows, reading a program's log the first time it's drawn held
+the page about 100 ms a program. Worlds can help by
 spreading their own work out: Seishore adds its townspeople one at a time
 over a few seconds rather than all in one frame. With reduced motion, the
 arrival stays still and fades.

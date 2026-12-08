@@ -244,6 +244,8 @@ export function startArrival(canvas: HTMLCanvasElement | OffscreenCanvas, option
   };
   canvas.addEventListener("webglcontextlost", onLost);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
+  // As the world's (App.tsx): reading each shader's log on first use is slow on Windows.
+  renderer.debug.checkShaderErrors = import.meta.env.DEV;
   let ready = false;
   let skip = false;
   let pinned: number | undefined;

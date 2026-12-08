@@ -1694,6 +1694,12 @@ export default function App() {
         gl={{ powerPreference: "high-performance" }}
         fallback={<CenteredMessage text={L("3D graphics are unavailable in this browser.", "このブラウザでは3Dグラフィックスを使えません。")} />}
         onCreated={({ gl, get }) => {
+          // Checking each shader for errors reads its log the first time it's
+          // drawn, and on Windows (Direct3D under WebGL) that first read holds
+          // the page for ~100 ms a program, however long ago it compiled:
+          // someone arriving in their own VRM froze everyone for most of a
+          // second. The messages are for development; a build goes without.
+          gl.debug.checkShaderErrors = import.meta.env.DEV;
           // One error in a headset frame would freeze the headset for good (frameGuard.ts).
           guardXrFrames(gl, () => {
             const state = get();

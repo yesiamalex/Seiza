@@ -132,12 +132,23 @@ export function useFacialExpressions(
   // uses one: VrmAvatar calls vrm.update() at priority 0, and that is
   // what actually applies expression weights to the model. Setting them
   // after it would show up a frame late.
-  useFrame((_, rawDelta) => {
+  const skipped = useRef({ frame: 0, pending: 0 });
+  useFrame((_, frameDelta) => {
     const manager = vrm?.expressionManager;
     if (!manager) return;
+    // At the rate VrmAvatar's detail planner set (out of view, or far off in
+    // a crowd), the time between in one step: the weights only reach the
+    // model when it updates anyway.
+    const every = (vrm.scene.userData.seizaDetailEvery as number | undefined) ?? 1;
+    const skip = skipped.current;
+    skip.frame += 1;
+    skip.pending += frameDelta;
+    if (every > 1 && skip.frame % every !== 0) return;
+    const rawDelta = skip.pending;
+    skip.pending = 0;
     // Tab-out and heavy-load frames produce huge deltas; a blink that
     // "lasts" one 3-second frame just looks like the eyes vanished.
-    const delta = Math.min(rawDelta, 0.1);
+    const delta = Math.min(rawDelta, 0.1 * every);
     const state = stateRef.current;
 
     // --- blink ---------------------------------------------------------

@@ -3,6 +3,7 @@ import * as THREE from "three";
 import { useFrame, useThree } from "@react-three/fiber";
 import { useProgress } from "@react-three/drei";
 import { worldModuleSettled } from "../worlds/WorldExtension";
+import { compileQuietly, compileShadows } from "../scene/warmPrograms";
 
 /** Whether the world is on screen yet (the train's gone, or going). Until
  *  it is, nothing draws the world: see HoldWorld. */
@@ -24,99 +25,6 @@ export function HoldWorld() {
   // Any frame subscriber with a priority above 0 takes over drawing from R3F; this one draws nothing.
   useFrame(() => {}, 1);
   return null;
-}
-
-/**
- * Compiles every material in `scene` and resolves once the browser has
- * them ready, without holding this thread (as renderer.compileAsync). Its
- * own, because three's polls each material's program and throws, never to
- * resolve, if a material is disposed meanwhile: while a world loads things
- * are put up and taken down all the time, and the world then waited for
- * COMPILE_WAIT_MS for nothing. A material that's gone counts as done.
- */
-function compileQuietly(gl: THREE.WebGLRenderer, scene: THREE.Object3D, camera: THREE.Camera): Promise<void> {
-  const materials = gl.compile(scene, camera) as unknown as Set<THREE.Material>;
-  return new Promise((resolve) => {
-    const check = () => {
-      for (const material of materials) {
-        const program = (gl.properties.get(material) as { currentProgram?: { isReady(): boolean } }).currentProgram;
-        if (!program || program.isReady()) materials.delete(material);
-      }
-      if (materials.size === 0) resolve();
-      else window.setTimeout(check, 10);
-    };
-    check();
-  });
-}
-
-/** What three's shadow map turns a material's side into (WebGLShadowMap). */
-const SHADOW_SIDE: Record<THREE.Side, THREE.Side> = { [THREE.FrontSide]: THREE.BackSide, [THREE.BackSide]: THREE.FrontSide, [THREE.DoubleSide]: THREE.DoubleSide };
-/** Kept, never disposed: disposing them would delete the programs warmed for the shadow pass. */
-const shadowWarmers: THREE.Material[] = [];
-
-/**
- * The shadow pass's programs. three makes them as it draws the shadows
- * (a depth material per kind of caster), where compileAsync never looks,
- * so the first frame with shadows compiled them on the spot: seconds, on
- * the main thread, just as the train pulled in. Each caster is given the
- * material the shadow map would draw it with (as WebGLShadowMap's
- * getDepthMaterial sets it up) and compiled into a texture, as shadows are
- * drawn; programs are shared by what they are, so the shadow pass finds
- * them ready. Then everything gets its own materials back.
- */
-function compileShadows(gl: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera): Promise<unknown> {
-  if (!gl.shadowMap.enabled) return Promise.resolve();
-  let point = false;
-  let other = false;
-  scene.traverseVisible((o) => {
-    const light = o as THREE.PointLight;
-    if (!light.isLight || !light.castShadow) return;
-    if (light.isPointLight) point = true;
-    else other = true;
-  });
-  const vsm = gl.shadowMap.type === THREE.VSMShadowMap;
-  const compiled: Promise<unknown>[] = [];
-  for (const kind of [...(other ? ["depth"] : []), ...(point ? ["distance"] : [])] as const) {
-    const swapped: [THREE.Mesh, THREE.Material | THREE.Material[]][] = [];
-    scene.traverseVisible((o) => {
-      const mesh = o as THREE.Mesh;
-      if (!(mesh.isMesh || (o as THREE.Line).isLine || (o as THREE.Points).isPoints) || !mesh.castShadow) return;
-      const custom = kind === "depth" ? mesh.customDepthMaterial : mesh.customDistanceMaterial;
-      const like = (m: THREE.Material): THREE.Material => {
-        if (custom) return custom;
-        const source = m as THREE.MeshStandardMaterial;
-        const r = kind === "depth" ? new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }) : new THREE.MeshDistanceMaterial();
-        shadowWarmers.push(r);
-        r.visible = source.visible;
-        (r as THREE.MeshDepthMaterial).wireframe = !!source.wireframe;
-        r.side = source.shadowSide ?? (vsm ? source.side : SHADOW_SIDE[source.side]);
-        r.alphaMap = source.alphaMap ?? null;
-        r.alphaTest = source.alphaTest;
-        r.map = source.map ?? null;
-        r.clipShadows = source.clipShadows;
-        r.clippingPlanes = source.clippingPlanes;
-        r.clipIntersection = source.clipIntersection;
-        r.displacementMap = source.displacementMap ?? null;
-        r.displacementScale = source.displacementScale ?? 1;
-        r.displacementBias = source.displacementBias ?? 0;
-        return r;
-      };
-      swapped.push([mesh, mesh.material]);
-      mesh.material = Array.isArray(mesh.material) ? mesh.material.map(like) : like(mesh.material);
-    });
-    // Into a texture, as shadows are drawn; compileAsync's compile is
-    // synchronous, so the real materials can go straight back.
-    const target = new THREE.WebGLRenderTarget(1, 1);
-    const before = gl.getRenderTarget();
-    gl.setRenderTarget(target);
-    try {
-      compiled.push(compileQuietly(gl, scene, camera).finally(() => target.dispose()));
-    } finally {
-      gl.setRenderTarget(before);
-      for (const [mesh, material] of swapped) mesh.material = material;
-    }
-  }
-  return Promise.all(compiled);
 }
 
 /** However things are going, the world is shown after this long. */

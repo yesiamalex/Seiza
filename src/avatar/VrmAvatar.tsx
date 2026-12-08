@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import { useVrmLoader } from "./useVrmLoader";
@@ -8,6 +8,7 @@ import { markForMirrors } from "../scene/Mirror";
 import type { VRM } from "@pixiv/three-vrm";
 import { avatarDetail, type AvatarDetail } from "../multiplayer/avatarDetail";
 import { leanCrowd } from "../scene/graphics";
+import { warmPrograms } from "../scene/warmPrograms";
 
 export interface VrmAvatarProps {
   url: string;
@@ -23,6 +24,8 @@ export interface VrmAvatarProps {
 }
 
 /** Every avatar with level of detail on, for how crowded the scene is. */
+/** The longest an arriving avatar waits for its shaders before it's shown anyway. */
+const WARM_WAIT_MS = 4000;
 const crowd = new Set<object>();
 /** How often each avatar rechecks where it is, seconds. */
 const LOD_CHECK = 0.25;
@@ -126,6 +129,10 @@ export function VrmAvatar({ url, position = [0, 0, 0], rotationY = 0, onLoaded, 
   const throttle = useRef({ frame: 0, pending: 0 });
   const root = useRef<THREE.Group>(null);
   const gl = useThree((s) => s.gl);
+  const camera = useThree((s) => s.camera);
+  const scene = useThree((s) => s.scene);
+  const [warmed, setWarmed] = useState<VRM | null>(null);
+  const shown = vrm && warmed === vrm ? vrm : null;
   const detail = useRef<{ now: AvatarDetail; checked: number; outlines: { visible: boolean }[]; outlinesShown: boolean; springsOn: boolean; casters: THREE.Object3D[]; castersOn: boolean }>({
     now: FULL,
     checked: Infinity,
@@ -227,6 +234,22 @@ export function VrmAvatar({ url, position = [0, 0, 0], rotationY = 0, onLoaded, 
     if (error) console.error("VRM load failed:", error);
   }, [error]);
 
+  // Shown once its shaders are compiled (warmPrograms), off the main thread
+  // (after the effects above, which decide what it casts shadows with):
+  // drawn straight away, someone arriving in their own VRM compiled them on
+  // the spot, and everyone else's world stopped for a moment. The stand-in
+  // stays meanwhile; never more than WARM_WAIT_MS.
+  useEffect(() => {
+    if (!vrm) return;
+    let live = true;
+    const show = () => live && setWarmed(vrm);
+    const timer = window.setTimeout(show, WARM_WAIT_MS);
+    warmPrograms(gl, vrm.scene, camera, scene).then(show, show);
+    return () => {
+      live = false;
+      window.clearTimeout(timer);
+    };
+  }, [vrm, gl, camera, scene]);
   useFrame(({ camera }, frameDelta) => {
     if (!vrm) return;
     // Where it is, a few times a second: in view or not, how far, how crowded.
@@ -244,6 +267,9 @@ export function VrmAvatar({ url, position = [0, 0, 0], rotationY = 0, onLoaded, 
       const distance = scratchSphere.center.distanceTo(scratchEye);
       const tight = gl.xr.isPresenting || leanCrowd();
       d.now = avatarDetail({ inView: scratchFrustum.intersectsSphere(scratchSphere), distance, crowd: crowd.size, tight });
+      // For its animator too (AvatarAnimator reads it): posing a body behind
+      // you every frame cost as much as drawing the ones in front.
+      vrm.scene.userData.seizaDetailEvery = d.now.every;
       // Its shadow only near: far off, a figure's shadow is a few pixels, but
       // drawing it means skinning the whole body a second time, each frame.
       const shadows = distance < (tight ? SHADOW_NEAR_TIGHT : SHADOW_NEAR);
@@ -286,8 +312,8 @@ export function VrmAvatar({ url, position = [0, 0, 0], rotationY = 0, onLoaded, 
     stirPond(vrm.scene.uuid, world.x, world.z);
   });
 
-  if (!vrm) {
-    // No avatar URL, or it failed to load — a neutral stand-in rather than
+  if (!shown) {
+    // No avatar URL, or it failed to load (or it's still compiling) — a neutral stand-in rather than
     // an invisible player. A person too, to a mirror: drawn live there, and
     // left out of its still of the room (unmarked, the still kept the
     // capsule you arrived as, standing in the mirror after you'd loaded).
@@ -301,11 +327,11 @@ export function VrmAvatar({ url, position = [0, 0, 0], rotationY = 0, onLoaded, 
     );
   }
 
-  const facingOffset = vrm.meta.metaVersion === "1" ? Math.PI : 0;
+  const facingOffset = shown.meta.metaVersion === "1" ? Math.PI : 0;
   const shadow = getShadowTexture();
   return (
     <group ref={root} position={position} rotation={[0, rotationY, 0]}>
-      <primitive object={vrm.scene} rotation={[0, facingOffset, 0]} />
+      <primitive object={shown.scene} rotation={[0, facingOffset, 0]} />
       {shadow && (
         <mesh position={[0, 0.015, 0]} rotation={[-Math.PI / 2, 0, 0]} userData={{ navIgnore: true }} renderOrder={-1}>
           <circleGeometry args={[SHADOW_RADIUS, 20]} />
