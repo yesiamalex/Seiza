@@ -238,12 +238,52 @@ function takePrepared(url: string): Promise<Self | null> | null {
   return self;
 }
 
+/**
+ * An Image, on the train's thread, where there is none: enough of one for
+ * three's model loader, which makes one to ask whether WebP (and AVIF) can be
+ * decoded before it loads such a texture (EXT_texture_webp). Without it,
+ * every avatar whose textures are WebP, which is every VRM Seiza's upload
+ * optimizer has shrunk (optimizeVrm.ts), threw there and never sat down on
+ * the train. Decoded by createImageBitmap, which a worker has.
+ */
+function workerImage() {
+  const scope = globalThis as unknown as { Image?: unknown };
+  if (typeof scope.Image !== "undefined" || typeof createImageBitmap === "undefined") return;
+  class WorkerImage {
+    onload: (() => void) | null = null;
+    onerror: ((error: unknown) => void) | null = null;
+    width = 0;
+    height = 0;
+    private url = "";
+    get src() {
+      return this.url;
+    }
+    set src(url: string) {
+      this.url = url;
+      fetch(url)
+        .then((r) => r.blob())
+        .then((blob) => createImageBitmap(blob))
+        .then(
+          (bitmap) => {
+            this.width = bitmap.width;
+            this.height = bitmap.height;
+            bitmap.close();
+            this.onload?.();
+          },
+          (error) => this.onerror?.(error)
+        );
+    }
+  }
+  scope.Image = WorkerImage;
+}
+
 async function loadSelf(url: string, pre: Prefetch): Promise<Self | null> {
   let vrm: VRM | null = null;
   if (isDesignerAvatarUrl(url)) {
     const spec = decodeAvatarSpec(url);
     if (spec) vrm = buildDesignerVrm(spec);
   } else {
+    workerImage();
     const loader = new GLTFLoader();
     loader.register((parser) => new VRMLoaderPlugin(parser));
     const gltf = pre.bytes ? await loader.parseAsync(await pre.bytes, url.slice(0, url.lastIndexOf("/") + 1)) : await loader.loadAsync(url);
