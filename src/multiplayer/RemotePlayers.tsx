@@ -18,7 +18,7 @@ import { avatarModelBudget, createAvatarBudget, sameSet } from "./avatarBudget";
 import { isDesignerAvatarUrl } from "../avatar/designer/avatarSpec";
 import { isPlayerHidden } from "./playerFilter";
 import type { PlayerState } from "./types";
-import { RemoteMotion } from "./remoteMotion";
+import { RemoteMotion, RemoteTrail } from "./remoteMotion";
 import { remotePin, setRemoteGroup } from "./remotePins";
 import { hasMovingSeats, nearestMovingSeat } from "../scene/movingSeats";
 import type { Seat } from "../scene/layout";
@@ -197,6 +197,8 @@ function RemotePlayerAvatar({
   targetRef.current = player;
   const smoothed = useRef<THREE.Vector3 | null>(null);
   const motion = useRef(new RemoteMotion()).current;
+  // On a ride: drawn a moment behind, between real updates (remoteMotion.ts's RemoteTrail).
+  const trail = useRef(new RemoteTrail()).current;
   // A new update arrives as a new position array; anything else about the
   // player changing (media, avatar) keeps the old one.
   const lastSample = useRef<[number, number, number] | null>(null);
@@ -220,18 +222,24 @@ function RemotePlayerAvatar({
     if (target.position !== lastSample.current) {
       lastSample.current = target.position;
       motion.observe(target.position[0], target.position[1], target.position[2], nowS);
+      trail.observe(target.position[0], target.position[1], target.position[2], target.rotationY, nowS);
     }
-    motion.predict(nowS, predicted);
+    // Riding (a moped, a bike, a board, a boat, with or without someone
+    // behind): from the trail, a moment behind; walking: carried ahead.
+    const riding = ridingNow(target.id);
+    const trailYaw = riding ? trail.sample(nowS, predicted) : null;
+    if (trailYaw === null) motion.predict(nowS, predicted);
     const goal = new THREE.Vector3(predicted[0], predicted[1], predicted[2]);
     const t = 1 - Math.exp(-FOLLOW_RATE * Math.min(delta, 0.1));
     if (!smoothed.current || smoothed.current.distanceTo(goal) > SNAP_DISTANCE) {
       // A warp or a respawn: jump there, and start the pace afresh.
       motion.reset();
+      trail.reset();
       smoothed.current = new THREE.Vector3(target.position[0], target.position[1], target.position[2]);
     } else {
       smoothed.current.lerp(goal, t);
     }
-    yaw.current = lerpAngle(yaw.current, target.rotationY, t);
+    yaw.current = lerpAngle(yaw.current, trailYaw ?? target.rotationY, t);
     // Riding along on someone's ride: on its seat as drawn here, every
     // frame, not where their last update put them (remotePins.ts).
     const pin = remotePin(target.id);
