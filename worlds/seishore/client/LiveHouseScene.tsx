@@ -25,6 +25,7 @@ import { buildKeyboard, buildKit, buildOnDisplay } from "../../../src/addons/ban
 import { holdNote, KIT, playNote, type Instrument } from "../../../src/addons/band/instruments";
 import { setInstrument } from "../../../src/addons/band/band";
 import { track } from "../../../src/analytics/track";
+import { PaperLantern } from "./PaperLantern";
 import { playDoorSwing } from "../../../src/audio/sfx";
 import { PooledLight } from "../../../src/scene/LightPool";
 import { LightSwitch } from "../../../src/scene/LightSwitch";
@@ -614,8 +615,31 @@ function buildHall() {
     inside.box([0.06, 0.5, 0.42], [dx + 0.83, FLOOR_Y + 0.75, 81.25], "#2a2c30");
     inside.bar([dx + 0.6, FLOOR_Y, 81.25], [dx + 0.6, FLOOR_Y + 0.45, 81.25], 0.02, STEEL);
     // Lockers and shelves along the south wall.
-    inside.box([1.3, 1.8, 0.45], [-60.95, FLOOR_Y + 0.9, SR.z0 + 0.225], "#5e6670");
-    for (let k = 1; k < 4; k++) inside.box([0.008, 1.7, 0.01], [-61.6 + k * 0.325, FLOOR_Y + 0.9, SR.z0 + 0.452], "#3e444c");
+    // The cabinet: four steel doors, each a panel standing proud of the body
+    // (the gaps between them are the body, darker), with louvred vents, a
+    // handle, a name card, a lock; a plinth; boxes and a plant on top. (Its
+    // seams were hairlines, which shimmered at any distance.)
+    {
+      const front = SR.z0 + 0.45;
+      inside.box([1.3, 1.8, 0.45], [-60.95, FLOOR_Y + 0.9, SR.z0 + 0.225], "#4c535b");
+      inside.box([1.3, 0.07, 0.452], [-60.95, FLOOR_Y + 0.035, SR.z0 + 0.226], "#2a2d31");
+      const names = ["#f2efe6", "#ffd27a", "#f2efe6", "#9fd3ff"];
+      for (let k = 0; k < 4; k++) {
+        const x = -61.44 + k * 0.325;
+        inside.box([0.31, 1.68, 0.012], [x, FLOOR_Y + 0.93, front + 0.006], "#66707a");
+        for (let v = 0; v < 4; v++) inside.box([0.17, 0.012, 0.004], [x, FLOOR_Y + 1.55 + v * 0.035, front + 0.014], "#3a4047");
+        for (let v = 0; v < 4; v++) inside.box([0.17, 0.012, 0.004], [x, FLOOR_Y + 0.25 + v * 0.035, front + 0.014], "#3a4047");
+        const hx = x + (k % 2 ? -0.12 : 0.12);
+        inside.box([0.016, 0.13, 0.012], [hx, FLOOR_Y + 1.0, front + 0.018], STEEL);
+        inside.cylinder(0.011, 0.011, 0.006, [hx, FLOOR_Y + 1.12, front + 0.015], "#c9ccd0", [Math.PI / 2, 0, 0], 8);
+        inside.box([0.09, 0.035, 0.003], [x, FLOOR_Y + 1.36, front + 0.0135], names[k]);
+      }
+      // On top: a carton of flyers, a smaller box, a pothos trailing over the edge.
+      inside.box([0.4, 0.22, 0.32], [-61.3, FLOOR_Y + 1.91, SR.z0 + 0.2], "#a08262", [0, 0.05, 0]);
+      inside.box([0.24, 0.14, 0.22], [-60.95, FLOOR_Y + 1.87, SR.z0 + 0.22], "#1d1d1f", [0, -0.1, 0]);
+      inside.cylinder(0.08, 0.06, 0.12, [-60.5, FLOOR_Y + 1.86, SR.z0 + 0.25], "#c8302b", undefined, 10);
+      for (let k = 0; k < 6; k++) inside.raw(new THREE.SphereGeometry(0.045, 6, 4).scale(1, 0.6, 1).translate(-60.5 + (k % 3 - 1) * 0.05, FLOOR_Y + 1.95 - (k > 2 ? 0.12 + k * 0.05 : 0), SR.z0 + 0.3 + (k > 2 ? 0.12 : (k - 1) * 0.04)), k % 2 ? "#3f7a3a" : "#57924a");
+    }
     for (const x of [-59.98, -58.42]) inside.box([0.03, 1.8, 0.03], [x, FLOOR_Y + 0.9, SR.z0 + 0.42], STEEL);
     for (const y of [0.25, 0.8, 1.35, 1.78]) {
       inside.box([1.6, 0.025, 0.42], [-59.2, FLOOR_Y + y, SR.z0 + 0.22], STEEL);
@@ -660,8 +684,7 @@ function buildHall() {
           inside.bar([cx2 + lx, FLOOR_Y, cz2 + lz], [cx2 + lx, FLOOR_Y + 0.44, cz2 + lz], 0.012, STEEL);
       }
     }
-    inside.cylinder(0.17, 0.17, 0.04, [-61.0, FLOOR_Y + 2.3, SR.z1 - 0.02], "#1d1d1f", [Math.PI / 2, 0, 0], 20);
-    inside.cylinder(0.15, 0.15, 0.01, [-61.0, FLOOR_Y + 2.3, SR.z1 - 0.045], "#f2efe6", [Math.PI / 2, 0, 0], 20);
+    // (The clock over the table is a real one: StaffClock, in the meshes.)
     inside.box([0.7, 0.5, 0.03], [-59.6, FLOOR_Y + 1.75, SR.z1 - 0.015], "#1d1d1f");
     inside.box([0.62, 0.42, 0.01], [-59.6, FLOOR_Y + 1.75, SR.z1 - 0.035], "#6a4a8a");
     inside.box([0.62, 0.12, 0.012], [-59.6, FLOOR_Y + 1.62, SR.z1 - 0.036], "#c9a227");
@@ -1052,14 +1075,22 @@ function buildHall() {
   phones.translate(p.x1 + 0.01, FLOOR_Y + 0.8, p.z0 + 0.75);
   inside.raw(phones, "#1d1f22");
   for (const dz of [-0.07, 0.07]) inside.cylinder(0.035, 0.035, 0.03, [p.x1 + 0.02, FLOOR_Y + 0.8, p.z0 + 0.75 + dz], "#2a2c30", [Math.PI / 2, 0, 0], 10);
-  inside.box([0.18, 0.003, 0.24], consoleAt(-0.25, (c0 + c1) / 2 + 0.2, 0.0), "#f2efe6", [0, 0, -TILT]);
+  // The set list, the coffee and the tape on the front ledge, beside the
+  // screens; the lamp on the rack's top, leaning over the console. (They lay
+  // across the faders, between the two desks, and half inside the rack.)
+  const ledgeY = FLOOR_Y + 1.245;
+  inside.box([0.15, 0.003, 0.21], [p.x0 - 0.04, ledgeY + 0.0015, p.z0 + 0.32], "#f2efe6", [0, 0.12, 0]);
+  for (let k = 0; k < 6; k++) inside.box([0.1 - (k % 3) * 0.02, 0.001, 0.008], [p.x0 - 0.05, ledgeY + 0.0035, p.z0 + 0.25 + k * 0.025], "#2b2b2e", [0, 0.12, 0]);
+  inside.box([0.04, 0.0035, 0.03], [p.x0 - 0.01, ledgeY + 0.0035, p.z0 + 0.42], "#c9b8a0", [0, 0.4, 0]);
+  inside.cylinder(0.035, 0.03, 0.1, [p.x0 - 0.04, ledgeY + 0.05, p.z1 - 0.3], "#f0eee8", undefined, 10);
+  inside.cylinder(0.031, 0.031, 0.002, [p.x0 - 0.04, ledgeY + 0.094, p.z1 - 0.3], "#3a2416", undefined, 10);
   const tape = new THREE.TorusGeometry(0.045, 0.02, 6, 14);
   tape.rotateX(Math.PI / 2);
-  tape.translate(p.x1 - 0.1, FLOOR_Y + 0.9, p.z0 + 0.6);
+  tape.translate(pcx - 0.12, FLOOR_Y + 1.775, p.z1 - 0.15);
   inside.raw(tape, "#1a1a1c");
-  inside.cylinder(0.035, 0.03, 0.1, [p.x1 - 0.1, FLOOR_Y + 0.93, c1 + 0.12], "#f0eee8", undefined, 10);
-  inside.bar([p.x0 + 0.15, FLOOR_Y + 0.9, c1 + 0.1], [p.x0 + 0.3, FLOOR_Y + 1.35, c1 + 0.2], 0.008, STEEL);
-  lit.pa.cylinder(0.03, 0.045, 0.05, [p.x0 + 0.32, FLOOR_Y + 1.34, c1 + 0.22], "#ffd9a0", undefined, 8);
+  inside.cylinder(0.05, 0.06, 0.02, [pcx + 0.12, FLOOR_Y + 1.76, p.z1 - 0.45], "#2a2c30", undefined, 10);
+  inside.bar([pcx + 0.12, FLOOR_Y + 1.77, p.z1 - 0.45], [pcx + 0.05, FLOOR_Y + 1.98, c1 - 0.05], 0.008, STEEL);
+  lit.pa.cylinder(0.03, 0.045, 0.05, [pcx + 0.04, FLOOR_Y + 1.96, c1 - 0.1], "#ffd9a0", undefined, 8);
   // The switches' plate on the wall, behind them.
   inside.box([0.02, 0.4, LIGHT_GROUPS.length * SWITCHES.step + 0.1], [SWITCHES.x - 0.005, SWITCHES.y + 0.08, SWITCHES.z0 + ((LIGHT_GROUPS.length - 1) * SWITCHES.step) / 2], "#2c2e32");
 
@@ -1110,7 +1141,16 @@ function buildHall() {
   const sozc = (so.z0 + so.z1) / 2;
   inside.box([so.x1 - so.x0, 0.42, so.z1 - so.z0], [(so.x0 + so.x1) / 2, STAGE_Y + 0.21, sozc], "#5a2a2e");
   inside.box([so.x1 - so.x0, 0.45, 0.2], [(so.x0 + so.x1) / 2, STAGE_Y + 0.62, so.z1 - 0.1], "#5a2a2e");
-  for (const x of [so.x0 + 0.08, so.x1 - 0.08]) inside.box([0.16, 0.6, so.z1 - so.z0], [x, STAGE_Y + 0.3, sozc], "#4a2226");
+  // Its arms a few millimetres proud of the seat's ends and front: flush, two
+  // reds fought over the same planes, and the sofa flickered.
+  for (const x of [so.x0 + 0.075, so.x1 - 0.075]) inside.box([0.17, 0.6, so.z1 - so.z0 + 0.012], [x, STAGE_Y + 0.3, sozc + 0.006], "#4a2226");
+  // Seat cushions, back cushions, two pillows, a band T-shirt left over the arm.
+  for (let k = 0; k < 2; k++) inside.box([0.7, 0.09, 0.5], [so.x0 + 0.53 + k * 0.74, STAGE_Y + 0.467, sozc - 0.05], "#6a3036");
+  for (let k = 0; k < 2; k++) inside.box([0.68, 0.36, 0.1], [so.x0 + 0.53 + k * 0.74, STAGE_Y + 0.68, so.z1 - 0.25], "#6e343a", [-0.12, 0, 0]);
+  inside.box([0.34, 0.3, 0.1], [so.x0 + 0.42, STAGE_Y + 0.64, so.z1 - 0.34], "#e8c37a", [-0.25, 0.3, 0.06]);
+  inside.box([0.32, 0.28, 0.1], [so.x1 - 0.45, STAGE_Y + 0.63, so.z1 - 0.34], "#2f5d57", [-0.25, -0.3, -0.05]);
+  inside.box([0.3, 0.02, 0.4], [so.x1 - 0.08, STAGE_Y + 0.612, sozc], "#1d1d1f", [0, 0, 0.12]);
+  inside.box([0.14, 0.003, 0.14], [so.x1 - 0.08, STAGE_Y + 0.624, sozc], "#ffd27a", [0, 0, 0.12]);
   // The mirror's glass (MirrorGlass below), its bulbs, the table under it.
   const mx = ix0 + 0.03;
   for (let k = 0; k < 5; k++) {
@@ -1126,7 +1166,45 @@ function buildHall() {
   inside.bar([-61.2, STAGE_Y, 91.58], [-61.2, STAGE_Y + 1.55, 91.58], 0.015, STEEL);
   inside.bar([-60.6, STAGE_Y, 91.58], [-60.6, STAGE_Y + 1.55, 91.58], 0.015, STEEL);
   inside.bar([-61.2, STAGE_Y + 1.55, 91.58], [-60.6, STAGE_Y + 1.55, 91.58], 0.012, STEEL);
-  for (let k = 0; k < 4; k++) inside.box([0.06, 0.7, 0.42], [-61.1 + k * 0.13, STAGE_Y + 1.1, 91.58], ["#1d1d1d", "#8a2f39", "#3f5f8a", "#d9d2c0"][k]);
+  // On it, the band's stage clothes, each on its hanger: a black blazer with
+  // its lapels, a red dress, a denim jacket, a white shirt, a striped tee; a
+  // hat on the rail's end, boots under it.
+  {
+    const RAIL = STAGE_Y + 1.55;
+    const rz = 91.58;
+    const hanger = (x: number) => {
+      inside.raw(new THREE.TorusGeometry(0.022, 0.004, 4, 10, Math.PI * 1.4).rotateY(Math.PI / 2).rotateX(-0.6).translate(x, RAIL + 0.012, rz), STEEL);
+      for (const s of [-1, 1]) inside.bar([x, RAIL - 0.03, rz], [x, RAIL - 0.09, rz + s * 0.2], 0.007, "#8a6a4a");
+      inside.bar([x, RAIL - 0.09, rz - 0.2], [x, RAIL - 0.09, rz + 0.2], 0.004, "#8a6a4a");
+    };
+    // A top: its body, its sleeves hanging down its sides, a collar.
+    const top = (x: number, color: string, len: number, sleeve: number, collar: string, stripes?: string) => {
+      hanger(x);
+      const y = RAIL - 0.1 - len / 2;
+      inside.box([0.05, len, 0.38], [x, y, rz], color);
+      for (const s of [-1, 1]) inside.box([0.045, sleeve, 0.1], [x, RAIL - 0.12 - sleeve / 2 + 0.03, rz + s * 0.2], color, [s * 0.12, 0, 0]);
+      inside.box([0.052, 0.05, 0.14], [x, RAIL - 0.11, rz], collar);
+      if (stripes) for (let k = 0; k < 4; k++) inside.box([0.052, 0.03, 0.381], [x, y + len / 2 - 0.12 - k * 0.1, rz], stripes);
+    };
+    top(-61.13, "#1d1d1f", 0.66, 0.6, "#2c2c30");
+    for (const s of [-1, 1]) inside.box([0.053, 0.32, 0.05], [-61.13, RAIL - 0.3, rz + s * 0.06], "#2c2c30", [s * 0.25, 0, 0]);
+    // The dress: a bodice, a flared skirt.
+    hanger(-61.0);
+    inside.box([0.05, 0.3, 0.3], [-61.0, RAIL - 0.25, rz], "#8a2f39");
+    inside.raw(new THREE.CylinderGeometry(0.15, 0.27, 0.62, 10).scale(0.22, 1, 1).translate(-61.0, RAIL - 0.71, rz), "#8a2f39");
+    top(-60.87, "#3f5f8a", 0.6, 0.58, "#2f4a6e");
+    for (let k = 0; k < 4; k++) inside.box([0.052, 0.012, 0.012], [-60.87, RAIL - 0.3 - k * 0.12, rz - 0.04], "#c9a227");
+    top(-60.75, "#f2efe6", 0.62, 0.55, "#f2efe6");
+    top(-60.64, "#f2efe6", 0.56, 0.18, "#1d2433", "#1d2433");
+    // A hat on the rail's end; boots under it.
+    inside.cylinder(0.11, 0.11, 0.012, [-60.6, RAIL + 0.03, rz], "#1d1d1f", undefined, 16);
+    inside.cylinder(0.07, 0.075, 0.09, [-60.6, RAIL + 0.08, rz], "#1d1d1f", undefined, 14);
+    inside.cylinder(0.073, 0.073, 0.02, [-60.6, RAIL + 0.05, rz], "#8a2f39", undefined, 14);
+    for (const dx of [-0.07, 0.07]) {
+      inside.box([0.09, 0.26, 0.11], [-60.95 + dx, STAGE_Y + 0.13, 91.62], "#2a1d16");
+      inside.box([0.09, 0.07, 0.24], [-60.95 + dx, STAGE_Y + 0.035, 91.56], "#2a1d16");
+    }
+  }
   inside.box([0.4, 1.1, 0.14], [-62.9, STAGE_Y + 0.55, 89.65], "#1a1a1c", [0, 0, 0.12]);
   inside.box([0.4, 0.3, 0.3], [-62.2, STAGE_Y + 0.15, 89.7], "#2f6f4a");
   // Lived in: a wood wainscot round its walls; a red rug, a low table on
@@ -3263,16 +3341,25 @@ function MangoBox() {
   );
 }
 
-/** The big round clock on the back wall, keeping the time where you are. */
-function StageClock({ face }: { face: THREE.Material }) {
+/** The staff room's clock, on its north wall: a cheap white plastic one, keeping the time all the same. */
+const STAFF_CLOCK: Vec3 = [-61.0, FLOOR_Y + 2.3, STAFF_ROOM.z1 - 0.035];
+
+/**
+ * A round clock on a wall, keeping the time where you are: the hall's big
+ * one over the bench by default; `at`, `r` and `rim` for another (the staff
+ * room's small plastic one).
+ */
+function StageClock({ face, at = CLOCK, r = CLOCK_R, rim = "#1a1a1c", rotY = Math.PI }: { face: THREE.Material; at?: Vec3; r?: number; rim?: string; rotY?: number }) {
   const hour = useRef<THREE.Mesh>(null);
   const minute = useRef<THREE.Mesh>(null);
   const second = useRef<THREE.Mesh>(null);
   const hands = useMemo(() => {
     const hand = (w: number, l: number) => new THREE.PlaneGeometry(w, l).translate(0, l / 2 - 0.05, 0);
-    return { hour: hand(0.045, CLOCK_R * 0.55), minute: hand(0.03, CLOCK_R * 0.82), second: hand(0.012, CLOCK_R * 0.88) };
-  }, []);
-  const ink = useMemo(() => ({ black: new THREE.MeshBasicMaterial({ color: "#151517" }), red: new THREE.MeshBasicMaterial({ color: "#c8302b" }), rim: new THREE.MeshLambertMaterial({ color: "#1a1a1c" }) }), []);
+    const k = r / CLOCK_R;
+    const hand2 = (w: number, l: number) => new THREE.PlaneGeometry(w * Math.max(k, 0.45), l).translate(0, l / 2 - 0.05 * k, 0);
+    return { hour: hand2(0.045, r * 0.55), minute: hand2(0.03, r * 0.82), second: hand2(0.012, r * 0.88) };
+  }, [r]);
+  const ink = useMemo(() => ({ black: new THREE.MeshBasicMaterial({ color: "#151517" }), red: new THREE.MeshBasicMaterial({ color: "#c8302b" }), rim: new THREE.MeshLambertMaterial({ color: rim }) }), [rim]);
   useEffect(
     () => () => {
       Object.values(hands).forEach((g) => g.dispose());
@@ -3291,12 +3378,12 @@ function StageClock({ face }: { face: THREE.Material }) {
     if (second.current) second.current.rotation.z = -(Math.floor(s) / 60) * Math.PI * 2;
   });
   return (
-    <group position={CLOCK} rotation={[0, Math.PI, 0]}>
+    <group position={at} rotation={[0, rotY, 0]}>
       <mesh rotation={[Math.PI / 2, 0, 0]} position={[0, 0, -0.02]} material={ink.rim} raycast={noRaycast} userData={{ navIgnore: true }}>
-        <cylinderGeometry args={[CLOCK_R + 0.04, CLOCK_R + 0.04, 0.07, 40]} />
+        <cylinderGeometry args={[r + 0.04 * (r / CLOCK_R + 0.3), r + 0.04 * (r / CLOCK_R + 0.3), 0.07, 40]} />
       </mesh>
       <mesh position={[0, 0, 0.017]} material={face} raycast={noRaycast} userData={{ navIgnore: true }}>
-        <circleGeometry args={[CLOCK_R, 40]} />
+        <circleGeometry args={[r, 40]} />
       </mesh>
       <mesh ref={hour} geometry={hands.hour} material={ink.black} position={[0, 0, 0.022]} raycast={noRaycast} userData={{ navIgnore: true }} />
       <mesh ref={minute} geometry={hands.minute} material={ink.black} position={[0, 0, 0.026]} raycast={noRaycast} userData={{ navIgnore: true }} />
@@ -3745,9 +3832,15 @@ export function LiveHouseScene({
     L.pa.color.setScalar(level(paOn));
     L.signs.color.setScalar(level(signsOn));
     L.outside.color.setScalar(level(outsideOn));
-    for (const m of [materials.vertical, materials.stand, materials.stairNeon]) m.color.setScalar(level(outsideOn) * day);
-    for (const m of [materials.signStage, materials.nameNeon]) m.color.setScalar(level(signsOn));
-    for (const m of [materials.menu, materials.neon, materials.fridge]) m.color.setScalar(level(barOn));
+    // The neon tubes (added light on top of the wall, unmapped) at 70%: at
+    // full they blew out to white smears, brighter than any sign near them.
+    const NEON = 0.7;
+    for (const m of [materials.vertical, materials.stand]) m.color.setScalar(level(outsideOn) * day);
+    materials.stairNeon.color.setScalar(level(outsideOn) * day * NEON);
+    materials.signStage.color.setScalar(level(signsOn));
+    materials.nameNeon.color.setScalar(level(signsOn) * NEON);
+    for (const m of [materials.menu, materials.fridge]) m.color.setScalar(level(barOn));
+    materials.neon.color.setScalar(level(barOn) * NEON);
     for (const m of [materials.daw, materials.meters]) m.color.setScalar(level(paOn));
     for (const m of [materials.shop, materials.studio]) m.color.setScalar(day);
     const wash = houseOn ? 1 : 0.3;
@@ -3941,6 +4034,8 @@ export function LiveHouseScene({
       <mesh position={[DRINK_STORE.x1 + 0.012, FLOOR_Y + 2.45, (DRINK_STORE_DOOR[0] + DRINK_STORE_DOOR[1]) / 2]} rotation={[0, Math.PI / 2, 0]} material={materials.neon} raycast={noRaycast} userData={nav}>
         <planeGeometry args={[1.3, 0.48]} />
       </mesh>
+      {/* A red paper lantern beside it, on a bracket off the same wall, 星 on it for the house band. */}
+      <PaperLantern at={[DRINK_STORE.x1 + 0.26, FLOOR_Y + 2.2, 81.88]} wall={[DRINK_STORE.x1 + 0.01, FLOOR_Y + 2.78, 81.88]} floor={FLOOR_Y} mark="星" />
       <mesh position={[(FRIDGE.x0 + FRIDGE.x1) / 2, FLOOR_Y + 1.0, FRIDGE.z1 + 0.004]} material={materials.fridge} raycast={noRaycast} userData={nav}>
         <planeGeometry args={[FRIDGE.x1 - FRIDGE.x0 - 0.12, 1.5]} />
       </mesh>
@@ -3959,6 +4054,7 @@ export function LiveHouseScene({
         <planeGeometry args={[2.4, 0.8]} />
       </mesh>
       <StageClock face={materials.clock} />
+      <StageClock face={materials.clock} at={STAFF_CLOCK} r={0.15} rim="#eceae4" />
       {/* The PA booth's own lamp; the switches beside it, each its labelled group of lights. */}
       <PooledLight position={[PA_DESK.x0 + 0.35, FLOOR_Y + 1.5, PA_DESK.z0 + 0.4]} color="#ffd9a0" intensity={paOn ? 1.2 : 0} distance={3} />
       <mesh position={[SWITCHES.x - 0.018, SWITCHES.y + 0.22, SWITCHES.z0 + ((LIGHT_GROUPS.length - 1) * SWITCHES.step) / 2]} rotation={[0, -Math.PI / 2, 0]} material={materials.switches} raycast={noRaycast} userData={nav}>

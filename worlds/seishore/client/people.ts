@@ -578,3 +578,11 @@ NISHI_PEOPLE.push(
     ],
   }
 );
+
+/** Whose voice each person speaks in (speech.ts picks one of the device's
+ *  of that kind): the women in a woman's, the men in a man's. */
+export const VOICES: Record<string, "female" | "male"> = {
+  haruka: "female", mio: "female", genji: "male", kaito: "male", sato: "female", yuto: "male", chef: "male",
+  mika: "female", seina: "female", pa: "female", hikari: "female", michi: "female", sora: "female", akane: "female", yoino: "female",
+  ren: "male", kenji: "male", fumiko: "female", masuda: "male",
+};

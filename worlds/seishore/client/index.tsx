@@ -22,7 +22,7 @@ import { skyState } from "../../../src/sky/skyState";
 import { L, useLang } from "../../../src/i18n/lang";
 import { showWorldOverlay, type WorldSceneProps } from "../../../src/worlds/WorldExtension";
 import { seishoreKnowledge } from "./knowledge";
-import { CHEF, CUSTOMERS, NISHI_PEOPLE, PEOPLE } from "./people";
+import { CHEF, CUSTOMERS, NISHI_PEOPLE, PEOPLE, VOICES } from "./people";
 import { NISHI, type NishiKind, nishiCeilings, nishiClearings, nishiFloors, nishiObstacles, nishiRoomAt, nishiSeats } from "./nishi";
 import { DOG_WALKERS, NishiScene, walkers } from "./NishiScene";
 import {
@@ -389,6 +389,7 @@ export function Scene({ warp, getSelfPosition, sit, occupiedSeatId, playGesture,
           faceAt={p.faceAt}
           chatter={p.chatter}
           temperament={TEMPERAMENTS[p.id]}
+          voice={VOICES[p.id]}
           post={crew[p.id]?.post ?? null}
           act={crew[p.id]?.act ?? null}
           say={crew[p.id]?.say ?? null}

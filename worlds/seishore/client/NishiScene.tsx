@@ -37,6 +37,7 @@ import { track } from "../../../src/analytics/track";
 import { Sitter, Steam } from "./Extras";
 import { G, LANE } from "./plan";
 import { FacadeLamps, LampLight, LanternGlow, RoomLights, type LampSpot, type RoomLight } from "./Lamps";
+import { LANTERN_PROFILE, lanternTexture } from "./PaperLantern";
 import { burgerTray, creamSoda, pudding, toast } from "./food";
 import {
   ARCH,
@@ -170,9 +171,6 @@ function hangingTexture(name: string, bg: string) {
   });
 }
 
-/** A paper lantern's shape: full in the middle, narrowing to its caps. */
-const LANTERN_PROFILE = Array.from({ length: 11 }, (_, i) => new THREE.Vector2(0.04 + 0.15 * Math.sin((Math.PI * i) / 10), (i / 10) * 0.36));
-
 /** What each stall sells, on its menu board. */
 const STALL_MENUS: Record<string, string[]> = {
   Yakitori: ["もも 150", "ねぎま 160", "つくね 180", "皮 140"],
@@ -214,21 +212,6 @@ function menuTexture(name: string, lines: string[]) {
     ctx.font = `600 17px ${FONT}`;
     ctx.fillStyle = "#ffe9a8";
     lines.forEach((l, i) => ctx.fillText(l, w / 2, 76 + i * 34, w - 16));
-  });
-}
-
-/** A lantern's paper: its colour, the 西 mark on it, and the dark bands of its ribs. */
-function lanternTexture(color: string, ink: string) {
-  return canvasTexture(256, 128, (ctx, w, h) => {
-    ctx.fillStyle = color;
-    ctx.fillRect(0, 0, w, h);
-    ctx.fillStyle = "rgba(0,0,0,0.12)";
-    for (let k = 1; k < 8; k++) ctx.fillRect(0, (k * h) / 8, w, 2);
-    ctx.fillStyle = ink;
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.font = `800 64px ${FONT}`;
-    for (const x of [w * 0.25, w * 0.75]) ctx.fillText("西", x, h / 2);
   });
 }
 

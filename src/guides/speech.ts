@@ -45,7 +45,25 @@ const NOT_A_PERSON = new Set([
 ]);
 export const isPersonVoice = (v: Pick<SpeechSynthesisVoice, "name">) => !NOT_A_PERSON.has(v.name.split(" (")[0].trim().toLowerCase());
 
-function voiceFor(lang: string, who?: string): SpeechSynthesisVoice | null {
+/**
+ * Whose a voice is, a woman's or a man's, from its name: browsers don't say.
+ * The names the common devices ship (Apple's, Microsoft's, Google's);
+ * anything else is unknown, and goes with either. Without it a speaker was
+ * any voice at all, so some of the women in town spoke as men.
+ */
+const WOMEN = new Set(["kyoko", "o-ren", "nanami", "haruka", "ayumi", "sayaka", "mayu", "aoi", "shiori", "samantha", "karen", "moira", "tessa", "victoria", "zira", "aria", "jenny", "susan", "hazel", "heera", "catherine", "serena", "fiona", "allison", "ava", "nicky", "joana", "libby", "sonia", "natasha", "emma", "michelle", "ana", "zoe", "google 日本語", "google us english", "google uk english female"]);
+const MEN = new Set(["otoya", "hattori", "keita", "ichiro", "daisuke", "naoki", "alex", "daniel", "david", "mark", "guy", "ryan", "george", "james", "aaron", "arthur", "oliver", "rishi", "tom", "eric", "christopher", "roger", "steffan", "william", "google uk english male"]);
+export type VoiceKind = "female" | "male";
+export function voiceKind(name: string): VoiceKind | null {
+  // "Microsoft Nanami Online (Natural) - Japanese (Japan)" → "nanami"; "Kyoko (Enhanced)" → "kyoko".
+  const n = name.toLowerCase().replace(/^microsoft\s+/, "").split(/\s+(?:online\b|-|\()/)[0].trim();
+  const full = name.toLowerCase().split(" (")[0].trim();
+  if (WOMEN.has(n) || WOMEN.has(full)) return "female";
+  if (MEN.has(n) || MEN.has(full)) return "male";
+  return null;
+}
+
+function voiceFor(lang: string, who?: string, kind?: VoiceKind): SpeechSynthesisVoice | null {
   const voices = (synth?.getVoices() ?? []).filter(isPersonVoice);
   const base = lang.slice(0, 2);
   const ok = (v: SpeechSynthesisVoice) => v.lang === lang || v.lang.startsWith(base);
@@ -55,7 +73,14 @@ function voiceFor(lang: string, who?: string): SpeechSynthesisVoice | null {
   if (!who) return pool.find((v) => v.lang === lang) ?? pool[0];
   // Exact-language voices first, so a speaker's voice doesn't wander to another country's.
   const exact = pool.filter((v) => v.lang === lang);
-  const from = exact.length > 1 ? exact : pool;
+  let from = exact.length > 1 ? exact : pool;
+  // A speaker's own kind of voice: one known to be theirs if there is one,
+  // else any not known to be the other's; only failing both, whatever there is.
+  if (kind) {
+    const theirs = from.filter((v) => voiceKind(v.name) === kind);
+    const notOther = from.filter((v) => voiceKind(v.name) !== (kind === "female" ? "male" : "female"));
+    from = theirs.length ? theirs : notOther.length ? notOther : from;
+  }
   return from[hash(who) % from.length];
 }
 // Some browsers only list their voices after a moment.
@@ -68,6 +93,8 @@ export interface SpeakOptions {
   pitch?: number;
   /** Who's speaking (a guide's id, a shop, "station"): their own voice, the same each time. */
   who?: string;
+  /** A woman's voice or a man's, for a speaker who has one (by the device's voices' names). */
+  voice?: VoiceKind;
   /** Whether the line's feeling (tone()) shapes how it's said; announcers keep steady. Default true. */
   mood?: boolean;
   /** How the speaker carries themselves (temperament.ts): their voice's base. */
@@ -102,7 +129,7 @@ export function speak(text: string, lang: string, options: SpeakOptions = {}): b
   const feel = steady ? { pitch: 1, rate: 1, volume: 1 } : options.temperament || options.feeling ? voiceOf(options.temperament, options.feeling ?? feelingOf(text)) : tone(text);
   const volume = Math.min(1, Math.max(0, (options.volume ?? 1) * feel.volume));
   if (volume < 0.05 || waiting > 1) return false;
-  const voice = voiceFor(lang, options.who);
+  const voice = voiceFor(lang, options.who, options.voice);
   if (!voice) return false;
   // Seiza's names said as names: not letter by letter in Japanese, not "sees-whore" in English (reading.ts).
   const line = new SpeechSynthesisUtterance(lang.startsWith("ja") ? forJapaneseVoice(text) : lang.startsWith("en") ? forEnglishVoice(text) : text);
@@ -113,7 +140,10 @@ export function speak(text: string, lang: string, options: SpeakOptions = {}): b
   // A speaker's own pitch too, a little off the one asked for: with only
   // one voice on the device, people still don't all sound the same.
   const lilt = options.who ? 1 + (((hash(options.who) >>> 8) % 9) - 4) * 0.03 : 1;
-  line.pitch = Math.min(2, Math.max(0, (options.pitch ?? 1) * lilt * feel.pitch));
+  // Only the other kind of voice on this device: lifted (or lowered) toward theirs.
+  const got = options.voice ? voiceKind(voice.name) : null;
+  const toward = got && got !== options.voice ? (options.voice === "female" ? 1.3 : 0.8) : 1;
+  line.pitch = Math.min(2, Math.max(0, (options.pitch ?? 1) * lilt * feel.pitch * toward));
   waiting++;
   const done = () => {
     waiting = Math.max(0, waiting - 1);

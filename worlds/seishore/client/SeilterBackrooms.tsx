@@ -312,10 +312,10 @@ function build() {
     glows.push({ at: [x, y - 0.03, SR.z0 + 0.012], size: [0.34, 0.34], rot: [0, 0, 0], color: "#7a5a30" });
   }
   // The neon's glow; the desk lamp's on the wall.
-  glows.push({ at: [OTSUKARE[0] + 0.004, OTSUKARE[1], OTSUKARE[2]], size: [1.5, 0.9], rot: [0, Math.PI / 2, 0], color: "#8a5a20" });
+  glows.push({ at: [OTSUKARE[0] + 0.004, OTSUKARE[1], OTSUKARE[2]], size: [1.5, 0.9], rot: [0, Math.PI / 2, 0], color: "#5a3a14" });
   glows.push({ at: [SR.x0 + 0.012, FLOOR_Y + 1.25, 80.85], size: [0.9, 0.9], rot: [0, Math.PI / 2, 0], color: "#8a6a40" });
   // Labels on the merch boxes on the shelves.
-  for (const y of [0.25, 0.8, 1.35]) for (let k = 0; k < 3; k++) solid.box([0.16, 0.08, 0.004], [-59.75 + k * 0.52, FLOOR_Y + y + 0.19, SR.z0 + 0.393], "#f2efe6");
+  for (const y of [0.25, 0.8, 1.35]) for (let k = 0; k < 3; k++) solid.box([0.16, 0.08, 0.004], [-59.75 + k * 0.52, FLOOR_Y + y + 0.19, SR.z0 + 0.396], "#f2efe6");
 
   return { solid: solid.build(), lit: lit.build(), glows: tintedGlows(glows) };
 }
@@ -344,8 +344,10 @@ export function SeilterBackrooms() {
       solid: paint({ lightMap: white, lightMapIntensity: 0.7 }),
       lit: new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }),
       glows: added(softGlow(), { vertexColors: true, opacity: 0.55 }),
-      stage: added(t.stage),
-      otsukare: added(t.otsukare),
+      // Neon at 60–70%: at full, added on top of the wall and unmapped, it blew
+      // out to a white smear (the staff room's most of all, in a small pale room).
+      stage: added(t.stage, { color: new THREE.Color(0.7, 0.7, 0.7) }),
+      otsukare: added(t.otsukare, { color: new THREE.Color(0.55, 0.55, 0.55) }),
       vinyl: new THREE.MeshLambertMaterial({ map: t.vinyl, lightMap: white, lightMapIntensity: 0.75, ...flat }),
       rug: new THREE.MeshLambertMaterial({ map: t.rug, transparent: true, alphaTest: 0.5, lightMap: white, lightMapIntensity: 0.8, ...flat, polygonOffsetFactor: -2, polygonOffsetUnits: -8 }),
       sheet: new THREE.MeshBasicMaterial({ map: t.sheet, toneMapped: false, color: "#d8dde2", ...flat }),

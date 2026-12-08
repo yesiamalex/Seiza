@@ -86,7 +86,7 @@ export function purchase(id: ShopId, ware: Ware): boolean {
       break;
     case "seilter":
       register();
-      speak(["はい。…ちょっと待って。", "600円ね。", "…それ、悪くない選び方。"][Math.floor(Math.random() * 3)], "ja-JP", { pitch: 0.95, rate: 0.95, who: "seina" });
+      speak(["はい。…ちょっと待って。", "600円ね。", "…それ、悪くない選び方。"][Math.floor(Math.random() * 3)], "ja-JP", { pitch: 0.95, rate: 0.95, who: "seina", voice: "female" });
       showCaption(`${ware.ja}`, `${ware.en}: Seina-san pours it`);
       break;
     case "kissa":

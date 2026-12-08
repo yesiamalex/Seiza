@@ -32,7 +32,7 @@ import { GuideXr } from "./GuideXr";
 import { measure, pointAlong, Route, type Point, type RoutePosition, type Stop } from "./route";
 import { guideSays, openGuide, stopLeading, useGuides } from "./store";
 import { L, useLang } from "../i18n/lang";
-import { speak } from "./speech";
+import { speak, type VoiceKind } from "./speech";
 import { faceFor, feelingOf, type Feeling, type Temperament } from "./temperament";
 import { setFaceCue } from "../avatar/useFacialExpressions";
 import { viewerPosition } from "../xr/viewer";
@@ -72,6 +72,8 @@ export interface GuideProps {
   /** How they carry themselves: the face they rest in, the voice they
    *  speak in, both moved by each line's feeling (temperament.ts). */
   temperament?: Temperament;
+  /** A woman's voice or a man's (speech.ts): whichever of the device's voices they speak in, it's one of theirs. */
+  voice?: VoiceKind;
   /** Somewhere they're wanted for now (GuidePost). */
   post?: GuidePost | null;
   /** A gesture they keep doing while they're at their post (clap, cheer, dance). */
@@ -210,7 +212,7 @@ function keepClear(sprite: THREE.Sprite | null, height: number, camera: THREE.Ca
   sprite.position.copy(local);
 }
 
-export function Guide({ id, name, avatarUrl, stops, speed = 1, pathsOnPatrol = false, getSelfPosition, findPath, faceAt, role = "guide", chatter, speak: aloud = false, pitch = 1, temperament = "neutral", post = null, act = null, say = null, onPlace, mayStep, onAvatar }: GuideProps) {
+export function Guide({ id, name, avatarUrl, stops, speed = 1, pathsOnPatrol = false, getSelfPosition, findPath, faceAt, role = "guide", chatter, speak: aloud = false, pitch = 1, temperament = "neutral", voice, post = null, act = null, say = null, onPlace, mayStep, onAvatar }: GuideProps) {
   const bubble = useRef<THREE.Sprite>(null);
   // Drawn over everything: they only show within a few metres, and the
   // townsperson's own head (or a shelf behind them) shouldn't hide them.
@@ -378,7 +380,7 @@ export function Guide({ id, name, avatarUrl, stops, speed = 1, pathsOnPatrol = f
       if (toVisitor < 9) {
         const walls = wallsBetween(soundZoneAt(sx, sz, sy + 1.5), soundZoneAt(pos.x, pos.z, pos.y + 1.5));
         const through = (walls === 0 ? 1 : walls === 1 ? 0.35 : 0.12) * (Math.abs(sy - pos.y) > 2.5 ? 0.2 : 1);
-        speak(say.line.ja, "ja-JP", { volume: (1 - toVisitor / 10) * through, pitch, who: id, temperament, feeling: say.line.mood ?? feelingOf(say.line.ja) });
+        speak(say.line.ja, "ja-JP", { volume: (1 - toVisitor / 10) * through, pitch, who: id, voice, temperament, feeling: say.line.mood ?? feelingOf(say.line.ja) });
       }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -519,7 +521,7 @@ export function Guide({ id, name, avatarUrl, stops, speed = 1, pathsOnPatrol = f
           // Quieter through a wall, and from another storey (a basement under the street).
           const walls = wallsBetween(soundZoneAt(sx, sz, sy + 1.5), soundZoneAt(pos.x, pos.z, pos.y + 1.5));
           const through = (walls === 0 ? 1 : walls === 1 ? 0.35 : 0.12) * (Math.abs(sy - pos.y) > 2.5 ? 0.2 : 1);
-          speak(chatter[c.line].ja, "ja-JP", { volume: (1 - toVisitor / 8) * through, pitch, who: id, temperament, feeling: chatter[c.line].mood ?? feelingOf(chatter[c.line].ja) });
+          speak(chatter[c.line].ja, "ja-JP", { volume: (1 - toVisitor / 8) * through, pitch, who: id, voice, temperament, feeling: chatter[c.line].mood ?? feelingOf(chatter[c.line].ja) });
         }
       }
       if (c.shown >= CHATTER_SHOW || (c.shown >= 0 && talking)) {

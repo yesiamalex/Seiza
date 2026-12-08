@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { VRMLoaderPlugin, VRMUtils, type VRM } from "@pixiv/three-vrm";
-import { createVRMAnimationClip } from "@pixiv/three-vrm-animation";
+import { createVRMAnimationClip, type VRMAnimation } from "@pixiv/three-vrm-animation";
 import { loadVrmAnimation } from "../avatar/vrmAnimation";
 import { BUILTIN_GESTURES, LOCOMOTION_CLIPS } from "../avatar/builtinMotions.generated";
 import { decodeAvatarSpec, isDesignerAvatarUrl } from "../avatar/designer/avatarSpec";
@@ -69,8 +69,11 @@ const STAND_SECONDS = 1.1;
 const TURN_SECONDS = 0.5;
 const WALK_SECONDS = 1.5;
 const STEP_OUT_SECONDS = 1.1;
-/** A moment into the first breath, the avatar is built. */
-const AVATAR_AFTER_MS = 700;
+/** A moment in (the train's first frames drawn), the avatar is built. Its
+ *  file and its two motions are fetched from the very start (Prefetch), so
+ *  by then they're usually here: it was 0.7 s, then the file, then the
+ *  motions, one after another, and you sat down well into the ride. */
+const AVATAR_AFTER_MS = 150;
 const SIT_URL = BUILTIN_GESTURES.find((g) => g.name === "sit")?.url ?? null;
 /** The carriage: its window wall, where you kneel, the door you leave by. */
 const WALL_Z = -1.15;
@@ -198,7 +201,19 @@ interface Self {
 /** Your avatar, for the arrival: built from its spec, or decoded from the
  *  file the join screen already fetched; and its sitting (held in `seiza`,
  *  played back to stand) and walk. */
-async function loadSelf(url: string): Promise<Self | null> {
+/** What the avatar needs from the network, asked for at once, together. */
+interface Prefetch {
+  bytes: Promise<ArrayBuffer> | null;
+  motions: Promise<[VRMAnimation | null, VRMAnimation | null]>;
+}
+function prefetchSelf(url: string): Prefetch {
+  return {
+    bytes: isDesignerAvatarUrl(url) ? null : fetch(url).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(`HTTP ${r.status}`)))),
+    motions: Promise.all([SIT_URL ? loadVrmAnimation(SIT_URL).catch(() => null) : null, loadVrmAnimation(LOCOMOTION_CLIPS.walk).catch(() => null)]),
+  };
+}
+
+async function loadSelf(url: string, pre: Prefetch): Promise<Self | null> {
   let vrm: VRM | null = null;
   if (isDesignerAvatarUrl(url)) {
     const spec = decodeAvatarSpec(url);
@@ -206,7 +221,7 @@ async function loadSelf(url: string): Promise<Self | null> {
   } else {
     const loader = new GLTFLoader();
     loader.register((parser) => new VRMLoaderPlugin(parser));
-    const gltf = await loader.loadAsync(url);
+    const gltf = pre.bytes ? await loader.parseAsync(await pre.bytes, url.slice(0, url.lastIndexOf("/") + 1)) : await loader.loadAsync(url);
     vrm = (gltf.userData.vrm as VRM | undefined) ?? null;
     if (vrm) {
       VRMUtils.removeUnnecessaryVertices(gltf.scene);
@@ -216,7 +231,7 @@ async function loadSelf(url: string): Promise<Self | null> {
   if (!vrm) return null;
   vrm.scene.traverse((o) => (o.frustumCulled = false));
   const mixer = new THREE.AnimationMixer(vrm.scene);
-  const [seizaAnim, walkAnim] = await Promise.all([SIT_URL ? loadVrmAnimation(SIT_URL).catch(() => null) : null, loadVrmAnimation(LOCOMOTION_CLIPS.walk).catch(() => null)]);
+  const [seizaAnim, walkAnim] = await pre.motions;
   const seiza = seizaAnim ? mixer.clipAction(createVRMAnimationClip(seizaAnim, vrm)) : null;
   if (seiza) {
     // Down onto the seat, then held there.
@@ -509,9 +524,11 @@ export function startArrival(canvas: HTMLCanvasElement | OffscreenCanvas, option
 
   let self: Self | null = null;
   let cancelled = false;
+  const pre = avatarUrl ? prefetchSelf(avatarUrl) : null;
+  pre?.bytes?.catch(() => {});
   const avatarTimer = setTimeout(() => {
-    if (!avatarUrl) return;
-    loadSelf(avatarUrl)
+    if (!avatarUrl || !pre) return;
+    loadSelf(avatarUrl, pre)
       .then((loaded) => {
         if (!loaded) return;
         if (cancelled) {

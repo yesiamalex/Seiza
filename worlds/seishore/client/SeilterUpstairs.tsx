@@ -190,6 +190,10 @@ function buildUpstairs() {
   room.box([bw, wallH - STUDIO_DOOR_HEIGHT, STUDIO_DOOR[1] - STUDIO_DOOR[0]], [bx, (UP_Y + STUDIO_DOOR_HEIGHT + UP_CEILING) / 2, (STUDIO_DOOR[0] + STUDIO_DOOR[1]) / 2], CHARCOAL);
   for (const z of STUDIO_DOOR) room.box([bw + 0.04, STUDIO_DOOR_HEIGHT + 0.02, 0.06], [bx, UP_Y + (STUDIO_DOOR_HEIGHT + 0.02) / 2, z], "#3c4046");
   room.box([bw + 0.04, 0.06, STUDIO_DOOR[1] - STUDIO_DOOR[0] - 0.06], [bx, UP_Y + STUDIO_DOOR_HEIGHT + 0.03, (STUDIO_DOOR[0] + STUDIO_DOOR[1]) / 2], "#3c4046");
+  // A brushed aluminium threshold across the doorway, carpet to boards: the
+  // two floors' edges met under the door at one height and flickered there.
+  room.box([bw + 0.12, 0.014, STUDIO_DOOR[1] - STUDIO_DOOR[0] - 0.04], [bx, UP_Y + 0.007, (STUDIO_DOOR[0] + STUDIO_DOOR[1]) / 2], "#9a9ea4");
+  for (const dx of [-0.03, 0.03]) room.box([0.004, 0.002, STUDIO_DOOR[1] - STUDIO_DOOR[0] - 0.06], [bx + dx, UP_Y + 0.0145, (STUDIO_DOOR[0] + STUDIO_DOOR[1]) / 2], "#7d8288");
   // The lobby's rail at hand height, round its walls but its doors; a skirting board.
   for (const [w, at, along] of [
     [L.x1 - L.x0, [(L.x0 + L.x1) / 2, UP_Y + 0.95, L.z0 + 0.02], "x"],
@@ -261,7 +265,8 @@ function buildUpstairs() {
   ] as [Vec3, Vec3, string, number][])
     room.box(size, at, color, size[0] < 0.01 ? [tilt, 0, 0] : [0, 0, tilt]);
   // The keys' stand (the keys themselves are a model: see the meshes).
-  for (const s of [-1, 1]) room.bar([-57.0 + s * 0.35, UP_Y, S.z0 + 0.3], [-57.0 - s * 0.35, UP_Y + 0.72, S.z0 + 0.3], 0.015, STEEL);
+  // (Under the keys themselves: they sit 0.3 m in front of where their player stands.)
+  for (const s of [-1, 1]) room.bar([-57.0 + s * 0.35, UP_Y, S.z0 + 0.2], [-57.0 - s * 0.35, UP_Y + 0.72, S.z0 + 0.2], 0.015, STEEL);
   // Mic stands round the room, their booms toward the kit.
   for (const [x, z] of [
     [-57.4, 85.0],
@@ -287,7 +292,13 @@ function buildUpstairs() {
   const so = STUDIO_SOFA;
   room.box([so.x1 - so.x0, 0.42, so.z1 - so.z0], [(so.x0 + so.x1) / 2, UP_Y + 0.21, (so.z0 + so.z1) / 2], "#3a3a44");
   room.box([so.x1 - so.x0, 0.45, 0.2], [(so.x0 + so.x1) / 2, UP_Y + 0.64, so.z1 - 0.1], "#3a3a44");
-  for (let k = 0; k < 3; k++) room.box([0.6, 0.08, 0.45], [so.x0 + 0.37 + k * 0.63, UP_Y + 0.46, (so.z0 + so.z1) / 2 - 0.05], "#4a4a56");
+  // Seat cushions (clear of the seat's top, so their faces don't share it), back
+  // cushions, two pillows and a folded throw: a sofa people actually flop on.
+  for (let k = 0; k < 3; k++) room.box([0.6, 0.09, 0.46], [so.x0 + 0.37 + k * 0.63, UP_Y + 0.467, (so.z0 + so.z1) / 2 - 0.06], "#4a4a56");
+  for (let k = 0; k < 3; k++) room.box([0.58, 0.36, 0.1], [so.x0 + 0.37 + k * 0.63, UP_Y + 0.68, so.z1 - 0.25], "#52525f", [-0.12, 0, 0]);
+  room.box([0.36, 0.3, 0.1], [so.x0 + 0.3, UP_Y + 0.64, so.z1 - 0.34], "#c8402f", [-0.25, 0.3, 0.06]);
+  room.box([0.34, 0.28, 0.1], [so.x1 - 0.32, UP_Y + 0.63, so.z1 - 0.34], "#e8c37a", [-0.25, -0.35, -0.05]);
+  room.box([0.5, 0.05, 0.38], [(so.x0 + so.x1) / 2 + 0.2, UP_Y + 0.537, (so.z0 + so.z1) / 2 - 0.08], "#2f5d57", [0, 0.15, 0]);
   room.box([0.7, 0.04, 0.4], [(so.x0 + so.x1) / 2, UP_Y + 0.38, so.z0 - 0.4], WOOD);
   for (const [dx, dz] of [
     [-0.3, -0.15],
@@ -343,7 +354,10 @@ function buildUpstairs() {
   const ls = LOBBY_SOFA;
   lobby.box([ls.x1 - ls.x0, 0.42, ls.z1 - ls.z0], [(ls.x0 + ls.x1) / 2, UP_Y + 0.21, (ls.z0 + ls.z1) / 2], "#8a2f39");
   lobby.box([ls.x1 - ls.x0, 0.45, 0.2], [(ls.x0 + ls.x1) / 2, UP_Y + 0.64, ls.z0 + 0.1], "#8a2f39");
-  for (const x of [ls.x0 + 0.05, ls.x1 - 0.05]) lobby.box([0.1, 0.58, ls.z1 - ls.z0], [x, UP_Y + 0.29, (ls.z0 + ls.z1) / 2], "#6e2430");
+  // The arms a few millimetres proud of the seat's ends and front: flush, their
+  // faces and the seat's, two reds, fought over the same planes and flickered.
+  for (const x of [ls.x0 + 0.045, ls.x1 - 0.045]) lobby.box([0.11, 0.58, ls.z1 - ls.z0 + 0.012], [x, UP_Y + 0.29, (ls.z0 + ls.z1) / 2], "#6e2430");
+  for (let k = 0; k < 2; k++) lobby.box([0.78, 0.09, 0.5], [ls.x0 + 0.5 + k * 0.82, UP_Y + 0.467, (ls.z0 + ls.z1) / 2 + 0.04], "#9a3742");
   for (let k = 0; k < 2; k++) lobby.box([0.38, 0.32, 0.12], [ls.x0 + 0.5 + k * 0.85, UP_Y + 0.6, ls.z0 + 0.26], k ? "#e8c37a" : "#2f5d57", [0.25, (k - 0.5) * 0.4, 0]);
   lobby.cylinder(0.18, 0.14, 0.4, [L.x1 - 0.3, UP_Y + 0.2, L.z0 + 0.35], "#b08a5a", undefined, 12);
   const r = seeded(7);
@@ -700,7 +714,8 @@ export function SeilterUpstairs({ worldState, setWorldState, onTry }: { worldSta
     neonClock.current += delta;
     const t = neonClock.current;
     const flick = Math.sin(t * 0.7) > 0.985 ? 0.55 + 0.45 * Math.abs(Math.sin(t * 40)) : 1;
-    materials.neon.opacity = flick;
+    // At 70%: at full it blew out to a white smear.
+    materials.neon.opacity = 0.7 * flick;
   });
 
   const gear = useMemo(() => {
@@ -708,7 +723,9 @@ export function SeilterUpstairs({ worldState, setWorldState, onTry }: { worldSta
     kit.position.set(STUDIO_KIT[0], UP_Y, STUDIO_KIT[1]);
     kit.rotation.y = -Math.PI / 2;
     const keys = buildKeyboard();
-    keys.position.set(-57.0, UP_Y, STUDIO.z0 + 0.3);
+    // Their player stands here; the keys are built 0.3 m in front (−z), so
+    // this keeps them 0.2 m off the wall (at 0.3 they were in it).
+    keys.position.set(-57.0, UP_Y, STUDIO.z0 + 0.5);
     const guitar = buildOnDisplay("electric", "stand");
     guitar.position.set(STUDIO.x0 + 0.6, UP_Y, 82.4);
     guitar.rotation.y = Math.PI / 2;
@@ -784,7 +801,7 @@ export function SeilterUpstairs({ worldState, setWorldState, onTry }: { worldSta
       </group>
       {/* Try what's there, as on the stage. */}
       <Spot at={[STUDIO_KIT[0] + 0.45, UP_Y + 0.7, STUDIO_KIT[1]]} size={[1.2, 1.2, 1.3]} onClick={() => onTry("kit")} label={["ドラム", "Drums: play a beat"]} />
-      <Spot at={[-57.0, UP_Y + 0.9, S.z0 + 0.35]} size={[1.1, 0.4, 0.5]} onClick={() => onTry("keys")} label={["キーボード", "Keys: play a chord"]} />
+      <Spot at={[-57.0, UP_Y + 0.9, S.z0 + 0.25]} size={[1.1, 0.4, 0.5]} onClick={() => onTry("keys")} label={["キーボード", "Keys: play a chord"]} />
       <Spot at={[S.x0 + 0.6, UP_Y + 0.75, 82.4]} size={[0.45, 1.1, 0.4]} onClick={() => onTry("electric")} label={["ギター", "Guitar: play a riff"]} />
       <Spot at={[S.x0 + 0.6, UP_Y + 0.8, 87.6]} size={[0.45, 1.2, 0.4]} onClick={() => onTry("bass")} label={["ベース", "Bass: play a line"]} />
       <Spot at={[-57.65, UP_Y + 1.5, 85.0]} size={[0.4, 0.4, 0.4]} onClick={() => onTry("mic")} label={["マイク", "Mic check"]} />
