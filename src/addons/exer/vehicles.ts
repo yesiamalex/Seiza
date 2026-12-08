@@ -153,69 +153,217 @@ export interface Built {
  * (−z); its passenger on the one forward. The waterline is the rider's
  * floor (the sea's surface): the hull sits down into it.
  */
+/**
+ * A bangka's hull, hollow: lofted from U-shaped sections along its length,
+ * its sheer rising to both ends and its keel rocking up to meet them. An
+ * outside (painted: white topsides, a blue band at the waterline, red trim
+ * under the gunwale), an inside (bare wood), and the rim between them.
+ * `at(u)` for u from -1 (bow, −z) to 1 (stern): its half-beam, its
+ * gunwale's height and its keel's.
+ */
+function hullGeometry(length: number, mid: number, at: (u: number) => { beam: number; top: number; keel: number }) {
+  const STATIONS = 28;
+  const ROUND = 14;
+  const THICK = 0.035;
+  const positions: number[] = [];
+  const colors: number[] = [];
+  const indices: number[] = [];
+  const white = new THREE.Color("#f2efe6");
+  const blue = new THREE.Color("#2f6fd0");
+  const red = new THREE.Color("#c8302b");
+  const wood = new THREE.Color("#8a6a4a");
+  const rim = new THREE.Color("#6a4a32");
+  // One shell's grid: (station, round) points, painted by height.
+  const shell = (inner: boolean) => {
+    const start = positions.length / 3;
+    for (let i = 0; i <= STATIONS; i++) {
+      const u = -1 + (2 * i) / STATIONS;
+      const { beam, top, keel } = at(u);
+      const bw = inner ? Math.max(0.005, beam - THICK) : beam;
+      const kd = inner ? Math.min(top - 0.02, keel + THICK * 1.4) : keel;
+      const z = mid + (u * length) / 2;
+      for (let j = 0; j <= ROUND; j++) {
+        const t = (j / ROUND) * Math.PI;
+        // Round-bilged: sides that flare out, a fuller bottom.
+        const c = Math.cos(t);
+        const x = bw * Math.sign(c) * Math.pow(Math.abs(c), 0.75);
+        const y = top + (kd - top) * Math.pow(Math.sin(t), 0.8);
+        positions.push(x, y, z);
+        let col = wood;
+        if (!inner) col = y > top - 0.06 ? red : y > 0.0 && y < 0.09 ? blue : white;
+        colors.push(col.r, col.g, col.b);
+      }
+    }
+    const w = ROUND + 1;
+    for (let i = 0; i < STATIONS; i++)
+      for (let j = 0; j < ROUND; j++) {
+        const p = start + i * w + j;
+        if (inner) indices.push(p, p + 1, p + w, p + 1, p + w + 1, p + w);
+        else indices.push(p, p + w, p + 1, p + 1, p + w, p + w + 1);
+      }
+    return start;
+  };
+  const outer = shell(false);
+  const inner = shell(true);
+  // The rim: each gunwale's outer edge to its inner, all along both sides.
+  const w = ROUND + 1;
+  const rimStart = positions.length / 3;
+  for (const j of [0, ROUND]) {
+    for (let i = 0; i <= STATIONS; i++) {
+      for (const base of [outer, inner]) {
+        const p = (base + i * w + j) * 3;
+        positions.push(positions[p], positions[p + 1] + 0.012, positions[p + 2]);
+        colors.push(rim.r, rim.g, rim.b);
+      }
+    }
+  }
+  for (let side = 0; side < 2; side++) {
+    const s0 = rimStart + side * (STATIONS + 1) * 2;
+    for (let i = 0; i < STATIONS; i++) {
+      const o0 = s0 + i * 2;
+      const n0 = o0 + 1;
+      const o1 = o0 + 2;
+      const n1 = o0 + 3;
+      if (side === 0) indices.push(o0, n0, o1, n0, n1, o1);
+      else indices.push(o0, o1, n0, n0, o1, n1);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+  g.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
+  g.setIndex(indices);
+  g.computeVertexNormals();
+  return g;
+}
+
 function buildBangka(root: THREE.Group, wheels: THREE.Object3D[]) {
   const L = 4.2;
-  const B = 0.72;
+  const B = 0.38;
   const AFT = 0.75;
   const mid = AFT - L / 2;
-  // The hull: a top-view outline, pointed both ends, extruded down, its sides
-  // and floor; the inside a darker wood.
-  const outline = new THREE.Shape();
-  outline.moveTo(0, -L / 2);
-  outline.bezierCurveTo(B * 0.55, -L * 0.3, B / 2, -L * 0.12, B / 2, 0);
-  outline.bezierCurveTo(B / 2, L * 0.15, B * 0.45, L * 0.32, 0, L / 2);
-  outline.bezierCurveTo(-B * 0.45, L * 0.32, -B / 2, L * 0.15, -B / 2, 0);
-  outline.bezierCurveTo(-B / 2, -L * 0.12, -B * 0.55, -L * 0.3, 0, -L / 2);
-  const hull = new THREE.ExtrudeGeometry(outline, { depth: 0.42, bevelEnabled: true, bevelThickness: 0.06, bevelSize: 0.05, bevelSegments: 2, curveSegments: 14 });
-  hull.rotateX(Math.PI / 2);
-  hull.translate(0, 0.18, mid);
-  root.add(mesh([hull], material("#f2efe6", { roughness: 0.55 })));
-  // Its inside, a little lower than the gunwale.
-  const inner = new THREE.ShapeGeometry(outline, 14);
-  inner.scale(0.86, 0.9, 1);
-  inner.rotateX(-Math.PI / 2);
-  inner.translate(0, 0.1, mid);
-  root.add(mesh([inner], material("#8a6a4a", { roughness: 0.8 })));
-  // The painted band and trim along each side, and up both ends.
-  const band = (y: number, h: number, color: string) => {
-    const g = new THREE.ExtrudeGeometry(outline, { depth: h, bevelEnabled: false, curveSegments: 14 });
-    g.scale(1.035, 1.012, 1);
-    g.rotateX(Math.PI / 2);
-    g.translate(0, y + h, mid);
-    return mesh([g], material(color, { roughness: 0.5 }));
+  // Its shape along its length: fine and high at the ends, full amidships.
+  const at = (u: number) => {
+    const a = Math.abs(u);
+    const beam = B * Math.pow(Math.max(0, 1 - Math.pow(a, 2.4)), 0.6) + 0.01;
+    const top = 0.34 + 0.2 * Math.pow(a, 3);
+    const keel = -0.2 + 0.36 * Math.pow(a, 2.2);
+    return { beam, top, keel };
   };
-  root.add(band(0.04, 0.09, "#2f6fd0"), band(0.17, 0.035, "#c8302b"));
-  // The upswept ends.
-  for (const [z, s] of [
-    [mid - L / 2 - 0.05, -1],
-    [mid + L / 2 + 0.05, 1],
-  ] as [number, number][])
-    root.add(mesh([new THREE.ConeGeometry(0.06, 0.55, 8).rotateX(s * -0.6).translate(0, 0.38, z)], material("#2f6fd0")));
-  // Thwarts: the driver's at the stern, the passenger's forward, one between.
+  const hull = hullGeometry(L, mid, at);
+  root.add(mesh([hull], new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, side: THREE.DoubleSide })));
+  const zAt = (u: number) => mid + (u * L) / 2;
+  const uAt = (z: number) => ((z - mid) * 2) / L;
+  // Inside: ribs following its curve, floorboards along the bottom.
+  const woodDark = material("#6a4a32", { roughness: 0.85 });
+  const ribs: THREE.BufferGeometry[] = [];
+  for (let k = -6; k <= 6; k++) {
+    const u = k / 7.5;
+    const { beam, top, keel } = at(u);
+    const pts: THREE.Vector3[] = [];
+    for (let j = 0; j <= 10; j++) {
+      const t = (j / 10) * Math.PI;
+      const c = Math.cos(t);
+      pts.push(new THREE.Vector3((beam - 0.04) * Math.sign(c) * Math.pow(Math.abs(c), 0.75), top - 0.03 + (keel + 0.06 - (top - 0.03)) * Math.pow(Math.sin(t), 0.8), zAt(u)));
+    }
+    ribs.push(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 12, 0.014, 4, false));
+  }
+  const planks: THREE.BufferGeometry[] = [];
+  for (const x of [-0.14, -0.05, 0.05, 0.14])
+    planks.push(new THREE.BoxGeometry(0.08, 0.015, L * 0.62).translate(x, at(0).keel + 0.07 + Math.abs(x) * 0.25, mid + 0.05));
+  root.add(mesh([...ribs, ...planks], woodDark));
+  // A lid over the inside at the waterline, drawn into depth only, after
+  // everything solid and before the sea: the sea, see-through and passing
+  // through the hull, showed inside the boat. Cut to where the inside of
+  // the hull crosses a little above the water.
+  {
+    const LID = 0.06;
+    const edge: [number, number][] = [];
+    for (let i = 0; i <= 28; i++) {
+      const u = -1 + (2 * i) / 28;
+      const { beam, top, keel } = at(u);
+      const kd = keel + 0.05;
+      if (kd >= LID) continue;
+      const sin = Math.pow((top - LID) / (top - kd), 1.25);
+      const c = Math.sqrt(Math.max(0, 1 - sin * sin));
+      edge.push([Math.max(0.005, beam - 0.035) * Math.pow(c, 0.75) * 0.98, zAt(u)]);
+    }
+    if (edge.length > 2) {
+      const shape = new THREE.Shape();
+      shape.moveTo(edge[0][0], -edge[0][1]);
+      for (const [x, z] of edge.slice(1)) shape.lineTo(x, -z);
+      for (const [x, z] of [...edge].reverse()) shape.lineTo(-x, -z);
+      const lid = new THREE.Mesh(new THREE.ShapeGeometry(shape).rotateX(-Math.PI / 2).translate(0, LID, 0), new THREE.MeshBasicMaterial({ colorWrite: false }));
+      lid.renderOrder = 1;
+      lid.raycast = () => {};
+      root.add(lid);
+    }
+  }
+  // Thwarts: the driver's at the stern, the passenger's forward, one between (where riders sit: unchanged).
   const wood = material("#b08a5a", { roughness: 0.7 });
-  root.add(mesh([0.05, -1.25, -2.3].map((z) => new THREE.BoxGeometry(B * 0.92, 0.04, 0.24).translate(0, 0.32, z)), wood));
-  // The outriggers: bamboo floats either side, on three arched crossbeams.
+  const thwarts = [0.05, -1.25, -2.3].map((z) => new THREE.BoxGeometry(at(uAt(z)).beam * 2 - 0.04, 0.04, 0.22).translate(0, 0.32, z));
+  root.add(mesh(thwarts, wood));
+  // The bow's eyes, a sweep of blue up each end, the stern's transom post.
+  const eyes: THREE.BufferGeometry[] = [];
+  const pupils: THREE.BufferGeometry[] = [];
+  for (const side of [-1, 1]) {
+    const u = -0.78;
+    const { beam, top } = at(u);
+    const x = side * (beam + 0.004);
+    eyes.push(new THREE.CircleGeometry(0.06, 14).rotateY((side * Math.PI) / 2).translate(x, top - 0.12, zAt(u)));
+    pupils.push(new THREE.CircleGeometry(0.03, 12).rotateY((side * Math.PI) / 2).translate(x + side * 0.002, top - 0.12, zAt(u) - 0.01));
+  }
+  root.add(mesh(eyes, material("#f2efe6", { roughness: 0.4 })), mesh(pupils, material("#141416", { roughness: 0.4 })));
+  root.add(mesh([new THREE.ConeGeometry(0.035, 0.42, 8).rotateX(0.55).translate(0, at(-1).top + 0.12, zAt(-1) - 0.06), new THREE.ConeGeometry(0.035, 0.36, 8).rotateX(-0.55).translate(0, at(1).top + 0.1, zAt(1) + 0.05)], material("#2f6fd0")));
+  // The outriggers: bamboo floats with their nodes, pointed ends, on three
+  // arched crossbeams lashed with rope where they meet.
   const bamboo = material("#c9b06a", { roughness: 0.6 });
   const floats: THREE.BufferGeometry[] = [];
   const beams: THREE.BufferGeometry[] = [];
+  const rope: THREE.BufferGeometry[] = [];
+  const FL = L * 0.82;
   for (const sx of [-1, 1]) {
-    floats.push(new THREE.CylinderGeometry(0.07, 0.07, L * 0.82, 10).rotateX(Math.PI / 2).translate(sx * 1.55, 0.08, mid));
+    floats.push(new THREE.CylinderGeometry(0.07, 0.07, FL, 10).rotateX(Math.PI / 2).translate(sx * 1.55, 0.08, mid));
+    for (const e of [-1, 1]) floats.push(new THREE.ConeGeometry(0.07, 0.3, 10).rotateX((e * Math.PI) / 2).translate(sx * 1.55, 0.08, mid + e * (FL / 2 + 0.15)));
+    for (let k = -3; k <= 3; k++) floats.push(new THREE.TorusGeometry(0.072, 0.01, 4, 12).translate(sx * 1.55, 0.08, mid + k * 0.48));
     for (const z of [mid - 1.1, mid + 0.1, mid + 1.2]) {
-      const arch = new THREE.QuadraticBezierCurve3(new THREE.Vector3(sx * 0.2, 0.42, z), new THREE.Vector3(sx * 0.9, 0.62, z), new THREE.Vector3(sx * 1.55, 0.12, z));
+      const hullTop = at(uAt(z)).top;
+      const arch = new THREE.QuadraticBezierCurve3(new THREE.Vector3(sx * 0.12, hullTop + 0.04, z), new THREE.Vector3(sx * 0.9, hullTop + 0.26, z), new THREE.Vector3(sx * 1.55, 0.13, z));
       beams.push(new THREE.TubeGeometry(arch, 10, 0.035, 6, false));
+      for (let r = 0; r < 3; r++) rope.push(new THREE.TorusGeometry(0.075, 0.012, 4, 10).rotateY(Math.PI / 2).translate(sx * (1.5 + r * 0.05), 0.12, z));
+      rope.push(new THREE.TorusGeometry(0.05, 0.012, 4, 10).rotateX(Math.PI / 2).translate(sx * (at(uAt(z)).beam - 0.02), hullTop + 0.02, z));
     }
   }
-  root.add(mesh(floats, bamboo), mesh(beams, bamboo));
-  // The long-tail engine at the stern: its block, its long shaft, the prop.
+  root.add(mesh(floats, bamboo), mesh(beams, bamboo), mesh(rope, material("#d9c39a", { roughness: 0.9 })));
+  // Aboard: a paddle along the floor, a fuel can by the engine, a coil of line in the bow.
+  root.add(
+    mesh(
+      [new THREE.CylinderGeometry(0.018, 0.018, 1.5, 6).rotateX(Math.PI / 2).translate(0.12, at(0).keel + 0.12, mid - 0.2), new THREE.BoxGeometry(0.14, 0.01, 0.4).translate(0.12, at(0).keel + 0.12, mid - 1.1)],
+      material("#a07a4a", { roughness: 0.7 })
+    )
+  );
+  root.add(mesh([new THREE.BoxGeometry(0.18, 0.22, 0.12).translate(-0.16, 0.06, AFT - 0.35)], material("#c8302b", { roughness: 0.5 })));
+  root.add(mesh([new THREE.TorusGeometry(0.09, 0.02, 5, 14).rotateX(Math.PI / 2).translate(0, at(-0.6).keel + 0.12, zAt(-0.6)), new THREE.TorusGeometry(0.07, 0.02, 5, 14).rotateX(Math.PI / 2).translate(0.01, at(-0.6).keel + 0.15, zAt(-0.6))], material("#d9c39a", { roughness: 0.9 })));
+  // The long-tail engine at the stern: its block on a post, the long shaft
+  // out behind into the water, a tiller arm to steer it by, the prop.
   const metal = material("#3a3d42", { metalness: 0.5, roughness: 0.45 });
-  root.add(mesh([new THREE.BoxGeometry(0.26, 0.24, 0.3).translate(0.12, 0.5, AFT + 0.05), new THREE.CylinderGeometry(0.02, 0.02, 1.3, 6).rotateX(Math.PI / 2 - 0.28).translate(0.12, 0.25, AFT + 0.65)], metal));
-  root.add(mesh([new THREE.BoxGeometry(0.2, 0.07, 0.24).translate(0.12, 0.66, AFT + 0.05)], material("#c8302b")));
+  root.add(
+    mesh(
+      [
+        new THREE.BoxGeometry(0.26, 0.24, 0.3).translate(0.12, 0.62, AFT + 0.05),
+        new THREE.CylinderGeometry(0.03, 0.03, 0.24, 8).translate(0.12, 0.42, AFT + 0.05),
+        new THREE.CylinderGeometry(0.02, 0.02, 1.35, 6).rotateX(Math.PI / 2 - 0.28).translate(0.12, 0.3, AFT + 0.7),
+        new THREE.CylinderGeometry(0.014, 0.014, 0.6, 6).rotateX(Math.PI / 2 + 0.2).translate(0.12, 0.7, AFT - 0.22),
+      ],
+      metal
+    )
+  );
+  root.add(mesh([new THREE.BoxGeometry(0.2, 0.07, 0.24).translate(0.12, 0.78, AFT + 0.05), new THREE.CylinderGeometry(0.02, 0.02, 0.1, 8).rotateZ(Math.PI / 2).translate(0.12, 0.75, AFT - 0.5)], material("#c8302b")));
   // The prop, turned like a wheel (ExerLayer spins a wheel about its x): a
   // pivot turned so that x runs along the shaft, two blades across it.
   const prop = new THREE.Group();
   prop.rotation.order = "YXZ";
   prop.rotation.y = Math.PI / 2;
-  prop.position.set(0.12, 0.08, AFT + 1.25);
+  prop.position.set(0.12, 0.1, AFT + 1.32);
   prop.userData.wheel = 0.05;
   prop.add(mesh([new THREE.BoxGeometry(0.012, 0.2, 0.045), new THREE.BoxGeometry(0.012, 0.045, 0.2)], metal));
   root.add(prop);
