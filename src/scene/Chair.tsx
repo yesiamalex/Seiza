@@ -1,5 +1,20 @@
+import * as THREE from "three";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { getWorldMaterials, type WorldMaterials } from "./materials";
 import { SEAT_HEIGHT } from "./layout";
+
+/** The four legs as one mesh (one draw, not four), the same for every chair: made once, never disposed. */
+let legs: THREE.BufferGeometry | null = null;
+function chairLegs() {
+  return (legs ??= mergeGeometries(
+    [
+      [-0.19, -0.19],
+      [0.19, -0.19],
+      [-0.19, 0.19],
+      [0.19, 0.19],
+    ].map(([x, z]) => new THREE.BoxGeometry(0.05, SEAT_HEIGHT, 0.05).translate(x, SEAT_HEIGHT / 2, z))
+  )!);
+}
 
 /**
  * One chair, shared by the built-in classroom and by chairs players place
@@ -35,16 +50,7 @@ export function Chair({
       <mesh position={[0, SEAT_HEIGHT + 0.28, 0.24]} rotation={[0.08, 0, 0]} material={m.furnitureLight} castShadow>
         <boxGeometry args={[0.44, 0.38, 0.06]} />
       </mesh>
-      {[
-        [-0.19, -0.19],
-        [0.19, -0.19],
-        [-0.19, 0.19],
-        [0.19, 0.19],
-      ].map(([x, z]) => (
-        <mesh key={`${x}-${z}`} position={[x, SEAT_HEIGHT / 2, z]} material={m.metal}>
-          <boxGeometry args={[0.05, SEAT_HEIGHT, 0.05]} />
-        </mesh>
-      ))}
+      <mesh geometry={chairLegs()} material={m.metal} dispose={null} />
     </group>
   );
 }
