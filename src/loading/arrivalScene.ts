@@ -5,6 +5,7 @@ import { createVRMAnimationClip, type VRMAnimation } from "@pixiv/three-vrm-anim
 import { loadVrmAnimation } from "../avatar/vrmAnimation";
 import { BUILTIN_GESTURES, LOCOMOTION_CLIPS } from "../avatar/builtinMotions.generated";
 import { decodeAvatarSpec, isDesignerAvatarUrl } from "../avatar/designer/avatarSpec";
+import { joinPrimitives } from "../avatar/joinPrimitives";
 import { buildDesignerVrm } from "../avatar/designer/buildDesignerVrm";
 
 /**
@@ -286,7 +287,8 @@ async function loadSelf(url: string, pre: Prefetch): Promise<Self | null> {
     workerImage();
     const loader = new GLTFLoader();
     loader.register((parser) => new VRMLoaderPlugin(parser));
-    const gltf = pre.bytes ? await loader.parseAsync(await pre.bytes, url.slice(0, url.lastIndexOf("/") + 1)) : await loader.loadAsync(url);
+    // Its like parts joined, as in the world (joinPrimitives.ts).
+    const gltf = pre.bytes ? await loader.parseAsync(joinPrimitives(await pre.bytes).bytes, url.slice(0, url.lastIndexOf("/") + 1)) : await loader.loadAsync(url);
     vrm = (gltf.userData.vrm as VRM | undefined) ?? null;
     if (vrm) {
       VRMUtils.removeUnnecessaryVertices(gltf.scene);

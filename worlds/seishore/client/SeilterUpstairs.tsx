@@ -266,7 +266,9 @@ function buildUpstairs() {
     room.box(size, at, color, size[0] < 0.01 ? [tilt, 0, 0] : [0, 0, tilt]);
   // The keys' stand (the keys themselves are a model: see the meshes).
   // (Under the keys themselves: they sit 0.3 m in front of where their player stands.)
-  for (const s of [-1, 1]) room.bar([-57.0 + s * 0.35, UP_Y, S.z0 + 0.2], [-57.0 - s * 0.35, UP_Y + 0.72, S.z0 + 0.2], 0.015, STEEL);
+  // Its X tops out just under the keyboard's underside (0.58 m: band mode's
+  // keyboard sits at 0.6); up to 0.72 it ran through the keys.
+  for (const s of [-1, 1]) room.bar([-57.0 + s * 0.35, UP_Y, S.z0 + 0.2], [-57.0 - s * 0.35, UP_Y + 0.565, S.z0 + 0.2], 0.015, STEEL);
   // Mic stands round the room, their booms toward the kit.
   for (const [x, z] of [
     [-57.4, 85.0],
