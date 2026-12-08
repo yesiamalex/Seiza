@@ -3,6 +3,7 @@ import { useProgress } from "@react-three/drei";
 import { L, useLang } from "../i18n/lang";
 import { noiseBuffer, noiseHit, toneHit, voice } from "../addons/sound";
 import { vrmBytes } from "../avatar/vrmBytes";
+import { joinedOnce } from "../avatar/joinPrimitives";
 import { isDesignerAvatarUrl } from "../avatar/designer/avatarSpec";
 import { speak } from "../guides/speech";
 import { stationReading } from "../guides/reading";
@@ -187,7 +188,7 @@ export function prepareArrival(url: string) {
     if (preparing !== url || spare !== worker) return;
     preparing = null;
     preparedUrl = url;
-    worker.postMessage({ k: "prepare", url, bytes } satisfies ToArrivalWorker);
+    worker.postMessage({ k: "prepare", url, bytes: bytes && joinedOnce(bytes) } satisfies ToArrivalWorker);
   };
   if (isDesignerAvatarUrl(url)) send(null);
   else
@@ -380,7 +381,7 @@ export function Arrival({
     let gone = false;
     if (avatarUrl && !isDesignerAvatarUrl(avatarUrl) && !prepared)
       vrmBytes(avatarUrl).then(
-        (bytes) => !gone && send({ k: "avatarBytes", bytes }),
+        (bytes) => !gone && send({ k: "avatarBytes", bytes: joinedOnce(bytes) }),
         () => !gone && send({ k: "avatarBytes", bytes: null })
       );
 

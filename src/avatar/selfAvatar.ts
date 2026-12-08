@@ -14,14 +14,14 @@ import { buildDesignerVrm } from "./designer/buildDesignerVrm";
 import { decodeAvatarSpec, isDesignerAvatarUrl } from "./designer/avatarSpec";
 import { shrinkTextures, textureCap } from "../scene/graphics";
 import { vrmBase, vrmBytes } from "./vrmBytes";
-import { joinPrimitives } from "./joinPrimitives";
+import { joinedOnce } from "./joinPrimitives";
 
 /** A .vrm file's bytes to a VRM, cleaned up as Seiza shows every avatar. */
 export function parseVrm(bytes: ArrayBuffer, url: string, cap: number | null = textureCap()): Promise<VRM> {
   const loader = new GLTFLoader();
   loader.register((parser) => new VRMLoaderPlugin(parser));
   // Its like parts joined first: a VRoid avatar's hundred-odd draws down to its materials' count (joinPrimitives.ts).
-  return loader.parseAsync(joinPrimitives(bytes).bytes, vrmBase(url)).then((gltf) => {
+  return loader.parseAsync(joinedOnce(bytes), vrmBase(url)).then((gltf) => {
     const vrm = gltf.userData.vrm as VRM | undefined;
     if (!vrm) throw new Error(`${url} loaded but contained no VRM data`);
     // three-vrm's recommended post-load cleanup: drops vertices no bone

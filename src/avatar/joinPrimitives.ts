@@ -158,3 +158,21 @@ export function joinPrimitives(bytes: ArrayBuffer): { bytes: ArrayBuffer; before
     return { bytes, before: 0, after: 0 };
   }
 }
+
+/**
+ * The joined file, worked out once per download: your avatar's bytes are
+ * shared (vrmBytes.ts) by the join screen's preview, the train and the
+ * world, so the join (about 10 ms for a built-in avatar) is done for the
+ * first and handed on to the rest. The train gets the joined file, and
+ * its own check finds nothing left to join (under a millisecond).
+ */
+const joined = new WeakMap<ArrayBuffer, ArrayBuffer>();
+export function joinedOnce(bytes: ArrayBuffer): ArrayBuffer {
+  let out = joined.get(bytes);
+  if (!out) {
+    out = joinPrimitives(bytes).bytes;
+    joined.set(bytes, out);
+    joined.set(out, out);
+  }
+  return out;
+}
