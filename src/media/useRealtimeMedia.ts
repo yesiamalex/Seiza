@@ -907,6 +907,21 @@ export function useRealtimeMedia({ selfId, players, sendSignal, presenters = NO_
       // A signal for a connection we don't have: only an offer starts one
       // (an older client marks none, and is let through as before).
       if (!peer && data.session && !offer) return;
+      // Their offer crossed our very first one (two people starting to
+      // share at once). Perfect negotiation has the polite side roll its
+      // offer back and answer theirs, but Chromium, rolling back a
+      // connection's first offer, takes its transport with it, and the
+      // answer then gathers no candidates at all: both ends sat at "new"
+      // until the watchdog gave up, and its retry could cross the same way.
+      // So the polite side takes their offer on a fresh connection instead,
+      // under the same session (they already know ours by it), with
+      // nothing to tell them: they never had ours.
+      if (offer && peer && peer.polite && !peer.connection.remoteDescription && (peer.makingOffer || peer.connection.signalingState !== "stable")) {
+        const session = peer.session;
+        closePeer(from, false);
+        peer = createPeer(from);
+        peer.session = session;
+      }
       // An offer can arrive before we know the sender has media, so accept
       // the connection and let the roster effect tidy up if it's unwanted,
       // unless the room is over budget and they aren't among the peers

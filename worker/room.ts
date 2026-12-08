@@ -189,6 +189,10 @@ interface ConnectionAttachment {
   /** The connecting IP, for the per-IP password-guess limit. Server only. */
   ip?: string;
   roomAuthAttempts?: number;
+  /** The screens this connection presents on (id → which stream), kept
+   *  here because the socket's attachment outlives hibernation and the
+   *  room's memory doesn't: a woken room rebuilds its presenters from it. */
+  presenting?: Record<string, PresentSource>;
 }
 
 /** A page-load session ID: a UUID in practice; anything else is ignored. */
@@ -289,6 +293,7 @@ export class SeizaRoom extends DurableObject<Env> {
     this.ready = ctx.blockConcurrencyWhile(async () => {
       const stored = await ctx.storage.get<WorldObject[]>(OBJECTS_STORAGE_KEY);
       if (stored) for (const obj of stored) this.objects.set(obj.id, obj);
+      this.restorePresenters();
       this.environmentUrl = (await ctx.storage.get<string | null>(ENVIRONMENT_STORAGE_KEY)) ?? null;
       this.skyboxUrl = (await ctx.storage.get<string | null>(SKYBOX_STORAGE_KEY)) ?? null;
       this.roomSky = (await ctx.storage.get<RoomSky | null>(ROOM_SKY_STORAGE_KEY)) ?? null;
@@ -809,43 +814,38 @@ export class SeizaRoom extends DurableObject<Env> {
         if (!attachment.player) return;
         const object = this.objects.get(message.id);
         if (!object || object.kind !== "screen") return;
-        const now = Date.now();
-        if (attachment.lastPresentAt && now - attachment.lastPresentAt < PRESENT_MIN_INTERVAL_MS) return;
-        attachment.lastPresentAt = now;
-        this.save(ws, attachment);
-        if (message.active === true) {
-          if (object.presenterId && object.presenterId !== attachment.connId) return; // taken
-          object.presenterId = attachment.connId;
-          // Which of the presenter's streams this screen shows. Validated
-          // against the known set rather than relayed as given, since it
-          // is echoed to every other client.
-          object.presenterSource = PRESENT_SOURCES.includes(message.source as PresentSource)
-            ? (message.source as PresentSource)
-            : "screen";
-        } else {
-          if (object.presenterId !== attachment.connId) return;
-          object.presenterId = null;
-          object.presenterSource = undefined;
-        }
-        // Not persisted deliberately: who is presenting is about who is
-        // currently connected, and persisting it would restore a presenter
-        // who has long since left.
-        this.broadcast({ type: "objectUpdated", object });
+        const active = message.active === true;
+        // Which of the presenter's streams this screen shows. Validated
+        // against the known set rather than relayed as given, since it
+        // is echoed to every other client.
+        const source: PresentSource = PRESENT_SOURCES.includes(message.source as PresentSource) ? (message.source as PresentSource) : "screen";
+        // Too soon after the last: held, and applied when the interval is
+        // up (the newest for this screen wins), rather than dropped. A
+        // stop and a quick share again used to lose the share, leaving the
+        // presenter sure they were on a screen nobody else saw them on.
+        const key = `present:${attachment.connId}:${message.id}`;
+        this.cancelLater(key);
+        const wait = attachment.lastPresentAt ? attachment.lastPresentAt + PRESENT_MIN_INTERVAL_MS - Date.now() : 0;
+        if (wait > 0) this.later(key, wait, () => this.applyPresent(attachment.connId, message.id, active, source));
+        else this.applyPresent(attachment.connId, message.id, active, source);
         break;
       }
       case "setMedia": {
         if (!attachment.player) return;
         if (message.media && typeof message.media === "object") this.stats?.setMedia(attachment.connId, message.media);
-        const now = Date.now();
-        if (attachment.lastMediaAt && now - attachment.lastMediaAt < MEDIA_MIN_INTERVAL_MS) return;
         const media = sanitizeMedia(message.media);
         if (!media) return;
         // The megaphone is a host's: an editor or an admin (anyone, where editing is open).
         if (media.megaphone && !this.mayEdit(attachment) && !attachment.isAdmin) delete media.megaphone;
-        attachment.lastMediaAt = now;
-        attachment.player.media = media;
-        this.save(ws, attachment);
-        this.broadcast({ type: "playerMedia", id: attachment.connId, media }, attachment.connId);
+        // Too soon after the last: held, and the newest sent when the
+        // interval is up, rather than dropped. A page says {} as it
+        // connects, so sharing at once (or a mic and then a share) lost
+        // the screen's stream id, and nobody could find the share.
+        const key = `media:${attachment.connId}`;
+        this.cancelLater(key);
+        const wait = attachment.lastMediaAt ? attachment.lastMediaAt + MEDIA_MIN_INTERVAL_MS - Date.now() : 0;
+        if (wait > 0) this.later(key, wait, () => this.applyMedia(attachment.connId, media));
+        else this.applyMedia(attachment.connId, media);
         break;
       }
       case "setEnvironment": {
@@ -1216,6 +1216,7 @@ export class SeizaRoom extends DurableObject<Env> {
     for (const object of this.objects.values()) {
       if (object.kind === "screen" && object.presenterId === connId) {
         object.presenterId = null;
+        object.presenterSource = undefined;
         this.broadcast({ type: "objectUpdated", object });
       }
     }
@@ -1486,7 +1487,99 @@ export class SeizaRoom extends DurableObject<Env> {
     // Fire-and-forget: fine at the scale this scaffold targets (a handful
     // of edits per session, not a high-frequency write path like position
     // sync). Revisit if editing gets busy enough to matter.
-    void this.ctx.storage.put(OBJECTS_STORAGE_KEY, Array.from(this.objects.values()));
+    // Never who's presenting: that's about who is connected now, and a
+    // stored one would come back for someone long gone (restorePresenters).
+    void this.ctx.storage.put(
+      OBJECTS_STORAGE_KEY,
+      Array.from(this.objects.values(), (object) => (object.kind === "screen" && object.presenterId ? { ...object, presenterId: null, presenterSource: undefined } : object))
+    );
+  }
+
+  /**
+   * Who presents on which screen, from the connections themselves. Run as
+   * the room loads: a room that hibernated mid-presentation forgot its
+   * presenters (they're in memory only), so anyone arriving after saw a
+   * free screen and never looked for the share, and someone else could
+   * claim it from under the presenter. A screen stored with a presenter
+   * (from before presenters were left out of storage) is freed first.
+   */
+  private restorePresenters() {
+    for (const object of this.objects.values()) {
+      if (object.kind !== "screen") continue;
+      object.presenterId = null;
+      object.presenterSource = undefined;
+    }
+    for (const ws of this.ctx.getWebSockets()) {
+      const attachment = this.att(ws);
+      if (!attachment?.player || !attachment.presenting) continue;
+      for (const [id, source] of Object.entries(attachment.presenting)) {
+        const object = this.objects.get(id);
+        if (object?.kind !== "screen" || object.presenterId) continue;
+        object.presenterId = attachment.connId;
+        object.presenterSource = source;
+      }
+    }
+  }
+
+  /** Held messages (see setMedia and objectPresent), by key. */
+  private held = new Map<string, ReturnType<typeof setTimeout>>();
+  /** Runs `run` in `wait` ms, in place of anything still held under `key`. */
+  private later(key: string, wait: number, run: () => void) {
+    this.cancelLater(key);
+    this.held.set(
+      key,
+      setTimeout(() => {
+        this.held.delete(key);
+        run();
+      }, wait)
+    );
+  }
+  private cancelLater(key: string) {
+    const timer = this.held.get(key);
+    if (timer === undefined) return;
+    clearTimeout(timer);
+    this.held.delete(key);
+  }
+
+  /** Which of a player's streams is which, to everyone (if they're still here). */
+  private applyMedia(connId: string, media: PlayerMedia) {
+    const ws = this.findConnection(connId);
+    const attachment = ws ? this.att(ws) : null;
+    if (!ws || !attachment?.player) return;
+    attachment.lastMediaAt = Date.now();
+    attachment.player.media = media;
+    this.save(ws, attachment);
+    this.broadcast({ type: "playerMedia", id: connId, media }, connId);
+  }
+
+  /** Claims or gives back a screen. Only a free screen can be claimed, and only its presenter can give it back. */
+  private applyPresent(connId: string, id: string, active: boolean, source: PresentSource) {
+    const ws = this.findConnection(connId);
+    const attachment = ws ? this.att(ws) : null;
+    const object = this.objects.get(id);
+    if (!ws || !attachment?.player || !object || object.kind !== "screen") return;
+    attachment.lastPresentAt = Date.now();
+    if (active) {
+      if (object.presenterId && object.presenterId !== connId) {
+        this.save(ws, attachment);
+        return; // taken
+      }
+      object.presenterId = connId;
+      object.presenterSource = source;
+      attachment.presenting = { ...attachment.presenting, [id]: source };
+    } else {
+      if (object.presenterId !== connId) {
+        this.save(ws, attachment);
+        return;
+      }
+      object.presenterId = null;
+      object.presenterSource = undefined;
+      const presenting = { ...attachment.presenting };
+      delete presenting[id];
+      attachment.presenting = presenting;
+    }
+    this.save(ws, attachment);
+    this.broadcast({ type: "objectUpdated", object });
   }
 }
 

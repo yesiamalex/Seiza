@@ -235,7 +235,15 @@ guarantee yet.
   tags its messages with a session, so a message meant for a connection
   that's gone is dropped instead of breaking the new one. Stopping and
   starting a share reuses the same connection slots, so a session's
-  description doesn't grow with every share.
+  description doesn't grow with every share. Two people who start sharing
+  at the same moment connect at once too: their offers cross, and one side
+  takes the other's on a fresh connection.
+
+  The room holds a change that comes too soon after the last one (which
+  stream is which, or claiming and freeing a screen) and applies the
+  newest when its short interval is up, rather than dropping it. It
+  remembers who presents where on each connection, so a room that goes
+  idle and sleeps mid-presentation still tells newcomers about the share.
 - **Reconnecting.** If your connection drops and comes back, Seiza rejoins
   automatically. Each page load has a private session ID, so the room
   replaces your old connection instead of showing a frozen copy of you

@@ -96,6 +96,52 @@ describe.skipIf(!built)("room server", () => {
     b.socket.close();
   });
 
+  it("delivers which stream is which even when it changes again at once", async () => {
+    // A page says {} as it connects; sharing straight after used to be
+    // dropped by the rate limit, so nobody could find the share.
+    const room = freshRoom();
+    const a = await client(room, "A", ["batch"]);
+    const b = await client(room, "B", ["batch"]);
+    a.send({ type: "setMedia", media: {} });
+    a.send({ type: "setMedia", media: { mic: "m1" } });
+    a.send({ type: "setMedia", media: { mic: "m1", screen: "s1" } });
+    const last = await until(() => b.received.find((m) => m.type === "playerMedia" && !!m.media.screen));
+    expect(last.type === "playerMedia" && last.media).toEqual({ mic: "m1", screen: "s1" });
+    await sleep(500);
+    // Held and sent once, the newest: nothing after it says otherwise.
+    const all = b.received.filter((m) => m.type === "playerMedia");
+    expect(all[all.length - 1]).toEqual(last);
+    a.socket.close();
+    b.socket.close();
+  });
+
+  it("claims a screen when sharing again straight after stopping", async () => {
+    const room = freshRoom();
+    const a = await client(room, "A", ["batch"]);
+    const b = await client(room, "B", ["batch"]);
+    a.send({ type: "objectAdd", object: { kind: "screen", color: "#222222", position: [0, 1, 0], rotationY: 0, scale: 1 } as never });
+    const added = await until(() => b.received.find((m) => m.type === "objectAdded"));
+    const id = added.type === "objectAdded" ? added.object.id : "";
+    a.send({ type: "objectPresent", id, active: true, source: "screen" });
+    await until(() => b.received.find((m) => m.type === "objectUpdated" && m.object.presenterId === a.selfId));
+    // Past the interval, so the stop goes through; the share again right after it used to be dropped.
+    await sleep(500);
+    a.send({ type: "objectPresent", id, active: false });
+    await until(() => b.received.find((m) => m.type === "objectUpdated" && m.object.presenterId === null));
+    a.send({ type: "objectPresent", id, active: true, source: "screen" });
+    await sleep(1200);
+    const updates = b.received.filter((m) => m.type === "objectUpdated");
+    const latest = updates[updates.length - 1];
+    expect(latest.type === "objectUpdated" && latest.object.presenterId).toBe(a.selfId);
+    // And someone arriving now is told so.
+    const c = await client(room, "C", ["batch"]);
+    const welcome = c.received.find((m) => m.type === "welcome");
+    expect(welcome?.type === "welcome" && welcome.objects.find((o) => o.id === id)?.presenterId).toBe(a.selfId);
+    a.socket.close();
+    b.socket.close();
+    c.socket.close();
+  });
+
   it("shows the room a drink of water, but not a flood of them", async () => {
     const room = freshRoom();
     const a = await client(room, "A", ["batch"]);
