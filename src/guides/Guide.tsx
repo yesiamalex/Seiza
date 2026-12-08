@@ -37,6 +37,8 @@ import { faceFor, feelingOf, type Feeling, type Temperament } from "./temperamen
 import { setFaceCue } from "../avatar/useFacialExpressions";
 import { viewerPosition } from "../xr/viewer";
 import { keepMirrorClearOf } from "../scene/Mirror";
+import { canReach } from "./reach";
+import { applyStance, type Stance } from "./stance";
 
 /** The viewer's eyes in the world (see viewerPosition). */
 const scratchEye = new THREE.Vector3();
@@ -78,6 +80,8 @@ export interface GuideProps {
   onOpen?: () => void;
   /** Somewhere they're wanted for now (GuidePost). */
   post?: GuidePost | null;
+  /** How they stand when they're just standing (stance.ts): a hand on the waist, say. */
+  stance?: Stance;
   /** A gesture they keep doing while they're at their post (clap, cheer, dance). */
   act?: string | null;
   /** A line to say now (one of a scripted exchange): shown and said once per `seq`. */
@@ -145,6 +149,8 @@ const BRISK = 1.4;
 const noRaycast = () => {};
 /** The click target: drawn (so it can be hit) but writes nothing. */
 const HIT_MATERIAL = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
+const gazeEye = new THREE.Vector3();
+const gazePoint = new THREE.Vector3();
 
 function tagTexture() {
   const c = document.createElement("canvas");
@@ -214,7 +220,7 @@ function keepClear(sprite: THREE.Sprite | null, height: number, camera: THREE.Ca
   sprite.position.copy(local);
 }
 
-export function Guide({ id, name, avatarUrl, stops, speed = 1, pathsOnPatrol = false, getSelfPosition, findPath, faceAt, role = "guide", chatter, speak: aloud = false, pitch = 1, temperament = "neutral", voice, onOpen, post = null, act = null, say = null, onPlace, mayStep, onAvatar }: GuideProps) {
+export function Guide({ id, name, avatarUrl, stops, speed = 1, pathsOnPatrol = false, getSelfPosition, findPath, faceAt, role = "guide", chatter, speak: aloud = false, pitch = 1, temperament = "neutral", voice, onOpen, post = null, act = null, say = null, onPlace, mayStep, onAvatar, stance }: GuideProps) {
   const bubble = useRef<THREE.Sprite>(null);
   // Drawn over everything: they only show within a few metres, and the
   // townsperson's own head (or a shelf behind them) shouldn't hide them.
@@ -314,6 +320,16 @@ export function Guide({ id, name, avatarUrl, stops, speed = 1, pathsOnPatrol = f
   const placed = useRef(false);
   const yaw = useRef(0);
   const far = useRef(false);
+  const walking = useRef(false);
+  // Their stance, eased in while they stand, out while they walk or gesture:
+  // after the idle animation (-1), before the avatar's bones are set (0).
+  const stanceWeight = useRef(0);
+  useFrame((state, delta) => {
+    if (!stance || !vrm) return;
+    const want = walking.current || far.current || (talking ? move.gesture : actMove.gesture) ? 0 : 1;
+    stanceWeight.current += (want - stanceWeight.current) * (1 - Math.exp(-3 * Math.min(delta, 0.1)));
+    applyStance(vrm, stance, stanceWeight.current, state.clock.elapsedTime);
+  }, -0.5);
   const tag = useRef<THREE.Sprite>(null);
   const waitingFor = useRef(false);
 
@@ -484,6 +500,7 @@ export function Guide({ id, name, avatarUrl, stops, speed = 1, pathsOnPatrol = f
     const y = getGround() ? pos.y : floorHeightAt(pos.x, pos.z);
     g.position.set(pos.x, y, pos.z);
     onPlace?.(pos.x, y, pos.z, heading !== null);
+    walking.current = heading !== null;
 
     // Face the visitor when near or talking; otherwise the way they walk.
     const near = toVisitor < 4.5;
@@ -540,8 +557,19 @@ export function Guide({ id, name, avatarUrl, stops, speed = 1, pathsOnPatrol = f
   useEffect(() => {
     const mesh = hit.current;
     if (!mesh) return;
-    return registerGazeTarget(mesh, { keyAt: () => id, select: () => (onOpen ? onOpen() : openGuide(id)) });
-  }, [id, onOpen]);
+    // Only someone near and in plain sight (reach.ts): not through a wall, not across town.
+    const reachable = (point: THREE.Vector3) => !!root.current && canReach(root.current, point, viewerPosition(camera, gazeEye), getSelfPosition());
+    return registerGazeTarget(mesh, {
+      keyAt: () => id,
+      select: () => {
+        if (!reachable(mesh.getWorldPosition(gazePoint))) return;
+        if (onOpen) onOpen();
+        else openGuide(id);
+      },
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id, onOpen, camera]);
+  const reachable = (point: THREE.Vector3) => !!root.current && canReach(root.current, point, viewerPosition(camera, gazeEye), getSelfPosition());
 
   return (
     <group ref={root}>
@@ -551,12 +579,15 @@ export function Guide({ id, name, avatarUrl, stops, speed = 1, pathsOnPatrol = f
         material={HIT_MATERIAL}
         userData={{ navIgnore: true }}
         onClick={(event) => {
+          // Out of reach (behind a wall, or far off): the click goes on to whatever is there.
+          if (!reachable(event.point)) return;
           event.stopPropagation();
           if (onOpen) onOpen();
           else openGuide(id);
         }}
         onDoubleClick={(event) => event.stopPropagation()}
         onPointerOver={(event) => {
+          if (!reachable(event.point)) return;
           event.stopPropagation();
           document.body.style.cursor = "pointer";
         }}

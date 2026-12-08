@@ -238,6 +238,11 @@ const arrangementOf = (song: number) => {
 /** How far the music carries before it isn't worth playing, and the hands before they aren't worth posing. */
 const HEAR_RANGE = 45;
 const SEE_RANGE = 24;
+/** The band's level against everything else (voices, the room): about
+ *  6 dB down from band mode's own, which is a player's instrument in their
+ *  hands. A whole band at that, every note, drowned the room out. */
+const BAND_LEVEL = 0.5;
+
 /** How far ahead notes are scheduled on the audio clock (seconds): more than a slow frame. */
 const LOOKAHEAD = 0.18;
 
@@ -413,7 +418,7 @@ export function SeilterNights({ worldState }: { worldState: Record<string, World
         const beat = Math.floor((moment!.t * song!.bpm) / 60);
         if (beat !== s.countBeat) {
           s.countBeat = beat;
-          playNote("kit", KIT.rim, distance);
+          if (ctx) scheduled(ctx.currentTime, { velocity: BAND_LEVEL }, () => playNote("kit", KIT.rim, distance));
         }
         s.step = -1;
         s.eventAt = 0;
@@ -436,7 +441,7 @@ export function SeilterNights({ worldState }: { worldState: Record<string, World
             if (choke) silence(choke, at);
             continue;
           }
-          scheduled(at, { velocity: e.v, choke }, () => playNote(e.instrument, e.note, distance));
+          scheduled(at, { velocity: (e.v ?? 1) * BAND_LEVEL, choke }, () => playNote(e.instrument, e.note, distance));
           s.poses.push({ at: t + lead, who: e.who, note: e.note, kick: e.instrument === "kit" && e.note === KIT.kick });
         }
         s.step = until;

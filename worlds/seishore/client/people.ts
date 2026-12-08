@@ -10,6 +10,7 @@ import type { Stop } from "../../../src/guides/route";
 import { encodeAvatarSpec, type AvatarSpec } from "../../../src/avatar/designer/avatarSpec";
 import { at, G, type Node } from "./plan";
 import { STAFF } from "./nishi";
+import type { Stance } from "../../../src/guides/stance";
 import { FLOOR_Y, PA_DESK, SEINA, STAGE_Y } from "./livehouse";
 
 export interface Townsperson {
@@ -585,4 +586,10 @@ export const VOICES: Record<string, "female" | "male"> = {
   haruka: "female", mio: "female", genji: "male", kaito: "male", sato: "female", yuto: "male", chef: "male",
   mika: "female", seina: "female", pa: "female", hikari: "female", michi: "female", sora: "female", akane: "female", yoino: "female",
   ren: "male", kenji: "male", fumiko: "female", masuda: "male",
+};
+
+/** How some stand when they're just standing (src/guides/stance.ts): Seina-san,
+ *  behind her bar, a hand on her waist and her weight on one leg. */
+export const STANCES: Record<string, Stance> = {
+  seina: "hipHand",
 };

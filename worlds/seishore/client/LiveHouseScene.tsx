@@ -4110,7 +4110,8 @@ export function LiveHouseScene({
       ))}
 
       {/* Reception: its sign and the name in neon on the stairwell's end wall, the neon's glow. */}
-      <mesh position={[STAIR.x0 + 0.012, LANDING_Y + 1.85, (R.z0 + R.z1) / 2]} rotation={[0, Math.PI / 2, 0]} material={materials.reception} raycast={noRaycast} userData={nav}>
+      {/* Clear of the side wall: centred over the counter it ran 15 cm into the corner. */}
+      <mesh position={[STAIR.x0 + 0.012, LANDING_Y + 1.85, R.z0 + 0.45]} rotation={[0, Math.PI / 2, 0]} material={materials.reception} raycast={noRaycast} userData={nav}>
         <planeGeometry args={[0.8, 0.5]} />
       </mesh>
       <mesh position={[STAIR.x0 + 0.05, LANDING_Y + 2.55, 78.9]} rotation={[0, Math.PI / 2, 0]} material={materials.nameNeon} raycast={noRaycast} userData={nav}>
