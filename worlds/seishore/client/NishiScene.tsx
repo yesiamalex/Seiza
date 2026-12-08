@@ -462,6 +462,44 @@ function addStall(st: (typeof STALLS)[number], b: Builder, out: Builder, roofs: 
   const under = (z: number) => roofAt(z) - 0.05;
   // The room: back and side walls, posts at the front corners, a floor.
   out.box([w, under(z1 - 0.1) - G, 0.1], [xc, (G + under(z1 - 0.1)) / 2, z1 - 0.05], WOOD_DARK);
+  // Its back, on the street across from Seilter: board battens over the
+  // wall and a kickboard, a little lit window, a back door on every other
+  // stall with a lamp over it, crates and a gas bottle, and a string of
+  // festival bulbs under the eave. It was a black box after dark.
+  {
+    const face = z1;
+    const top = under(z1 - 0.1);
+    const k = STALLS.indexOf(st);
+    out.box([w, 0.32, 0.04], [xc, G + 0.16, face + 0.02], "#3a2e26");
+    for (let x = st.x0 + 0.25; x < st.x1 - 0.1; x += 0.42) out.box([0.07, top - G - 0.5, 0.03], [x, (G + 0.32 + top - 0.18) / 2, face + 0.015], WOOD);
+    out.box([w, 0.08, 0.05], [xc, top - 0.13, face + 0.025], WOOD);
+    // The window, lit from inside.
+    const wx = k % 2 ? st.x0 + w * 0.3 : st.x0 + w * 0.7;
+    out.box([0.82, 0.62, 0.05], [wx, G + 1.65, face + 0.035], "#2a211c");
+    lit.box([0.7, 0.5, 0.02], [wx, G + 1.65, face + 0.065], "#ffcf8a");
+    out.box([0.035, 0.5, 0.02], [wx, G + 1.65, face + 0.085], "#2a211c");
+    // The back door, and its lamp.
+    if (k % 2 === 0) {
+      const dx = st.x0 + w * 0.3;
+      out.box([0.85, 1.9, 0.05], [dx, G + 0.95, face + 0.035], "#5a4636");
+      out.box([0.07, 0.07, 0.04], [dx + 0.3, G + 1.0, face + 0.075], "#c9ccd0");
+      lit.box([0.18, 0.11, 0.1], [dx, G + 2.08, face + 0.1], "#ffe2a8");
+    }
+    // Beer crates stacked by the wall, and the cooking stalls' gas.
+    for (let i = 0; i < (k % 3) + 1; i++) b.box([0.42, 0.29, 0.32], [st.x1 - 0.5, G + 0.145 + i * 0.3, face + 0.22], i % 2 ? "#e8c530" : "#c8402f");
+    if (st.en === "Yakitori" || st.en === "Takoyaki") b.cylinder(0.15, 0.15, 0.6, [st.x0 + 0.35, G + 0.3, face + 0.22], "#8a9aa8", undefined, 12);
+    // Festival bulbs on a sagging wire under the eave.
+    const n = Math.max(4, Math.round(w / 0.45));
+    const colours = ["#ffd27a", "#ff8a6a", "#9ee0ff", "#c8ff9a", "#ffb0e0"];
+    let last: [number, number, number] | null = null;
+    for (let i = 0; i <= n; i++) {
+      const t = i / n;
+      const at: [number, number, number] = [st.x0 + 0.1 + t * (w - 0.2), top - 0.24 - Math.sin(t * Math.PI) * 0.18, face + 0.14];
+      lit.raw(new THREE.SphereGeometry(0.045, 8, 6).translate(at[0], at[1] - 0.05, at[2]), colours[(i + k) % colours.length]);
+      if (last) b.bar(last, at, 0.006, "#1d1d1f");
+      last = at;
+    }
+  }
   for (const x of [st.x0 + 0.1, st.x1]) {
     // A side wall, its top following the roof down to the front.
     const side = new THREE.Shape();
@@ -1007,6 +1045,8 @@ function nishiLights(): { lamps: LampSpot[]; rooms: RoomLight[]; lanterns: [numb
   // The yokochō: a warm light in each stall over its counter; the alley's
   // lanterns glowing; smoke off the yakitori grill and the takoyaki plate.
   for (const st of STALLS) rooms.push({ at: [(st.x0 + st.x1) / 2, G + 2.0, YOKOCHO.z1 + 0.6], reach: 5, color: "#ffc285" });
+  // And behind each, the bulbs' warm glow on the street across from Seilter.
+  for (const st of STALLS) rooms.push({ at: [(st.x0 + st.x1) / 2, G + 2.4, YOKOCHO.z1 + YOKOCHO.stallDepth + 0.9], reach: 4.5, color: "#ffc89a" });
   const lanterns: [number, number, number][] = [
     ...ALLEY_LANTERNS.map((x): [number, number, number] => [x, G + 2.7, (YOKOCHO.z0 + YOKOCHO.z1) / 2]),
     ...STALLS.map((st): [number, number, number] => [st.x1 - 0.02, G + 1.82, YOKOCHO.z1 - 0.3]),
