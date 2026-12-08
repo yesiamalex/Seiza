@@ -1,0 +1,270 @@
+/**
+ * The beach made a resort, where the meadow comes out onto the sand: sun
+ * loungers to lie on under striped umbrellas, a towel on each, little side
+ * tables with a drink; a nipa-hut beach bar (a kubo) at the north end; a
+ * lifeguard's chair; and the pier, out over the water, with a bangka moored
+ * off its end: click it to take it out (fishing.ts and the rides add-on do
+ * the rest). One mesh for all of it but the moored boat and the umbrellas'
+ * canvas.
+ */
+import { useEffect, useMemo } from "react";
+import * as THREE from "three";
+import { Builder, Clickable, canvasTexture, noRaycast, paint } from "../kit";
+import { SeatPad } from "../SeatPad";
+import { bedSeat, coastX, PIER, pierHeight, SHORE, shoreY, type Seat } from "../layout";
+import { buildVehicle } from "../../addons/exer/vehicles";
+import { setVehicle } from "../../addons/exer/ride";
+import { warpSelf } from "../../player/selfWarp";
+import { L } from "../../i18n/lang";
+
+/** The sand's height at (x, z). */
+const sandAt = (x: number, z: number) => shoreY(Math.max(0, x - coastX(z)));
+
+/** The loungers: in pairs up the beach, a little up from the water, facing the sea (+x). */
+const LOUNGE_Z = [43.5, 47.5, 56.5, 60.5, 64.5];
+const loungeX = (z: number) => coastX(z) + 4.2;
+const PAIR = [-0.55, 0.55];
+
+/** Where the moored bangka lies, and where you're put in it to take it out (past the pier's end). */
+const MOORED: [number, number] = [PIER.x1 + 1.9, (PIER.z0 + PIER.z1) / 2];
+
+export function resortSeats(): Seat[] {
+  const seats: Seat[] = [];
+  for (const z of LOUNGE_Z)
+    for (const dz of PAIR) {
+      const x = loungeX(z);
+      // Lying back on it, head up the beach, feet to the sea: hips a little seaward of its middle.
+      seats.push(bedSeat(`beach-lounger-${z}-${dz > 0 ? 1 : 0}`, [x + 0.15, z + dz], sandAt(x, z) + 0.38, -Math.PI / 2, "Sun lounger", [x - 1.2, z + dz]));
+    }
+  return seats;
+}
+
+function build() {
+  const b = new Builder();
+  const canvas = new Builder();
+  const WHITE = "#f2efe6";
+  const TEAK = "#9a6e45";
+  // --- loungers, towels, side tables, umbrellas ------------------------------------
+  const stripes = [
+    ["#e94f3d", "#f2efe6"],
+    ["#2f6fd0", "#f2efe6"],
+    ["#2bb3a3", "#f2efe6"],
+    ["#f2c94c", "#e8742a"],
+    ["#e993b8", "#f2efe6"],
+  ];
+  LOUNGE_Z.forEach((z, i) => {
+    const x = loungeX(z);
+    const y = sandAt(x, z);
+    for (const dz of PAIR) {
+      const lz = z + dz;
+      // The frame: legs, the flat seat, the raised back (up the beach, −x).
+      for (const [lx, lzz] of [
+        [-0.85, -0.28],
+        [-0.85, 0.28],
+        [0.75, -0.28],
+        [0.75, 0.28],
+      ])
+        b.box([0.05, 0.28, 0.05], [x + lx, y + 0.14, lz + lzz], TEAK);
+      b.box([1.3, 0.06, 0.62], [x + 0.2, y + 0.31, lz], TEAK);
+      for (let k = 0; k < 9; k++) b.box([0.1, 0.012, 0.6], [x - 0.38 + k * 0.145, y + 0.346, lz], "#b08a5a");
+      b.box([0.62, 0.06, 0.62], [x - 0.68, y + 0.52, lz], TEAK, [0, 0, -0.75]);
+      // A towel along it, its colour the umbrella's.
+      b.box([1.62, 0.015, 0.5], [x - 0.02, y + 0.36, lz], stripes[i][0], [0, 0, 0]);
+      b.box([0.12, 0.016, 0.5], [x + 0.72, y + 0.362, lz], WHITE);
+    }
+    // The side table between them, a drink with its straw and a slice of calamansi.
+    b.cylinder(0.18, 0.18, 0.03, [x + 0.25, y + 0.42, z], WHITE, undefined, 14);
+    b.cylinder(0.025, 0.025, 0.4, [x + 0.25, y + 0.2, z], "#c9ccd0", undefined, 8);
+    b.cylinder(0.035, 0.03, 0.11, [x + 0.25, y + 0.49, z], "#ffcf5a", undefined, 10);
+    b.bar([x + 0.26, y + 0.48, z], [x + 0.29, y + 0.6, z + 0.02], 0.004, "#e94f3d");
+    b.cylinder(0.022, 0.022, 0.008, [x + 0.22, y + 0.555, z + 0.02], "#7cc35a", [Math.PI / 2, 0, 0], 10);
+    // The umbrella: its pole, its canvas in eight panels of two colours, a fringe.
+    b.bar([x - 0.2, y - 0.2, z], [x - 0.2, y + 2.35, z], 0.025, WHITE);
+    for (let k = 0; k < 8; k++) {
+      const a0 = (k / 8) * Math.PI * 2;
+      const a1 = ((k + 1) / 8) * Math.PI * 2;
+      const tri = new THREE.BufferGeometry().setFromPoints([
+        new THREE.Vector3(x - 0.2, y + 2.45, z),
+        new THREE.Vector3(x - 0.2 + Math.cos(a1) * 1.35, y + 2.05, z + Math.sin(a1) * 1.35),
+        new THREE.Vector3(x - 0.2 + Math.cos(a0) * 1.35, y + 2.05, z + Math.sin(a0) * 1.35),
+      ]);
+      tri.computeVertexNormals();
+      canvas.raw(tri, stripes[i][k % 2]);
+      canvas.box([0.06, 0.08, 0.02], [x - 0.2 + Math.cos((a0 + a1) / 2) * 1.3, y + 2.0, z + Math.sin((a0 + a1) / 2) * 1.3], stripes[i][(k + 1) % 2], [0, -(a0 + a1) / 2, 0]);
+    }
+    b.cylinder(0.04, 0.04, 0.06, [x - 0.2, y + 2.47, z], WHITE, undefined, 8);
+  });
+
+  // --- the kubo: a nipa-hut beach bar at the north end --------------------------------
+  {
+    const [kx, , kz] = KUBO;
+    const y = sandAt(kx, kz);
+    const BAMBOO = "#c9b06a";
+    for (const [dx, dz] of [
+      [-1.4, -1.2],
+      [1.4, -1.2],
+      [-1.4, 1.2],
+      [1.4, 1.2],
+    ])
+      b.cylinder(0.08, 0.09, 2.5, [kx + dx, y + 1.25, kz + dz], BAMBOO, undefined, 8);
+    // Its roof of nipa thatch: two steep slopes, a ridge, the eaves' fringe.
+    for (const s of [-1, 1]) {
+      b.box([3.6, 0.12, 2.0], [kx + s * 0.85, y + 3.0, kz], "#8a7040", [0, 0, -s * 0.62]);
+      for (let k = 0; k < 18; k++) b.box([0.05, 0.22, 0.12], [kx + s * 1.7, y + 2.42, kz - 1.75 + k * 0.205], "#7a6236", [0, 0, -s * 0.3]);
+    }
+    b.box([0.2, 0.18, 3.7], [kx, y + 3.55, kz], "#6a5430");
+    // Its counter, facing the sea; bottles on a shelf; stools; a sign.
+    b.box([2.6, 1.05, 0.5], [kx + 0.5, y + 0.52, kz], "#8a6a4a", [0, Math.PI / 2, 0]);
+    b.box([0.6, 0.05, 2.8], [kx + 0.5, y + 1.07, kz], "#b08a5a");
+    b.box([0.25, 0.04, 2.2], [kx - 1.2, y + 1.5, kz], BAMBOO);
+    for (let k = 0; k < 7; k++) b.cylinder(0.04, 0.04, 0.24, [kx - 1.2, y + 1.64, kz - 0.9 + k * 0.3], ["#2f6f4a", "#c8302b", "#f2c94c", "#8a5a33", "#2f6fd0", "#e8742a", "#f2efe6"][k], undefined, 8);
+    for (let k = 0; k < 3; k++) {
+      const sz = kz - 0.8 + k * 0.8;
+      b.cylinder(0.18, 0.18, 0.05, [kx + 1.25, y + 0.72, sz], "#8a6a4a", undefined, 12);
+      b.cylinder(0.03, 0.03, 0.7, [kx + 1.25, y + 0.35, sz], BAMBOO, undefined, 6);
+    }
+    b.box([0.04, 0.4, 1.6], [kx + 1.45, y + 2.2, kz], "#6a5430");
+    b.box([0.045, 0.3, 1.45], [kx + 1.46, y + 2.2, kz], "#f2c94c");
+  }
+
+  // --- the lifeguard's chair, by the water ---------------------------------------------
+  {
+    const lx = coastX(40) + 8.5;
+    const lz = 39.5;
+    const y = sandAt(lx, lz);
+    for (const [dx, dz] of [
+      [-0.5, -0.5],
+      [0.5, -0.5],
+      [-0.5, 0.5],
+      [0.5, 0.5],
+    ])
+      b.bar([lx + dx * 1.2, y, lz + dz * 1.2], [lx + dx * 0.6, y + 1.8, lz + dz * 0.6], 0.04, WHITE);
+    b.box([0.85, 0.06, 0.85], [lx, y + 1.82, lz], "#e94f3d");
+    b.box([0.06, 0.7, 0.8], [lx - 0.4, y + 2.2, lz], "#e94f3d");
+    for (let k = 0; k < 5; k++) b.box([0.04, 0.03, 0.8], [lx + 0.5 - k * 0.04, y + 0.3 + k * 0.34, lz], WHITE);
+    b.cylinder(0.02, 0.02, 1.4, [lx - 0.4, y + 2.6, lz + 0.35], WHITE, undefined, 6);
+    canvas.box([0.02, 0.5, 0.7], [lx - 0.4, y + 3.05, lz + 0.7], "#e94f3d");
+  }
+
+  // --- the pier --------------------------------------------------------------------------------
+  {
+    const P = PIER;
+    const zc = (P.z0 + P.z1) / 2;
+    const w = P.z1 - P.z0;
+    // Its deck: planks across it, up the ramp from the sand then level out over the water.
+    for (let x = P.x0 + 0.1; x < P.x1; x += 0.24) {
+      const y = pierHeight(x + 0.1);
+      const rise = Math.atan2(pierHeight(x + 0.22) - pierHeight(x), 0.22);
+      b.box([0.22, 0.05, w], [x + 0.11, y - 0.025, zc], x % 0.48 < 0.24 ? "#8a6a4a" : "#7d5e40", [0, 0, rise]);
+    }
+    // Its posts, in pairs, down into the sea bed; its stringers; a rail each side on the level part.
+    for (let x = P.ramp; x <= P.x1 + 0.01; x += 2.05) {
+      for (const z of [P.z0 + 0.08, P.z1 - 0.08]) {
+        const bed = sandAt(x, z);
+        b.cylinder(0.08, 0.09, P.deck - bed + 0.9, [x, (P.deck + 0.85 + bed) / 2, z], "#6a5240", undefined, 8);
+      }
+    }
+    for (const z of [P.z0 + 0.08, P.z1 - 0.08]) {
+      b.box([P.x1 - P.ramp, 0.12, 0.08], [(P.ramp + P.x1) / 2, P.deck - 0.11, z], "#5a4636");
+      b.box([P.x1 - P.ramp, 0.06, 0.06], [(P.ramp + P.x1) / 2, P.deck + 0.85, z], "#8a6a4a");
+      b.box([P.x1 - P.ramp, 0.04, 0.04], [(P.ramp + P.x1) / 2, P.deck + 0.45, z], "#8a6a4a");
+    }
+    // A life ring and a lantern post at its end; a sign.
+    b.raw(new THREE.TorusGeometry(0.28, 0.07, 8, 18).rotateY(Math.PI / 2).translate(P.x1 - 0.6, P.deck + 0.55, P.z1 - 0.02), "#e94f3d");
+    b.cylinder(0.05, 0.05, 1.6, [P.x1 - 0.15, P.deck + 0.8, P.z0 + 0.1], "#2b2d30", undefined, 8);
+    b.box([0.5, 0.35, 0.04], [P.x1 - 0.6, P.deck + 1.05, P.z0 + 0.06], "#f2efe6");
+    b.box([0.44, 0.06, 0.045], [P.x1 - 0.6, P.deck + 1.16, P.z0 + 0.06], "#2f6fd0");
+    // A cleat at the end, the mooring line down to the boat.
+    b.box([0.2, 0.06, 0.08], [P.x1 - 0.2, P.deck + 0.03, zc], "#3a3d42");
+    b.bar([P.x1 - 0.2, P.deck + 0.05, zc], [MOORED[0] - 0.4, SHORE.seaY + 0.4, MOORED[1]], 0.012, "#d9c39a");
+  }
+  return { solid: b.build(), canvas: canvas.build() };
+}
+
+/** The kubo's place (its sign hangs off the eaves toward the sea). */
+const KUBO: [number, number, number] = [coastX(70) + 2.6, 0, 70.5];
+
+/** A painted sign: a name in big letters, a line under it. */
+function signTexture(name: string, line: string, ground: string, ink: string, accent: string) {
+  return canvasTexture(512, 112, (ctx, w, h) => {
+    ctx.fillStyle = ground;
+    ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = accent;
+    ctx.lineWidth = 6;
+    ctx.strokeRect(6, 6, w - 12, h - 12);
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillStyle = ink;
+    ctx.font = "900 54px system-ui, sans-serif";
+    ctx.fillText(name, w / 2, 46);
+    ctx.fillStyle = accent;
+    ctx.font = "700 22px system-ui, sans-serif";
+    ctx.fillText(line, w / 2, 88);
+  });
+}
+
+export function Resort({ onSit, occupiedSeatId }: { onSit?: (seat: Seat) => void; occupiedSeatId?: string | null }) {
+  const parts = useMemo(build, []);
+  const seats = useMemo(resortSeats, []);
+  const materials = useMemo(() => ({ solid: paint(), canvas: paint({ side: THREE.DoubleSide }) }), []);
+  // The moored bangka: the rides' own model, bow to the sea.
+  const boat = useMemo(() => {
+    const built = buildVehicle("boat");
+    built.root.position.set(MOORED[0], SHORE.seaY, MOORED[1]);
+    built.root.rotation.y = -Math.PI / 2;
+    built.root.traverse((o) => (o.userData.navIgnore = true));
+    return built.root;
+  }, []);
+  useEffect(
+    () => () => {
+      parts.solid.dispose();
+      parts.canvas.dispose();
+      materials.solid.dispose();
+      materials.canvas.dispose();
+    },
+    [parts, materials]
+  );
+  const takeBoat = () => {
+    // In it, just past the pier's end; the boat's yours to drive.
+    warpSelf([MOORED[0] + 0.2, SHORE.seaY, MOORED[1]]);
+    setVehicle("boat");
+  };
+  // The names: SEISIDE on the kubo's eaves, SEISDA on the pier's end.
+  const signs = useMemo(
+    () => ({
+      kubo: new THREE.MeshLambertMaterial({ map: signTexture("SEISIDE", "beach bar · resort", "#f2c94c", "#7a3a1a", "#c8302b") }),
+      pier: new THREE.MeshLambertMaterial({ map: signTexture("SEISDA", "fishing · pangingisda", "#f2efe6", "#1f4f8f", "#2f9a5a") }),
+    }),
+    []
+  );
+  useEffect(
+    () => () => {
+      for (const m of Object.values(signs)) {
+        m.map?.dispose();
+        m.dispose();
+      }
+    },
+    [signs]
+  );
+  const kuboY = sandAt(KUBO[0], KUBO[2]);
+  return (
+    <>
+      <mesh position={[KUBO[0] + 1.475, kuboY + 2.2, KUBO[2]]} rotation={[0, Math.PI / 2, 0]} material={signs.kubo} raycast={noRaycast} userData={{ navIgnore: true }}>
+        <planeGeometry args={[1.4, 0.29]} />
+      </mesh>
+      <mesh position={[PIER.x1 - 0.6, PIER.deck + 1.0, PIER.z0 + 0.036]} rotation={[0, Math.PI, 0]} material={signs.pier} raycast={noRaycast} userData={{ navIgnore: true }}>
+        <planeGeometry args={[0.48, 0.105]} />
+      </mesh>
+      <mesh geometry={parts.solid} material={materials.solid} castShadow receiveShadow userData={{ navIgnore: true }} />
+      <mesh geometry={parts.canvas} material={materials.canvas} castShadow raycast={noRaycast} userData={{ navIgnore: true }} />
+      <primitive object={boat} />
+      <Clickable onClick={takeBoat}>
+        <mesh position={[MOORED[0] - 1.2, SHORE.seaY + 0.5, MOORED[1]]} visible={false} userData={{ navIgnore: true, label: L("Take the bangka out", "バンカーで海へ") }}>
+          <boxGeometry args={[4.4, 1.2, 1.6]} />
+          <meshBasicMaterial />
+        </mesh>
+      </Clickable>
+      {onSit && seats.map((seat) => <SeatPad key={seat.id} seat={seat} onSit={onSit} occupied={occupiedSeatId === seat.id} />)}
+    </>
+  );
+}

@@ -90,6 +90,7 @@ import { DEFAULT_AVATAR_SPEC, decodeAvatarSpec, encodeAvatarSpec } from "./avata
 import { OVERHEAD, Overhead } from "./admin/Overhead";
 import { guardXrFrames } from "./xr/frameGuard";
 import { takeTraveller } from "./worlds/handoff";
+import { registerSelfWarp } from "./player/selfWarp";
 import { unlockAudio } from "./media/audioContext";
 import { castsShadows, PIXEL_CAP, useGraphicsLevel } from "./scene/graphics";
 import { Toast } from "./ui/Toast";
@@ -401,6 +402,11 @@ export default function App() {
     positionRef.current = [p[0], p[1], p[2]];
   }, []);
   const getSelfPosition = useCallback(() => positionRef.current, []);
+  // The built-in scenery's way to move you (the beach's pier: selfWarp.ts).
+  useEffect(() => {
+    registerSelfWarp(warpTo);
+    return () => registerSelfWarp(null);
+  }, [warpTo]);
   const faceYawRef = useRef<number | null>(null);
   // Avatars face -Z at yaw 0 (facingVector in layout.ts).
   const faceToward = useCallback((x: number, z: number) => {

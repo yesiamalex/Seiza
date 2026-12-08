@@ -6,7 +6,9 @@ import { connectRideSource, disconnectRideSource, latestReading, registerRideSou
 
 describe("ExerSeiza's rides", () => {
   it("go slower uphill, a little faster down, a moped least changed", () => {
-    for (const v of VEHICLES) {
+    // The bangka is on level water: no slope to it.
+    expect(slopeFactor("boat", 0.1)).toBe(1);
+    for (const v of VEHICLES.filter((x) => x !== "boat")) {
       expect(slopeFactor(v, 0)).toBe(1);
       expect(slopeFactor(v, 0.1)).toBeLessThan(1);
       expect(slopeFactor(v, -0.1)).toBeGreaterThan(1);

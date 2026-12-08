@@ -349,7 +349,7 @@ export function viewFloorAt(x: number, z: number, y?: number): number {
 
 /** Out of your depth at the beach: swimming (src/avatar/SwimLayer.tsx). */
 export function swimmingAt(x: number, z: number): boolean {
-  return onShore(x, z) && SHORE.seaY - shoreY(x - coastX(z)) > SWIM_DEPTH;
+  return onShore(x, z) && !onPier(x, z) && SHORE.seaY - shoreY(x - coastX(z)) > SWIM_DEPTH;
 }
 
 /** Where you can walk out of the meadow and down the beach: beside the
@@ -364,6 +364,42 @@ let shore = false;
 /** Opens the beach to walking (Beach.tsx, while it's there). */
 export function setShore(on: boolean): void {
   shore = on;
+}
+
+/**
+ * The beach's pier (beach/Resort.tsx draws it): a timber walk from the dry
+ * sand out over the water, up a short ramp to its deck. You walk on it, not
+ * swim under it; the bangka is moored off its end and can't sail through it.
+ */
+export const PIER = { x0: 41.5, x1: 62, z0: 51.0, z1: 53.0, ramp: 45, deck: SHORE.seaY + 0.62 };
+export const onPier = (x: number, z: number) => shore && x > PIER.x0 && x < PIER.x1 && z > PIER.z0 && z < PIER.z1;
+export function pierHeight(x: number): number {
+  if (x >= PIER.ramp) return PIER.deck;
+  const foot = shoreY(Math.max(0, PIER.x0 - coastX((PIER.z0 + PIER.z1) / 2)));
+  return foot + ((PIER.deck - foot) * Math.max(0, x - PIER.x0)) / (PIER.ramp - PIER.x0);
+}
+
+/** Whether this visitor is out in a boat (the rides add-on says): their
+ *  floor is then the sea's surface, and they keep to the water. */
+let afloat: (() => boolean) | null = null;
+export function setAfloat(fn: (() => boolean) | null): void {
+  afloat = fn;
+}
+/** Where a boat can go: out past the shallows (a hull needs a little water
+ *  under it), along the coast the beach is drawn for, and round the pier. */
+function keepAfloat(position: THREE.Vector3): void {
+  position.z = THREE.MathUtils.clamp(position.z, COAST_WALK.minZ, COAST_WALK.maxZ);
+  position.x = THREE.MathUtils.clamp(position.x, coastX(position.z) + SHORE.toWater + 2.5, COAST_WALK.maxX - 1);
+  // The pier, and its hull's width (and the outriggers) round it.
+  const m = 1.8;
+  if (position.x > PIER.x0 - m && position.x < PIER.x1 + m && position.z > PIER.z0 - m && position.z < PIER.z1 + m) {
+    const toSouth = position.z - (PIER.z0 - m);
+    const toNorth = PIER.z1 + m - position.z;
+    const toEnd = PIER.x1 + m - position.x;
+    if (toEnd < Math.min(toSouth, toNorth)) position.x = PIER.x1 + m;
+    else if (toSouth < toNorth) position.z = PIER.z0 - m;
+    else position.z = PIER.z1 + m;
+  }
 }
 
 const onShore = (x: number, z: number) => shore && ((x > FIELD.maxX && contains(SHORE_WALK, x, z)) || (contains(COAST_WALK, x, z) && !inFieldRect(x, z)));
@@ -409,6 +445,7 @@ export function clampToRooms(position: THREE.Vector3, margin = 0): void {
   // A world made of its own model has no rooms to stay in: walking is the
   // ground's (see setGround), and the camera goes where it likes.
   if (ground) return;
+  if (shore && margin === 0 && afloat?.()) return keepAfloat(position);
   const walkable = [...(shore ? WALKABLE_WITH_SHORE : WALKABLE), ...GROUNDS, ...worldGrounds, ...(mountain ? [MOUNTAIN_WALK] : [])];
   for (const room of walkable) {
     if (contains(inset(room, -margin), position.x, position.z)) return;
@@ -1213,6 +1250,9 @@ export function floorHeightAt(x: number, z: number, y?: number): number {
   // Grass up to the sand, then down the beach, wading into the sea, and
   // out of your depth, swimming: the floor stays where your head is above
   // the water.
+  if (onPier(x, z)) return pierHeight(x);
+  // Out in a boat, on the water's surface.
+  if (onShore(x, z) && afloat?.() && x - coastX(z) > SHORE.toWater) return SHORE.seaY;
   if (onShore(x, z)) return Math.max(shoreY(Math.max(0, x - coastX(z))), SHORE.seaY - SWIM_FLOOR);
   if (onGrounds(x, z)) return OUTER_GROUND_Y;
   return pondDepthAt(x, z);

@@ -12,7 +12,7 @@ import { sharedOverlay, type PoseOverlay } from "../xr/body/bodyIk";
 import { LOCAL_TRACKING_SOURCE, trackingStore } from "../xr/body/trackingStore";
 import { TRACKING_STALE_MS } from "../xr/body/trackingWire";
 import { noiseHit, voice } from "../addons/sound";
-import { ride, setVehicle } from "../addons/exer/ride";
+import { passenger, passengers, remoteRiders, ride, setVehicle } from "../addons/exer/ride";
 
 /**
  * Swimming at the beach: out past the shallows, where the sea is deeper
@@ -61,6 +61,15 @@ function splash(distance?: number) {
   if (v) noiseHit(v, { frequency: 900, duration: 0.45, gain: 0.25, type: "lowpass", sweepTo: 300 });
 }
 
+/** Whether `key` (an avatar: yours, or another's id) is in a bangka, at its helm or sat in it. */
+function inBoat(key: string, self: string | null): boolean {
+  const boatOf = (driver: string) => (driver === self || driver === LOCAL_AVATAR ? ride.get().vehicle : remoteRiders.get(driver)?.vehicle) === "boat";
+  if (key === LOCAL_AVATAR) return ride.get().vehicle === "boat" || passenger.get().kind === "boat";
+  if (remoteRiders.get(key)?.vehicle === "boat") return true;
+  const driver = passengers.get(key);
+  return !!driver && boatOf(driver);
+}
+
 export function SwimLayer({ selfId, players }: { selfId: string | null; players: Record<string, PlayerState> }) {
   const swimmers = useRef(new Map<string, Swimmer>()).current;
   const playersRef = useRef(players);
@@ -86,7 +95,8 @@ export function SwimLayer({ selfId, players }: { selfId: string | null; players:
       const vrm = getAddonAvatar(key);
       if (!vrm) return false;
       const p = vrm.scene.getWorldPosition(at);
-      const swimming = swimmingAt(p.x, p.z);
+      // In a boat (driving it, or sat in one), not swimming, however deep it is.
+      const swimming = swimmingAt(p.x, p.z) && !inBoat(key, selfIdRef.current);
       let s = swimmers.get(key);
       if (!s && !swimming) return swimming;
       if (s && s.vrm !== vrm) {

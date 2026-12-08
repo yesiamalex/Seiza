@@ -56,14 +56,49 @@ function say(guide: string, messages: Message[]) {
   set({ threads: { ...state.threads, [guide]: [...(state.threads[guide] ?? []), ...messages].slice(-MAX_MESSAGES) } });
 }
 
-/** A world's guides. Call once when the world's code starts; null clears. */
+/** Guides that come with a place in any world rather than with the world
+ *  (the beach's sorbetero): kept alongside the world's own, whatever it registers. */
+let added: GuideInfo[] = [];
+let worldGuides: GuideInfo[] = [];
+
+/** A world's guides. Call once when the world's code starts; null clears
+ *  (the world's; any added ones stay). */
 export function registerGuides(guides: GuideInfo[] | null) {
-  state = { ...state, guides: guides ?? [], open: null, threads: {}, leading: null };
-  for (const g of guides ?? []) {
+  worldGuides = guides ?? [];
+  state = { ...state, guides: [...worldGuides, ...added], open: null, threads: {}, leading: null };
+  for (const g of state.guides) {
     const hello = g.brain.greeting(getLang());
     state.threads[g.id] = [{ id: nextId++, from: "guide", text: hello.text, reply: hello }];
   }
   for (const l of listeners) l();
+}
+
+/** Adds one guide to whatever world this is, beside its own (and keeps its chat). */
+export function addGuide(guide: GuideInfo) {
+  added = [...added.filter((g) => g.id !== guide.id), guide];
+  const hello = guide.brain.greeting(getLang());
+  set({ guides: [...worldGuides, ...added], threads: { ...state.threads, [guide.id]: state.threads[guide.id] ?? [{ id: nextId++, from: "guide", text: hello.text, reply: hello }] } });
+}
+export function removeGuide(id: string) {
+  added = added.filter((g) => g.id !== id);
+  set({ guides: [...worldGuides, ...added], open: state.open === id ? null : state.open });
+}
+
+/** How many guide HUDs are showing: a world's own, or the fallback (AddonOverlay). */
+let huds = 0;
+const hudListeners = new Set<() => void>();
+export function hudMounted(delta: 1 | -1) {
+  huds += delta;
+  for (const l of hudListeners) l();
+}
+export function useWorldHud(): boolean {
+  return useSyncExternalStore(
+    (l) => {
+      hudListeners.add(l);
+      return () => hudListeners.delete(l);
+    },
+    () => huds > 0
+  );
 }
 
 // A chat nobody has said anything in yet greets again in the new language.

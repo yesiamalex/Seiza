@@ -132,9 +132,9 @@ export function drinkWater(): boolean {
 
 /** Something to drink or eat, in your hand while you have it (DrinkLayer
  *  makes each): a world's shops and tables hand these out. */
-export type Consumable = "water" | "tea" | "coffeeCan" | "cup" | "onigiri" | "sandwich" | "meal";
-export const CONSUMABLES: readonly Consumable[] = ["water", "tea", "coffeeCan", "cup", "onigiri", "sandwich", "meal"];
-export const isFood = (item: Consumable) => item === "onigiri" || item === "sandwich" || item === "meal";
+export type Consumable = "water" | "tea" | "coffeeCan" | "cup" | "onigiri" | "sandwich" | "meal" | "sorbetes";
+export const CONSUMABLES: readonly Consumable[] = ["water", "tea", "coffeeCan", "cup", "onigiri", "sandwich", "meal", "sorbetes"];
+export const isFood = (item: Consumable) => item === "onigiri" || item === "sandwich" || item === "meal" || item === "sorbetes";
 /** How long having one takes, from reaching for it to the last of the sigh. */
 export const CONSUME_SECONDS = 4.6;
 

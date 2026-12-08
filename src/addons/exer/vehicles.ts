@@ -8,7 +8,7 @@ import type { HandTarget } from "../rig";
  * a few merged shapes in metres, front toward -z, wheels on the ground,
  * and knows how fast it goes, how a slope slows it, and how its rider sits.
  */
-export const VEHICLES = ["bike", "skateboard", "moped", "rover"] as const;
+export const VEHICLES = ["bike", "skateboard", "moped", "rover", "boat"] as const;
 export type Vehicle = (typeof VEHICLES)[number];
 
 /** What any room with ExerSeiza on offers. A world can add rides of its
@@ -20,6 +20,14 @@ export function setWorldVehicles(list: readonly Vehicle[]) {
   worldVehicles = list;
 }
 export const getWorldVehicles = () => worldVehicles;
+/** Rides a place hands out itself, not from the ride menu: the beach's
+ *  bangka, taken from its pier. They keep the rides' layer running (so
+ *  everyone sees who's out on the water) without a ride button for them. */
+let shoreVehicles: readonly Vehicle[] = [];
+export function setShoreVehicles(list: readonly Vehicle[]) {
+  shoreVehicles = list;
+}
+export const getShoreVehicles = () => shoreVehicles;
 /** The rides to choose from: the everyday ones where ExerSeiza is on, and this world's own. */
 export const rideChoices = (everyday: boolean): Vehicle[] => [...(everyday ? EVERYDAY_VEHICLES : []), ...worldVehicles];
 
@@ -28,6 +36,7 @@ export const VEHICLE_LABELS: Record<Vehicle, [string, string]> = {
   skateboard: ["Skateboard", "スケートボード"],
   moped: ["Moped", "原付"],
   rover: ["Moon rover", "月面ローバー"],
+  boat: ["Bangka", "バンカーボート"],
 };
 
 export interface VehicleSpec {
@@ -52,6 +61,9 @@ export const VEHICLE_SPECS: Record<Vehicle, VehicleSpec> = {
   // An electric buggy on six wire wheels: quick off the mark, unbothered by
   // slopes, a top speed like a real one's (about 18 km/h). No horn: no air.
   rover: { speed: 1.6, slope: 0.4, wheel: 0.36, bell: null, ease: 1.3 },
+  // A bangka with a little long-tail engine: about 20 km/h flat out, slow to
+  // get going and slow to stop, as a boat is. Its horn is a toot.
+  boat: { speed: 1.8, slope: 0, wheel: 0, bell: "horn", ease: 0.7 },
 };
 
 /**
@@ -130,6 +142,84 @@ export interface Built {
   root: THREE.Group;
   /** The wheels, to spin as it goes. */
   wheels: THREE.Object3D[];
+}
+
+/**
+ * A bangka, the Philippines' outrigger boat: a long, narrow hull painted
+ * white with a band of blue and a red trim, pointed and upswept at both
+ * ends; two bamboo outriggers (katig) on curved crossbeams; plank thwarts;
+ * a little long-tail engine at the stern on its shaft. Its driver sits on
+ * the stern thwart (the rider's origin), the hull running ahead of them
+ * (−z); its passenger on the one forward. The waterline is the rider's
+ * floor (the sea's surface): the hull sits down into it.
+ */
+function buildBangka(root: THREE.Group, wheels: THREE.Object3D[]) {
+  const L = 4.2;
+  const B = 0.72;
+  const AFT = 0.75;
+  const mid = AFT - L / 2;
+  // The hull: a top-view outline, pointed both ends, extruded down, its sides
+  // and floor; the inside a darker wood.
+  const outline = new THREE.Shape();
+  outline.moveTo(0, -L / 2);
+  outline.bezierCurveTo(B * 0.55, -L * 0.3, B / 2, -L * 0.12, B / 2, 0);
+  outline.bezierCurveTo(B / 2, L * 0.15, B * 0.45, L * 0.32, 0, L / 2);
+  outline.bezierCurveTo(-B * 0.45, L * 0.32, -B / 2, L * 0.15, -B / 2, 0);
+  outline.bezierCurveTo(-B / 2, -L * 0.12, -B * 0.55, -L * 0.3, 0, -L / 2);
+  const hull = new THREE.ExtrudeGeometry(outline, { depth: 0.42, bevelEnabled: true, bevelThickness: 0.06, bevelSize: 0.05, bevelSegments: 2, curveSegments: 14 });
+  hull.rotateX(Math.PI / 2);
+  hull.translate(0, 0.18, mid);
+  root.add(mesh([hull], material("#f2efe6", { roughness: 0.55 })));
+  // Its inside, a little lower than the gunwale.
+  const inner = new THREE.ShapeGeometry(outline, 14);
+  inner.scale(0.86, 0.9, 1);
+  inner.rotateX(-Math.PI / 2);
+  inner.translate(0, 0.1, mid);
+  root.add(mesh([inner], material("#8a6a4a", { roughness: 0.8 })));
+  // The painted band and trim along each side, and up both ends.
+  const band = (y: number, h: number, color: string) => {
+    const g = new THREE.ExtrudeGeometry(outline, { depth: h, bevelEnabled: false, curveSegments: 14 });
+    g.scale(1.035, 1.012, 1);
+    g.rotateX(Math.PI / 2);
+    g.translate(0, y + h, mid);
+    return mesh([g], material(color, { roughness: 0.5 }));
+  };
+  root.add(band(0.04, 0.09, "#2f6fd0"), band(0.17, 0.035, "#c8302b"));
+  // The upswept ends.
+  for (const [z, s] of [
+    [mid - L / 2 - 0.05, -1],
+    [mid + L / 2 + 0.05, 1],
+  ] as [number, number][])
+    root.add(mesh([new THREE.ConeGeometry(0.06, 0.55, 8).rotateX(s * -0.6).translate(0, 0.38, z)], material("#2f6fd0")));
+  // Thwarts: the driver's at the stern, the passenger's forward, one between.
+  const wood = material("#b08a5a", { roughness: 0.7 });
+  root.add(mesh([0.05, -1.25, -2.3].map((z) => new THREE.BoxGeometry(B * 0.92, 0.04, 0.24).translate(0, 0.32, z)), wood));
+  // The outriggers: bamboo floats either side, on three arched crossbeams.
+  const bamboo = material("#c9b06a", { roughness: 0.6 });
+  const floats: THREE.BufferGeometry[] = [];
+  const beams: THREE.BufferGeometry[] = [];
+  for (const sx of [-1, 1]) {
+    floats.push(new THREE.CylinderGeometry(0.07, 0.07, L * 0.82, 10).rotateX(Math.PI / 2).translate(sx * 1.55, 0.08, mid));
+    for (const z of [mid - 1.1, mid + 0.1, mid + 1.2]) {
+      const arch = new THREE.QuadraticBezierCurve3(new THREE.Vector3(sx * 0.2, 0.42, z), new THREE.Vector3(sx * 0.9, 0.62, z), new THREE.Vector3(sx * 1.55, 0.12, z));
+      beams.push(new THREE.TubeGeometry(arch, 10, 0.035, 6, false));
+    }
+  }
+  root.add(mesh(floats, bamboo), mesh(beams, bamboo));
+  // The long-tail engine at the stern: its block, its long shaft, the prop.
+  const metal = material("#3a3d42", { metalness: 0.5, roughness: 0.45 });
+  root.add(mesh([new THREE.BoxGeometry(0.26, 0.24, 0.3).translate(0.12, 0.5, AFT + 0.05), new THREE.CylinderGeometry(0.02, 0.02, 1.3, 6).rotateX(Math.PI / 2 - 0.28).translate(0.12, 0.25, AFT + 0.65)], metal));
+  root.add(mesh([new THREE.BoxGeometry(0.2, 0.07, 0.24).translate(0.12, 0.66, AFT + 0.05)], material("#c8302b")));
+  // The prop, turned like a wheel (ExerLayer spins a wheel about its x): a
+  // pivot turned so that x runs along the shaft, two blades across it.
+  const prop = new THREE.Group();
+  prop.rotation.order = "YXZ";
+  prop.rotation.y = Math.PI / 2;
+  prop.position.set(0.12, 0.08, AFT + 1.25);
+  prop.userData.wheel = 0.05;
+  prop.add(mesh([new THREE.BoxGeometry(0.012, 0.2, 0.045), new THREE.BoxGeometry(0.012, 0.045, 0.2)], metal));
+  root.add(prop);
+  wheels.push(prop);
 }
 
 export function buildVehicle(kind: Vehicle): Built {
@@ -211,6 +301,8 @@ export function buildVehicle(kind: Vehicle): Built {
       }
   } else if (kind === "rover") {
     buildRover(root, wheels);
+  } else if (kind === "boat") {
+    buildBangka(root, wheels);
   } else {
     // A moped: a step-through body with a leg shield, a long seat, a headlight.
     const body = material("#8fc5d8", { roughness: 0.35, metalness: 0.15 });
@@ -668,6 +760,17 @@ export function riderPose(kind: Vehicle, phase: number, out: BodyPose, motion: R
     out.tilt = into * 0.8;
     out.drop += 0.006 * Math.sin(motion.t * 11) * moving;
     out.nod = 0.015 * Math.sin(motion.t * 7) * moving;
+  } else if (kind === "boat") {
+    // Sat on the stern thwart, low in the hull, knees up, a hand back on
+    // the engine's tiller; the swell rocking them a little all the while.
+    out.lean = 0.04;
+    out.drop = 0.42;
+    out.shiftZ = 0.06;
+    out.left = [-0.12, -0.34, 0.2];
+    out.right = [0.12, -0.34, 0.2];
+    out.tilt = into * 0.25 + 0.03 * Math.sin(motion.t * 0.9);
+    out.drop += 0.012 * Math.sin(motion.t * 1.3);
+    out.nod = 0.01 * Math.sin(motion.t * 1.1);
   } else if (kind === "rover") {
     // Sat back in a bucket seat, feet forward on the deck, a hand on the
     // T-handle; the ground's bumps come up through the wheels.

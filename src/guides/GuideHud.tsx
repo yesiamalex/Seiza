@@ -13,7 +13,7 @@ import { TOUCH_CONTROLS_CLEARANCE_CSS } from "../player/touchControlsMetrics";
 /** From under the top bar down to just above the touch controls. */
 const CLEAR_OF_CONTROLS = `calc(100dvh - 64px - ${TOUCH_CONTROLS_CLEARANCE_CSS} - env(safe-area-inset-bottom, 0px))`;
 import { L, useLang } from "../i18n/lang";
-import { ask, goTo, lead, MAX_QUESTION, openGuide, setModelOn, useGuides, type Message } from "./store";
+import { ask, goTo, hudMounted, lead, MAX_QUESTION, openGuide, setModelOn, useGuides, useWorldHud, type Message } from "./store";
 
 const TRANSLATION: CSSProperties = { marginTop: 5, paddingTop: 5, borderTop: "1px solid rgba(255,255,255,0.12)", fontSize: "0.86em", opacity: 0.72 };
 
@@ -70,8 +70,14 @@ export interface GuideHudProps {
   tagline?: string;
 }
 
-export function GuideHud({ onOpenCard, cardTitle, tagline }: GuideHudProps) {
+export function GuideHud({ onOpenCard, cardTitle, tagline, fallback = false }: GuideHudProps & { fallback?: boolean }) {
   useLang();
+  // Counted, so the fallback (a world without a chat of its own) knows to show.
+  useEffect(() => {
+    if (fallback) return;
+    hudMounted(1);
+    return () => hudMounted(-1);
+  }, [fallback]);
   tagline ??= L("Knows this world well, and talks offline", "このワールドにくわしく、オフラインで話せます");
   const { guides, open, threads } = useGuides();
   const guide = guides.find((g) => g.id === open);
@@ -298,4 +304,16 @@ function Chat({
       </form>
     </div>
   );
+}
+
+/**
+ * The guides' chat where the world has none of its own (Seiza's own
+ * grounds): for a guide added to any world (the beach's sorbetero). Shown
+ * only while no world's GuideHud is, and there's someone to talk to.
+ */
+export function FallbackGuideHud() {
+  const worldHasOne = useWorldHud();
+  const { guides } = useGuides();
+  if (worldHasOne || guides.length === 0) return null;
+  return <GuideHud fallback />;
 }

@@ -15,9 +15,12 @@ import { MODE_ACCENTS, ModeSwitch } from "./ui";
 import { FILTER_KEYS } from "../moderation/profanity";
 import { ExerLayer } from "./exer/ExerLayer";
 import { ExerButton, ExerStatus, RideAlong } from "./exer/ExerHud";
+import { FishingHud } from "../scene/beach/FishingHud";
+import { SorbetesMenu } from "../scene/beach/SorbetesMenu";
+import { FallbackGuideHud } from "../guides/GuideHud";
 import { SkateHud } from "./exer/SkateHud";
 import { ride, ridesWithMe, ridingNow, ringBell, setVehicle } from "./exer/ride";
-import { getWorldVehicles, rideChoices, VEHICLE_LABELS, VEHICLE_SPECS } from "./exer/vehicles";
+import { getShoreVehicles, getWorldVehicles, rideChoices, VEHICLE_LABELS, VEHICLE_SPECS } from "./exer/vehicles";
 import { PetLayer } from "./pet/PetLayer";
 import { PetButton, PetPrompt } from "./pet/PetHud";
 import { PET_LABELS, PETS, pet, setPet } from "./pet/pets";
@@ -37,7 +40,10 @@ type WorldState = Record<string, WorldStateValue>;
 /** A mode switched on for the room. */
 const switchedOn = (worldState: WorldState, mode: AddonMode) => worldState[addonModeKey(mode)] === true;
 /** A mode in play: switched on, or, for rides, a world that has its own (the Moon's rover), always. */
-const on = (worldState: WorldState, mode: AddonMode) => switchedOn(worldState, mode) || (mode === "exer" && getWorldVehicles().length > 0);
+const on = (worldState: WorldState, mode: AddonMode) => switchedOn(worldState, mode) || (mode === "exer" && (getWorldVehicles().length > 0 || getShoreVehicles().length > 0));
+/** The ride button in the bar: only where there's a ride menu to open (not
+ *  for a shore's boat alone, which is taken from its pier). */
+const rideMenu = (worldState: WorldState) => switchedOn(worldState, "exer") || getWorldVehicles().length > 0;
 
 // One thing in your hands at a time: a weapon, an instrument, or a ride's
 // handlebars. Taking up one puts the others away, so nobody fights with a
@@ -99,7 +105,7 @@ export function AddonScene({
 export function AddonBarButtons({ worldState, selfId = null }: { worldState: WorldState; selfId?: string | null }) {
   const fantasyOn = on(worldState, "fantasy");
   const bandOn = on(worldState, "band");
-  const exerOn = on(worldState, "exer");
+  const exerOn = rideMenu(worldState);
   const petOn = on(worldState, "pet");
   if (!fantasyOn && !bandOn && !exerOn && !petOn) return null;
   return (
@@ -123,6 +129,11 @@ export function AddonOverlay({ worldState, touch }: { worldState: WorldState; to
       {on(worldState, "exer") && <RideAlong touch={touch} above={on(worldState, "fantasy")} />}
       {on(worldState, "exer") && <SkateHud touch={touch} />}
       {on(worldState, "pet") && <PetPrompt />}
+      {/* Fishing, where there's somewhere to fish from (the beach's boat and pier). */}
+      <FishingHud touch={touch} />
+      <SorbetesMenu />
+      {/* A guide added to this world (the beach's sorbetero), where the world has no guide chat of its own. */}
+      <FallbackGuideHud />
     </>
   );
 }

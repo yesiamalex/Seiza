@@ -231,7 +231,7 @@ export function RideAlong({ touch = false, above = false }: { touch?: boolean; a
     );
   if (behind.driver) return chip(L("Riding behind", "うしろに乗っています"), L("Get off", "降りる"), getOffBehind, "E");
   if (mine.id) return chip(L(`${mine.name || "Someone"} is riding behind you`, `${mine.name || "誰か"}がうしろに乗っています`), L("Let off", "降ろす"), () => letOff(mine.id!));
-  if (near.driver && near.kind) return chip(near.kind === "bike" ? L(`Ride on ${near.name}'s carrier`, `${near.name}の荷台に乗る`) : near.kind === "rover" ? L(`Ride beside ${near.name}`, `${near.name}のとなりに乗る`) : L(`Ride behind ${near.name}`, `${near.name}のうしろに乗る`), L("Get on", "乗る"), () => rideBehind(near.driver!, near.kind!), "E");
+  if (near.driver && near.kind) return chip(near.kind === "bike" ? L(`Ride on ${near.name}'s carrier`, `${near.name}の荷台に乗る`) : near.kind === "rover" ? L(`Ride beside ${near.name}`, `${near.name}のとなりに乗る`) : near.kind === "boat" ? L(`Get in ${near.name}'s bangka`, `${near.name}のバンカーに乗る`) : L(`Ride behind ${near.name}`, `${near.name}のうしろに乗る`), L("Get on", "乗る"), () => rideBehind(near.driver!, near.kind!), "E");
   return null;
 }
 

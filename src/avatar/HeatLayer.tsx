@@ -277,6 +277,16 @@ export function makeProp(item: Consumable): { prop: THREE.Group; reach: number }
           [triangle(0.049, 0.036), "#7cc46a", -0.008],
         ]),
       };
+    case "sorbetes":
+      // A cone of sorbetes from the beach's cart: ube and cheese, piled up.
+      return {
+        reach: 0.06,
+        prop: propOf("seiza-sorbetes", [
+          [new THREE.ConeGeometry(0.03, 0.1, 10).rotateX(Math.PI), "#d9a65a", -0.03],
+          [new THREE.SphereGeometry(0.034, 10, 8), "#8a5ab8", 0.03],
+          [new THREE.SphereGeometry(0.03, 10, 8), "#f2dd8a", 0.072],
+        ]),
+      };
     case "meal":
       return {
         reach: 0.075,

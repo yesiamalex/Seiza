@@ -74,6 +74,8 @@ export interface GuideProps {
   temperament?: Temperament;
   /** A woman's voice or a man's (speech.ts): whichever of the device's voices they speak in, it's one of theirs. */
   voice?: VoiceKind;
+  /** Clicked (or gazed at and chosen): their own panel, instead of the world's guide chat. For someone the world doesn't register as a guide (the beach's sorbetero). */
+  onOpen?: () => void;
   /** Somewhere they're wanted for now (GuidePost). */
   post?: GuidePost | null;
   /** A gesture they keep doing while they're at their post (clap, cheer, dance). */
@@ -212,7 +214,7 @@ function keepClear(sprite: THREE.Sprite | null, height: number, camera: THREE.Ca
   sprite.position.copy(local);
 }
 
-export function Guide({ id, name, avatarUrl, stops, speed = 1, pathsOnPatrol = false, getSelfPosition, findPath, faceAt, role = "guide", chatter, speak: aloud = false, pitch = 1, temperament = "neutral", voice, post = null, act = null, say = null, onPlace, mayStep, onAvatar }: GuideProps) {
+export function Guide({ id, name, avatarUrl, stops, speed = 1, pathsOnPatrol = false, getSelfPosition, findPath, faceAt, role = "guide", chatter, speak: aloud = false, pitch = 1, temperament = "neutral", voice, onOpen, post = null, act = null, say = null, onPlace, mayStep, onAvatar }: GuideProps) {
   const bubble = useRef<THREE.Sprite>(null);
   // Drawn over everything: they only show within a few metres, and the
   // townsperson's own head (or a shelf behind them) shouldn't hide them.
@@ -538,8 +540,8 @@ export function Guide({ id, name, avatarUrl, stops, speed = 1, pathsOnPatrol = f
   useEffect(() => {
     const mesh = hit.current;
     if (!mesh) return;
-    return registerGazeTarget(mesh, { keyAt: () => id, select: () => openGuide(id) });
-  }, [id]);
+    return registerGazeTarget(mesh, { keyAt: () => id, select: () => (onOpen ? onOpen() : openGuide(id)) });
+  }, [id, onOpen]);
 
   return (
     <group ref={root}>
@@ -550,7 +552,8 @@ export function Guide({ id, name, avatarUrl, stops, speed = 1, pathsOnPatrol = f
         userData={{ navIgnore: true }}
         onClick={(event) => {
           event.stopPropagation();
-          openGuide(id);
+          if (onOpen) onOpen();
+          else openGuide(id);
         }}
         onDoubleClick={(event) => event.stopPropagation()}
         onPointerOver={(event) => {

@@ -320,7 +320,7 @@ export const Scene = memo(function Scene({
       {/* Seiza's own grounds: the meadow, the treeline, and the beach and
           sea past the meadow's east side, in every world built on them. */}
       {builtin && <Outdoors />}
-      {builtin && <Beach />}
+      {builtin && <Beach onSit={onSit} occupiedSeatId={occupiedSeatId} />}
       {builtin && treeAt && <MeadowTree at={treeAt} />}
       {builtin && mountain !== false && <Mountain />}
       {/* The chairlift up it, wherever it stands. */}

@@ -18,13 +18,25 @@
  *
  * The grass ends at the sand (Outdoors.tsx clips its ground to coastX), and
  * no trees or hills stand in the way of the sea.
+ *
+ * **Seiside**, the resort on it (beach/): loungers and umbrellas, a kubo
+ * bar, a pier with a bangka to take out (Exer's ride, afloat), a reef to
+ * see through the clear water, gulls, Mang Isko's sorbetes cart, and
+ * **Seisda**, fishing off the pier or the boat for Philippine fish.
  */
 import { useEffect, useMemo } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { skyState } from "../sky/skyState";
 import { setSeaAmbience } from "../audio/sfx";
-import { coastX, setShore, sheltered, SHORE, shoreY } from "./layout";
+import { coastX, setAfloat, setShore, sheltered, SHORE, shoreY, type Seat } from "./layout";
+import { ride } from "../addons/exer/ride";
+import { setShoreVehicles } from "../addons/exer/vehicles";
+import { Resort } from "./beach/Resort";
+import { Reef } from "./beach/Reef";
+import { FishingRig } from "./beach/FishingRig";
+import { BeachLife } from "./beach/BeachLife";
+import { Sorbetes } from "./beach/SorbetesCart";
 import { viewerPosition } from "../xr/viewer";
 
 /** The sea's level, and how far down the sand it meets it (layout.ts). */
@@ -232,14 +244,20 @@ const fragmentShader = /* glsl */ `
     float foam = clamp(max(shoreFoam, capFoam), 0.0, 1.0);
     color = mix(color, vec3(0.88, 0.91, 0.93) * mix(1.0, 0.12, uNight), foam * 0.7);
     color += vec3(0.75, 0.8, 1.0) * uFlash * 0.35;
-    gl_FragColor = vec4(color, 1.0);
+    // Clear: the sand, the reef and its fish seen through it, fading to
+    // opaque as it deepens (well before the sand runs out), less so at a
+    // glancing angle or by night; foam is opaque.
+    float alpha = mix(0.25, 1.0, smoothstep(0.05, 1.9, vDepth));
+    alpha = max(alpha, max(fresnel * 0.8, uNight * 0.55));
+    alpha = max(alpha, foam);
+    gl_FragColor = vec4(color, alpha);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
     #include <fog_fragment>
   }
 `;
 
-export function Beach() {
+export function Beach({ onSit, occupiedSeatId }: { onSit?: (seat: Seat) => void; occupiedSeatId?: string | null }) {
   const sand = useMemo(buildSand, []);
   const sea = useMemo(buildSea, []);
   const sandMaterial = useMemo(() => new THREE.MeshLambertMaterial({ vertexColors: true }), []);
@@ -249,6 +267,7 @@ export function Beach() {
         vertexShader,
         fragmentShader,
         fog: true,
+        transparent: true,
         uniforms: THREE.UniformsUtils.merge([
           THREE.UniformsLib.fog,
           {
@@ -271,7 +290,14 @@ export function Beach() {
   // Open the beach to walking while it's here.
   useEffect(() => {
     setShore(true);
-    return () => setShore(false);
+    // The bangka is ridden here (Exer), and floats, out past the waterline.
+    setShoreVehicles(["boat"]);
+    setAfloat(() => ride.get().vehicle === "boat");
+    return () => {
+      setShore(false);
+      setShoreVehicles([]);
+      setAfloat(null);
+    };
   }, []);
   useEffect(
     () => () => {
@@ -311,7 +337,12 @@ export function Beach() {
   return (
     <group userData={{ navIgnore: true }}>
       <mesh geometry={sand} material={sandMaterial} receiveShadow userData={{ navIgnore: true }} />
-      <mesh geometry={sea} material={seaMaterial} frustumCulled={false} userData={{ navIgnore: true }} />
+      <mesh geometry={sea} material={seaMaterial} frustumCulled={false} renderOrder={1} userData={{ navIgnore: true }} />
+      <Resort onSit={onSit} occupiedSeatId={occupiedSeatId} />
+      <Reef />
+      <Sorbetes />
+      <FishingRig />
+      <BeachLife />
     </group>
   );
 }
