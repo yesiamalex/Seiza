@@ -25,7 +25,6 @@ import { buildKeyboard, buildKit, buildOnDisplay } from "../../../src/addons/ban
 import { holdNote, KIT, playNote, type Instrument } from "../../../src/addons/band/instruments";
 import { setInstrument } from "../../../src/addons/band/band";
 import { track } from "../../../src/analytics/track";
-import { PaperLantern } from "./PaperLantern";
 import { playDoorSwing } from "../../../src/audio/sfx";
 import { PooledLight } from "../../../src/scene/LightPool";
 import { LightSwitch } from "../../../src/scene/LightSwitch";
@@ -684,7 +683,14 @@ function buildHall() {
           inside.bar([cx2 + lx, FLOOR_Y, cz2 + lz], [cx2 + lx, FLOOR_Y + 0.44, cz2 + lz], 0.012, STEEL);
       }
     }
-    // (The clock over the table is a real one: StaffClock, in the meshes.)
+    // The clock over the table: its white plastic case and face, its twelve
+    // marks, all part of the room's one mesh (its hands: CheapClock).
+    inside.cylinder(0.17, 0.17, 0.04, [-61.0, FLOOR_Y + 2.3, SR.z1 - 0.02], "#eceae4", [Math.PI / 2, 0, 0], 20);
+    inside.cylinder(0.15, 0.15, 0.006, [-61.0, FLOOR_Y + 2.3, SR.z1 - 0.042], "#fbfaf6", [Math.PI / 2, 0, 0], 20);
+    for (let k = 0; k < 12; k++) {
+      const a = (k / 12) * Math.PI * 2;
+      inside.box([k % 3 ? 0.008 : 0.014, k % 3 ? 0.02 : 0.03, 0.003], [-61.0 + Math.sin(a) * 0.125, FLOOR_Y + 2.3 + Math.cos(a) * 0.125, SR.z1 - 0.046], "#2b2b2e", [0, 0, -a]);
+    }
     inside.box([0.7, 0.5, 0.03], [-59.6, FLOOR_Y + 1.75, SR.z1 - 0.015], "#1d1d1f");
     inside.box([0.62, 0.42, 0.01], [-59.6, FLOOR_Y + 1.75, SR.z1 - 0.035], "#6a4a8a");
     inside.box([0.62, 0.12, 0.012], [-59.6, FLOOR_Y + 1.62, SR.z1 - 0.036], "#c9a227");
@@ -2691,55 +2697,170 @@ function timetableTexture() {
   });
 }
 
-/** The PA's screens: a recording's timeline (tracks of waveforms under a
- *  ruler, the playhead) and the channels' meters with their faders. */
+/** The PA's screens, as a desk's computer shows them: the recording (a
+ *  title bar, the transport with the time and tempo, named tracks with their
+ *  mute and solo, waveforms under a ruler of the song's sections, the
+ *  playhead) and the mixer (the scene's name, sixteen labelled channels'
+ *  meters over their faders and dB scale, an EQ curve, the stereo master). */
 function paScreenTexture(kind: "daw" | "meters") {
-  return canvasTexture(256, 160, (ctx, w, h) => {
+  return canvasTexture(512, 320, (ctx, w, h) => {
     const r = seeded(kind === "daw" ? 401 : 409);
     ctx.fillStyle = "#14161b";
     ctx.fillRect(0, 0, w, h);
+    const text = (t: string, x: number, y: number, size: number, color: string, weight = 600, align: CanvasTextAlign = "left") => {
+      ctx.fillStyle = color;
+      ctx.font = `${weight} ${size}px ${FONT}`;
+      ctx.textAlign = align;
+      ctx.textBaseline = "middle";
+      ctx.fillText(t, x, y);
+    };
+    // The window's title bar, the same on both.
+    ctx.fillStyle = "#23262d";
+    ctx.fillRect(0, 0, w, 20);
+    for (const [k, c] of ["#ff5f57", "#febc2e", "#28c840"].entries()) {
+      ctx.fillStyle = c;
+      ctx.beginPath();
+      ctx.arc(10 + k * 13, 10, 4, 0, Math.PI * 2);
+      ctx.fill();
+    }
     if (kind === "daw") {
+      text("SEILTER_LIVE_1224.session — Rec", w / 2, 10, 10, "#aab0bc", 600, "center");
+      // Transport: rewind, play, record; the time, the tempo, the bar.
+      ctx.fillStyle = "#1b1e24";
+      ctx.fillRect(0, 20, w, 30);
+      ctx.fillStyle = "#c9ccd2";
+      ctx.beginPath();
+      ctx.moveTo(18, 35);
+      ctx.lineTo(28, 29);
+      ctx.lineTo(28, 41);
+      ctx.fill();
+      ctx.fillStyle = "#4fd86a";
+      ctx.beginPath();
+      ctx.moveTo(40, 28);
+      ctx.lineTo(52, 35);
+      ctx.lineTo(40, 42);
+      ctx.fill();
+      ctx.fillStyle = "#ff4a3d";
+      ctx.beginPath();
+      ctx.arc(68, 35, 6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#0d0f12";
+      ctx.fillRect(88, 24, 120, 22);
+      text("00:12:34.5", 148, 35, 15, "#7cf0ff", 700, "center");
+      text("BPM 128", 230, 35, 12, "#d8dde2", 700);
+      text("4/4", 292, 35, 12, "#d8dde2", 600);
+      text("Bar 33 · Chorus 2", 325, 35, 11, "#ffc23a", 600);
+      // The ruler: the song's sections.
+      const left = 96;
       ctx.fillStyle = "#2a2e36";
-      ctx.fillRect(0, 0, w, 14);
-      for (let x = 30; x < w; x += 22) {
-        ctx.fillStyle = "#6a7080";
-        ctx.fillRect(x, 4, 1, 8);
-      }
-      const colors = ["#4fd86a", "#38c6ff", "#ffc23a", "#ff8ad8", "#b46cff", "#ff5a4a"];
-      for (let t = 0; t < 6; t++) {
-        const y = 18 + t * 23;
-        ctx.fillStyle = "#1e2229";
-        ctx.fillRect(0, y, 28, 20);
-        ctx.fillStyle = colors[t];
-        ctx.fillRect(4, y + 7, 6, 6);
-        let x = 32;
-        while (x < w - 10) {
-          const len = 20 + r() * 60;
-          ctx.fillStyle = colors[t] + "55";
-          ctx.fillRect(x, y + 1, len, 18);
-          ctx.fillStyle = colors[t];
-          for (let k = 0; k < len; k += 2) {
-            const a = (0.3 + r() * 0.7) * 8;
-            ctx.fillRect(x + k, y + 10 - a, 1, a * 2);
+      ctx.fillRect(0, 50, w, 16);
+      const sections = [["Intro", "#6a7080"], ["Verse", "#38c6ff"], ["Chorus", "#ff8ad8"], ["Verse 2", "#38c6ff"], ["Chorus 2", "#ff8ad8"], ["Solo", "#ffc23a"]];
+      sections.forEach(([name, c], k) => {
+        const x = left + k * 70;
+        ctx.fillStyle = c;
+        ctx.fillRect(x, 52, 66, 12);
+        text(name, x + 4, 58, 9, "#0d0f12", 700);
+      });
+      // The tracks.
+      const tracks = [["Kick", "#4fd86a"], ["Snare", "#4fd86a"], ["OH L/R", "#4fd86a"], ["Bass DI", "#38c6ff"], ["Gtr Akane", "#ffc23a"], ["Gtr Michi", "#ffc23a"], ["Keys", "#b46cff"], ["Vox", "#ff8ad8"], ["Crowd", "#8a909c"]];
+      const rowH = (h - 72) / tracks.length;
+      tracks.forEach(([name, c], t) => {
+        const y = 70 + t * rowH;
+        ctx.fillStyle = t % 2 ? "#1a1d23" : "#1e2229";
+        ctx.fillRect(0, y, w, rowH - 1);
+        ctx.fillStyle = "#262a31";
+        ctx.fillRect(0, y, left - 4, rowH - 1);
+        ctx.fillStyle = c;
+        ctx.fillRect(3, y + 3, 3, rowH - 7);
+        text(name, 10, y + rowH / 2 - 4, 10, "#e6e8ec", 600);
+        for (const [k, l] of ["M", "S", "R"].entries()) {
+          ctx.fillStyle = k === 2 && t > 6 ? "#ff4a3d" : k === 0 && t === 8 ? "#ffc23a" : "#3a3f48";
+          ctx.fillRect(10 + k * 16, y + rowH / 2 + 2, 13, 9);
+          text(l, 16.5 + k * 16, y + rowH / 2 + 7, 7, "#e6e8ec", 700, "center");
+        }
+        let x = left;
+        while (x < w - 6) {
+          const len = 30 + r() * 90;
+          ctx.fillStyle = c + "40";
+          ctx.fillRect(x, y + 2, Math.min(len, w - 6 - x), rowH - 5);
+          ctx.fillStyle = c;
+          const mid = y + (rowH - 1) / 2;
+          for (let k = 0; k < Math.min(len, w - 6 - x); k += 1.5) {
+            const a = (0.2 + r() * 0.8) * (rowH / 2 - 4) * (t < 2 ? (k % 12 < 3 ? 1 : 0.25) : 1);
+            ctx.fillRect(x + k, mid - a, 1, a * 2);
           }
-          x += len + 6 + r() * 20;
+          x += len + 4 + r() * 14;
         }
-      }
+      });
+      // The playhead.
       ctx.fillStyle = "#ffffff";
-      ctx.fillRect(150, 14, 2, h - 14);
+      ctx.fillRect(left + 4 * 70 + 18, 50, 2, h - 50);
     } else {
+      text("FOH · SEILTER · Scene 07  星束バンド", w / 2, 10, 10, "#aab0bc", 600, "center");
+      const names = ["KICK", "SN T", "SN B", "HH", "TOM1", "TOM2", "FTOM", "OH", "BASS", "GTR1", "GTR2", "KEYS", "VOX1", "VOX2", "SPDIF", "FX"];
+      const colors = ["#4fd86a", "#4fd86a", "#4fd86a", "#4fd86a", "#4fd86a", "#4fd86a", "#4fd86a", "#4fd86a", "#38c6ff", "#ffc23a", "#ffc23a", "#b46cff", "#ff8ad8", "#ff8ad8", "#8a909c", "#7cf0ff"];
+      const cw = 24;
       for (let c = 0; c < 16; c++) {
-        const x = 8 + c * 15;
-        const level = 0.3 + r() * 0.65;
-        for (let k = 0; k < 20; k++) {
-          const lit = k / 20 < level;
-          ctx.fillStyle = k > 16 ? (lit ? "#ff5a4a" : "#3a1a18") : k > 12 ? (lit ? "#ffc23a" : "#3a3218") : lit ? "#4fd86a" : "#183a20";
-          ctx.fillRect(x, 96 - k * 4.4, 9, 3.4);
+        const x = 8 + c * cw;
+        // Its name strip, its colour.
+        ctx.fillStyle = colors[c];
+        ctx.fillRect(x, 26, cw - 3, 3);
+        text(names[c], x + (cw - 3) / 2, 37, 8, "#e6e8ec", 700, "center");
+        // The meter.
+        const level = 0.25 + r() * 0.7;
+        for (let k = 0; k < 24; k++) {
+          const lit = k / 24 < level;
+          ctx.fillStyle = k > 20 ? (lit ? "#ff5a4a" : "#3a1a18") : k > 15 ? (lit ? "#ffc23a" : "#3a3218") : lit ? "#4fd86a" : "#183a20";
+          ctx.fillRect(x + 2, 166 - k * 5, cw - 13, 3.6);
         }
+        // The fader, its scale, its value.
         ctx.fillStyle = "#3a3e46";
-        ctx.fillRect(x + 3, 104, 2, 48);
+        ctx.fillRect(x + 8, 180, 3, 100);
+        for (let k = 0; k <= 5; k++) {
+          ctx.fillStyle = "#555b66";
+          ctx.fillRect(x + 4, 180 + k * 20, 11, 1);
+        }
+        const fy = 190 + r() * 70;
         ctx.fillStyle = "#d8dde2";
-        ctx.fillRect(x, 112 + r() * 30, 9, 6);
+        ctx.fillRect(x + 2, fy, cw - 9, 9);
+        ctx.fillStyle = "#14161b";
+        ctx.fillRect(x + 2, fy + 4, cw - 9, 1);
+        text((-(fy - 190) / 7).toFixed(1), x + (cw - 3) / 2, 292, 7, "#aab0bc", 600, "center");
+        ctx.fillStyle = c === 12 ? "#ff4a3d" : "#2a2e36";
+        ctx.fillRect(x + 2, 300, cw - 9, 12);
+        text(c === 12 ? "ON" : "MUTE", x + (cw - 3) / 2, 306, 6, "#e6e8ec", 700, "center");
+      }
+      // The scale's numbers down the side of the meters.
+      for (const [k, dB] of [[0, "-60"], [8, "-30"], [16, "-12"], [21, "-3"], [23, "0"]] as [number, string][]) text(dB, 398, 168 - k * 5, 7, "#8a909c", 600);
+      // The EQ on the vocal: a curve over a grid.
+      ctx.fillStyle = "#0d0f12";
+      ctx.fillRect(408, 26, 98, 92);
+      ctx.strokeStyle = "#262a31";
+      for (let k = 1; k < 4; k++) {
+        ctx.beginPath();
+        ctx.moveTo(408, 26 + k * 23);
+        ctx.lineTo(506, 26 + k * 23);
+        ctx.stroke();
+      }
+      ctx.strokeStyle = "#ff8ad8";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      for (let k = 0; k <= 98; k++) {
+        const v = 72 - 18 * Math.exp(-(((k - 22) / 9) ** 2)) + 14 * Math.exp(-(((k - 62) / 12) ** 2)) - 10 * Math.exp(-(((k - 88) / 8) ** 2));
+        if (k === 0) ctx.moveTo(408 + k, v);
+        else ctx.lineTo(408 + k, v);
+      }
+      ctx.stroke();
+      ctx.lineWidth = 1;
+      text("VOX1 · EQ", 412, 32, 8, "#e6e8ec", 700);
+      // The stereo master.
+      text("MASTER", 457, 132, 9, "#e6e8ec", 700, "center");
+      for (const [k, level] of [0.78, 0.74].entries()) {
+        for (let n = 0; n < 30; n++) {
+          const lit = n / 30 < level;
+          ctx.fillStyle = n > 26 ? (lit ? "#ff5a4a" : "#3a1a18") : n > 20 ? (lit ? "#ffc23a" : "#3a3218") : lit ? "#4fd86a" : "#183a20";
+          ctx.fillRect(438 + k * 22, 300 - n * 5.2, 16, 4);
+        }
       }
     }
   });
@@ -3341,8 +3462,45 @@ function MangoBox() {
   );
 }
 
-/** The staff room's clock, on its north wall: a cheap white plastic one, keeping the time all the same. */
-const STAFF_CLOCK: Vec3 = [-61.0, FLOOR_Y + 2.3, STAFF_ROOM.z1 - 0.035];
+/** The staff room's clock's middle, on its north wall: its hands' pivot, just off its face. */
+const STAFF_CLOCK: Vec3 = [-61.0, FLOOR_Y + 2.3, STAFF_ROOM.z1 - 0.048];
+
+/**
+ * A clock that costs next to nothing: its case, face and marks are part of
+ * the room's one mesh; here only its two hands, one material, turned when
+ * the minute changes (no second hand to move every frame).
+ */
+function CheapClock({ at }: { at: Vec3 }) {
+  const hour = useRef<THREE.Mesh>(null);
+  const minute = useRef<THREE.Mesh>(null);
+  const parts = useMemo(() => {
+    const hand = (w: number, l: number) => new THREE.PlaneGeometry(w, l).translate(0, l / 2 - 0.015, 0);
+    return { hour: hand(0.014, 0.075), minute: hand(0.009, 0.11), ink: new THREE.MeshBasicMaterial({ color: "#1d1d1f" }) };
+  }, []);
+  useEffect(
+    () => () => {
+      parts.hour.dispose();
+      parts.minute.dispose();
+      parts.ink.dispose();
+    },
+    [parts]
+  );
+  const shown = useRef(-1);
+  useFrame(() => {
+    const now = new Date();
+    const m = now.getHours() * 60 + now.getMinutes();
+    if (m === shown.current) return;
+    shown.current = m;
+    if (hour.current) hour.current.rotation.z = -((m / 60) % 12 / 12) * Math.PI * 2;
+    if (minute.current) minute.current.rotation.z = -((m % 60) / 60) * Math.PI * 2;
+  });
+  return (
+    <group position={at} rotation={[0, Math.PI, 0]}>
+      <mesh ref={hour} geometry={parts.hour} material={parts.ink} position={[0, 0, 0.001]} raycast={noRaycast} userData={{ navIgnore: true }} />
+      <mesh ref={minute} geometry={parts.minute} material={parts.ink} position={[0, 0, 0.003]} raycast={noRaycast} userData={{ navIgnore: true }} />
+    </group>
+  );
+}
 
 /**
  * A round clock on a wall, keeping the time where you are: the hall's big
@@ -4034,8 +4192,6 @@ export function LiveHouseScene({
       <mesh position={[DRINK_STORE.x1 + 0.012, FLOOR_Y + 2.45, (DRINK_STORE_DOOR[0] + DRINK_STORE_DOOR[1]) / 2]} rotation={[0, Math.PI / 2, 0]} material={materials.neon} raycast={noRaycast} userData={nav}>
         <planeGeometry args={[1.3, 0.48]} />
       </mesh>
-      {/* A red paper lantern beside it, on a bracket off the same wall, 星 on it for the house band. */}
-      <PaperLantern at={[DRINK_STORE.x1 + 0.26, FLOOR_Y + 2.2, 81.88]} wall={[DRINK_STORE.x1 + 0.01, FLOOR_Y + 2.78, 81.88]} floor={FLOOR_Y} mark="星" />
       <mesh position={[(FRIDGE.x0 + FRIDGE.x1) / 2, FLOOR_Y + 1.0, FRIDGE.z1 + 0.004]} material={materials.fridge} raycast={noRaycast} userData={nav}>
         <planeGeometry args={[FRIDGE.x1 - FRIDGE.x0 - 0.12, 1.5]} />
       </mesh>
@@ -4054,7 +4210,7 @@ export function LiveHouseScene({
         <planeGeometry args={[2.4, 0.8]} />
       </mesh>
       <StageClock face={materials.clock} />
-      <StageClock face={materials.clock} at={STAFF_CLOCK} r={0.15} rim="#eceae4" />
+      <CheapClock at={STAFF_CLOCK} />
       {/* The PA booth's own lamp; the switches beside it, each its labelled group of lights. */}
       <PooledLight position={[PA_DESK.x0 + 0.35, FLOOR_Y + 1.5, PA_DESK.z0 + 0.4]} color="#ffd9a0" intensity={paOn ? 1.2 : 0} distance={3} />
       <mesh position={[SWITCHES.x - 0.018, SWITCHES.y + 0.22, SWITCHES.z0 + ((LIGHT_GROUPS.length - 1) * SWITCHES.step) / 2]} rotation={[0, -Math.PI / 2, 0]} material={materials.switches} raycast={noRaycast} userData={nav}>

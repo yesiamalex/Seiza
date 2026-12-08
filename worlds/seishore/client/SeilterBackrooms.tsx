@@ -17,7 +17,7 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { PooledLight } from "../../../src/scene/LightPool";
 import { Builder, canvasTexture, FONT, noRaycast, paint, type Vec3 } from "../../../src/scene/kit";
-import { FLOOR_Y, LANDING_Y, STAFF_ROOM, STAIR2, STAFF_TABLE } from "./livehouse";
+import { DRINK_STORE, FLOOR_Y, LANDING_Y, STAFF_ROOM, STAIR2, STAFF_TABLE } from "./livehouse";
 import { postersTexture, softGlow } from "./LiveHouseScene";
 
 const seeded = (seed: number) => () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
@@ -29,11 +29,13 @@ const TREAD2 = (S2.footX - S2.x1) / S2.steps;
 const flightY = (x: number) => LANDING_Y - Math.max(0, Math.min(1, (x - S2.x1) / (S2.footX - S2.x1))) * (LANDING_Y - FLOOR_Y);
 
 /** The bulkheads: on the landing's west wall (facing east), on the flight's south wall (facing north). */
-const BULKHEADS: { at: Vec3; face: "x" | "z" }[] = [
+const BULKHEADS: { at: Vec3; face: "x" | "z"; floor?: number }[] = [
   { at: [S2.x0 + 0.04, LANDING_Y + 2.0, 80.7], face: "x" },
   { at: [S2.x0 + 0.04, LANDING_Y + 2.0, 82.6], face: "x" },
   { at: [-55.0, flightY(-55.0) + 2.0, S2.turnZ + 0.04], face: "z" },
-  { at: [-53.4, flightY(-53.4) + 2.0, S2.turnZ + 0.04], face: "z" },
+  // The flight's second was over its open side, past the drink store's wall,
+  // hanging in the air: it's on that wall now, by the bar's DRINK, facing the bar.
+  { at: [DRINK_STORE.x1 + 0.03, FLOOR_Y + 2.45, 81.62], face: "x", floor: FLOOR_Y },
 ];
 /** The pink neon at the turn, on the wall you face coming up the landing. */
 const TURN_NEON: Vec3 = [(S2.x0 + S2.x1) / 2, LANDING_Y + 1.75, S2.turnZ1 - 0.02];
@@ -272,7 +274,7 @@ function build() {
   const glows: { at: Vec3; size: [number, number]; rot: Vec3; color: string }[] = [];
   const WARM = "#ffd9a0";
   // The bulkheads: a cast base, the lamp's glass, two bars of its cage; their glow on the wall and the floor.
-  for (const { at, face } of BULKHEADS) {
+  for (const { at, face, floor } of BULKHEADS) {
     const [x, y, z] = at;
     const along = face === "x" ? (s: number, d: number): Vec3 => [x + d, y, z + s] : (s: number, d: number): Vec3 => [x + s, y, z + d];
     solid.box(face === "x" ? [0.05, 0.22, 0.16] : [0.16, 0.22, 0.05], along(0, 0), "#2a2c30");
@@ -280,7 +282,7 @@ function build() {
     for (const s of [-0.035, 0.035]) solid.box(face === "x" ? [0.075, 0.16, 0.012] : [0.012, 0.16, 0.075], along(s, 0.04), "#1d1d1f");
     solid.box(face === "x" ? [0.075, 0.012, 0.12] : [0.12, 0.012, 0.075], along(0, 0.04), "#1d1d1f");
     glows.push({ at: face === "x" ? [x + 0.01, y - 0.1, z] : [x, y - 0.1, z + 0.01], size: [1.3, 1.7], rot: face === "x" ? [0, Math.PI / 2, 0] : [0, 0, 0], color: "#a8784a" });
-    const fy = face === "x" ? LANDING_Y : flightY(x);
+    const fy = floor ?? (face === "x" ? LANDING_Y : flightY(x));
     glows.push({ at: face === "x" ? [x + 0.7, fy + 0.02, z] : [x, fy + 0.02, z + 0.55], size: [1.6, 1.6], rot: [-Math.PI / 2, 0, 0], color: "#8a6440" });
   }
   // A light at each step's nose, by the wall.
