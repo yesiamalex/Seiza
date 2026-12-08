@@ -98,7 +98,7 @@ import { ControlsGuide, hasSeenControlsGuide } from "./ui/ControlsGuide";
 import { TopCenterCluster } from "./ui/TopCenterCluster";
 import { hasMoved, NETWORK_TICK_MS, shouldSendState, shouldStepAway, type SentState } from "./multiplayer/presence";
 import { JoinScreen, type JoinedIdentity } from "./ui/JoinScreen";
-import { Arrival } from "./loading/Arrival";
+import { Arrival, prewarmArrival } from "./loading/Arrival";
 import { HoldWorld, setWorldShowing, WarmUp } from "./loading/WarmUp";
 import { AdaptiveResolution } from "./loading/AdaptiveResolution";
 import { CameraViewToggle } from "./ui/CameraViewToggle";
@@ -407,6 +407,11 @@ export default function App() {
     registerSelfWarp(warpTo);
     return () => registerSelfWarp(null);
   }, [warpTo]);
+  // On the join screen, the arrival train's thread starts loading, so it's
+  // ready (and can show your avatar sooner) when you board.
+  useEffect(() => {
+    if (!joined) prewarmArrival();
+  }, [joined]);
   const faceYawRef = useRef<number | null>(null);
   // Avatars face -Z at yaw 0 (facingVector in layout.ts).
   const faceToward = useCallback((x: number, z: number) => {

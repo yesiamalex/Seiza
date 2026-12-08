@@ -10,6 +10,8 @@ export type ToArrivalWorker =
   | { k: "tap"; x: number; y: number }
   | { k: "resize"; width: number; height: number; pixelRatio: number }
   | { k: "pin"; v: number | undefined }
+  /** Your avatar's bytes, from the page's one download of them (or null: it failed). */
+  | { k: "avatarBytes"; bytes: ArrayBuffer | null }
   | { k: "stop" };
 
 const scope = self as unknown as DedicatedWorkerGlobalScope;
@@ -40,6 +42,9 @@ scope.onmessage = (event: MessageEvent<ToArrivalWorker>) => {
       break;
     case "pin":
       train?.pin(m.v);
+      break;
+    case "avatarBytes":
+      train?.avatarBytes(m.bytes);
       break;
     case "stop":
       train?.stop();

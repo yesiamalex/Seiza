@@ -4,6 +4,7 @@ import { VRMLoaderPlugin, VRMUtils, type VRM } from "@pixiv/three-vrm";
 import { buildDesignerVrm } from "./designer/buildDesignerVrm";
 import { decodeAvatarSpec, isDesignerAvatarUrl } from "./designer/avatarSpec";
 import { shrinkTextures, textureCap } from "../scene/graphics";
+import { vrmBase, vrmBytes } from "./vrmBytes";
 
 export interface VrmLoadState {
   vrm: VRM | null;
@@ -49,8 +50,16 @@ export function useVrmLoader(url: string | null): VrmLoadState {
     const loader = new GLTFLoader();
     loader.register((parser) => new VRMLoaderPlugin(parser));
 
-    loader.load(
-      url,
+    const fail = (err: unknown) => {
+      if (cancelled) return;
+      setFileState({ vrm: null, loading: false, error: err instanceof Error ? err : new Error(String(err)) });
+    };
+    // One download, shared with the arrival's train if it's yours (vrmBytes.ts).
+    vrmBytes(url).then((bytes) => {
+      if (cancelled) return;
+      loader.parse(
+      bytes,
+      vrmBase(url),
       (gltf) => {
         const vrm = gltf.userData.vrm as VRM | undefined;
         if (cancelled) {
@@ -78,12 +87,9 @@ export function useVrmLoader(url: string | null): VrmLoadState {
         loaded = vrm;
         setFileState({ vrm, loading: false, error: null });
       },
-      undefined,
-      (err) => {
-        if (cancelled) return;
-        setFileState({ vrm: null, loading: false, error: err instanceof Error ? err : new Error(String(err)) });
-      }
+      fail
     );
+    }, fail);
 
     return () => {
       cancelled = true;

@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { useProgress } from "@react-three/drei";
 import { L, useLang } from "../i18n/lang";
-import { noiseHit, toneHit, voice } from "../addons/sound";
+import { noiseBuffer, noiseHit, toneHit, voice } from "../addons/sound";
+import { vrmBytes } from "../avatar/vrmBytes";
+import { isDesignerAvatarUrl } from "../avatar/designer/avatarSpec";
 import { speak } from "../guides/speech";
 import { stationReading } from "../guides/reading";
 import { startArrival, type ArrivalControl, type ArrivalEvent } from "./arrivalScene";
@@ -81,12 +83,50 @@ export function worldColor(id: string): string {
 
 // --- its sounds ---------------------------------------------------------------------------
 
-/** The wheels over a rail joint: ta-tan. */
+/** One wheel over a rail joint: a dull thump in the floor, the steel's
+ *  click on top of it, a short ring of the rail. */
+function wheelHit(v: NonNullable<ReturnType<typeof voice>>, delay: number, gain: number) {
+  toneHit(v, { frequency: 95, sweepTo: 60, duration: 0.11, gain: 0.2 * gain, type: "sine", delay });
+  noiseHit(v, { frequency: 320, duration: 0.07, gain: 0.16 * gain, q: 1.4, type: "bandpass", delay });
+  noiseHit(v, { frequency: 2300, duration: 0.025, gain: 0.05 * gain, q: 2.5, type: "bandpass", delay: delay + 0.004 });
+  toneHit(v, { frequency: 740 + Math.random() * 60, duration: 0.09, gain: 0.012 * gain, type: "triangle", delay: delay + 0.005 });
+}
+/**
+ * The wheels over a rail joint, as from inside a car: the two axles of one
+ * bogie, ta-tan, and then the next bogie's, ta-tan, closer together the
+ * faster the train; under it all, the low rumble of running, lasting till
+ * the next joint so it never quite stops while the train moves.
+ */
 function clack(level: number) {
-  const v = voice(0.35 * level, undefined, 10, 0.5);
+  const speed = Math.max(0.3, Math.min(1.2, level));
+  // Till the next joint (the scene's 1.1 s / speed) and a little over, so they overlap.
+  const run = 1.1 / speed + 0.35;
+  const v = voice(0.45 * Math.min(1, 0.4 + level * 0.6), undefined, 10, run + 0.5);
   if (!v) return;
-  noiseHit(v, { frequency: 260, duration: 0.06, gain: 0.22, q: 1.2 });
-  noiseHit(v, { frequency: 240, duration: 0.06, gain: 0.18, q: 1.2, delay: 0.13 });
+  const axle = 0.085 / speed;
+  const bogies = 0.34 / speed;
+  const far = 0.55 + Math.random() * 0.1;
+  wheelHit(v, 0, far);
+  wheelHit(v, axle, far * 0.9);
+  wheelHit(v, bogies, 1);
+  wheelHit(v, bogies + axle, 0.92);
+  // The rumble: looped noise, low, swelling in and out over the run.
+  const { ctx, t } = v;
+  const source = ctx.createBufferSource();
+  source.buffer = noiseBuffer(ctx);
+  source.loop = true;
+  const low = ctx.createBiquadFilter();
+  low.type = "lowpass";
+  low.frequency.value = 90 + 60 * speed;
+  low.Q.value = 0.8;
+  const env = ctx.createGain();
+  env.gain.setValueAtTime(0, t);
+  env.gain.linearRampToValueAtTime(0.09 * speed, t + 0.3);
+  env.gain.setValueAtTime(0.09 * speed, t + run - 0.3);
+  env.gain.linearRampToValueAtTime(0, t + run);
+  source.connect(low).connect(env).connect(v.out);
+  source.start(t, Math.random() * 1.5);
+  source.stop(t + run + 0.05);
 }
 /** The doors' chime: two soft tones, up. */
 function chime() {
@@ -120,6 +160,20 @@ function offscreenWebGL(): boolean {
     return true;
   } catch {
     return false;
+  }
+}
+
+/** The train's thread, started early (from the join screen: prewarmArrival)
+ *  so its code is downloaded and running by the time you board, not
+ *  fetched only then. */
+let spare: Worker | null = null;
+const spawnArrivalWorker = () => new Worker(new URL("./arrival.worker.ts", import.meta.url), { type: "module" });
+export function prewarmArrival() {
+  if (spare || typeof OffscreenCanvas === "undefined" || typeof Worker === "undefined") return;
+  try {
+    spare = spawnArrivalWorker();
+  } catch {
+    spare = null;
   }
 }
 
@@ -222,6 +276,8 @@ export function Arrival({
       if (e.k === "stats") {
         const w = window as unknown as { __arrivalStats?: { frames: number; longest: number }[] };
         (w.__arrivalStats ??= []).push({ frames: e.frames, longest: e.longest });
+      } else if (e.k === "self") {
+        if (import.meta.env.DEV) (window as unknown as { __arrivalSelfAt?: number }).__arrivalSelfAt = performance.now();
       } else if (e.k === "breath") setBreath(e.v);
       else if (e.k === "tapped") setTapped(true);
       else if (e.k === "lost") setFlat(true);
@@ -250,11 +306,13 @@ export function Arrival({
         else if (m.k === "tap") here.tap(m.x, m.y);
         else if (m.k === "resize") here.resize(m.width, m.height, m.pixelRatio);
         else if (m.k === "pin") here.pin(m.v);
+        else if (m.k === "avatarBytes") here.avatarBytes(m.bytes);
       }
     };
     if (offscreenWebGL() && "transferControlToOffscreen" in canvas) {
       try {
-        worker = new Worker(new URL("./arrival.worker.ts", import.meta.url), { type: "module" });
+        worker = spare ?? spawnArrivalWorker();
+        spare = null;
         worker.onmessage = (event: MessageEvent<ArrivalEvent>) => onEvent(event.data);
         worker.onerror = () => setFlat(true);
         const offscreen = canvas.transferControlToOffscreen();
@@ -273,6 +331,14 @@ export function Arrival({
     }
     controlRef.current = send;
     send({ k: "ready", v: readyRef.current });
+    // Your avatar's model: one download, for the train now and the world
+    // after (vrmBytes.ts), a copy handed to the train's thread.
+    let gone = false;
+    if (avatarUrl && !isDesignerAvatarUrl(avatarUrl))
+      vrmBytes(avatarUrl).then(
+        (bytes) => !gone && send({ k: "avatarBytes", bytes }),
+        () => !gone && send({ k: "avatarBytes", bytes: null })
+      );
 
     const resize = () => send({ k: "resize", ...size() });
     window.addEventListener("resize", resize);
@@ -296,6 +362,7 @@ export function Arrival({
         }, 250)
       : 0;
     return () => {
+      gone = true;
       window.clearInterval(pinTimer);
       el.removeEventListener("pointerdown", onTap);
       window.removeEventListener("resize", resize);

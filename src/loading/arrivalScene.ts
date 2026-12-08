@@ -26,6 +26,8 @@ export type ArrivalEvent =
   | { k: "tapped" }
   | { k: "finish" }
   | { k: "lost" }
+  /** Your avatar's in the seat (for development's timing of it). */
+  | { k: "self" }
   /** In development: frames drawn in the last second, and the longest gap between two (ms). */
   | { k: "stats"; frames: number; longest: number };
 
@@ -53,6 +55,9 @@ export interface ArrivalControl {
   resize(width: number, height: number, pixelRatio: number): void;
   /** In development: a moment after arriving to hold the scene at. */
   pin(after: number | undefined): void;
+  /** Your avatar's bytes, downloaded by the page (once, for the world's
+   *  avatar too: avatar/vrmBytes.ts); null if that failed. */
+  avatarBytes(bytes: ArrayBuffer | null): void;
   stop(): void;
 }
 
@@ -206,9 +211,9 @@ interface Prefetch {
   bytes: Promise<ArrayBuffer> | null;
   motions: Promise<[VRMAnimation | null, VRMAnimation | null]>;
 }
-function prefetchSelf(url: string): Prefetch {
+function prefetchSelf(url: string, fromPage: Promise<ArrayBuffer | null>): Prefetch {
   return {
-    bytes: isDesignerAvatarUrl(url) ? null : fetch(url).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(`HTTP ${r.status}`)))),
+    bytes: isDesignerAvatarUrl(url) ? null : fromPage.then((b) => b ?? Promise.reject(new Error("no avatar"))),
     motions: Promise.all([SIT_URL ? loadVrmAnimation(SIT_URL).catch(() => null) : null, loadVrmAnimation(LOCOMOTION_CLIPS.walk).catch(() => null)]),
   };
 }
@@ -524,7 +529,9 @@ export function startArrival(canvas: HTMLCanvasElement | OffscreenCanvas, option
 
   let self: Self | null = null;
   let cancelled = false;
-  const pre = avatarUrl ? prefetchSelf(avatarUrl) : null;
+  let giveBytes: (bytes: ArrayBuffer | null) => void = () => {};
+  const fromPage = new Promise<ArrayBuffer | null>((resolve) => (giveBytes = resolve));
+  const pre = avatarUrl ? prefetchSelf(avatarUrl, fromPage) : null;
   pre?.bytes?.catch(() => {});
   const avatarTimer = setTimeout(() => {
     if (!avatarUrl || !pre) return;
@@ -541,6 +548,7 @@ export function startArrival(canvas: HTMLCanvasElement | OffscreenCanvas, option
           if (cancelled) return;
           self = loaded;
           scene.add(loaded.vrm.scene);
+          emit({ k: "self" });
         };
         renderer.compileAsync(loaded.vrm.scene, camera, scene).then(show, show);
       })
@@ -802,6 +810,7 @@ export function startArrival(canvas: HTMLCanvasElement | OffscreenCanvas, option
     pin: (after) => {
       pinned = after;
     },
+    avatarBytes: (bytes) => giveBytes(bytes),
     stop: () => {
       stopped = true;
       cancelFrame(frame);
