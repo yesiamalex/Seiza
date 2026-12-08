@@ -106,20 +106,20 @@ For the full guide, see [DOCS.md](DOCS.md).
     <td align="center"><sub>ExerSeiza at night: a moped's headlight, and a bike</sub></td>
   </tr>
   <tr>
-    <td width="50%"><img src="docs/media/moon-jump.gif" alt="On the Moon, a jump in a sixth of Earth's gravity: the view rises over the base (a white habitat dome, a glass greenhouse, a gold-foiled lander, a rover, a flag, a sign reading Tonight we Seiza Moon) and floats back down, the Earth hanging in a black, starry sky."></td>
-    <td width="50%"><img src="docs/media/moon-mira.jpg" alt="Mira, the Moon base's caretaker, in a white suit and a clear space helmet, stands before the habitat's airlock, its sign reading 居住モジュール HABITAT; the lander and the Earth behind."></td>
+    <td width="50%"><img src="docs/media/moon-jump.gif" alt="On the Moon, a jump in a sixth of Earth's gravity: from beside a sign reading Tonight we Seiza Moon, the view rises over the base (the white habitat dome with Mira at its airlock, the glass greenhouse, the dish station, the gold-foiled lander, a flag) and floats slowly back down, the Earth hanging in a black, starry sky."></td>
+    <td width="50%"><img src="docs/media/moon-mira.jpg" alt="Mira, the Moon base's caretaker, in a white suit and a clear space helmet, stands before the habitat's airlock, its doors marked 気密室 AIRLOCK under a sign reading 居住モジュール HABITAT; the greenhouse's airlock open beside it, spacesuits on their rack inside, and the Earth over the dome."></td>
   </tr>
   <tr>
     <td align="center"><sub>Seiza Moon: a jump in a sixth of Earth's gravity</sub></td>
     <td align="center"><sub>Mira, the base's caretaker, in her helmet at the airlock</sub></td>
   </tr>
   <tr>
-    <td width="50%"><img src="docs/media/seishore-livehouse.jpg" alt="Night in Seishore's west quarter: a live house's black front with SEILTER lit over the door in a different colour per letter, a corner sign, a lit case of gig posters, and a vintage clothes shop's bright window."></td>
-    <td width="50%"><img src="docs/media/seishore-livehouse-hall.jpg" alt="Inside Seilter's basement hall: the stage under coloured beams, a mirror ball over a pillar papered in flyers, a big round clock, and the house band."></td>
+    <td width="50%"><img src="docs/media/seishore-livehouse.jpg" alt="Night in Seishore's west quarter: Seilter's building, its name down a tall sign on the corner a letter to a colour, a B1 stand sign at its door, its stairwell open to the street behind a railing, and the practice studio's signs lit in the windows upstairs; a vending machine and the bus stop along the pavement."></td>
+    <td width="50%"><img src="docs/media/seishore-livehouse-hall.jpg" alt="Inside Seilter's basement hall during a show: Seisoku Band on the stage under coloured spotlights, a lead and a rhythm guitarist and a bassist at their mics and the drummer behind, the SEILTER sign at the back, and a fan in front waving a light stick."></td>
   </tr>
   <tr>
     <td align="center"><sub>Seilter, Seishore's live house, at night</sub></td>
-    <td align="center"><sub>Down in its hall: the house band under a mirror ball</sub></td>
+    <td align="center"><sub>Down in its hall: Seisoku Band plays a show</sub></td>
   </tr>
   <tr>
     <td colspan="2" align="center"><img src="docs/media/chairlift-lights.jpg" width="480" alt="At night, the chairlift's bottom station glows under its roof, fairy lights in every colour along its eaves and the cable, a Christmas tree lit beside it."><br><sub>The chairlift at Christmas</sub></td>
@@ -172,12 +172,12 @@ For the full guide, see [DOCS.md](DOCS.md).
     <td colspan="2" align="center"><sub>A fist bump and a dap, each after a yes</sub></td>
   </tr>
   <tr>
-    <td width="50%"><img src="docs/media/fantasy.gif" alt="Fantasy mode at night: a fighter with a katana swings twice and then lets go a fire special, flames and a column of light rising between them, while a white-haired necromancer casts a glowing bolt with a skull-topped rod and raises three small skeletons with glowing pink eyes that walk into the fight."></td>
-    <td width="50%"><img src="docs/media/band.gif" alt="Band mode at night: a taiko player, a guitarist with a black lead guitar, a drummer at a full kit, a keyboard player, and a kulintang player striking a row of gongs perform, while two fans in front wave a light stick in each hand, pink and blue, in time."></td>
+    <td width="50%"><img src="docs/media/fantasy.gif" alt="Fantasy mode at dusk on Seishore's beach, a train passing behind: a fighter in white trades katana cuts with a white-haired necromancer, who casts a glowing bolt, kneels in a magenta summoning circle and raises three small skeletons that walk into the fight; then the katana's fusion special bursts between them in a dome of flame."></td>
+    <td width="50%"><img src="docs/media/band.gif" alt="Band mode at dusk on Seishore's beach, a train passing behind: a taiko player, a drummer at a full kit, a keyboard player, and an acoustic, an electric and a bass guitarist play, while two fans in front wave a light stick in each hand, blue and pink, in time."></td>
   </tr>
   <tr>
-    <td align="center"><sub>Fantasy mode: a katana's fire special against a necromancer's undead</sub></td>
-    <td align="center"><sub>Band mode: taiko, guitar, drums, keys, and kulintang, and the light sticks</sub></td>
+    <td align="center"><sub>Fantasy mode: a katana's special against a necromancer's undead</sub></td>
+    <td align="center"><sub>Band mode: taiko, drums, keys, guitars and bass, and the light sticks</sub></td>
   </tr>
 </table>
 

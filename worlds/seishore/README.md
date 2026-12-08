@@ -7,7 +7,7 @@ with the people who live there. It's built on Seiza's own grounds (the
 meadow, the coast, the beach) at `seishore.seiza.cc`. Its shop names and
 signs are its own; it imitates no real business.
 
-<img src="../../docs/media/seishore-livehouse.jpg" width="720" alt="Night in Seishore's west quarter: Seilter, the live house, its name lit over the door a letter to a colour, beside a vintage clothes shop's bright window.">
+<img src="../../docs/media/seishore-livehouse.jpg" width="720" alt="Night in Seishore's west quarter: Seilter's building, its name down a tall sign on the corner a letter to a colour, its stairwell open to the street, and the practice studio's signs lit upstairs.">
 
 ## What's in it
 

@@ -6,12 +6,12 @@ gravity, look up at the Earth hanging over the base, and step inside.
 
 <table>
   <tr>
-    <td width="50%"><img src="../../docs/media/moon-jump.gif" alt="On the Moon, a jump in a sixth of Earth's gravity: the view rises over the base (a white habitat dome, a glass greenhouse, a gold-foiled lander, a rover, a flag, a sign reading Tonight we Seiza Moon) and floats back down, the Earth hanging in a black, starry sky."></td>
-    <td width="50%"><img src="../../docs/media/moon-mira.jpg" alt="Mira, the Moon base's caretaker, in a white suit and a clear space helmet, stands before the habitat's airlock, its sign reading 居住モジュール HABITAT; the lander and the Earth behind."></td>
+    <td width="50%"><img src="../../docs/media/moon-jump.gif" alt="On the Moon, a jump in a sixth of Earth's gravity: from beside a sign reading Tonight we Seiza Moon, the view rises over the base (the white habitat dome with Mira at its airlock, the glass greenhouse, the dish station, the gold-foiled lander, a flag) and floats slowly back down, the Earth hanging in a black, starry sky."></td>
+    <td width="50%"><img src="../../docs/media/moon-mira.jpg" alt="Mira, the Moon base's caretaker, in a white suit and a clear space helmet, stands before the habitat's airlock, its doors marked 気密室 AIRLOCK under a sign reading 居住モジュール HABITAT; the greenhouse's airlock open beside it, spacesuits on their rack inside, and the Earth over the dome."></td>
   </tr>
   <tr>
-    <td width="50%"><img src="../../docs/media/moon-habitat.jpg" alt="Inside the Moon base's habitat dome: panelled walls, a round table with orange stools, consoles with lit screens, blue lockers, and a galley counter."></td>
-    <td width="50%"><img src="../../docs/media/moon-greenhouse.jpg" alt="Inside the Moon base's glass greenhouse: frame ribs against a starry sky, beds of lettuce and tomatoes, and a hydroponic rack under pink grow lights."></td>
+    <td width="50%"><img src="../../docs/media/moon-habitat.jpg" alt="Inside the Moon base's habitat dome: panelled walls with round windows, bunk beds, four consoles with lit screens and their chairs, a round table with orange stools and a little tree, and blue lockers."></td>
+    <td width="50%"><img src="../../docs/media/moon-greenhouse.jpg" alt="Inside the Moon base's glass greenhouse: frame ribs against a starry sky, three beds of lettuce and tomatoes, a hydroponic rack and a water tank under pink grow lights, and a potting bench of seedlings."></td>
   </tr>
 </table>
 
