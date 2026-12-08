@@ -1,8 +1,10 @@
 /**
  * Seinabi (sei + hanabi, 花火): a summer festival's fireworks over any world,
  * launched by anyone from the Edit panel, seen by everyone in the room at
- * once. The room server allows one show at a time, and each person one a
- * minute (worker/room.ts); this side says so rather than sending in vain.
+ * once. Shows play one after another, never over each other: one launched
+ * while another's on goes next in line (worker/room.ts). A few at most
+ * wait, and each person launches once a minute; this side says so rather
+ * than sending in vain.
  *
  * A show is a few shells on a schedule, the same for everyone: the server
  * picks its seed, and each browser builds the shells from it. They ease in,
@@ -12,7 +14,7 @@
 import { createStore } from "../../addons/store";
 import { fxConnected, onFx, sendFx } from "../bus";
 import { noiseHit, toneHit, voice } from "../../addons/sound";
-import { SEINABI_COOLDOWN_MS, SEINABI_SHOWS, type SeinabiShow } from "../../multiplayer/types";
+import { SEINABI_COOLDOWN_MS, SEINABI_QUEUE, SEINABI_SHOW_MS, SEINABI_SHOWS, type SeinabiShow } from "../../multiplayer/types";
 import { L } from "../../i18n/lang";
 
 export type Vec3 = [number, number, number];
@@ -127,9 +129,10 @@ export function launchSeinabi(show: SeinabiShow) {
   else play(show, at, Math.floor(Math.random() * 1e9), null);
 }
 
-function play(show: SeinabiShow, at: Vec3, seed: number, by: string | null) {
-  shows.push({ base: at[1], shells: buildShow(show, at, seed), start: performance.now() / 1000 });
-  if (by) tell(L(`${by} launched Seinabi!`, `${by}さんがセイナビを打ち上げました!`));
+function play(show: SeinabiShow, at: Vec3, seed: number, by: string | null, delayMs = 0) {
+  shows.push({ base: at[1], shells: buildShow(show, at, seed), start: (performance.now() + delayMs) / 1000 });
+  const next = Math.round(delayMs / 1000);
+  if (by) tell(next > 1 ? L(`${by}'s Seinabi is next, in ${next} s.`, `${by}さんのセイナビは次、${next}秒後。`) : L(`${by} launched Seinabi!`, `${by}さんがセイナビを打ち上げました!`));
 }
 
 // The room's shows, and being told to wait.
@@ -137,16 +140,18 @@ onFx("fireworks", (_from, data) => {
   if (data.k === "busy") {
     const wait = typeof data.wait === "number" && Number.isFinite(data.wait) ? Math.ceil(Math.min(120_000, Math.max(0, data.wait)) / 1000) : 20;
     lastMine = -Infinity;
-    tell(L(`Seinabi: a show's on, or you've just launched one. Try again in ${wait} s.`, `セイナビ:打ち上げ中か、打ち上げたばかりです。${wait}秒後にどうぞ。`));
+    tell(L(`Seinabi: the line-up's full, or you've just launched one. Try again in ${wait} s.`, `セイナビ:順番待ちがいっぱいか、打ち上げたばかりです。${wait}秒後にどうぞ。`));
     return;
   }
   if (data.k !== "launch") return;
   const at = Array.isArray(data.at) && data.at.length === 3 && data.at.every((n) => typeof n === "number" && Number.isFinite(n) && Math.abs(n) < 1e4) ? (data.at as Vec3) : null;
   const show = (SEINABI_SHOWS as readonly unknown[]).includes(data.show) ? (data.show as SeinabiShow) : null;
   const seed = typeof data.seed === "number" && Number.isFinite(data.seed) ? data.seed : null;
-  if (!at || !show || seed === null || shows.length > 2) return;
+  // Its turn in the room's line-up (the server's); never more than the line holds.
+  const delay = typeof data.delay === "number" && Number.isFinite(data.delay) ? Math.min(SEINABI_QUEUE * SEINABI_SHOW_MS + SEINABI_SHOW_MS, Math.max(0, data.delay)) : 0;
+  if (!at || !show || seed === null || shows.length > SEINABI_QUEUE + 1) return;
   const by = typeof data.by === "string" ? data.by.slice(0, 40) : L("Someone", "誰か");
-  play(show, at, seed, by);
+  play(show, at, seed, by, delay);
 });
 
 // --- its sounds -------------------------------------------------------------------------

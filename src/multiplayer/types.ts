@@ -432,8 +432,11 @@ export type FxKind = (typeof FX_KINDS)[number];
 /** Seinabi's shows (src/fx/seinabi). */
 export const SEINABI_SHOWS = ["matsuri", "yanagi", "senrin"] as const;
 export type SeinabiShow = (typeof SEINABI_SHOWS)[number];
-/** One show at a time in a room, and each person once a minute at most. */
+/** A show's slot in the room's line-up: shows play one after another, never
+ *  over each other. At most a few wait their turn, and each person launches
+ *  once a minute (so never twice in the line). */
 export const SEINABI_SHOW_MS = 20_000;
+export const SEINABI_QUEUE = 3;
 export const SEINABI_COOLDOWN_MS = 60_000;
 
 /** Places with a light switch in the built-in world. */

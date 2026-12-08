@@ -30,8 +30,8 @@ export function SeinabiLauncher({ disabled }: { disabled?: boolean }) {
       </div>
       <small style={{ opacity: 0.7 }}>
         {L(
-          "A summer festival's fireworks, 70 m ahead of you, for everyone in the room. One show at a time, and once a minute each. Best at night.",
-          "夏祭りの花火を、前方70mに、部屋の全員へ。打ち上げは一度にひとつ、お一人様1分に1回。夜がおすすめ。"
+          "A summer festival's fireworks, 70 m ahead of you, for everyone in the room. Shows go up one after another; once a minute each. Best at night.",
+          "夏祭りの花火を、前方70mに、部屋の全員へ。順番に一つずつ打ち上がります。お一人様1分に1回。夜がおすすめ。"
         )}
       </small>
     </div>

@@ -193,7 +193,6 @@ export function Seinabi() {
       }
       started.set(show, next);
       if (next >= show.shells.length) shows.splice(s, 1);
-      busy = true;
     }
     for (let i = 0; i < SLOTS; i++) {
       const slot = slots[i];

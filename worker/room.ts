@@ -10,6 +10,7 @@ import {
   FX_KINDS,
   SEINABI_SHOWS,
   SEINABI_SHOW_MS,
+  SEINABI_QUEUE,
   SEINABI_COOLDOWN_MS,
   isLightZone,
   MAX_WORLD_LIGHTS,
@@ -276,7 +277,7 @@ export class SeizaRoom extends DurableObject<Env> {
   /** Token buckets for rate limits, per connection, in memory like
    *  lastTrackingAt: losing one to hibernation only refills it. */
   private buckets = new Map<string, { tokens: number; at: number }>();
-  /** Seinabi: when the room's last show began, and when each person last launched one. */
+  /** Seinabi: when the room's line-up of shows is done, and when each person last launched one. */
   private seinabiAt = 0;
   private seinabiBy = new Map<string, number>();
   // Together gestures (see TOGETHER in src/multiplayer/types.ts). In memory
@@ -1097,11 +1098,15 @@ export class SeizaRoom extends DurableObject<Env> {
           this.broadcast({ type: "fxEvent", from: attachment.connId, kind, data }, attachment.connId);
           break;
         }
-        // Fireworks: one show at a time in the room, each person once a
-        // minute; whoever's turned away is told how long to wait.
+        // Fireworks: one show after another, never two at once. One launched
+        // while another's on goes next in line; a few at most wait, and each
+        // person launches once a minute, so nobody's in the line twice.
+        // Whoever's turned away is told how long to wait.
         const now = Date.now();
         const mine = this.seinabiBy.get(attachment.connId) ?? 0;
-        const wait = Math.max(this.seinabiAt + SEINABI_SHOW_MS - now, mine + SEINABI_COOLDOWN_MS - now);
+        const startAt = Math.max(now, this.seinabiAt);
+        const full = startAt - now > SEINABI_QUEUE * SEINABI_SHOW_MS;
+        const wait = Math.max(full ? startAt - now - SEINABI_QUEUE * SEINABI_SHOW_MS : 0, mine + SEINABI_COOLDOWN_MS - now);
         if (wait > 0) {
           ws.send(JSON.stringify({ type: "fxEvent", from: "", kind, data: { k: "busy", wait } } satisfies ServerMessage));
           return;
@@ -1110,11 +1115,12 @@ export class SeizaRoom extends DurableObject<Env> {
         const at = Array.isArray(d.at) && d.at.length === 3 && d.at.every((n) => typeof n === "number" && Number.isFinite(n) && Math.abs(n) < 1e4) ? (d.at as number[]) : null;
         const show = (SEINABI_SHOWS as readonly unknown[]).includes(d.show) ? (d.show as string) : null;
         if (!at || !show) return;
-        this.seinabiAt = now;
+        // When this one goes up: now, or when the last in line is done.
+        this.seinabiAt = startAt + SEINABI_SHOW_MS;
         this.seinabiBy.set(attachment.connId, now);
         const seed = Math.floor(Math.random() * 1e9);
-        // To everyone, the one who launched it too: all see the same show.
-        this.broadcast({ type: "fxEvent", from: attachment.connId, kind, data: { k: "launch", at, show, seed, by: attachment.player.displayName } });
+        // To everyone, the one who launched it too: all see the same show, at the same moment.
+        this.broadcast({ type: "fxEvent", from: attachment.connId, kind, data: { k: "launch", at, show, seed, delay: startAt - now, by: attachment.player.displayName } });
         break;
       }
       case "addon": {
