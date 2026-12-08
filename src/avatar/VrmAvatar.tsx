@@ -9,6 +9,7 @@ import type { VRM } from "@pixiv/three-vrm";
 import { avatarDetail, type AvatarDetail } from "../multiplayer/avatarDetail";
 import { leanCrowd } from "../scene/graphics";
 import { warmPrograms } from "../scene/warmPrograms";
+import { outOfSight } from "./outOfSight";
 
 export interface VrmAvatarProps {
   url: string;
@@ -29,6 +30,9 @@ const WARM_WAIT_MS = 4000;
 const crowd = new Set<object>();
 /** How often each avatar rechecks where it is, seconds. */
 const LOD_CHECK = 0.25;
+/** Out of sight, its animation steps this rarely (it's posed when it's back). */
+const HIDDEN_EVERY = 30;
+const scratchFeet = new THREE.Vector3();
 /** An avatar's size for the view test: a sphere round its middle. */
 const BODY_RADIUS = 1.1;
 const FULL: AvatarDetail = { every: 1, springs: true, outlines: true };
@@ -133,7 +137,7 @@ export function VrmAvatar({ url, position = [0, 0, 0], rotationY = 0, onLoaded, 
   const scene = useThree((s) => s.scene);
   const [warmed, setWarmed] = useState<VRM | null>(null);
   const shown = vrm && warmed === vrm ? vrm : null;
-  const detail = useRef<{ now: AvatarDetail; checked: number; outlines: { visible: boolean }[]; outlinesShown: boolean; springsOn: boolean; casters: THREE.Object3D[]; castersOn: boolean }>({
+  const detail = useRef<{ now: AvatarDetail; checked: number; outlines: { visible: boolean }[]; outlinesShown: boolean; springsOn: boolean; casters: THREE.Object3D[]; castersOn: boolean; hidden: boolean }>({
     now: FULL,
     checked: Infinity,
     outlines: [],
@@ -141,6 +145,7 @@ export function VrmAvatar({ url, position = [0, 0, 0], rotationY = 0, onLoaded, 
     springsOn: true,
     casters: [],
     castersOn: true,
+    hidden: false,
   });
   useEffect(() => {
     if (!lod) return;
@@ -267,9 +272,23 @@ export function VrmAvatar({ url, position = [0, 0, 0], rotationY = 0, onLoaded, 
       const distance = scratchSphere.center.distanceTo(scratchEye);
       const tight = gl.xr.isPresenting || leanCrowd();
       d.now = avatarDetail({ inView: scratchFrustum.intersectsSphere(scratchSphere), distance, crowd: crowd.size, tight });
+      // Out of sight altogether (a storey away in another room, or far off:
+      // outOfSight.ts): not drawn, not walked by the scene's matrix update,
+      // posed only now and then; its hair reset when it's back.
+      scratchFeet.copy(scratchSphere.center).setY(scratchSphere.center.y - 0.9);
+      const hidden = outOfSight(scratchEye, scratchFeet, distance);
+      if (hidden && !d.hidden) d.springsOn = false;
+      d.hidden = hidden;
+      // Every check, not only on a change: the model's group only exists
+      // once its shaders are warm, after the first checks have run.
+      const r = root.current;
+      if (r && r.visible === hidden) {
+        r.visible = !hidden;
+        r.matrixWorldAutoUpdate = !hidden;
+      }
       // For its animator too (AvatarAnimator reads it): posing a body behind
       // you every frame cost as much as drawing the ones in front.
-      vrm.scene.userData.seizaDetailEvery = d.now.every;
+      vrm.scene.userData.seizaDetailEvery = hidden ? HIDDEN_EVERY : d.now.every;
       // Its shadow only near: far off, a figure's shadow is a few pixels, but
       // drawing it means skinning the whole body a second time, each frame.
       const shadows = distance < (tight ? SHADOW_NEAR_TIGHT : SHADOW_NEAR);
@@ -282,6 +301,7 @@ export function VrmAvatar({ url, position = [0, 0, 0], rotationY = 0, onLoaded, 
         for (const m of d.outlines) m.visible = d.now.outlines;
       }
     }
+    if (d.hidden) return;
     const every = Math.max(1, Math.round(updateEveryRef.current?.() ?? 1), d.now.every);
     const t = throttle.current;
     t.frame += 1;
