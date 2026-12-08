@@ -90,6 +90,22 @@ export const leanCrowd = () => graphicsLevel() !== "high";
 export function textureCap(level: GraphicsLevel = graphicsLevel()): number | null {
   return level === "low" ? LOW_TEXTURE_SIZE : level === "medium" ? 2048 : null;
 }
+/**
+ * Other people's avatars, in a crowd: their textures to 1024 px (a quarter
+ * of the memory of 2048, a sixteenth of 4096), since they're seen from a
+ * few metres; with only a few others around, 2048 (or less on lower
+ * graphics). Heavy VRMs in a crowd ran a tab out of memory ("Aw, Snap").
+ * Your own avatar keeps textureCap().
+ */
+let remoteCrowd = 0;
+export function setRemoteCrowd(n: number) {
+  remoteCrowd = n;
+}
+export function remoteTextureCap(level: GraphicsLevel = graphicsLevel()): number {
+  const own = textureCap(level) ?? 4096;
+  return Math.min(own, remoteCrowd > 6 ? 1024 : 2048);
+}
+
 /** The most pixels drawn per screen pixel; and whether the sun casts shadows. */
 export const PIXEL_CAP: Record<GraphicsLevel, number> = { high: 1.5, medium: 1.15, low: 1 };
 export const castsShadows = (level: GraphicsLevel) => level !== "low";

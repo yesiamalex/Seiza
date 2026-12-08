@@ -4,6 +4,7 @@ import { buildDesignerVrm } from "./designer/buildDesignerVrm";
 import { decodeAvatarSpec, isDesignerAvatarUrl } from "./designer/avatarSpec";
 import { vrmBytes } from "./vrmBytes";
 import { borrowSelf, parseVrm, releaseSelf } from "./selfAvatar";
+import { remoteTextureCap, textureCap } from "../scene/graphics";
 
 export interface VrmLoadState {
   vrm: VRM | null;
@@ -22,7 +23,7 @@ export interface VrmLoadState {
  * URL changes or the component unmounts. Before this, switching avatars
  * leaked every previous model's GPU memory.
  */
-export function useVrmLoader(url: string | null, self = false): VrmLoadState {
+export function useVrmLoader(url: string | null, self = false, remote = false): VrmLoadState {
   const designerVrm = useMemo(() => {
     if (self || !url || !isDesignerAvatarUrl(url)) return null;
     const spec = decodeAvatarSpec(url);
@@ -68,8 +69,9 @@ export function useVrmLoader(url: string | null, self = false): VrmLoadState {
       setFileState({ vrm: null, loading: false, error: err instanceof Error ? err : new Error(String(err)) });
     };
     // One download, shared (vrmBytes.ts); the same clean-up as your own (selfAvatar.ts).
-    vrmBytes(url)
-      .then((bytes) => parseVrm(bytes, url))
+    vrmBytes(url, false)
+      // Someone else's: lighter in a crowd (graphics.ts's remoteTextureCap).
+      .then((bytes) => parseVrm(bytes, url, remote ? remoteTextureCap() : textureCap()))
       .then((vrm) => {
         if (cancelled) {
           VRMUtils.deepDispose(vrm.scene);
@@ -83,7 +85,7 @@ export function useVrmLoader(url: string | null, self = false): VrmLoadState {
       cancelled = true;
       if (loaded) VRMUtils.deepDispose(loaded.scene);
     };
-  }, [url, self]);
+  }, [url, self, remote]);
 
   if (self) return selfState.url === url ? selfState : { vrm: null, loading: !!url, error: null };
   if (designerVrm) return { vrm: designerVrm, loading: false, error: null };

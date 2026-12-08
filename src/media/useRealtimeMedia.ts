@@ -113,10 +113,45 @@ const RELAYED_SCREEN_MAX_BITRATE = 600_000;
  * down to a floor that still reads: a screen is mostly still, and the
  * encoder ("detail") lowers the frame rate before the sharpness.
  */
-const SCREEN_UPLOAD_BUDGET = 8_000_000;
-const SCREEN_MIN_BITRATE = 200_000;
-const CAMERA_UPLOAD_BUDGET = 3_000_000;
-const CAMERA_MIN_BITRATE = 80_000;
+// Sized to a home connection's upload (often 5–10 Mbps on Wi-Fi), with
+// room left for the voice and the room's own connection: at 8 Mbps a
+// share to a full room filled the uplink, and then everything on it
+// dropped, voice and the room too, the share itself last.
+const SCREEN_UPLOAD_BUDGET = 3_500_000;
+const SCREEN_MIN_BITRATE = 150_000;
+const CAMERA_UPLOAD_BUDGET = 1_500_000;
+const CAMERA_MIN_BITRATE = 60_000;
+
+/**
+ * What gives way first when the uplink is full: voice is kept, the screen
+ * share next, a webcam thumbnail last. The browser shares a connection's
+ * bandwidth out by this (and marks the packets so a router can too).
+ * Nothing here lowers the voice: it only makes it the last thing squeezed.
+ */
+type Priority = "very-low" | "low" | "medium" | "high";
+function prioritise(encoding: RTCRtpEncodingParameters, priority: Priority) {
+  const e = encoding as RTCRtpEncodingParameters & { priority?: Priority; networkPriority?: Priority };
+  e.priority = priority;
+  e.networkPriority = priority;
+}
+
+/** Sets a sender's caps and priority; where a browser refuses the priority,
+ *  the caps alone, so they're never lost to it. */
+function setSendParameters(sender: RTCRtpSender, parameters: RTCRtpSendParameters, maxBitrate: number | undefined) {
+  sender.setParameters(parameters).catch(() => {
+    try {
+      const again = sender.getParameters();
+      if (maxBitrate === undefined) return;
+      if (!again.encodings || again.encodings.length === 0) again.encodings = [{}];
+      again.encodings[0].maxBitrate = maxBitrate;
+      sender.setParameters(again).catch(() => {
+        // A closing connection, or mid-negotiation: not fatal.
+      });
+    } catch {
+      // Gone: nothing to cap.
+    }
+  });
+}
 /** A sender's ceiling on one of `peers` connections (see the budgets above). */
 export function shareOf(cap: number, budget: number, floor: number, peers: number): number {
   return Math.min(cap, Math.max(floor, Math.floor(budget / Math.max(1, peers))));
@@ -255,7 +290,12 @@ const newSession = () => (typeof crypto !== "undefined" && "randomUUID" in crypt
  */
 const OFFER_TIMEOUT_MS = 10_000;
 const CONNECT_TIMEOUT_MS = 20_000;
-const DISCONNECTED_TIMEOUT_MS = 8_000;
+/** A connection gone quiet: first re-routed (an ICE restart, the same
+ *  connection), and only rebuilt if that doesn't bring it back. On a
+ *  congested uplink, rebuilding every quiet connection after 8 s made a
+ *  storm of renegotiations that kept it congested. */
+const DISCONNECTED_RESTART_MS = 6_000;
+const DISCONNECTED_TIMEOUT_MS = 20_000;
 const RETRY_MS = 1_500;
 const RETRY_MAX_MS = 30_000;
 
@@ -585,11 +625,18 @@ export function useRealtimeMedia({ selfId, players, sendSignal, presenters = NO_
       const parameters = peer.micSender.getParameters();
       if (!parameters.encodings || parameters.encodings.length === 0) parameters.encodings = [{}];
       parameters.encodings[0].maxBitrate = VOICE_MAX_BITRATE;
-      peer.micSender.setParameters(parameters).catch(() => {
-        // Same as below: not fatal, and the SDP preference still applies.
-      });
+      prioritise(parameters.encodings[0], "high");
+      setSendParameters(peer.micSender, parameters, VOICE_MAX_BITRATE);
     }
     for (const sender of peer.connection.getSenders()) {
+      // A shared tab's sound: between the voice and the picture.
+      if (sender.track?.kind === "audio" && sender !== peer.micSender) {
+        const parameters = sender.getParameters();
+        if (!parameters.encodings || parameters.encodings.length === 0) parameters.encodings = [{}];
+        prioritise(parameters.encodings[0], "medium");
+        setSendParameters(sender, parameters, undefined);
+        continue;
+      }
       if (!sender.track || sender.track.kind !== "video") continue;
       const isScreen = screenStreamRef.current?.getTracks().includes(sender.track) ?? false;
       const parameters = sender.getParameters();
@@ -598,10 +645,8 @@ export function useRealtimeMedia({ selfId, players, sendSignal, presenters = NO_
       parameters.encodings[0].maxBitrate = isScreen
         ? shareOf(relayed ? RELAYED_SCREEN_MAX_BITRATE : SCREEN_MAX_BITRATE, SCREEN_UPLOAD_BUDGET, SCREEN_MIN_BITRATE, peers)
         : shareOf(relayed ? RELAYED_CAMERA_MAX_BITRATE : CAMERA_MAX_BITRATE, CAMERA_UPLOAD_BUDGET, CAMERA_MIN_BITRATE, peers);
-      sender.setParameters(parameters).catch(() => {
-        // Not fatal: some browsers refuse mid-negotiation, and the stream
-        // still works, just without our ceiling.
-      });
+      prioritise(parameters.encodings[0], isScreen ? "low" : "very-low");
+      setSendParameters(sender, parameters, parameters.encodings[0].maxBitrate);
     }
   }, []);
 
@@ -1270,7 +1315,17 @@ export function useRealtimeMedia({ selfId, players, sendSignal, presenters = NO_
         else peer.disconnectedAt = 0;
         const unanswered = connection.signalingState === "have-local-offer" && peer.offerAt > 0 && now - peer.offerAt > OFFER_TIMEOUT_MS;
         const neverConnected = (state === "new" || state === "connecting") && now - peer.createdAt > CONNECT_TIMEOUT_MS;
-        const lost = peer.disconnectedAt > 0 && now - peer.disconnectedAt > DISCONNECTED_TIMEOUT_MS;
+        const quiet = peer.disconnectedAt > 0 ? now - peer.disconnectedAt : 0;
+        if (quiet > DISCONNECTED_RESTART_MS && quiet <= DISCONNECTED_TIMEOUT_MS && !peer.restartedIce) {
+          peer.restartedIce = true;
+          try {
+            connection.setConfiguration({ iceServers: iceServersRef.current });
+            connection.restartIce();
+          } catch {
+            // Left to the timeout below.
+          }
+        }
+        const lost = quiet > DISCONNECTED_TIMEOUT_MS;
         if (unanswered || neverConnected || lost) resetPeer(id);
       }
     }, 2000);

@@ -13,7 +13,9 @@ import { ChatBubble } from "../chat/ChatBubble";
 import { CameraBadge } from "../media/CameraBadge";
 import { NameTag } from "./NameTag";
 import { avatarUpdateEvery } from "./avatarDetail";
-import { leanCrowd } from "../scene/graphics";
+import { leanCrowd, setRemoteCrowd } from "../scene/graphics";
+import { avatarModelBudget, createAvatarBudget, sameSet } from "./avatarBudget";
+import { isDesignerAvatarUrl } from "../avatar/designer/avatarSpec";
 import { isPlayerHidden } from "./playerFilter";
 import type { PlayerState } from "./types";
 import { RemoteMotion } from "./remoteMotion";
@@ -82,6 +84,9 @@ export function RemotePlayers({ players, selfId, speakingLevels, lastMessages, g
   const frustum = useRef(new THREE.Frustum());
   const viewProjection = useRef(new THREE.Matrix4());
   const sphere = useRef(new THREE.Sphere());
+  // Whose own model is loaded (avatarBudget.ts): the nearest, up to a budget.
+  const [fullModels, setFullModels] = useState<ReadonlySet<string>>(() => new Set());
+  const budget = useRef(createAvatarBudget());
 
   // Which camera panels are close enough to be worth decoding. Recomputed a
   // couple of times a second rather than every frame — people don't move
@@ -98,6 +103,13 @@ export function RemotePlayers({ players, selfId, speakingLevels, lastMessages, g
     frustum.current.setFromProjectionMatrix(viewProjection.current);
     const eye = viewerPosition(state.camera, scratchEye);
     const remotes = Object.values(playersRef.current).filter((player) => player.id !== selfId);
+    setRemoteCrowd(remotes.length);
+    const full = budget.current.update(
+      remotes.map((p) => ({ id: p.id, distance: Math.hypot(p.position[0] - eye.x, p.position[1] - eye.y, p.position[2] - eye.z), heavy: !!p.avatarUrl && !isDesignerAvatarUrl(p.avatarUrl) })),
+      avatarModelBudget(gl.xr.isPresenting || leanCrowd()),
+      performance.now()
+    );
+    setFullModels((previous) => (sameSet(previous, full) ? previous : full));
     const detail = detailRef.current;
     detail.clear();
     for (const player of remotes) {
@@ -143,6 +155,7 @@ export function RemotePlayers({ players, selfId, speakingLevels, lastMessages, g
             cameraActive={visibleCameras.includes(p.id)}
             detailRef={detailRef}
             streamsVersion={streamsVersion}
+            fullModel={fullModels.has(p.id)}
           />
         ))}
     </>
@@ -162,7 +175,10 @@ function RemotePlayerAvatar({
   cameraStream,
   cameraActive,
   detailRef,
+  fullModel = true,
 }: {
+  /** Their own model loaded (avatarBudget.ts), or the stand-in. */
+  fullModel?: boolean;
   player: PlayerState;
   /** Raw mic RMS: the boolean indicator and lip sync both derive from it. */
   speakingLevel: number;
@@ -299,7 +315,8 @@ function RemotePlayerAvatar({
 
   return (
     <group ref={groupRef}>
-      <VrmAvatar url={player.avatarUrl} onLoaded={setVrm} updateEvery={updateEvery} />
+      {/* Their own model while they're among the nearest few; the light stand-in past that (avatarBudget.ts). */}
+      <VrmAvatar url={fullModel ? player.avatarUrl : ""} onLoaded={setVrm} updateEvery={updateEvery} remote />
       <AvatarAnimator
         vrm={vrm}
         updateEvery={updateEvery}

@@ -16,7 +16,7 @@ import { shrinkTextures, textureCap } from "../scene/graphics";
 import { vrmBase, vrmBytes } from "./vrmBytes";
 
 /** A .vrm file's bytes to a VRM, cleaned up as Seiza shows every avatar. */
-export function parseVrm(bytes: ArrayBuffer, url: string): Promise<VRM> {
+export function parseVrm(bytes: ArrayBuffer, url: string, cap: number | null = textureCap()): Promise<VRM> {
   const loader = new GLTFLoader();
   loader.register((parser) => new VRMLoaderPlugin(parser));
   return loader.parseAsync(bytes, vrmBase(url)).then((gltf) => {
@@ -29,7 +29,6 @@ export function parseVrm(bytes: ArrayBuffer, url: string): Promise<VRM> {
     VRMUtils.combineSkeletons(gltf.scene);
     // Low graphics (older phones): its textures to 1024 px, a quarter of
     // the GPU memory of 2048 px ones, so a room full of avatars fits.
-    const cap = textureCap();
     if (cap) shrinkTextures(vrm.scene, cap);
     // Skinned meshes keep their rest-pose bounding box, so an animated
     // limb can be culled while still on screen. Avatars are few; never cull.
