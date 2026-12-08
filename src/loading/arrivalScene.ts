@@ -218,6 +218,26 @@ function prefetchSelf(url: string, fromPage: Promise<ArrayBuffer | null>): Prefe
   };
 }
 
+/** Your avatar for the train, built before you board: from the join
+ *  screen (prepareSelf), so the train has you seated from its first frame.
+ *  A newer choice replaces an older one, which is let go. */
+let prepared: { url: string; self: Promise<Self | null> } | null = null;
+export function prepareSelf(url: string, bytes: ArrayBuffer | null) {
+  if (prepared?.url === url) return;
+  dropPrepared();
+  prepared = { url, self: loadSelf(url, prefetchSelf(url, Promise.resolve(bytes))).catch(() => null) };
+}
+function dropPrepared() {
+  prepared?.self.then((s) => s && VRMUtils.deepDispose(s.vrm.scene));
+  prepared = null;
+}
+function takePrepared(url: string): Promise<Self | null> | null {
+  if (prepared?.url !== url) return null;
+  const self = prepared.self;
+  prepared = null;
+  return self;
+}
+
 async function loadSelf(url: string, pre: Prefetch): Promise<Self | null> {
   let vrm: VRM | null = null;
   if (isDesignerAvatarUrl(url)) {
@@ -531,11 +551,15 @@ export function startArrival(canvas: HTMLCanvasElement | OffscreenCanvas, option
   let cancelled = false;
   let giveBytes: (bytes: ArrayBuffer | null) => void = () => {};
   const fromPage = new Promise<ArrayBuffer | null>((resolve) => (giveBytes = resolve));
-  const pre = avatarUrl ? prefetchSelf(avatarUrl, fromPage) : null;
+  // Built already, at the join screen (prepareSelf): seated at once.
+  // Otherwise built now, from the page's one download of it.
+  const built = avatarUrl ? takePrepared(avatarUrl) : null;
+  dropPrepared();
+  const pre = avatarUrl && !built ? prefetchSelf(avatarUrl, fromPage) : null;
   pre?.bytes?.catch(() => {});
   const avatarTimer = setTimeout(() => {
-    if (!avatarUrl || !pre) return;
-    loadSelf(avatarUrl, pre)
+    if (!avatarUrl || (!pre && !built)) return;
+    (built ?? loadSelf(avatarUrl, pre!))
       .then((loaded) => {
         if (!loaded) return;
         if (cancelled) {
@@ -553,7 +577,7 @@ export function startArrival(canvas: HTMLCanvasElement | OffscreenCanvas, option
         renderer.compileAsync(loaded.vrm.scene, camera, scene).then(show, show);
       })
       .catch(() => {});
-  }, AVATAR_AFTER_MS);
+  }, built ? 0 : AVATAR_AFTER_MS);
 
   // Its own clock, not the wall's: a frame much longer than lately (the
   // world loading behind this screen held it up) counts as a usual one, so

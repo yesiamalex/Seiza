@@ -1839,7 +1839,8 @@ export default function App() {
               </>
             }
           >
-            <VrmAvatar url={joined.localUrl ?? joined.url} onLoaded={setLocalVrm} lod={false} />
+            {/* The very model the join screen built (selfAvatar.ts): not loaded again. */}
+            <VrmAvatar url={joined.localUrl ?? joined.url} onLoaded={setLocalVrm} lod={false} self />
             <AvatarAnimator
               vrm={localVrm}
               // Riding, the legs pedal or stand on the board: no walk.

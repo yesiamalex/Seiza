@@ -168,6 +168,34 @@ function offscreenWebGL(): boolean {
  *  fetched only then. */
 let spare: Worker | null = null;
 const spawnArrivalWorker = () => new Worker(new URL("./arrival.worker.ts", import.meta.url), { type: "module" });
+/** The avatar the waiting thread already has (prepareArrival), and the one
+ *  being sent: so it's sent once, and not again on boarding. */
+let preparedUrl: string | null = null;
+let preparing: string | null = null;
+
+/**
+ * From the join screen: the train's thread builds your avatar now, so it's
+ * there, seated, from the train's first frame. Sent the bytes of the one
+ * download of it (vrmBytes.ts); a designer avatar needs none.
+ */
+export function prepareArrival(url: string) {
+  prewarmArrival();
+  const worker = spare;
+  if (!worker || url === preparedUrl || url === preparing) return;
+  preparing = url;
+  const send = (bytes: ArrayBuffer | null) => {
+    if (preparing !== url || spare !== worker) return;
+    preparing = null;
+    preparedUrl = url;
+    worker.postMessage({ k: "prepare", url, bytes } satisfies ToArrivalWorker);
+  };
+  if (isDesignerAvatarUrl(url)) send(null);
+  else
+    vrmBytes(url).then(send, () => {
+      if (preparing === url) preparing = null;
+    });
+}
+
 export function prewarmArrival() {
   if (spare || typeof OffscreenCanvas === "undefined" || typeof Worker === "undefined") return;
   try {
@@ -252,8 +280,19 @@ export function Arrival({
   }, []);
 
   useEffect(() => {
+    // Begun a moment after mounting, not in the same breath: React's dev
+    // double mount would otherwise take the waiting thread (and the avatar
+    // already built in it, prepareArrival) and throw it away at once.
+    let stop: (() => void) | undefined;
+    const timer = window.setTimeout(() => (stop = begin()), 0);
+    return () => {
+      window.clearTimeout(timer);
+      stop?.();
+    };
+
+    function begin(): (() => void) | undefined {
     const el = host.current;
-    if (!el) return;
+    if (!el) return undefined;
     const canvas = document.createElement("canvas");
     canvas.style.cssText = "position:absolute;inset:0;width:100%;height:100%;display:block";
     el.appendChild(canvas);
@@ -297,6 +336,7 @@ export function Arrival({
 
     // On its own thread where the browser can draw WebGL there; on this one otherwise.
     let worker: Worker | null = null;
+    let prepared = false;
     let here: ArrivalControl | null = null;
     const send = (m: ToArrivalWorker) => {
       if (worker) worker.postMessage(m);
@@ -311,8 +351,12 @@ export function Arrival({
     };
     if (offscreenWebGL() && "transferControlToOffscreen" in canvas) {
       try {
+        // The waiting thread, your avatar maybe already built in it.
+        prepared = !!spare && preparedUrl === (avatarUrl ?? null);
         worker = spare ?? spawnArrivalWorker();
         spare = null;
+        preparedUrl = null;
+        preparing = null;
         worker.onmessage = (event: MessageEvent<ArrivalEvent>) => onEvent(event.data);
         worker.onerror = () => setFlat(true);
         const offscreen = canvas.transferControlToOffscreen();
@@ -334,7 +378,7 @@ export function Arrival({
     // Your avatar's model: one download, for the train now and the world
     // after (vrmBytes.ts), a copy handed to the train's thread.
     let gone = false;
-    if (avatarUrl && !isDesignerAvatarUrl(avatarUrl))
+    if (avatarUrl && !isDesignerAvatarUrl(avatarUrl) && !prepared)
       vrmBytes(avatarUrl).then(
         (bytes) => !gone && send({ k: "avatarBytes", bytes }),
         () => !gone && send({ k: "avatarBytes", bytes: null })
@@ -375,6 +419,7 @@ export function Arrival({
       here?.stop();
       canvas.remove();
     };
+    }
     // The avatar and names are read once, at the start.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [worldId, color]);

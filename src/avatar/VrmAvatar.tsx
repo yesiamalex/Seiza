@@ -118,8 +118,8 @@ const MAX_SPRING_DELTA = 1 / 30;
  * any instant jump in the model's world position flings them. Two guards:
  * the update delta is capped, and a teleport resets the simulation.
  */
-export function VrmAvatar({ url, position = [0, 0, 0], rotationY = 0, onLoaded, updateEvery, lod = true }: VrmAvatarProps) {
-  const { vrm, error } = useVrmLoader(url || null);
+export function VrmAvatar({ url, position = [0, 0, 0], rotationY = 0, onLoaded, updateEvery, lod = true, self = false }: VrmAvatarProps & { self?: boolean }) {
+  const { vrm, error } = useVrmLoader(url || null, self);
   const onLoadedRef = useRef(onLoaded);
   onLoadedRef.current = onLoaded;
   const lastWorld = useRef<THREE.Vector3 | null>(null);

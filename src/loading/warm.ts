@@ -2,6 +2,7 @@ import { useGLTF } from "@react-three/drei";
 import type { WorldConfig } from "../config/worldConfig";
 import { isDesignerAvatarUrl } from "../avatar/designer/avatarSpec";
 import { preloadWorldModule } from "../worlds/WorldExtension";
+import { vrmBytes } from "../avatar/vrmBytes";
 
 /**
  * Getting a world ready before you've even pressed Join: while the join
@@ -41,8 +42,11 @@ export function warmWorld(world: WorldConfig) {
   if (world.navMeshUrl) once(`nav:${world.navMeshUrl}`, () => fetchQuietly(world.navMeshUrl!));
 }
 
-/** And the avatar about to be worn: a file to fetch (a designer avatar is built in code). */
+/** And the avatar about to be worn: a file to fetch (a designer avatar is
+ *  built in code). The one download of it everyone shares (vrmBytes.ts):
+ *  the preview, the train and the world. This used to be a second, separate
+ *  fetch of the same file, side by side with the preview's. */
 export function warmAvatar(url: string | null | undefined) {
   if (!url || isDesignerAvatarUrl(url) || url.startsWith("blob:")) return;
-  once(`avatar:${url}`, () => fetchQuietly(url));
+  vrmBytes(url).catch(() => {});
 }

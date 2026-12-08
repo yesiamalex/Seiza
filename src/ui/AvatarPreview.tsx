@@ -17,6 +17,9 @@ interface AvatarPreviewProps {
    *  it so a face can be judged directly rather than by triggering a
    *  gesture that happens to carry one. */
   expression?: string | null;
+  /** It's your own avatar (the join screen's): built once and handed to
+   *  the world after (avatar/selfAvatar.ts), so this is its pre-warm. */
+  self?: boolean;
 }
 
 /**
@@ -33,7 +36,7 @@ interface AvatarPreviewProps {
  * The camera sits on the -Z side because every avatar is normalized to
  * face -Z (see VrmAvatar.tsx) — this is looking at its front.
  */
-export function AvatarPreview({ url, height = "clamp(260px, 46vh, 460px)", expression = null }: AvatarPreviewProps) {
+export function AvatarPreview({ url, height = "clamp(260px, 46vh, 460px)", expression = null, self = false }: AvatarPreviewProps) {
   useLang();
   const [vrm, setVrm] = useState<VRM | null>(null);
   const [holdTPose, setHoldTPose] = useState(false);
@@ -54,7 +57,7 @@ export function AvatarPreview({ url, height = "clamp(260px, 46vh, 460px)", expre
         <directionalLight position={[-2, 4, -3]} intensity={1.35} castShadow />
         <directionalLight position={[2, 2, 3]} intensity={0.35} />
         <Suspense fallback={null}>
-          <VrmAvatar url={url} onLoaded={setVrm} lod={false} />
+          <VrmAvatar url={url} onLoaded={setVrm} lod={false} self={self} />
         </Suspense>
         <AvatarAnimator vrm={vrm} holdTPose={holdTPose} expression={expression} />
         <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow>

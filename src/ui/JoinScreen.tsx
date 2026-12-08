@@ -9,6 +9,7 @@ import {
   type StoredAvatarChoice,
 } from "../profile/profileStore";
 import { AvatarPreview } from "./AvatarPreview";
+import { prepareArrival } from "../loading/Arrival";
 import { AvatarChooser, avatarUrlForChoice, initialAvatarChoice, type AvatarSelection } from "./AvatarChooser";
 import { ACCENT_COLOR, inputStyle, primaryButtonStyle } from "./styles";
 import { Credit } from "./Credit";
@@ -73,6 +74,14 @@ export function JoinScreen({ world, onJoin, initialName }: JoinScreenProps) {
   useEffect(() => warmAvatar(selection.url), [selection.url]);
   const [remember, setRemember] = useState(true);
   const [stagedPreview, setStagedPreview] = useState<string | null>(null);
+  // Settled on one for a moment: the train's thread builds it too, so it's
+  // seated from the train's first frame (Arrival.tsx's prepareArrival).
+  const chosenUrl = selection.localUrl ?? selection.url;
+  useEffect(() => {
+    if (!chosenUrl) return;
+    const timer = window.setTimeout(() => prepareArrival(chosenUrl), 500);
+    return () => window.clearTimeout(timer);
+  }, [chosenUrl]);
   const [joining, setJoining] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -182,7 +191,8 @@ export function JoinScreen({ world, onJoin, initialName }: JoinScreenProps) {
             </h1>
             <div style={{ width: 40, height: 2, marginTop: 10, background: `linear-gradient(90deg, ${ACCENT_COLOR}, transparent)` }} />
           </div>
-          <AvatarPreview url={stagedPreview ?? selection.localUrl ?? selection.url} height="clamp(240px, 44svh, 440px)" />
+          {/* Your avatar, built once here and handed to the train and the world (selfAvatar.ts, prepareArrival). */}
+          <AvatarPreview url={stagedPreview ?? selection.localUrl ?? selection.url} self={!stagedPreview} height="clamp(240px, 44svh, 440px)" />
         </div>
 
         <div className="seiza-join-col">

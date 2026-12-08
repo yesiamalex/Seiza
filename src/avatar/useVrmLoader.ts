@@ -1,10 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
-import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
-import { VRMLoaderPlugin, VRMUtils, type VRM } from "@pixiv/three-vrm";
+import { VRMUtils, type VRM } from "@pixiv/three-vrm";
 import { buildDesignerVrm } from "./designer/buildDesignerVrm";
 import { decodeAvatarSpec, isDesignerAvatarUrl } from "./designer/avatarSpec";
-import { shrinkTextures, textureCap } from "../scene/graphics";
-import { vrmBase, vrmBytes } from "./vrmBytes";
+import { vrmBytes } from "./vrmBytes";
+import { borrowSelf, parseVrm, releaseSelf } from "./selfAvatar";
 
 export interface VrmLoadState {
   vrm: VRM | null;
@@ -23,9 +22,9 @@ export interface VrmLoadState {
  * URL changes or the component unmounts. Before this, switching avatars
  * leaked every previous model's GPU memory.
  */
-export function useVrmLoader(url: string | null): VrmLoadState {
+export function useVrmLoader(url: string | null, self = false): VrmLoadState {
   const designerVrm = useMemo(() => {
-    if (!url || !isDesignerAvatarUrl(url)) return null;
+    if (self || !url || !isDesignerAvatarUrl(url)) return null;
     const spec = decodeAvatarSpec(url);
     return spec ? buildDesignerVrm(spec) : null;
   }, [url]);
@@ -35,10 +34,27 @@ export function useVrmLoader(url: string | null): VrmLoadState {
     return () => VRMUtils.deepDispose(designerVrm.scene);
   }, [designerVrm]);
 
+  // Your own avatar: the one model built once, from the join screen on
+  // (selfAvatar.ts), borrowed, never disposed here.
+  const [selfState, setSelfState] = useState<VrmLoadState & { url: string | null }>({ vrm: null, loading: false, error: null, url: null });
+  useEffect(() => {
+    if (!self || !url) return;
+    let live = true;
+    setSelfState({ vrm: null, loading: true, error: null, url });
+    borrowSelf(url).then(
+      (vrm) => live && setSelfState({ vrm, loading: false, error: null, url }),
+      (err) => live && setSelfState({ vrm: null, loading: false, error: err instanceof Error ? err : new Error(String(err)), url })
+    );
+    return () => {
+      live = false;
+      releaseSelf(url);
+    };
+  }, [self, url]);
+
   const [fileState, setFileState] = useState<VrmLoadState>({ vrm: null, loading: false, error: null });
 
   useEffect(() => {
-    if (!url || isDesignerAvatarUrl(url)) {
+    if (self || !url || isDesignerAvatarUrl(url)) {
       setFileState({ vrm: null, loading: false, error: null });
       return;
     }
@@ -47,56 +63,29 @@ export function useVrmLoader(url: string | null): VrmLoadState {
     let loaded: VRM | null = null;
     setFileState({ vrm: null, loading: true, error: null });
 
-    const loader = new GLTFLoader();
-    loader.register((parser) => new VRMLoaderPlugin(parser));
-
     const fail = (err: unknown) => {
       if (cancelled) return;
       setFileState({ vrm: null, loading: false, error: err instanceof Error ? err : new Error(String(err)) });
     };
-    // One download, shared with the arrival's train if it's yours (vrmBytes.ts).
-    vrmBytes(url).then((bytes) => {
-      if (cancelled) return;
-      loader.parse(
-      bytes,
-      vrmBase(url),
-      (gltf) => {
-        const vrm = gltf.userData.vrm as VRM | undefined;
+    // One download, shared (vrmBytes.ts); the same clean-up as your own (selfAvatar.ts).
+    vrmBytes(url)
+      .then((bytes) => parseVrm(bytes, url))
+      .then((vrm) => {
         if (cancelled) {
-          if (vrm) VRMUtils.deepDispose(vrm.scene);
+          VRMUtils.deepDispose(vrm.scene);
           return;
         }
-        if (!vrm) {
-          setFileState({ vrm: null, loading: false, error: new Error(`${url} loaded but contained no VRM data`) });
-          return;
-        }
-        // three-vrm's recommended post-load cleanup: drops vertices no
-        // bone influences and merges duplicate skeletons, which cuts both
-        // memory and per-frame skinning cost on typical VRoid exports.
-        VRMUtils.removeUnnecessaryVertices(gltf.scene);
-        VRMUtils.combineSkeletons(gltf.scene);
-        // Low graphics (older phones): its textures to 1024 px, a quarter of
-        // the GPU memory of 2048 px ones, so a room full of avatars fits.
-        const cap = textureCap();
-        if (cap) shrinkTextures(vrm.scene, cap);
-        // Skinned meshes keep their rest-pose bounding box, so an animated
-        // limb can be culled while still on screen. Avatars are few; never cull.
-        vrm.scene.traverse((object) => {
-          object.frustumCulled = false;
-        });
         loaded = vrm;
         setFileState({ vrm, loading: false, error: null });
-      },
-      fail
-    );
-    }, fail);
+      }, fail);
 
     return () => {
       cancelled = true;
       if (loaded) VRMUtils.deepDispose(loaded.scene);
     };
-  }, [url]);
+  }, [url, self]);
 
+  if (self) return selfState.url === url ? selfState : { vrm: null, loading: !!url, error: null };
   if (designerVrm) return { vrm: designerVrm, loading: false, error: null };
   if (url && isDesignerAvatarUrl(url)) return { vrm: null, loading: false, error: new Error("Invalid designer avatar") };
   return fileState;

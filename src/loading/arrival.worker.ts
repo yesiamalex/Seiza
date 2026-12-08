@@ -1,7 +1,7 @@
 /// <reference lib="webworker" />
 // The arrival's train, on a thread of its own (see arrivalScene.ts): the
 // page hands over its canvas and talks to it through these messages.
-import { startArrival, type ArrivalControl, type ArrivalOptions } from "./arrivalScene";
+import { prepareSelf, startArrival, type ArrivalControl, type ArrivalOptions } from "./arrivalScene";
 
 export type ToArrivalWorker =
   | { k: "start"; canvas: OffscreenCanvas; options: ArrivalOptions }
@@ -12,6 +12,8 @@ export type ToArrivalWorker =
   | { k: "pin"; v: number | undefined }
   /** Your avatar's bytes, from the page's one download of them (or null: it failed). */
   | { k: "avatarBytes"; bytes: ArrayBuffer | null }
+  /** On the join screen, before boarding: your avatar, to have it built and seated before the train leaves. */
+  | { k: "prepare"; url: string; bytes: ArrayBuffer | null }
   | { k: "stop" };
 
 const scope = self as unknown as DedicatedWorkerGlobalScope;
@@ -42,6 +44,9 @@ scope.onmessage = (event: MessageEvent<ToArrivalWorker>) => {
       break;
     case "pin":
       train?.pin(m.v);
+      break;
+    case "prepare":
+      prepareSelf(m.url, m.bytes);
       break;
     case "avatarBytes":
       train?.avatarBytes(m.bytes);
