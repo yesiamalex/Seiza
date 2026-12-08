@@ -2,9 +2,7 @@ import { useEffect, useRef, type MutableRefObject } from "react";
 import { useFrame } from "@react-three/fiber";
 import { useFacialExpressions } from "./useFacialExpressions";
 import * as THREE from "three";
-import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import {
-  VRMAnimationLoaderPlugin,
   VRMLookAtQuaternionProxy,
   createVRMAnimationClip,
   type VRMAnimation,
@@ -59,31 +57,9 @@ interface AdditiveBase {
   valid: boolean;
 }
 
-const animationCache = new Map<string, Promise<VRMAnimation>>();
-
-export function loadVrmAnimation(url: string): Promise<VRMAnimation> {
-  let pending = animationCache.get(url);
-  if (!pending) {
-    pending = new Promise<VRMAnimation>((resolve, reject) => {
-      const loader = new GLTFLoader();
-      loader.register((parser) => new VRMAnimationLoaderPlugin(parser));
-      loader.load(
-        url,
-        (gltf) => {
-          const animation = (gltf.userData.vrmAnimations as VRMAnimation[] | undefined)?.[0];
-          if (animation) resolve(animation);
-          else reject(new Error(`${url} contains no VRM animation`));
-        },
-        undefined,
-        reject
-      );
-    });
-    // A failed load shouldn't be cached forever — let the next request retry.
-    pending.catch(() => animationCache.delete(url));
-    animationCache.set(url, pending);
-  }
-  return pending;
-}
+// Its loading lives on its own (the arrival's worker uses it too).
+export { loadVrmAnimation } from "./vrmAnimation";
+import { loadVrmAnimation } from "./vrmAnimation";
 
 const LOWER_BODY_BONES = new Set<VRMHumanBoneName>([
   "hips",

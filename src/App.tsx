@@ -98,7 +98,7 @@ import { TopCenterCluster } from "./ui/TopCenterCluster";
 import { hasMoved, NETWORK_TICK_MS, shouldSendState, shouldStepAway, type SentState } from "./multiplayer/presence";
 import { JoinScreen, type JoinedIdentity } from "./ui/JoinScreen";
 import { Arrival } from "./loading/Arrival";
-import { WarmUp } from "./loading/WarmUp";
+import { HoldWorld, setWorldShowing, WarmUp } from "./loading/WarmUp";
 import { AdaptiveResolution } from "./loading/AdaptiveResolution";
 import { CameraViewToggle } from "./ui/CameraViewToggle";
 import { AvatarChooser, avatarUrlForChoice } from "./ui/AvatarChooser";
@@ -241,6 +241,8 @@ export default function App() {
   // Arriving: through a portal (src/loading/Arrival.tsx) until the world is
   // ready to be seen (WarmUp), then gone.
   const [worldShown, setWorldShown] = useState(false);
+  // For what draws the world on its own (a mirror's still): not while it's hidden.
+  useEffect(() => setWorldShowing(worldShown), [worldShown]);
   // How much of the screen's resolution to draw at: lowered when the frame
   // rate drops (a crowd, a weak GPU), raised again when it recovers.
   const [resolution, setResolution] = useState(1);
@@ -1707,7 +1709,8 @@ export default function App() {
         <XR store={xrStore}>
           <AdaptiveResolution onChange={setResolution} />
           {OVERHEAD && <Overhead />}
-          {!worldShown && <WarmUp worldId={world.id} avatarReady={!!localVrm} onReady={() => setWorldShown(true)} />}
+          {!worldShown && <WarmUp worldId={world.id} avatarReady={!!localVrm} root={navSourceRef} onReady={() => setWorldShown(true)} />}
+          {!worldShown && <HoldWorld />}
           {/* A room-level environment uploaded through the editor wins
               over the deployment's static world.json sceneUrl. The group
               wrapper is what the navmesh is generated from. */}

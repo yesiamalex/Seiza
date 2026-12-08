@@ -126,13 +126,16 @@ export function outlineMaterial(base: THREE.Color, width: number): THREE.MeshBas
   let material = outlineMaterials.get(key);
   if (!material) {
     material = new THREE.MeshBasicMaterial({ color, side: THREE.BackSide, fog: true });
+    // The width is a uniform, not written into the shader: written in, each
+    // avatar's size made a program of its own, compiled on the main thread
+    // as they appeared (a town's worth stalled the world for seconds).
     material.onBeforeCompile = (shader) => {
-      shader.vertexShader = shader.vertexShader.replace(
-        "#include <begin_vertex>",
-        `#include <begin_vertex>\n  transformed += normalize( normal ) * ${width.toFixed(5)};`
-      );
+      shader.uniforms.outlineWidth = { value: width };
+      shader.vertexShader = shader.vertexShader
+        .replace("#include <common>", "#include <common>\nuniform float outlineWidth;")
+        .replace("#include <begin_vertex>", "#include <begin_vertex>\n  transformed += normalize( normal ) * outlineWidth;");
     };
-    material.customProgramCacheKey = () => `seiza-outline-${width.toFixed(5)}`;
+    material.customProgramCacheKey = () => "seiza-outline";
     outlineMaterials.set(key, material);
   }
   return material;

@@ -2248,18 +2248,25 @@ Pressing Join on the join screen starts the world loading, but most of
 the work starts earlier: while the join screen is up, `src/loading/warm.ts`
 fetches the world's own code, its model and walking mesh, and the avatar
 you've picked. Pressing Join shows the arrival (`src/loading/Arrival.tsx`):
-your avatar kneels in seiza on a meadow at night, facing you, and breathes
-while the world's constellation draws itself overhead. When the world is
-ready, its stars come down into a portal in the world's colour, and your
-avatar stands, turns, and walks through it. A tap or a key skips the ending.
+you ride the Seikansen at night, sitting by the window, breathing, while
+the world's constellation draws itself in the sky outside. When the world
+is ready the train pulls into its station, the doors open, and your avatar
+stands and walks out. A tap or a key skips the ending.
 
-"Ready" (`src/loading/WarmUp.tsx`) means nothing is still loading (drei's
-progress, which every glTF loader reports to), the world's own code has
-arrived, your avatar is built, and every material's shaders have compiled
-(`compileAsync`), so the first frames after the arrival don't stall. The
-arrival has its own small renderer, so it keeps its pace while the world's
-renderer works; it builds your avatar from the browser's cache a moment
-into the first breath, when a brief pause doesn't show. Worlds can help by
+The train (`src/loading/arrivalScene.ts`) runs on a thread of its own, a
+Web Worker drawing on a canvas handed to it (`arrival.worker.ts`), so the
+world building itself on the page's thread can't hold it up; where a
+browser can't draw WebGL in a worker, it runs on the page. Its sounds,
+voice and words stay on the page, which it asks for by message.
+
+While the train is up the world isn't drawn at all (`HoldWorld`), so no
+shader is compiled on the spot as things appear. "Ready" (`WarmUp`) means
+nothing is still loading (drei's progress, which every glTF loader reports
+to), nothing under the canvas is suspended, the world's own code has
+arrived, your avatar is built, and then every shader the first frames will
+need has compiled off the main thread: as drawn to the screen, as drawn
+into a texture (mirrors), and the shadow pass's own. If compiling hasn't
+finished after 8 seconds, the world is shown anyway. Worlds can help by
 spreading their own work out: Seishore adds its townspeople one at a time
 over a few seconds rather than all in one frame. With reduced motion, the
 arrival stays still and fades.

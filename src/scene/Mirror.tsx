@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
+import { worldShowing } from "../loading/WarmUp";
 import * as THREE from "three";
 import { Reflector } from "three/examples/jsm/objects/Reflector.js";
 import { selfViewStore } from "../xr/body/selfViewStore";
@@ -236,6 +237,8 @@ export function MirrorGlass({
     tick.current++;
     const now = state.clock.elapsedTime;
     if (env.face < 0) {
+      // Not while the world's still loading behind the train (WarmUp.tsx).
+      if (!worldShowing()) return;
       if (now - env.at < ENV_REFRESH) return;
       reflector.getWorldPosition(envAt);
       camera.getWorldPosition(envNear);

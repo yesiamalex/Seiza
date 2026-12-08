@@ -33,6 +33,12 @@ export type FaceSurface = (x: number, y: number) => number;
  * little forward.
  */
 export function sculptedHeadGeometry(): THREE.BufferGeometry {
+  return (head ??= sculptHead()).clone();
+}
+/** Every designed avatar's head is the same shape (their sizes are set by
+ *  the groups above it), so it's sculpted once. */
+let head: THREE.BufferGeometry | null = null;
+function sculptHead(): THREE.BufferGeometry {
   const geometry = new THREE.SphereGeometry(1, 48, 36);
   const position = geometry.getAttribute("position") as THREE.BufferAttribute;
   for (let i = 0; i < position.count; i++) {
@@ -63,6 +69,30 @@ export function sculptedHeadGeometry(): THREE.BufferGeometry {
   geometry.computeVertexNormals();
   return geometry;
 }
+
+/**
+ * The sculpted head's front surface (sculptedHeadGeometry), for wrapping
+ * the painted features onto. Worked out a point at a time and remembered
+ * for the page: every avatar's features sit at the same points of the same
+ * head, so after the first face there's nothing left to cast. Casting them
+ * for each avatar (about a thousand rays, each against the whole head) took
+ * the better part of a second apiece, on the main thread: a world with a
+ * town of designed people spent half a minute on it, and the loading train
+ * stood still.
+ */
+export function headFaceSurface(): FaceSurface {
+  if (surface) return surface;
+  const cast = raycastFaceSurface(sculptedHeadGeometry());
+  const depths = new Map<string, number>();
+  surface = (x, y) => {
+    const key = `${x},${y}`;
+    let z = depths.get(key);
+    if (z === undefined) depths.set(key, (z = cast(x, y)));
+    return z;
+  };
+  return surface;
+}
+let surface: FaceSurface | null = null;
 
 /**
  * Surface lookup for a head geometry, in that geometry's own units: casts
@@ -114,7 +144,12 @@ export function faceDecalGeometry(
 
 const mix = (a: string, b: string, t: number) => "#" + new THREE.Color(a).lerp(new THREE.Color(b), t).getHexString();
 
+/** A canvas to paint on: the page's, or, in a worker (the arrival's), an offscreen one. */
 function canvas(width: number, height: number): [HTMLCanvasElement, CanvasRenderingContext2D] {
+  if (typeof document === "undefined") {
+    const offscreen = new OffscreenCanvas(width, height);
+    return [offscreen as unknown as HTMLCanvasElement, offscreen.getContext("2d") as unknown as CanvasRenderingContext2D];
+  }
   const element = document.createElement("canvas");
   element.width = width;
   element.height = height;

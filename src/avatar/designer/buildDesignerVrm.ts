@@ -3,7 +3,7 @@ import { VRM, VRMHumanoid, type VRM1Meta, type VRMHumanBoneName, type VRMHumanBo
 import type { AvatarSpec } from "./avatarSpec";
 import { buildDesignerExpressions, type DesignerFaceParts } from "./designerExpressions";
 import { chainWeights, sampleProfile, sweepGeometry, type ProfileKey } from "./designerBody";
-import { decalMaterial, faceDecalGeometry, paintBlush, paintBrow, paintClosedEye, paintEye, paintMouth, raycastFaceSurface, sculptedHeadGeometry } from "./designerFace";
+import { decalMaterial, faceDecalGeometry, paintBlush, paintBrow, paintClosedEye, paintEye, paintMouth, headFaceSurface, sculptedHeadGeometry } from "./designerFace";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { HEAD_OFFSET, hairLock, SCALP, scalpLock, scalpPoint } from "./designerHair";
 import { mergeParts, OUTLINE_WIDTH, outlineMaterial, rigidPart, torsoPanel } from "./designerMesh";
@@ -401,11 +401,10 @@ export function buildDesignerVrm(spec: AvatarSpec): VRM {
   // One sculpted head mesh (see sculptedHeadGeometry). Its surface, in
   // the same pre-height units as everything placed with `face()`, is
   // what the painted features are wrapped onto.
-  const headGeometry = sculptedHeadGeometry();
-  // A copy is merged (which moves it into place); the original stays as
-  // it is, for the features to be wrapped onto.
-  face(headGeometry.clone(), faceSkin);
-  const headSurface = raycastFaceSurface(headGeometry);
+  // A copy is merged (which moves it into place); the features are wrapped
+  // onto the head as sculpted, whose surface is shared (headFaceSurface).
+  face(sculptedHeadGeometry(), faceSkin);
+  const headSurface = headFaceSurface();
   // Nose: just a tip that catches a highlight and a short shadow. At this
   // level of stylisation anything more reads as a caricature.
   face(sphere(0.005), faceSkin, [0, -0.052, headSurface(0, -0.052) - 0.0015], [0, 0, 0], [1, 0.75, 1], headGroup, false);
