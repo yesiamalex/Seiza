@@ -400,8 +400,8 @@ export function lobbyNeonTexture() {
       ctx.strokeStyle = core;
       ctx.strokeText(text, x, y);
     };
-    tube("SEILTER", w / 2, 92, 84, "#ff4fa3", "#ffc2de");
-    tube("STUDIO", w / 2 + 40, 168, 50, "#4fd8ff", "#c4f4ff");
+    tube("SEILTER", w / 2, 92, 84, "#ff4fa3", "#ff8cc4");
+    tube("STUDIO", w / 2 + 40, 168, 50, "#4fd8ff", "#8ee6ff");
     // The pick.
     ctx.shadowColor = "#ffd27a";
     ctx.shadowBlur = 16;

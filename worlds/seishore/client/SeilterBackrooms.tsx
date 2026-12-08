@@ -346,10 +346,10 @@ export function SeilterBackrooms() {
       solid: paint({ lightMap: white, lightMapIntensity: 0.7 }),
       lit: new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }),
       glows: added(softGlow(), { vertexColors: true, opacity: 0.55 }),
-      // Neon at 60–70%: at full, added on top of the wall and unmapped, it blew
+      // Neon at 40–50%: at full, added on top of the wall and unmapped, it blew
       // out to a white smear (the staff room's most of all, in a small pale room).
-      stage: added(t.stage, { color: new THREE.Color(0.7, 0.7, 0.7) }),
-      otsukare: added(t.otsukare, { color: new THREE.Color(0.55, 0.55, 0.55) }),
+      stage: added(t.stage, { color: new THREE.Color(0.5, 0.5, 0.5) }),
+      otsukare: added(t.otsukare, { color: new THREE.Color(0.42, 0.42, 0.42) }),
       vinyl: new THREE.MeshLambertMaterial({ map: t.vinyl, lightMap: white, lightMapIntensity: 0.75, ...flat }),
       rug: new THREE.MeshLambertMaterial({ map: t.rug, transparent: true, alphaTest: 0.5, lightMap: white, lightMapIntensity: 0.8, ...flat, polygonOffsetFactor: -2, polygonOffsetUnits: -8 }),
       sheet: new THREE.MeshBasicMaterial({ map: t.sheet, toneMapped: false, color: "#d8dde2", ...flat }),
@@ -401,7 +401,7 @@ export function SeilterBackrooms() {
       {/* Real light: the landing's and the flight's bulkheads, the neon's pink at the turn, the desk lamp. */}
       <PooledLight position={[S2.x0 + 0.5, LANDING_Y + 1.9, 81.6]} color="#ffd9a8" intensity={2.2} distance={5} />
       <PooledLight position={[-54.2, flightY(-54.2) + 1.9, S2.turnZ + 0.4]} color="#ffd9a8" intensity={1.8} distance={4.5} />
-      <PooledLight position={[TURN_NEON[0], TURN_NEON[1], TURN_NEON[2] - 0.5]} color="#ff6fb5" intensity={0.9} distance={3} />
+      <PooledLight position={[TURN_NEON[0], TURN_NEON[1], TURN_NEON[2] - 0.5]} color="#ff6fb5" intensity={0.65} distance={3} />
       <PooledLight position={[DESK_X - 0.02, FLOOR_Y + 1.1, 80.85]} color="#ffd9a0" intensity={0.9} distance={2.6} />
     </group>
   );

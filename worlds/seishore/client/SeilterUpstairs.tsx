@@ -287,7 +287,57 @@ function buildUpstairs() {
   room.box([0.6, 0.05, 0.7], [-54.4, UP_Y + 0.75, 83.1], "#2a2c30");
   for (const s of [-1, 1]) room.box([0.04, 0.73, 0.6], [-54.4 + s * 0.27, UP_Y + 0.37, 83.1], STEEL);
   room.box([0.5, 0.06, 0.6], [-54.4, UP_Y + 0.81, 83.1], "#3a3d42", [0, 0, 0.1]);
-  for (let k = 0; k < 8; k++) lit.box([0.006, 0.012, 0.02], [-54.4 + 0.1, UP_Y + 0.85, 82.85 + k * 0.07], k % 3 ? "#7cff9e" : "#ff6b5a");
+  {
+    // The desk itself: eight channel strips and a master, tilted toward
+    // whoever's mixing (standing at its -x side). `on(x, h, z)`: a point on
+    // its face, x across it (+ away from you), h up off it, z along it.
+    const TILT = 0.1;
+    const on = (x: number, h: number, z: number): Vec3 => [-54.4 + x * Math.cos(TILT) - (0.03 + h) * Math.sin(TILT), UP_Y + 0.81 + x * Math.sin(TILT) + (0.03 + h) * Math.cos(TILT), 83.1 + z];
+    const tilt: Vec3 = [0, 0, TILT];
+    const faders = [0.3, 0.55, 0.5, 0.62, 0.4, 0.7, 0.2, 0.45];
+    for (let k = 0; k < 9; k++) {
+      const master = k === 8;
+      const z = -0.25 + k * 0.058 + (master ? 0.01 : 0);
+      // The scribble strip (masking tape, a name on it), the fader in its slot.
+      room.box([0.022, 0.003, 0.05], on(-0.215, 0.001, z), master ? "#e8c37a" : "#efe8d6", tilt);
+      room.box([0.13, 0.003, 0.006], on(-0.13, 0.001, z), "#0b0b0c", tilt);
+      room.box([0.02, 0.016, 0.032], on(-0.19 + 0.12 * (master ? 0.75 : faders[k]), 0.009, z), master ? "#c8402f" : "#d9dde2", tilt);
+      if (master) continue;
+      // Mute and solo; gain and three EQ knobs, a pointer line on each.
+      room.box([0.014, 0.007, 0.02], on(-0.048, 0.004, z - 0.013), k === 3 ? "#ff6b5a" : "#f2efe6", tilt);
+      room.box([0.014, 0.007, 0.02], on(-0.048, 0.004, z + 0.013), "#e8c37a", tilt);
+      for (let j = 0; j < 4; j++) {
+        const x = -0.005 + j * 0.05;
+        room.cylinder(0.011, 0.012, 0.014, on(x, 0.007, z), j === 0 ? "#8a2f26" : "#1d1f22", tilt, 10);
+        room.box([0.009, 0.003, 0.002], on(x - 0.002, 0.0145, z + 0.002), "#f2efe6", [0, 0.6 - j * 0.3, TILT]);
+      }
+    }
+    // The meters along the far edge: a column of LEDs per channel, lit to
+    // where the signal is (green, then amber, then red).
+    const peaks = [3, 4, 4, 5, 3, 4, 2, 4];
+    for (let k = 0; k < 8; k++)
+      for (let j = 0; j < 5; j++) {
+        const at = on(0.19 + j * 0.011, 0.002, -0.25 + k * 0.058);
+        const colour = j < 3 ? "#7cff9e" : j < 4 ? "#ffcf5a" : "#ff6b5a";
+        (j < peaks[k] ? lit : room).box([0.007, 0.004, 0.016], at, j < peaks[k] ? colour : "#2a2c30", tilt);
+      }
+    // The master section's little screen.
+    lit.box([0.07, 0.003, 0.045], on(0.06, 0.002, 0.226), "#4fd8ff", tilt);
+    // Inputs along its back, leads out of them and down the cart's leg.
+    for (let k = 0; k < 8; k++) {
+      const z = -0.25 + k * 0.058;
+      room.cylinder(0.009, 0.009, 0.012, [-54.4 + 0.26, UP_Y + 0.84, 83.1 + z], "#1d1f22", [0, 0, Math.PI / 2], 8);
+      if (k % 2 === 0) room.bar([-54.4 + 0.27, UP_Y + 0.84, 83.1 + z], [-54.4 + 0.29, UP_Y + 0.05, 83.1 + z * 0.4], 0.004, "#141416");
+    }
+  }
+  // Its lower shelf: the audio interface, a coiled lead, a roll of tape.
+  room.box([0.56, 0.025, 0.62], [-54.4, UP_Y + 0.3, 83.1], "#2a2c30");
+  room.box([0.22, 0.045, 0.16], [-54.45, UP_Y + 0.335, 82.95], "#b8452f");
+  for (let k = 0; k < 2; k++) room.cylinder(0.013, 0.013, 0.008, [-54.34, UP_Y + 0.335, 82.91 + k * 0.08], "#1d1f22", [0, 0, Math.PI / 2], 10);
+  for (let k = 0; k < 4; k++) lit.box([0.003, 0.006, 0.006], [-54.338, UP_Y + 0.352, 82.94 + k * 0.012], k < 3 ? "#7cff9e" : "#ffcf5a");
+  room.raw(new THREE.TorusGeometry(0.085, 0.008, 6, 20).rotateX(Math.PI / 2).translate(-54.45, UP_Y + 0.32, 83.28), "#141416");
+  room.raw(new THREE.TorusGeometry(0.075, 0.008, 6, 20).rotateX(Math.PI / 2).translate(-54.44, UP_Y + 0.33, 83.27), "#141416");
+  room.cylinder(0.045, 0.045, 0.045, [-54.28, UP_Y + 0.335, 83.3], "#e8e0c8", undefined, 12);
   // The sofa on the north wall, its cushions; a low table with water before it.
   const so = STUDIO_SOFA;
   room.box([so.x1 - so.x0, 0.42, so.z1 - so.z0], [(so.x0 + so.x1) / 2, UP_Y + 0.21, (so.z0 + so.z1) / 2], "#3a3a44");
@@ -308,6 +358,16 @@ function buildUpstairs() {
   ])
     room.box([0.04, 0.36, 0.04], [(so.x0 + so.x1) / 2 + dx, UP_Y + 0.18, so.z0 - 0.4 + dz], "#2e2622");
   for (let k = 0; k < 3; k++) room.cylinder(0.03, 0.03, 0.2, [(so.x0 + so.x1) / 2 - 0.15 + k * 0.12, UP_Y + 0.5, so.z0 - 0.4], "#cfe6f2", undefined, 8);
+  {
+    const tx = (so.x0 + so.x1) / 2;
+    const top = UP_Y + 0.4;
+    // A setlist, scribbled on, a pen across it; a tin of picks; a phone face down.
+    room.box([0.21, 0.002, 0.29], [tx + 0.2, top + 0.001, so.z0 - 0.4], "#f4f1e8", [0, 0.25, 0]);
+    for (let k = 0; k < 5; k++) room.box([0.12, 0.0015, 0.008], [tx + 0.2 + Math.sin(0.25) * (0.08 - k * 0.035), top + 0.0025, so.z0 - 0.4 + Math.cos(0.25) * (-0.08 + k * 0.035) * 1], "#2a2a32", [0, 0.25, 0]);
+    room.cylinder(0.004, 0.004, 0.13, [tx + 0.24, top + 0.006, so.z0 - 0.36], "#2f6fd0", [Math.PI / 2, 0, 0.9], 6);
+    room.cylinder(0.035, 0.035, 0.016, [tx - 0.27, top + 0.008, so.z0 - 0.5], "#c9a227", undefined, 14);
+    room.box([0.075, 0.008, 0.15], [tx - 0.24, top + 0.004, so.z0 - 0.3], "#1d1d1f", [0, -0.4, 0]);
+  }
   // The mirror's frame on the south wall (its glass: see the meshes), STUDIO A's box over it; the clock over the door.
   room.box([2.0, 1.9, 0.04], [-55.4, UP_Y + 1.35, S.z0 + 0.02], WOOD);
   room.box([0.98, 0.28, 0.05], [-55.4, UP_Y + 2.62, S.z0 + 0.025], "#141416");
@@ -675,7 +735,7 @@ export function SeilterUpstairs({ worldState, setWorldState, onTry }: { worldSta
       neon: added(textures.neon),
       glow: added(softGlow(), { color: "#fff1d6", opacity: 0.22 }),
       lobbyGlow: added(softGlow(), { color: "#ffd9a0", opacity: 0.2 }),
-      neonGlow: added(softGlow(), { color: "#ff4fa3", opacity: 0.18 }),
+      neonGlow: added(softGlow(), { color: "#ff4fa3", opacity: 0.1 }),
       washes: added(textures.wash, { vertexColors: true, opacity: 0.32 }),
       rounds: added(softGlow(), { vertexColors: true, opacity: 0.4 }),
     };
@@ -714,8 +774,8 @@ export function SeilterUpstairs({ worldState, setWorldState, onTry }: { worldSta
     neonClock.current += delta;
     const t = neonClock.current;
     const flick = Math.sin(t * 0.7) > 0.985 ? 0.55 + 0.45 * Math.abs(Math.sin(t * 40)) : 1;
-    // At 70%: at full it blew out to a white smear.
-    materials.neon.opacity = 0.7 * flick;
+    // At 45%: at full (and still at 70%) it blew out to a white smear.
+    materials.neon.opacity = 0.45 * flick;
   });
 
   const gear = useMemo(() => {
@@ -858,7 +918,7 @@ export function SeilterUpstairs({ worldState, setWorldState, onTry }: { worldSta
       <PooledLight position={[S.x0 + 0.7, UP_Y + 2.3, S.z0 + 0.7]} color="#ff3d9a" intensity={colourOn ? 2.4 : 0} distance={5.5} />
       <PooledLight position={[S.x1 - 0.7, UP_Y + 2.3, S.z1 - 0.7]} color="#3de0ff" intensity={colourOn ? 2.4 : 0} distance={5.5} />
       <PooledLight position={[(L.x0 + L.x1) / 2, UP_CEILING - 0.3, (L.z0 + L.z1) / 2]} color="#ffe6c4" intensity={lobbyOn ? 2.6 : 0} distance={6} />
-      <PooledLight position={[neonAt[0], neonAt[1], neonAt[2] - 0.4]} color="#ff6fb5" intensity={0.8} distance={3} />
+      <PooledLight position={[neonAt[0], neonAt[1], neonAt[2] - 0.4]} color="#ff6fb5" intensity={0.55} distance={3} />
       {[
         [-59.2, (S.z0 + S.z1) / 2, 3.4],
         [-56.4, (S.z0 + S.z1) / 2, 3.4],

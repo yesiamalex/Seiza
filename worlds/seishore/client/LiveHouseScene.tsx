@@ -3990,9 +3990,9 @@ export function LiveHouseScene({
     L.pa.color.setScalar(level(paOn));
     L.signs.color.setScalar(level(signsOn));
     L.outside.color.setScalar(level(outsideOn));
-    // The neon tubes (added light on top of the wall, unmapped) at 70%: at
+    // The neon tubes (added light on top of the wall, unmapped) at 50%: at
     // full they blew out to white smears, brighter than any sign near them.
-    const NEON = 0.7;
+    const NEON = 0.5;
     for (const m of [materials.vertical, materials.stand]) m.color.setScalar(level(outsideOn) * day);
     materials.stairNeon.color.setScalar(level(outsideOn) * day * NEON);
     materials.signStage.color.setScalar(level(signsOn));
