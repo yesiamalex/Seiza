@@ -1125,7 +1125,9 @@ export class SeizaRoom extends DurableObject<Env> {
         this.seinabiBy.set(attachment.connId, [...mine, this.seinabiAt]);
         const seed = Math.floor(Math.random() * 1e9);
         // To everyone, the one who launched it too: all see the same show, at the same moment.
-        this.broadcast({ type: "fxEvent", from: attachment.connId, kind, data: { k: "launch", at, show, seed, delay: startAt - now, by: attachment.player.displayName } });
+        // Which way its launcher faced, so its shells spread across their view.
+        const yaw = typeof d.yaw === "number" && Number.isFinite(d.yaw) ? Math.max(-7, Math.min(7, d.yaw)) : 0;
+        this.broadcast({ type: "fxEvent", from: attachment.connId, kind, data: { k: "launch", at, show, seed, yaw, delay: startAt - now, by: attachment.player.displayName } });
         break;
       }
       case "addon": {
