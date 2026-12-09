@@ -932,20 +932,13 @@ export function PlayerRig({
     const braking = riding && backWanted && !(keys.KeyW || keys.ArrowUp);
     if (keys.KeyW || keys.ArrowUp) move.add(forward);
     if (!riding && (keys.KeyS || keys.ArrowDown)) move.sub(forward);
-    // On a ride (drive.ease is a ride's), A and D steer, as in a driving
-    // game: the view and the ride turn, faster the faster it goes and a
-    // little on the spot; on foot they step sideways.
-    const steer = (keys.KeyA || keys.ArrowLeft ? 1 : 0) - (keys.KeyD || keys.ArrowRight ? 1 : 0) - (riding && touch ? touch.x : 0);
-    if (riding && steer !== 0 && !isPresenting) {
-      const turn = new THREE.Euler().setFromQuaternion(vcam.quaternion, "YXZ");
-      turn.y += Math.max(-1, Math.min(1, steer)) * (0.6 + 1.1 * Math.min(1, velocityRef.current.length() / 6)) * delta;
-      vcam.quaternion.setFromEuler(turn);
-    }
-    if (!riding && (keys.KeyD || keys.ArrowRight)) move.add(right);
-    if (!riding && (keys.KeyA || keys.ArrowLeft)) move.sub(right);
+    // A and D go sideways, on foot and on a ride alike: with W at an angle
+    // ahead, alone straight across, the ride turning to face the way it
+    // goes (the view stays where you put it). With S, see braking below.
+    const strafe = Math.max(-1, Math.min(1, (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0) + (touch ? touch.x : 0)));
+    if (strafe !== 0 && !braking) move.addScaledVector(right, strafe);
     if (touch) {
       if (touch.y !== 0 && !(riding && touch.y < 0)) move.addScaledVector(forward, touch.y);
-      if (touch.x !== 0 && !riding) move.addScaledVector(right, touch.x);
       if (touch.jumpRequested) {
         touch.jumpRequested = false; // consume — one press, one jump
         jumpPressed = true;
@@ -1281,8 +1274,10 @@ export function PlayerRig({
       heading.copy(move).normalize();
       // Crouching wins over running: holding both should not sprint.
       const speedScale = crouchingRef.current ? CROUCH_MULTIPLIER : running ? RUN_MULTIPLIER : 1;
-      // On a ride (src/addons/exer), drive.scale is its speed and the slope's.
-      want.copy(heading).multiplyScalar(MOVE_SPEED * speedScale * drive.scale * drive.heat * drive.swim);
+      // On a ride (src/addons/exer), drive.scale is its speed and the slope's;
+      // a smart trainer's own speed, if it's that and only A or D is held.
+      const pedalled = drive.cruise > 0 && !rootedRef.current && !(keys.KeyW || keys.ArrowUp || (touch && touch.y > 0));
+      want.copy(heading).multiplyScalar(pedalled ? drive.cruise : MOVE_SPEED * speedScale * drive.scale * drive.heat * drive.swim);
     } else if (drive.cruise > 0 && !rootedRef.current) {
       // A smart trainer's speed rolls the rider on where they look.
       heading.copy(forward);
@@ -1303,10 +1298,14 @@ export function PlayerRig({
     const velocity = velocityRef.current;
     // Braking: down to a stop four times quicker than coasting (the VR brake's
     // pace), then, held, backing up slowly, facing ahead all the while.
-    const rolling = velocity.length() > 0.4;
+    // (Over the back-up speed: backing up itself isn't rolling, or the
+    // brake would catch it every moment and it would stutter.)
+    const rolling = velocity.length() > BACK_UP_SPEED * 1.25;
     if (braking) {
       if (rolling) want.set(0, 0, 0);
-      else want.copy(forward).multiplyScalar(-BACK_UP_SPEED);
+      // Backing up, A or D takes it back at an angle, still facing ahead.
+      else want.copy(forward).multiplyScalar(-1).addScaledVector(right, strafe).normalize().multiplyScalar(BACK_UP_SPEED);
+      heading.set(0, 0, 0);
     }
     if (drive.ease > 0) velocity.lerp(want, 1 - Math.exp(-(braking && rolling ? drive.ease * 4 : drive.ease) * delta));
     else velocity.copy(want);
@@ -1395,9 +1394,11 @@ export function PlayerRig({
 
     if (rootedRef.current) {
       // Facing the instrument, wherever they look.
-    } else if (viewMode === "first") {
+    } else if (viewMode === "first" && !riding) {
       avatarYawRef.current = new THREE.Euler().setFromQuaternion(vcam.quaternion, "YXZ").y;
     } else if (heading.lengthSq() > 0) {
+      // On a ride, in first person too: it faces the way it goes, never
+      // crabwise, and stays put while you look round.
       // Avatars face -Z at yaw 0, so facing direction (x, z) is yaw atan2(-x, -z).
       const targetYaw = Math.atan2(-heading.x, -heading.z);
       avatarYawRef.current = lerpAngle(avatarYawRef.current, targetYaw, 1 - Math.exp(-AVATAR_TURN_RATE * delta));

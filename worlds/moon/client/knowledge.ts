@@ -95,7 +95,7 @@ const topics: Topic[] = [
     id: "rover",
     title: "The rover",
     answer:
-      "The rover is for going further than you'd want to walk in a suit. It runs on batteries charged by the solar panels, and its wire-mesh wheels grip the dust without needing air. Click it to drive: W or the pad to go, A and D to steer, or in VR the right trigger to go and the left to brake. There's a second seat, so a friend can ride beside you, and when you get out it's back in its spot.",
+      "The rover is for going further than you'd want to walk in a suit. It runs on batteries charged by the solar panels, and its wire-mesh wheels grip the dust without needing air. Click it to drive: W or the pad to go where you look, A and D to go left or right, or in VR the right trigger to go and the left to brake. There's a second seat, so a friend can ride beside you, and when you get out it's back in its spot.",
     asks: ["rover", "car", "moon buggy", "drive", "vehicle"],
     place: PLACES.rover,
     ja: { title: "探査車", answer: "探査車は、宇宙服で歩くには遠い場所へ行くための乗り物。太陽電池で充電した電池で走り、金網のタイヤは空気なしで砂をつかみます。座ってみて。席は2つあります。", asks: ["探査車", "車", "ローバー"] },

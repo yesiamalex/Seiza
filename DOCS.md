@@ -1302,9 +1302,10 @@ adds its own coloured button to the bar while it is on.
   off it, and the new one grows in under them. On a ride, S (or the pad pulled back) brakes, four
   times quicker than coasting, as the VR brake does, and a hard stop from
   speed skids, heard from anyone's ride; stopped, holding it backs the ride
-  up slowly, the rider pushing it back with their feet. On a ride, A and D steer (the view and the ride
-  turn together, faster the faster it goes) instead of stepping sideways;
-  on a phone, the pad's left and right do. **T** goes through the rides on a keyboard
+  up slowly, the rider pushing it back with their feet. On a ride, A and D go sideways as they do on
+  foot (with W at an angle ahead, with S backing up at an angle), the ride
+  turning to face the way it goes while the view stays where you put it;
+  on a phone, the pad's left and right do the same. **T** goes through the rides on a keyboard
   (Shift+T back, on foot after the last). Riders lean into turns and the ride banks
   with them; a bike's rider rocks with the pedals, a moped's feels the road,
   and a skateboarder carves from edge to edge, knees pumping, and does a

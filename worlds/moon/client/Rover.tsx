@@ -1,7 +1,7 @@
 // The Moon's rover, parked by the base. Click it and you're in the
 // driver's seat: it's a ride (ExerSeiza's, src/addons/exer), the Moon's
 // own, so it drives the way a moped does on any screen or headset (W or
-// the pad ahead, A and D to steer; in VR the right trigger, the left to
+// the pad ahead, A and D to the side; in VR the right trigger, the left to
 // brake, B to get out), sounds like an electric buggy, and a friend can
 // ride beside you. While anyone's out driving it, it isn't here; when
 // they get out, it's back in its spot.
