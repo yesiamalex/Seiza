@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useExclusiveMenu } from "../ui/exclusiveMenu";
 import type { RealtimeMediaState } from "./useRealtimeMedia";
 import type { PlayerMedia, PresentSource } from "../multiplayer/types";
@@ -35,6 +35,7 @@ export function MediaControls({ media, voiceEnabled, onShareScreen, onStopScreen
   useExclusiveMenu("media", open, () => setOpen(false));
   const [shareProblem, setShareProblem] = useState<string | null>(null);
   const voiceAvailable = VOICE_ENABLED && voiceEnabled;
+  const megaphoneButton = useRef<HTMLButtonElement>(null);
 
   const peerCount = Object.keys(media.speakingLevels).length;
   const anyoneSpeaking = Object.values(media.speakingLevels).some((level) => level > 0.05);
@@ -66,21 +67,26 @@ export function MediaControls({ media, voiceEnabled, onShareScreen, onStopScreen
           title={media.muted ? L("Unmute", "ミュート解除") : L("Mute", "ミュート")}
         >
           {media.muted ? <MicOffIcon /> : <MicIcon />}
+          {!media.muted && <MicMeter read={media.readMicLevel} color="#7CFF9E" />}
           <span className={BAR_LABEL_CLASS}>{media.muted ? L("Unmute", "ミュート解除") : L("Mute", "ミュート")}</span>
         </button>
       )}
       {/* The megaphone, beside the mic it carries: a host's, with the mic on. */}
       {voiceAvailable && media.micEnabled && canMegaphone && (
         <button
+          ref={megaphoneButton}
           type="button"
           className="seiza-bar-btn"
-          style={media.megaphone ? barButtonActiveStyle : barButtonStyle}
+          style={media.megaphone ? MEGAPHONE_ON : barButtonStyle}
           onClick={() => media.setMegaphone(!media.megaphone)}
           aria-pressed={media.megaphone}
           aria-label={media.megaphone ? L("Turn the megaphone off", "メガホンをオフ") : L("Megaphone: everyone in the room hears you, wherever they are", "メガホン:部屋の全員に、どこにいても聞こえます")}
           title={media.megaphone ? L("Megaphone on: everyone hears you", "メガホン中:全員に聞こえます") : L("Megaphone: everyone in the room hears you", "メガホン:部屋の全員に聞こえます")}
         >
           <MegaphoneIcon />
+          {/* On air: the meter in the megaphone's amber, and a glow round
+              the button that swells with the voice it's carrying. */}
+          {media.megaphone && !media.muted && <MicMeter read={media.readMicLevel} color={AMBER} onLevel={(v) => glow(megaphoneButton.current, v)} />}
           <span className={BAR_LABEL_CLASS}>{L("Megaphone", "メガホン")}</span>
         </button>
       )}
@@ -93,21 +99,10 @@ export function MediaControls({ media, voiceEnabled, onShareScreen, onStopScreen
         style={media.cameraOn || media.screenOn ? barButtonActiveStyle : barButtonStyle}
         onClick={() => setOpen((value) => !value)}
       >
-        <CameraIcon />
+        {/* Your camera on: yourself, live, where its icon was. */}
+        {media.cameraOn && media.localCameraStream ? <SelfThumb stream={media.localCameraStream} /> : <CameraIcon />}
         <span className={BAR_LABEL_CLASS}>{L("Video", "ビデオ")}</span>
-        {media.micEnabled && (
-          <span
-            aria-hidden
-            style={{
-              display: "inline-block",
-              width: 8,
-              height: 8,
-              borderRadius: "50%",
-              background: media.muted ? "#8a8a8a" : media.localSpeaking ? "#7CFF9E" : "#c8c8c8",
-              transition: "background-color 220ms ease",
-            }}
-          />
-        )}
+        {media.screenOn && <LiveDot />}
       </button>
       {open && (
         <div
@@ -216,3 +211,88 @@ const MegaphoneIcon = () => (
     <path d="M18 8.5a5 5 0 0 1 0 7" />
   </svg>
 );
+
+const AMBER = "#f2b84b";
+const MEGAPHONE_ON = { ...barButtonActiveStyle, background: "rgba(242,184,75,0.2)", border: "1px solid rgba(242,184,75,0.6)" };
+
+/** The megaphone button's glow, `v` 0 to 1: a ring that swells with the voice. */
+function glow(button: HTMLButtonElement | null, v: number) {
+  if (button) button.style.boxShadow = v > 0.02 ? `0 0 ${4 + v * 14}px ${v * 4}px rgba(242,184,75,${(0.18 + v * 0.42).toFixed(2)})` : "";
+}
+
+/** How loud a mic level reads, 0 to 1: speech is about 0.02 to 0.25 RMS,
+ *  and a square root spreads the quiet end out so a soft voice still moves it. */
+const loudness = (rms: number) => Math.min(1, Math.sqrt(Math.max(0, rms - 0.008) / 0.2));
+/** Each bar's share of it: the middle one rises highest, like a level meter's. */
+const BAR_GAIN = [0.75, 1.15, 0.9];
+/** A bar's height in silence, of its full height: short bars, not dots. */
+const REST = 0.36;
+
+/**
+ * Three bars that rise and fall with your voice, read straight from the mic
+ * every frame (no re-render): quick to rise, slower to fall, as a meter is.
+ * `onLevel` gets the same 0 to 1 level, for something else to move with it.
+ */
+function MicMeter({ read, color, onLevel }: { read: () => number; color: string; onLevel?: (v: number) => void }) {
+  const bars = useRef<(HTMLSpanElement | null)[]>([]);
+  const onLevelRef = useRef(onLevel);
+  onLevelRef.current = onLevel;
+  useEffect(() => {
+    let level = 0;
+    let frame = 0;
+    const tick = () => {
+      const target = loudness(read());
+      level += (target - level) * (target > level ? 0.6 : 0.18);
+      bars.current.forEach((bar, i) => {
+        if (bar) bar.style.transform = `scaleY(${(REST + (1 - REST) * Math.min(1, level * BAR_GAIN[i])).toFixed(3)})`;
+      });
+      onLevelRef.current?.(level);
+      frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+    return () => {
+      cancelAnimationFrame(frame);
+      onLevelRef.current?.(0);
+    };
+  }, [read]);
+  return (
+    <span aria-hidden style={{ display: "inline-flex", alignItems: "center", gap: 2, height: 14 }}>
+      {BAR_GAIN.map((_, i) => (
+        <span
+          key={i}
+          ref={(el) => {
+            bars.current[i] = el;
+          }}
+          style={{ display: "block", width: 3, height: 14, borderRadius: 2, background: color, transform: `scaleY(${REST})`, transformOrigin: "50% 50%" }}
+        />
+      ))}
+    </span>
+  );
+}
+
+/** Your own camera, live, small and round, mirrored as a mirror shows you. */
+function SelfThumb({ stream }: { stream: MediaStream }) {
+  const video = useRef<HTMLVideoElement>(null);
+  useEffect(() => {
+    const el = video.current;
+    if (!el) return;
+    el.srcObject = stream;
+    void el.play().catch(() => {});
+    return () => {
+      el.srcObject = null;
+    };
+  }, [stream]);
+  return (
+    <video
+      ref={video}
+      aria-hidden
+      muted
+      playsInline
+      autoPlay
+      style={{ width: 20, height: 20, borderRadius: "50%", objectFit: "cover", transform: "scaleX(-1)", boxShadow: "0 0 0 1.5px #7CFF9E", flexShrink: 0, background: "#1b2030" }}
+    />
+  );
+}
+
+/** A screen going out: a red dot that breathes (still, for reduced motion). */
+const LiveDot = () => <span aria-hidden className="seiza-live-dot" />;

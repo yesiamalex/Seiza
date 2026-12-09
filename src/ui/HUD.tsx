@@ -438,6 +438,10 @@ export function HUD({ connectionState, worldName, topRight, topLeft, touchContro
         /* The portrait drawer stays a column of icons, as it was. */
         .seiza-control-bar--drawer .seiza-bar-label { display: none; }
         @media (prefers-reduced-motion: reduce) { .seiza-bar-label { transition: none; } }
+        /* Your screen going out (MediaControls' LiveDot). */
+        .seiza-live-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #ff5a5a; animation: seiza-live 1.6s ease-in-out infinite; }
+        @keyframes seiza-live { 0%, 100% { box-shadow: 0 0 0 0 rgba(255,90,90,0.55); } 50% { box-shadow: 0 0 0 4px rgba(255,90,90,0); } }
+        @media (prefers-reduced-motion: reduce) { .seiza-live-dot { animation: none; } }
         /* A landscape phone's bar sits between the pad and the jump
            button, where every pixel counts: icon buttons a little tighter. */
         @media (max-height: 520px) {

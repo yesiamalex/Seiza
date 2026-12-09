@@ -309,6 +309,10 @@ export interface RealtimeMediaState {
   /** This client's own mic RMS, for driving your own avatar's lip sync. */
   localSpeakingLevel: number;
   localSpeaking: boolean;
+  /** The mic's level right now, 0 to about 0.5 (RMS; silent while muted
+   *  or off), read straight from it: for a meter that moves every frame
+   *  without re-rendering anything. */
+  readMicLevel: () => number;
   cameraOn: boolean;
   screenOn: boolean;
   /** Last thing that went wrong, for the UI to show. */
@@ -438,6 +442,8 @@ export function useRealtimeMedia({ selfId, players, sendSignal, presenters = NO_
   const screenStreamRef = useRef<MediaStream | null>(null);
   const audioContextRef = useRef<AudioContext | null>(null);
   const localAnalyserRef = useRef<AnalyserNode | null>(null);
+  /** What feeds it, let go when the mic changes or goes. */
+  const localSourceRef = useRef<MediaStreamAudioSourceNode | null>(null);
   const peersRef = useRef<Map<string, Peer>>(new Map());
   const selfIdRef = useRef(selfId);
   selfIdRef.current = selfId;
@@ -1029,6 +1035,21 @@ export function useRealtimeMedia({ selfId, players, sendSignal, presenters = NO_
     [applySendCaps, createPeer, closePeer, resetPeer, replan, signalPeer]
   );
 
+  /** The local mic's analyser, on `stream`. The last one's source is let go:
+   *  an analyser is worked by the audio thread for as long as anything
+   *  feeds it, connected onward or not. */
+  const listenTo = useCallback((context: AudioContext, stream: MediaStream) => {
+    localSourceRef.current?.disconnect();
+    const analyser = context.createAnalyser();
+    analyser.fftSize = 256;
+    const source = context.createMediaStreamSource(stream);
+    source.connect(analyser);
+    localSourceRef.current = source;
+    localAnalyserRef.current = analyser;
+  }, []);
+
+  const readMicLevel = useCallback(() => (localAnalyserRef.current ? rmsLevel(localAnalyserRef.current) : 0), []);
+
   const enableMic = useCallback(async () => {
     if (micStreamRef.current) return;
     setConnecting(true);
@@ -1038,10 +1059,7 @@ export function useRealtimeMedia({ selfId, players, sendSignal, presenters = NO_
       micStreamRef.current = stream;
       const context = ensureAudioContext();
       await context.resume();
-      const analyser = context.createAnalyser();
-      analyser.fftSize = 256;
-      context.createMediaStreamSource(stream).connect(analyser);
-      localAnalyserRef.current = analyser;
+      listenTo(context, stream);
       for (const track of stream.getAudioTracks()) {
         track.enabled = !mutedRef.current;
         watchTrack(track, "mic");
@@ -1059,7 +1077,7 @@ export function useRealtimeMedia({ selfId, players, sendSignal, presenters = NO_
     } finally {
       setConnecting(false);
     }
-  }, [ensureAudioContext, publishLocalMedia, publishStream, watchTrack]);
+  }, [ensureAudioContext, listenTo, publishLocalMedia, publishStream, watchTrack]);
 
   const disableMic = useCallback(() => {
     const stream = micStreamRef.current;
@@ -1068,6 +1086,8 @@ export function useRealtimeMedia({ selfId, players, sendSignal, presenters = NO_
       stream.getTracks().forEach((track) => track.stop());
     }
     micStreamRef.current = null;
+    localSourceRef.current?.disconnect();
+    localSourceRef.current = null;
     localAnalyserRef.current = null;
     setMicEnabled(false);
     setLocalSpeaking(false);
@@ -1115,16 +1135,12 @@ export function useRealtimeMedia({ selfId, players, sendSignal, presenters = NO_
       }
       previous.getAudioTracks().forEach((old) => old.stop());
       micStreamRef.current = stream;
-      const context = ensureAudioContext();
-      const analyser = context.createAnalyser();
-      analyser.fftSize = 256;
-      context.createMediaStreamSource(stream).connect(analyser);
-      localAnalyserRef.current = analyser;
+      listenTo(ensureAudioContext(), stream);
       setSelectedDeviceId(deviceId);
       pausedRef.current = { ...pausedRef.current, mic: false };
       publishLocalMedia();
     },
-    [ensureAudioContext, publishLocalMedia, watchTrack]
+    [ensureAudioContext, listenTo, publishLocalMedia, watchTrack]
   );
 
   const stopCamera = useCallback(() => {
@@ -1423,6 +1439,7 @@ export function useRealtimeMedia({ selfId, players, sendSignal, presenters = NO_
     speakingLevels,
     localSpeaking,
     localSpeakingLevel,
+    readMicLevel,
     cameraOn,
     screenOn,
     error,
@@ -1449,8 +1466,10 @@ export function useRealtimeMedia({ selfId, players, sendSignal, presenters = NO_
   };
 }
 
+let levelData = new Uint8Array(0);
 function rmsLevel(analyser: AnalyserNode): number {
-  const data = new Uint8Array(analyser.frequencyBinCount);
+  if (levelData.length !== analyser.frequencyBinCount) levelData = new Uint8Array(analyser.frequencyBinCount);
+  const data = levelData;
   analyser.getByteTimeDomainData(data);
   let sumSquares = 0;
   for (let i = 0; i < data.length; i++) {
