@@ -40,8 +40,12 @@ export function compileQuietly(gl: THREE.WebGLRenderer, scene: THREE.Object3D, c
 
 /** What three's shadow map turns a material's side into (WebGLShadowMap). */
 const SHADOW_SIDE: Record<THREE.Side, THREE.Side> = { [THREE.FrontSide]: THREE.BackSide, [THREE.BackSide]: THREE.FrontSide, [THREE.DoubleSide]: THREE.DoubleSide };
-/** Kept, never disposed: disposing them would delete the programs warmed for the shadow pass. */
-const shadowWarmers: THREE.Material[] = [];
+/** How long the stand-in depth materials are kept after compiling: by then
+ *  the shadow pass has drawn with the programs (and holds them itself), so
+ *  letting them go frees only what they pointed at. Kept for good, as they
+ *  once were, they piled up with every avatar that arrived, each holding its
+ *  textures: a busy room's tab grew until it crashed. */
+const RELEASE_AFTER_MS = 15_000;
 
 /**
  * The shadow pass's programs. three makes them as it draws the shadows
@@ -65,6 +69,9 @@ export function compileShadows(gl: THREE.WebGLRenderer, scene: THREE.Object3D, c
   });
   const vsm = gl.shadowMap.type === THREE.VSMShadowMap;
   const compiled: Promise<unknown>[] = [];
+  // One stand-in per kind of depth drawing (what makes its program differ),
+  // not one per mesh: a world has thousands of casters and a few kinds.
+  const made = new Map<string, THREE.Material>();
   for (const kind of [...(other ? ["depth"] : []), ...(point ? ["distance"] : [])] as const) {
     const swapped: [THREE.Mesh, THREE.Material | THREE.Material[]][] = [];
     scene.traverseVisible((o) => {
@@ -74,11 +81,15 @@ export function compileShadows(gl: THREE.WebGLRenderer, scene: THREE.Object3D, c
       const like = (m: THREE.Material): THREE.Material => {
         if (custom) return custom;
         const source = m as THREE.MeshStandardMaterial;
+        const side = source.shadowSide ?? (vsm ? source.side : SHADOW_SIDE[source.side]);
+        const key = [kind, side, !!source.wireframe, !!source.alphaMap, source.alphaTest > 0, !!source.map, !!source.displacementMap, source.clipShadows, source.visible].join("|");
+        const known = made.get(key);
+        if (known) return known;
         const r = kind === "depth" ? new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }) : new THREE.MeshDistanceMaterial();
-        shadowWarmers.push(r);
+        made.set(key, r);
         r.visible = source.visible;
         (r as THREE.MeshDepthMaterial).wireframe = !!source.wireframe;
-        r.side = source.shadowSide ?? (vsm ? source.side : SHADOW_SIDE[source.side]);
+        r.side = side;
         r.alphaMap = source.alphaMap ?? null;
         r.alphaTest = source.alphaTest;
         r.map = source.map ?? null;
@@ -105,7 +116,17 @@ export function compileShadows(gl: THREE.WebGLRenderer, scene: THREE.Object3D, c
       for (const [mesh, material] of swapped) mesh.material = material;
     }
   }
-  return Promise.all(compiled);
+  const done = Promise.all(compiled);
+  done.finally(() =>
+    window.setTimeout(() => {
+      for (const r of made.values()) {
+        const m = r as THREE.MeshDepthMaterial;
+        m.map = m.alphaMap = m.displacementMap = null;
+        m.dispose();
+      }
+    }, RELEASE_AFTER_MS)
+  );
+  return done;
 }
 
 /**

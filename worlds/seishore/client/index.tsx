@@ -218,7 +218,7 @@ const mayStep = (x0: number, z0: number, x1: number, z1: number) =>
   // Nor into a bus's way: they wait at the kerb for it to pass (they walked through it).
   (busNear(x0, z0, clock(), 0, 0) || !busNear(x1, z1, clock()));
 
-export function Scene({ warp, getSelfPosition, sit, occupiedSeatId, playGesture, faceToward, worldState, setWorldState, players, selfId, sendWorldMessage }: WorldSceneProps) {
+export function Scene({ warp, getSelfPosition, sit, occupiedSeatId, playGesture, faceToward, worldState, setWorldState, players, getPlayers, selfId, sendWorldMessage }: WorldSceneProps) {
   useLang();
   // The ground the railway needs, before anything is drawn on it; and Nishi-machi's, out west.
   const [floors] = useState(() => {
@@ -365,7 +365,7 @@ export function Scene({ warp, getSelfPosition, sit, occupiedSeatId, playGesture,
     <>
       <Town onVending={buy} onShrine={atShrine} onTemple={atTemple} onOmikuji={drawFortune} />
       {transitShown && <Transit sit={sit} fixed={fixed} floors={floors} getSelfPosition={getSelfPosition} />}
-      <TemizuyaRite warp={warp} faceToward={faceToward} players={players} selfId={selfId} sendWorldMessage={sendWorldMessage} getSelfPosition={getSelfPosition} />
+      <TemizuyaRite warp={warp} faceToward={faceToward} players={players} getPlayers={getPlayers} selfId={selfId} sendWorldMessage={sendWorldMessage} getSelfPosition={getSelfPosition} />
       <TownSounds getSelfPosition={getSelfPosition} />
       <ShopsScene />
       <LiveHouseScene worldState={seilterState} setWorldState={setSeilterState} getSelfPosition={getSelfPosition} />

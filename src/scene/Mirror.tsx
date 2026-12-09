@@ -51,10 +51,20 @@ const marked = new Set<THREE.Object3D>();
 /** Every mirror's own objects, hidden while any mirror takes its still. */
 const mirrorParts = new Set<THREE.Object3D>();
 
-export function markForMirrors(root: THREE.Object3D) {
+/**
+ * Marks `root` for mirrors; returns its unmarking. Whatever has left the
+ * scene is let go here too: the set used to be pruned only while a mirror
+ * was taking its still, so in a room with no mirror in use it kept every
+ * avatar that had ever appeared (all its geometry, materials and textures),
+ * and a busy room's tab grew by megabytes with each person who came and
+ * went, until it crashed.
+ */
+export function markForMirrors(root: THREE.Object3D): () => void {
+  for (const o of marked) if (!o.parent && o !== root) marked.delete(o);
   marked.add(root);
   root.userData.inMirrors = true;
   root.traverse((o) => o.layers.enable(MIRROR_LAYER));
+  return () => void marked.delete(root);
 }
 
 /** Every couple of seconds: what's been marked, and what it has picked up

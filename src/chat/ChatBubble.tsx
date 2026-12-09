@@ -1,5 +1,5 @@
 import { Billboard, Text } from "@react-three/drei";
-import { useEffect, useState } from "react";
+import { memo, useEffect, useState } from "react";
 
 interface ChatBubbleProps {
   /** Latest message from this player, or null for none. */
@@ -32,7 +32,7 @@ const MAX_CHARS = 90;
  * clip long messages, and can overlap in a crowd, so the panel remains
  * the authoritative transcript.
  */
-export function ChatBubble({ text, messageId, y }: ChatBubbleProps) {
+function ChatBubbleParts({ text, messageId, y }: ChatBubbleProps) {
   const [shown, setShown] = useState<string | null>(null);
 
   useEffect(() => {
@@ -68,3 +68,7 @@ export function ChatBubble({ text, messageId, y }: ChatBubbleProps) {
     </Billboard>
   );
 }
+
+/** Memoized: a remote player's avatar re-renders with every step they take
+ *  (its position changes), and this needn't (its props don't). */
+export const ChatBubble = memo(ChatBubbleParts);

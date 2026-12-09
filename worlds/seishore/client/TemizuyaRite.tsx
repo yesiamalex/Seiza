@@ -207,6 +207,7 @@ export function TemizuyaRite({
   warp,
   faceToward,
   players,
+  getPlayers,
   selfId,
   sendWorldMessage,
   getSelfPosition,
@@ -214,6 +215,8 @@ export function TemizuyaRite({
   warp: (p: [number, number, number]) => void;
   faceToward: (x: number, z: number) => void;
   players: Record<string, PlayerState>;
+  /** Everyone as of the latest movement (the roster's positions are out of date). */
+  getPlayers: () => Record<string, PlayerState>;
   selfId: string | null;
   sendWorldMessage: (to: string, data: unknown) => void;
   getSelfPosition: () => [number, number, number];
@@ -230,7 +233,7 @@ export function TemizuyaRite({
     () =>
       onWorldMessage((from, data) => {
         if ((data as { k?: unknown } | null)?.k !== RITE_MESSAGE || from === selfId) return;
-        const p = playersRef.current[from];
+        const p = getPlayers()[from];
         if (!p || Math.hypot(p.position[0] - RITE_SPOT[0], p.position[2] - RITE_SPOT[1]) > 4) return;
         const was = performers.get(from);
         if (was) release(was);

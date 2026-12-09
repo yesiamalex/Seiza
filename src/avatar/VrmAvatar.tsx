@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { memo, useEffect, useRef, useState } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import { useVrmLoader } from "./useVrmLoader";
@@ -122,7 +122,7 @@ const MAX_SPRING_DELTA = 1 / 30;
  * any instant jump in the model's world position flings them. Two guards:
  * the update delta is capped, and a teleport resets the simulation.
  */
-export function VrmAvatar({ url, position = [0, 0, 0], rotationY = 0, onLoaded, updateEvery, lod = true, self = false, remote = false }: VrmAvatarProps & { self?: boolean; remote?: boolean }) {
+function VrmAvatarParts({ url, position = [0, 0, 0], rotationY = 0, onLoaded, updateEvery, lod = true, self = false, remote = false }: VrmAvatarProps & { self?: boolean; remote?: boolean }) {
   const { vrm, error } = useVrmLoader(url || null, self, remote);
   const onLoadedRef = useRef(onLoaded);
   onLoadedRef.current = onLoaded;
@@ -229,10 +229,11 @@ export function VrmAvatar({ url, position = [0, 0, 0], rotationY = 0, onLoaded, 
     // just the torso, so crouching and kneeling don't pass it through the
     // legs (see springColliders.ts).
     if (vrm) extendHairCollision(vrm);
-    // People are what mirrors reflect (scene/Mirror.tsx).
-    if (vrm) markForMirrors(vrm.scene);
+    // People are what mirrors reflect (scene/Mirror.tsx), until they go.
+    const unmark = vrm ? markForMirrors(vrm.scene) : null;
     onLoadedRef.current?.(vrm);
     lastWorld.current = null;
+    return () => unmark?.();
   }, [vrm]);
 
   useEffect(() => {
@@ -361,3 +362,7 @@ export function VrmAvatar({ url, position = [0, 0, 0], rotationY = 0, onLoaded, 
     </group>
   );
 }
+
+/** Memoized: a remote player's avatar re-renders with every step they take
+ *  (its position changes), and this needn't (its props don't). */
+export const VrmAvatar = memo(VrmAvatarParts);

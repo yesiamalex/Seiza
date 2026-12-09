@@ -1,4 +1,4 @@
-import { useEffect, useRef, type MutableRefObject } from "react";
+import { memo, useEffect, useRef, type MutableRefObject } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import type { VRM } from "@pixiv/three-vrm";
@@ -105,7 +105,7 @@ const UPRIGHT = new THREE.Quaternion();
  * animation and XrBodyTracker (-0.9) the local pose, before VrmAvatar's
  * vrm.update() (0) copies the result onto the visible skeleton.
  */
-export function TrackedBody({ vrm, source, layerWeightsRef }: TrackedBodyProps) {
+function TrackedBodyParts({ vrm, source, layerWeightsRef }: TrackedBodyProps) {
   const rigRef = useRef<BodyRig | null>(null);
   const balance = useRef(new Balance()).current;
   const smoothedRef = useRef<SmoothedPose | null>(null);
@@ -177,3 +177,7 @@ export function TrackedBody({ vrm, source, layerWeightsRef }: TrackedBodyProps) 
 
   return null;
 }
+
+/** Memoized: a remote player's avatar re-renders with every step they take
+ *  (its position changes), and this needn't (its props don't). */
+export const TrackedBody = memo(TrackedBodyParts);

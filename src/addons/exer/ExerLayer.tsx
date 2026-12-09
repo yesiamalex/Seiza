@@ -4,6 +4,7 @@ import { pinRemote, placePinned, unpinRemote } from "../../multiplayer/remotePin
 import { boardTurn, Combo, getSkateView, loadBest, manualIsHeld, publishSkate, saveBest, SKATE_TRICK_SECONDS, SKATE_TRICKS, takeAsked, type SkateTrick } from "./skeitza";
 import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
+import { compileQuietly } from "../../scene/warmPrograms";
 import type { VRM } from "@pixiv/three-vrm";
 import { sharedOverlay, type PoseOverlay } from "../../xr/body/bodyIk";
 import { LOCAL_TRACKING_SOURCE, trackingStore } from "../../xr/body/trackingStore";
@@ -128,7 +129,9 @@ export function ExerLayer({ selfId, players, getSelfPosition, selfSeated }: { se
     const lamp = new THREE.SpotLight("#fff2d0", 0, 24, 0.5, 0.6, 1.2);
     warm.add(lamp, lamp.target);
     scene.add(warm);
-    const done = gl.compileAsync(scene, camera).catch(() => undefined);
+    // Not three's compileAsync: it throws, never to finish, if a material is
+    // disposed while it waits (warmPrograms.ts).
+    const done = compileQuietly(gl, scene, camera);
     warm.visible = false;
     let gone = false;
     const drop = () => {

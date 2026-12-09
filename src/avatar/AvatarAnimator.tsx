@@ -1,4 +1,4 @@
-import { useEffect, useRef, type MutableRefObject } from "react";
+import { memo, useEffect, useRef, type MutableRefObject } from "react";
 import { useFrame } from "@react-three/fiber";
 import { useFacialExpressions } from "./useFacialExpressions";
 import * as THREE from "three";
@@ -425,7 +425,7 @@ const HEAD_PITCH_RATE = 9;
 /** Fraction of the total bend taken by the neck; the head takes the rest. */
 const NECK_PITCH_SHARE = 0.45;
 
-export function AvatarAnimator({
+function AvatarAnimatorParts({
   vrm,
   getPosition,
   getCarried,
@@ -1141,3 +1141,7 @@ export function AvatarAnimator({
 
   return null;
 }
+
+/** Memoized: a remote player's avatar re-renders with every step they take,
+ *  and its animator needn't (it reads where they are from getPosition). */
+export const AvatarAnimator = memo(AvatarAnimatorParts);

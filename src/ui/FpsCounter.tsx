@@ -1,4 +1,5 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
+import { onPerfReport, perfReport, setPerfOpen, type PerfReport } from "./perfProbe";
 import { JUMP_COLUMN_HEIGHT_CSS, TOUCH_WRAPPER_BOTTOM_OFFSET_PX } from "../player/touchControlsMetrics";
 
 /**
@@ -9,6 +10,9 @@ import { JUMP_COLUMN_HEIGHT_CSS, TOUCH_WRAPPER_BOTTOM_OFFSET_PX } from "../playe
  * than through React state, so measuring the frame rate never costs a
  * re-render of its own. On touch screens it sits just above the jump
  * button instead of underneath it.
+ *
+ * Tap it for what the frames are going on (perfProbe.tsx): frame times,
+ * draws, memory, and the heaviest things in view, read on the device itself.
  */
 export function FpsCounter({ aboveTouchControls }: { aboveTouchControls: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -36,10 +40,23 @@ export function FpsCounter({ aboveTouchControls }: { aboveTouchControls: boolean
     return () => cancelAnimationFrame(raf);
   }, []);
 
+  const [open, setOpen] = useState(false);
+  const [report, setReport] = useState<PerfReport | null>(null);
+  useEffect(() => {
+    setPerfOpen(open);
+    if (!open) return;
+    return onPerfReport(() => setReport(perfReport()));
+  }, [open]);
+  useEffect(() => () => setPerfOpen(false), []);
+
   return (
+    <>
+    {open && <PerfPanel report={report} aboveTouchControls={aboveTouchControls} />}
     <div
       ref={ref}
-      aria-hidden
+      role="button"
+      aria-label="Frame rate: tap for details"
+      onClick={() => setOpen((o) => !o)}
       style={{
         position: "absolute",
         right: "calc(12px + env(safe-area-inset-right, 0px))",
@@ -47,7 +64,8 @@ export function FpsCounter({ aboveTouchControls }: { aboveTouchControls: boolean
           ? `calc(env(safe-area-inset-bottom, 0px) + ${TOUCH_WRAPPER_BOTTOM_OFFSET_PX}px + ${JUMP_COLUMN_HEIGHT_CSS} + 10px)`
           : "calc(10px + env(safe-area-inset-bottom, 0px))",
         zIndex: 6,
-        pointerEvents: "none",
+        cursor: "pointer",
+        userSelect: "none",
         padding: "3px 7px",
         borderRadius: 6,
         background: "rgba(16,17,22,0.55)",
@@ -59,5 +77,44 @@ export function FpsCounter({ aboveTouchControls }: { aboveTouchControls: boolean
     >
       -- FPS
     </div>
+    </>
+  );
+}
+
+function PerfPanel({ report, aboveTouchControls }: { report: PerfReport | null; aboveTouchControls: boolean }) {
+  const lines = report
+    ? [
+        `frame ${report.frameP50} ms · p95 ${report.frameP95} · worst ${report.frameMax}`,
+        `draws ${report.calls} · ${Math.round(report.triangles / 1000)}k triangles`,
+        `programs ${report.programs} · textures ${report.textures} · geometries ${report.geometries}`,
+        `${report.level} · pixel ratio ${report.pixelRatio} · ${report.canvas}`,
+        `${report.heapMb !== null ? `memory ${report.heapMb} MB · ` : ""}avatar parts ${report.skinned}`,
+        "heaviest in view:",
+        ...report.heaviest.map((h) => `  ${h}`),
+        ...(report.costly.length ? ["costly materials in view:", ...report.costly.map((c) => `  ${c}`)] : []),
+      ]
+    : ["measuring…"];
+  return (
+    <pre
+      style={{
+        position: "absolute",
+        right: "calc(12px + env(safe-area-inset-right, 0px))",
+        bottom: aboveTouchControls
+          ? `calc(env(safe-area-inset-bottom, 0px) + ${TOUCH_WRAPPER_BOTTOM_OFFSET_PX}px + ${JUMP_COLUMN_HEIGHT_CSS} + 36px)`
+          : "calc(36px + env(safe-area-inset-bottom, 0px))",
+        zIndex: 6,
+        margin: 0,
+        maxWidth: "min(92vw, 380px)",
+        whiteSpace: "pre-wrap",
+        pointerEvents: "none",
+        padding: "6px 9px",
+        borderRadius: 8,
+        background: "rgba(16,17,22,0.8)",
+        color: "#e8ecf2",
+        font: "500 11px/1.45 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace",
+      }}
+    >
+      {lines.join("\n")}
+    </pre>
   );
 }

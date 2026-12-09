@@ -50,7 +50,7 @@ function Hud() {
   return <GuideHud tagline={L("Tonight we Seiza Moon! · talks in English and Japanese", "今夜は月でセイザ!· 日本語と英語で話せます")} />;
 }
 
-export function Scene({ warp, faceToward, getSelfPosition, sit, occupiedSeatId, players, selfId, lights, setLight }: WorldSceneProps) {
+export function Scene({ warp, faceToward, getSelfPosition, sit, occupiedSeatId, players, getPlayers, selfId, lights, setLight }: WorldSceneProps) {
   useLang();
   useEffect(() => {
     setGround(new MoonGround());
@@ -70,12 +70,10 @@ export function Scene({ warp, faceToward, getSelfPosition, sit, occupiedSeatId, 
   }, [warp]);
   const seats = useMemo(moonSeats, []);
   // Where everyone is (you first), for the airlocks' doors.
-  const playersRef = useRef(players);
-  playersRef.current = players;
   const people = useCallback((): [number, number][] => {
     const [x, , z] = getSelfPosition();
     const out: [number, number][] = [[x, z]];
-    for (const [id, p] of Object.entries(playersRef.current)) if (id !== selfId) out.push([p.position[0], p.position[2]]);
+    for (const [id, p] of Object.entries(getPlayers())) if (id !== selfId) out.push([p.position[0], p.position[2]]);
     return out;
   }, [getSelfPosition, selfId]);
   const others = useMemo(() => Object.keys(players).filter((id) => id !== selfId), [players, selfId]);

@@ -167,6 +167,9 @@ function lerpAngle(from: number, to: number, t: number) {
   return from + diff * t;
 }
 
+/** Where a remote player's name tag sits, in their group: one array, so it never looks new. */
+const ORIGIN: [number, number, number] = [0, 0, 0];
+
 function RemotePlayerAvatar({
   player,
   speakingLevel,
@@ -310,6 +313,10 @@ function RemotePlayerAvatar({
 
   const playerId = player.id;
   const updateEvery = useCallback(() => detailRef.current.get(playerId) ?? 1, [detailRef, playerId]);
+  // Stable, so the animator (memoized) isn't re-rendered by each step.
+  const postured = useRef(false);
+  postured.current = !!player.posture;
+  const getPosition = useCallback(() => (ridingNow(playerId) || postured.current ? STILL : (groupRef.current?.position ?? STILL)), [playerId]);
   // Their arm length, for how far apart to stand for a together gesture.
   useEffect(() => {
     setAvatarReach(playerId, vrm);
@@ -330,7 +337,7 @@ function RemotePlayerAvatar({
         updateEvery={updateEvery}
         // Riding, the legs pedal or stand on the board: no walk.
         // Riding, or seated (in a train, a bus, a cable car): no walk, no footsteps.
-        getPosition={() => (ridingNow(player.id) || player.posture ? STILL : (groupRef.current?.position ?? STILL))}
+        getPosition={getPosition}
         gesture={gesture}
         gestureSeq={seq}
         posture={posture}
@@ -345,7 +352,7 @@ function RemotePlayerAvatar({
       <SeizaMood phase={seiza.phase} />
       {/* Only does anything while this player is in a headset. */}
       <TrackedBody vrm={vrm} source={player.id} layerWeightsRef={layerWeightsRef} />
-      <NameTag name={player.displayName} position={[0, 0, 0]} speaking={speakingLevel > SPEAKING_THRESHOLD} />
+      <NameTag name={player.displayName} position={ORIGIN} speaking={speakingLevel > SPEAKING_THRESHOLD} />
       {/* Clear of both the name tag (1.9m) and the speaker glyph that
           sits just above it (~2.2m) — at 2.22 the bubble and the glyph
           drew straight through each other whenever somebody typed while

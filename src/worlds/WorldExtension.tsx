@@ -1,4 +1,4 @@
-import { Component, useEffect, useState, useSyncExternalStore, type ComponentType, type ReactNode } from "react";
+import { Component, memo, useEffect, useState, useSyncExternalStore, type ComponentType, type ReactNode } from "react";
 import type * as THREE from "three";
 import type { LightZone, PlayerState, RoomSky, WorldObject, WorldStateValue } from "../multiplayer/types";
 import type { Seat } from "../scene/layout";
@@ -37,8 +37,14 @@ export interface WorldSceneProps {
   setLight: (zone: LightZone, on: boolean) => void;
   /** This visitor's id, or null before joining. */
   selfId: string | null;
-  /** Everyone in the room, this visitor included. Read-only. */
+  /** Everyone in the room, this visitor included. Read-only. The roster
+   *  (src/multiplayer/roster.ts): it changes when someone comes, goes, or
+   *  changes state, not with their steps, so its positions are out of date.
+   *  For where people are, use getPlayers(). */
   players: Record<string, PlayerState>;
+  /** Everyone in the room as of the latest movement: read it in a frame
+   *  loop or a handler, where exact positions matter. */
+  getPlayers: () => Record<string, PlayerState>;
   /** Where this visitor is now (read it when needed; it changes every frame). */
   getSelfPosition: () => [number, number, number];
   /** Plays a gesture on this visitor's avatar, for everyone, by name: a
@@ -101,7 +107,9 @@ export const worldModuleSettled = (worldId: string) => settled.has(worldId) || !
 
 /** Renders the running world's own scene code, if it has any. Lives inside
  *  the Canvas. A failure in it is logged and leaves the rest of Seiza alone. */
-export function WorldExtension({ worldId, ...props }: WorldSceneProps & { worldId: string }) {
+// Memoized: App re-renders with every movement tick, and a world's scene
+// is most of the 3D tree (see roster.ts).
+export const WorldExtension = memo(function WorldExtension({ worldId, ...props }: WorldSceneProps & { worldId: string }) {
   const [module, setModule] = useState<WorldModule | null>(null);
   useEffect(() => {
     let live = true;
@@ -120,7 +128,7 @@ export function WorldExtension({ worldId, ...props }: WorldSceneProps & { worldI
       <Scene {...props} />
     </WorldErrorBoundary>
   );
-}
+});
 
 class WorldErrorBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
   state = { failed: false };

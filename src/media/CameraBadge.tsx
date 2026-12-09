@@ -1,3 +1,4 @@
+import { memo } from "react";
 import { Billboard } from "@react-three/drei";
 import { VideoPanel } from "./VideoPanel";
 
@@ -17,7 +18,7 @@ const HEIGHT = 0.33;
  * faces you from wherever you're standing, and it disappears at a distance
  * where it would be a few pixels wide anyway (see VideoPanel).
  */
-export function CameraBadge({ stream, active = true, mirrored = false }: CameraBadgeProps) {
+function CameraBadgeParts({ stream, active = true, mirrored = false }: CameraBadgeProps) {
   if (!stream) return null;
   return (
     <Billboard position={[0.52, 1.5, 0]}>
@@ -29,3 +30,7 @@ export function CameraBadge({ stream, active = true, mirrored = false }: CameraB
     </Billboard>
   );
 }
+
+/** Memoized: a remote player's avatar re-renders with every step they take
+ *  (its position changes), and this needn't (its props don't). */
+export const CameraBadge = memo(CameraBadgeParts);

@@ -18,7 +18,7 @@ const CHECK_HZ = 6;
  *  they disappeared, so a person standing at the edge doesn't flicker. */
 const HYSTERESIS = 0.25;
 
-export function SafetyLoop({ selfId, players, getSelfPosition }: { selfId: string | null; players: Record<string, PlayerState>; getSelfPosition: () => [number, number, number] }) {
+export function SafetyLoop({ selfId, players, getPlayers, getSelfPosition }: { selfId: string | null; players: Record<string, PlayerState>; getPlayers: () => Record<string, PlayerState>; getSelfPosition: () => [number, number, number] }) {
   const since = useRef(0);
   const playersRef = useRef(players);
   playersRef.current = players;
@@ -45,7 +45,8 @@ export function SafetyLoop({ selfId, players, getSelfPosition }: { selfId: strin
 
     let changed = false;
     const nearby: string[] = [];
-    for (const player of Object.values(playersRef.current)) {
+    // Where people are now, not the roster's few-metre squares (roster.ts).
+    for (const player of Object.values(getPlayers())) {
       if (player.id === selfId) continue;
       const d = Math.hypot(player.position[0] - sx, player.position[2] - sz);
       const inside = state.inBubble.has(player.id);

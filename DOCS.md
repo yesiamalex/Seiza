@@ -759,6 +759,11 @@ the example), it also gets:
 
 - `selfId` and `players`: this visitor's id and everyone in the room,
   read-only, and `getSelfPosition()` for where this visitor is right now.
+  `players` is the roster: it changes when someone comes, goes, or changes
+  state (avatar, posture, gesture, media), not with their steps, so its
+  positions are out of date. For where people are, read `getPlayers()` in
+  a frame loop or a handler. (Handed live positions, a world's whole scene
+  re-rendered with every step anyone took.)
 - `playGesture(name)`: plays a gesture on this visitor's avatar for
   everyone, including a custom gesture marked `"hidden": true` in
   world.json, which the gesture menu doesn't offer.
@@ -2389,6 +2394,17 @@ these hooks in `src/scene/layout.ts` and elsewhere, as Seishore does:
 
 - The wall clocks move their hands once a second, the calendar redraws once
   a day, and the FPS counter updates its text twice a second without React.
+  Tap it for what the frames are going on, measured on the device itself:
+  frame times, draws, triangles, shader programs, textures, memory, the
+  heaviest things in view, and materials that cost a lot per pixel.
+- Other people's steps (five times a second each) re-render only what they
+  move: their own avatar's group. A world's scene gets the roster (see
+  above), and an avatar's parts (its model, animator, name tag, bubble) are
+  memoized, so they skip a render whose props haven't changed.
+- When the frame rate stays under 40 for a while, the canvas draws at a
+  little less resolution (down to 60% of it), set from inside the canvas
+  without re-rendering anything; it goes back up only after a minute at
+  ease, so it settles rather than flipping back and forth.
 - Menus and panels are regular HTML on top of the 3D canvas, so opening chat
   or the gesture menu never re-renders the 3D scene.
 - Remote players move on at their own pace between network updates, rather

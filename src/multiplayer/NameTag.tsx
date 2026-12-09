@@ -1,6 +1,6 @@
 import { Billboard, Text } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
-import { useRef } from "react";
+import { memo, useRef } from "react";
 import type { Group, Mesh } from "three";
 
 interface NameTagProps {
@@ -16,7 +16,7 @@ const RING_RADIUS_OUTER = 0.45;
 /** Floating, always-camera-facing label + a pulsing ring at the feet
  *  while the player's mic is active (reuses the voice level data already
  *  computed in useRealtimeMedia — see App.tsx/RemotePlayers.tsx wiring). */
-export function NameTag({ name, position, speaking }: NameTagProps) {
+function NameTagParts({ name, position, speaking }: NameTagProps) {
   return (
     <>
       <Billboard position={[position[0], position[1] + HEAD_CLEARANCE, position[2]]}>
@@ -106,3 +106,7 @@ function SpeakingRing({ position, active }: { position: [number, number, number]
     </mesh>
   );
 }
+
+/** Memoized: a remote player's avatar re-renders with every step they take
+ *  (its position changes), and this needn't (its props don't). */
+export const NameTag = memo(NameTagParts);

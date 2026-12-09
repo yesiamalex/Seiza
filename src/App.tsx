@@ -85,6 +85,8 @@ import { ChatPanel } from "./chat/ChatPanel";
 import { HUD } from "./ui/HUD";
 import { useExclusiveMenu } from "./ui/exclusiveMenu";
 import { FpsCounter } from "./ui/FpsCounter";
+import { PerfProbe } from "./ui/perfProbe";
+import { rosterKey } from "./multiplayer/roster";
 import { GraphicsToggle } from "./ui/GraphicsToggle";
 import { DEFAULT_AVATAR_SPEC, decodeAvatarSpec, encodeAvatarSpec } from "./avatar/designer/avatarSpec";
 import { OVERHEAD, Overhead } from "./admin/Overhead";
@@ -245,9 +247,6 @@ export default function App() {
   const [worldShown, setWorldShown] = useState(false);
   // For what draws the world on its own (a mirror's still): not while it's hidden.
   useEffect(() => setWorldShowing(worldShown), [worldShown]);
-  // How much of the screen's resolution to draw at: lowered when the frame
-  // rate drops (a crowd, a weak GPU), raised again when it recovers.
-  const [resolution, setResolution] = useState(1);
   // Low graphics (older phones, scene/graphics.ts): a pixel per pixel, no sun shadows.
   const graphics = useGraphicsLevel();
   const [arrived, setArrived] = useState(false);
@@ -1348,6 +1347,13 @@ export default function App() {
   const playersForNames = useRef(players);
   playersForNames.current = players;
   const nameOfPlayer = useCallback((id: string) => playersForNames.current[id]?.displayName ?? L("Someone", "だれか"), []);
+  // For a world's scene: the roster (src/multiplayer/roster.ts), the same
+  // object until someone comes, goes, or changes state (not their steps);
+  // and everyone as of the latest movement, live, through getPlayers.
+  const rosterSignature = rosterKey(players);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const roster = useMemo(() => players, [rosterSignature]);
+  const getPlayers = useCallback(() => playersForNames.current, []);
   // Together gestures (src/interactions/together.ts): the store reaches the
   // room server through `send`; on a mutual yes, turn to the partner and play.
   useEffect(() => setTogetherConnection(send, nameOfPlayer), [send, nameOfPlayer]);
@@ -1690,6 +1696,9 @@ export default function App() {
         : null,
   };
 
+  // The pixel ratio drawn at: the graphics setting's cap. AdaptiveResolution
+  // lowers it from inside the canvas when the frame rate struggles.
+  const baseDpr = Math.max(0.75, Math.min(PIXEL_CAP[graphics], Math.max(1, typeof window === "undefined" ? 1 : window.devicePixelRatio)));
   return (
     <div style={{ position: "relative", width: "100%", height: "100%", overflow: "hidden" }}>
       <Canvas
@@ -1702,9 +1711,9 @@ export default function App() {
         // Rendering at the full device pixel ratio means four times the
         // pixels on a typical high-density screen, which is what pushed
         // weaker GPUs into dropped frames and lost contexts.
-        // And when the frame rate drops, a little lower again, down to 0.75 of
-        // a pixel (PerformanceMonitor below), and back up when it recovers.
-        dpr={Math.max(0.75, Math.min(PIXEL_CAP[graphics], Math.max(1, typeof window === "undefined" ? 1 : window.devicePixelRatio)) * resolution)}
+        // And when the frame rate stays low, a little lower again, from inside
+        // the canvas (AdaptiveResolution), without re-rendering this.
+        dpr={baseDpr}
         gl={{ powerPreference: "high-performance" }}
         fallback={<CenteredMessage text={L("3D graphics are unavailable in this browser.", "このブラウザでは3Dグラフィックスを使えません。")} />}
         onCreated={({ gl, get }) => {
@@ -1727,7 +1736,8 @@ export default function App() {
         }}
       >
         <XR store={xrStore}>
-          <AdaptiveResolution onChange={setResolution} />
+          <AdaptiveResolution base={baseDpr} />
+          <PerfProbe />
           {OVERHEAD && <Overhead />}
           {!worldShown && <WarmUp worldId={world.id} avatarReady={!!localVrm} root={navSourceRef} onReady={() => setWorldShown(true)} />}
           {!worldShown && <HoldWorld />}
@@ -1774,7 +1784,8 @@ export default function App() {
               lights={lights}
               setLight={setLight}
               selfId={selfId}
-              players={players}
+              players={roster}
+              getPlayers={getPlayers}
               getSelfPosition={getSelfPosition}
               playGesture={requestGesture}
               warp={warpTo}

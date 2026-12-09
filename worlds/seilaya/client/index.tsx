@@ -25,8 +25,6 @@ import { XrSafety } from "./Xr";
 export function Scene(props: WorldSceneProps) {
   const { selfId, players, getSelfPosition, playGesture, warp, faceToward, sendWorldMessage, setPlayerFilter, canEdit, worldState, setWorldState } = props;
   setApi({ selfId, players, getSelfPosition, playGesture, warp, faceToward, sendWorldMessage, setPlayerFilter, canEdit, worldState, setWorldState });
-  const playersRef = useRef(players);
-  playersRef.current = players;
 
   useEffect(() => {
     startListening();
@@ -69,7 +67,7 @@ export function Scene(props: WorldSceneProps) {
     if (!selfId) return;
     sharePronouns();
     const [x, y, z] = getSelfPosition();
-    const crowded = Object.values(playersRef.current).some((p) => p.id !== selfId && Math.hypot(p.position[0] - x, p.position[2] - z) < 1.2);
+    const crowded = Object.values(props.getPlayers()).some((p) => p.id !== selfId && Math.hypot(p.position[0] - x, p.position[2] - z) < 1.2);
     if (!crowded) return;
     // Along z: the spawn is outside the tent's door, facing the fire along
     // x, with the tent behind it and the fire ahead.
@@ -80,7 +78,7 @@ export function Scene(props: WorldSceneProps) {
   return (
     <>
       <Exhibits />
-      <SafetyLoop selfId={selfId} players={players} getSelfPosition={getSelfPosition} />
+      <SafetyLoop selfId={selfId} players={players} getPlayers={props.getPlayers} getSelfPosition={getSelfPosition} />
       <PronounTags players={players} selfId={selfId} />
       <XrSafety />
     </>

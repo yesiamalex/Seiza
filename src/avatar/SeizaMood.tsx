@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from "react";
+import { memo, useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import type { SeizaPhase } from "./seizaEndurance";
@@ -119,7 +119,7 @@ const LAYOUT: { kind: Kind; phases: SeizaPhase[] }[] = [
   { kind: "vein", phases: ["agony"] },
 ];
 
-export function SeizaMood({ phase }: { phase: SeizaPhase | null }) {
+function SeizaMoodParts({ phase }: { phase: SeizaPhase | null }) {
   const sprites = useMemo(() => {
     if (typeof document === "undefined") return [];
     const tex = getTextures();
@@ -190,3 +190,7 @@ export function SeizaMood({ phase }: { phase: SeizaPhase | null }) {
     </group>
   );
 }
+
+/** Memoized: a remote player's avatar re-renders with every step they take
+ *  (its position changes), and this needn't (its props don't). */
+export const SeizaMood = memo(SeizaMoodParts);
