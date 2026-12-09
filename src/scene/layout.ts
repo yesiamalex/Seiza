@@ -912,6 +912,13 @@ export function setSharedScenery(next: { obstacles: Obstacle[]; floors: WorldFlo
   treeClearingListeners.forEach((l) => l());
 }
 
+/** The Seikansen's station boards (src/worlds/Portals.tsx), in any world
+ *  that has them, built-in or a model's. */
+let portalObstacles: Obstacle[] = [];
+export function setPortalObstacles(next: Obstacle[]): void {
+  portalObstacles = next;
+}
+
 /** Furniture people placed in the room (src/edit/WorldObjects.tsx): only
  *  tables, each on its own floor. See placedObstacles in App.tsx. */
 let placedObstacles: Obstacle[] = [];
@@ -984,6 +991,7 @@ export function resolveObstacles(position: THREE.Vector3, radius = PLAYER_RADIUS
     pushOutOf(beachObstacles, position, radius);
   }
   pushOutOf(worldObstacles, position, radius, floorY);
+  pushOutOf(portalObstacles, position, radius);
   pushOutOf(placedObstacles, position, radius, ground ? undefined : (floorY ?? floorHeightAt(position.x, position.z)));
 }
 
@@ -1054,6 +1062,7 @@ export function constrainWalker(position: THREE.Vector3): number {
   if (ground) {
     const floor = ground.constrain(position);
     pushOutOf(worldObstacles, position, PLAYER_RADIUS);
+    pushOutOf(portalObstacles, position, PLAYER_RADIUS);
     pushOutOf(placedObstacles, position, PLAYER_RADIUS, floor);
     return floor;
   }

@@ -1,0 +1,175 @@
+/**
+ * The beach resort after dark: strings of warm bulbs swagged from umbrella
+ * to umbrella down the loungers, bulbs along the kubo's eaves and capiz
+ * lanterns under its roof, bulbs along the pier's rails out to its lamp,
+ * and bamboo tiki torches flickering along the sand. Faint by day, lit as
+ * the sun goes (lampNeed), the bulbs twinkling slowly in turn.
+ *
+ * Cheap: the bulbs are two point clouds (one per twinkle), the poles and
+ * lanterns one mesh, the flames another; three of Seiza's shared lights
+ * (LightPool) for real light, at the kubo, the pier's end and the middle
+ * of the loungers, taken only at night.
+ */
+import { useEffect, useMemo, useRef } from "react";
+import { useFrame } from "@react-three/fiber";
+import * as THREE from "three";
+import { Builder, canvasTexture, lampNeed, noRaycast, paint, type Vec3 } from "../kit";
+import { PIER } from "../layout";
+import { PooledLight } from "../LightPool";
+import { KUBO, LOUNGE_Z, loungeX, sandAt, TORCHES } from "./resortPlan";
+
+/** Warm white, amber, and now and then a blush of pink: a resort's string lights. */
+const BULB_COLORS = ["#ffe2b0", "#ffc98a", "#ffd9a8", "#ffb47a", "#ffd0dc"];
+
+/** A soft round glow: a bulb seen from anywhere. */
+function haloTexture() {
+  return canvasTexture(64, 64, (ctx, w, h) => {
+    const g = ctx.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2);
+    g.addColorStop(0, "rgba(255,255,255,1)");
+    g.addColorStop(0.2, "rgba(255,255,255,0.8)");
+    g.addColorStop(0.5, "rgba(255,255,255,0.18)");
+    g.addColorStop(1, "rgba(255,255,255,0)");
+    ctx.clearRect(0, 0, w, h);
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, w, h);
+  });
+}
+
+/** Where each bulb hangs, split in two for the twinkle; the poles, wires
+ *  and lantern frames; the flames. */
+function build() {
+  const bulbs: [Vec3[], Vec3[]] = [[], []];
+  const wire = new Builder();
+  const flames = new Builder();
+  let n = 0;
+  const bulb = (p: Vec3) => bulbs[n++ % 2].push(p);
+  /** A swag of bulbs from `a` to `b`, `drop` at its middle, a bulb every `every` metres. */
+  const swag = (a: Vec3, b: Vec3, drop: number, every = 0.55) => {
+    wire.sag(a, b, drop, 0.006, "#2a2522", 8);
+    const length = Math.hypot(b[0] - a[0], b[2] - a[2]);
+    const count = Math.max(2, Math.round(length / every));
+    for (let i = 1; i < count; i++) {
+      const t = i / count;
+      bulb([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t - drop * 4 * t * (1 - t) - 0.04, a[2] + (b[2] - a[2]) * t]);
+    }
+  };
+
+  // Down the loungers, umbrella top to umbrella top (their finials at 2.47 m).
+  const tops: Vec3[] = LOUNGE_Z.map((z) => {
+    const x = loungeX(z) - 0.2;
+    return [x, sandAt(x, z) + 2.47, z];
+  });
+  for (let i = 1; i < tops.length; i++) {
+    const long = tops[i][2] - tops[i - 1][2] > 5;
+    // The long one (over the way to the pier) sags less, to clear heads.
+    swag(tops[i - 1], tops[i], long ? 0.32 : 0.4, long ? 0.6 : 0.5);
+  }
+  // On to the kubo's eave at the north end.
+  {
+    const [kx, , kz] = KUBO;
+    const ky = sandAt(kx, kz);
+    swag(tops[tops.length - 1], [kx + 1.7, ky + 2.45, kz - 1.75], 0.45);
+    // Along both eaves of the kubo, and across its seaward front.
+    for (const s of [-1, 1]) swag([kx + s * 1.7, ky + 2.45, kz - 1.75], [kx + s * 1.7, ky + 2.45, kz + 1.75], 0.12, 0.35);
+    // Capiz lanterns under the roof: a bamboo hoop, shell panes, a glow.
+    for (const dz of [-0.9, 0.9]) {
+      const at: Vec3 = [kx + 0.2, ky + 2.35, kz + dz];
+      wire.bar([at[0], ky + 2.85, at[2]], [at[0], at[1] + 0.22, at[2]], 0.006, "#2a2522");
+      wire.cylinder(0.17, 0.12, 0.34, at, "#f3e6c8", undefined, 8);
+      wire.cylinder(0.18, 0.18, 0.025, [at[0], at[1] + 0.17, at[2]], "#c9b06a", undefined, 8);
+      bulb(at);
+      bulb([at[0], at[1] - 0.06, at[2]]);
+    }
+  }
+  // Along both rails of the pier's level part, out to its end.
+  for (const z of [PIER.z0 + 0.08, PIER.z1 - 0.08]) {
+    for (let x = PIER.ramp + 0.3; x < PIER.x1 - 0.1; x += 0.7) bulb([x, PIER.deck + 0.92, z]);
+  }
+  // The lamp on the post at its end, a lantern on top.
+  wire.box([0.2, 0.26, 0.2], [PIER.x1 - 0.15, PIER.deck + 1.7, PIER.z0 + 0.1], "#2b2d30");
+  bulb([PIER.x1 - 0.15, PIER.deck + 1.7, PIER.z0 + 0.1]);
+  bulb([PIER.x1 - 0.15, PIER.deck + 1.66, PIER.z0 + 0.1]);
+
+  // Tiki torches: a bamboo pole, a woven cup, a flame.
+  for (const [x, z] of TORCHES) {
+    const y = sandAt(x, z);
+    wire.cylinder(0.035, 0.045, 1.55, [x, y + 0.775, z], "#b0904f", undefined, 6);
+    for (const h of [0.35, 0.8, 1.25]) wire.cylinder(0.05, 0.05, 0.03, [x, y + h, z], "#7a5f33", undefined, 6);
+    wire.cylinder(0.09, 0.05, 0.2, [x, y + 1.62, z], "#6a5030", undefined, 8);
+    flames.raw(new THREE.ConeGeometry(0.07, 0.26, 7).translate(x, y + 1.85, z), "#ff9a3c");
+    flames.raw(new THREE.ConeGeometry(0.04, 0.17, 6).translate(x, y + 1.82, z), "#ffe08a");
+    bulb([x, y + 1.86, z]);
+  }
+
+  const cloud = (points: Vec3[], seed: number) => {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.Float32BufferAttribute(points.flat(), 3));
+    const color = new THREE.Color();
+    const colors: number[] = [];
+    points.forEach((_, i) => {
+      color.set(BULB_COLORS[(i * 7 + seed) % BULB_COLORS.length]);
+      colors.push(color.r, color.g, color.b);
+    });
+    g.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
+    g.computeBoundingSphere();
+    return g;
+  };
+  return { points: [cloud(bulbs[0], 0), cloud(bulbs[1], 3)], wire: wire.build(), flames: flames.build() };
+}
+
+/** Where the shared lights go: inside the kubo, over the pier's end, and the loungers' middle. */
+const LIGHTS: Vec3[] = [
+  [KUBO[0] + 0.2, sandAt(KUBO[0], KUBO[2]) + 2.2, KUBO[2]],
+  [PIER.x1 - 0.4, PIER.deck + 1.6, (PIER.z0 + PIER.z1) / 2],
+  [loungeX(60.5) - 0.2, sandAt(loungeX(60.5), 60.5) + 2.2, 58.5],
+];
+
+export function ResortLights() {
+  const parts = useMemo(build, []);
+  const materials = useMemo(() => {
+    const halo = haloTexture();
+    return {
+      halo,
+      bulbs: [0, 1].map(() => new THREE.PointsMaterial({ size: 0.3, map: halo, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false })),
+      wire: paint(),
+      flames: new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }),
+    };
+  }, []);
+  useEffect(
+    () => () => {
+      parts.points.forEach((g) => g.dispose());
+      parts.wire.dispose();
+      parts.flames.dispose();
+      materials.halo.dispose();
+      materials.bulbs.forEach((m) => m.dispose());
+      materials.wire.dispose();
+      materials.flames.dispose();
+    },
+    [parts, materials]
+  );
+  const level = useRef(0);
+  useFrame(({ clock }) => {
+    const night = lampNeed();
+    const t = clock.elapsedTime;
+    level.current = 3.2 * night;
+    // Slow, and out of step: one string brightens as the other dims.
+    const twinkle = 0.5 + 0.5 * Math.sin(t * 0.9);
+    materials.bulbs[0].opacity = 0.15 + night * (0.55 + 0.45 * twinkle);
+    materials.bulbs[1].opacity = 0.15 + night * (1 - 0.45 * twinkle);
+    // The flames: never quite still, and dimmer by day.
+    const flicker = 0.82 + 0.1 * Math.sin(t * 11.3) + 0.08 * Math.sin(t * 17.9 + 1.7);
+    materials.flames.color.setScalar((0.55 + 0.45 * night) * flicker);
+  });
+  return (
+    <>
+      {parts.points.map((g, i) => (
+        <points key={i} geometry={g} material={materials.bulbs[i]} raycast={noRaycast} userData={{ navIgnore: true }} />
+      ))}
+      <mesh geometry={parts.wire} material={materials.wire} raycast={noRaycast} userData={{ navIgnore: true }} />
+      <mesh geometry={parts.flames} material={materials.flames} raycast={noRaycast} userData={{ navIgnore: true }} />
+      {LIGHTS.map((p, i) => (
+        <PooledLight key={i} position={p} color={i === 1 ? "#ffd9a0" : "#ffc480"} intensityRef={level} distance={9} />
+      ))}
+    </>
+  );
+}

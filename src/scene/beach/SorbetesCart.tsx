@@ -18,10 +18,9 @@ import { encodeAvatarSpec } from "../../avatar/designer/avatarSpec";
 import { getAddonAvatar, LOCAL_AVATAR } from "../../addons/avatars";
 import { L } from "../../i18n/lang";
 import { bell, ISKO, openMenu, SORBETES_KNOWLEDGE } from "./sorbetes";
+import { CART_X, CART_Z } from "./resortPlan";
 
 /** The cart, at the top of the sand by the loungers' north end. */
-const CART_Z = 52.6;
-const CART_X = coastX(CART_Z) + 1.6;
 const CART_Y = shoreY(CART_X - coastX(CART_Z));
 
 const ISKO_LOOK = encodeAvatarSpec({

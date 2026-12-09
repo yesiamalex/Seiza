@@ -23,6 +23,7 @@ import {
   type Obstacle,
   type Seat,
 } from "../../../src/scene/layout";
+import { resortFootprints } from "../../../src/scene/beach/resortPlan";
 
 export const Y = FIELD_Y;
 
@@ -73,10 +74,17 @@ export const BENCH_YAW = Math.PI;
 /**
  * Cottages on the sand, as at any beach in the Philippines: a bamboo floor
  * on stilts, open on every side, under a nipa roof. You sit on the front
- * edge, facing the sea.
+ * edge, facing the sea. One at each end of the beach resort (its loungers,
+ * kubo bar, pier and cart: src/scene/beach/resortPlan.ts), clear of it.
  */
 export const COTTAGE = { size: 2.6, floor: 0.62, eave: 2.35, ridge: 3.8, overhang: 0.55 };
-export const COTTAGES: { x: number; z: number }[] = [48.5, 63.5].map((z) => ({ x: coastX(z) + 3.2, z }));
+export const COTTAGES: { x: number; z: number }[] = [35, 76].map((z) => ({ x: coastX(z) + 3.2, z }));
+/** How far a cottage reaches from its middle, roof and all. */
+export const COTTAGE_REACH = COTTAGE.size / 2 + COTTAGE.overhang;
+
+/** The beach resort's ground, and a margin, kept clear of palms. */
+const RESORT = resortFootprints();
+const inResort = (x: number, z: number, margin: number) => RESORT.some((r) => x > r.minX - margin && x < r.maxX + margin && z > r.minZ - margin && z < r.maxZ + margin);
 
 // --- the palms ------------------------------------------------------------------
 
@@ -103,10 +111,13 @@ function rand(seed: number): number {
  *  each cottage and a few back on the grass at the meadow's corner. */
 export const PALMS: Palm[] = (() => {
   const palms: Palm[] = [];
-  for (let i = 0; i < 13; i++) {
-    const z = FIELD.minZ + 2.5 + i * 2.55 + (rand(i) - 0.5) * 1.2;
-    const x = coastX(z) + 0.6 + rand(i + 40) * 2.2;
-    if (COTTAGES.some((c) => Math.hypot(c.x - x, c.z - z) < 3.6)) continue;
+  // Past either end of the resort too, round the cottages there.
+  for (let i = 0; i < 20; i++) {
+    const z = FIELD.minZ - 6 + i * 2.55 + (rand(i) - 0.5) * 1.2;
+    // Where it would stand on a torch or a lounger, try it a step up or down the sand.
+    const free = (x: number) => !COTTAGES.some((c) => Math.hypot(c.x - x, c.z - z) < 3.6) && !inResort(x, z, 0.6);
+    const x = [0, 1.4, -1.4].map((dx) => coastX(z) + 0.6 + rand(i + 40) * 2.2 + dx).find(free);
+    if (x === undefined) continue;
     palms.push({ x, z, y: shoreGround(x, z), height: 6.2 + rand(i + 80) * 2.6, leanYaw: -Math.PI / 2 + (rand(i + 9) - 0.5) * 0.9, lean: 0.8 + rand(i + 3) * 1.6, seed: i });
   }
   // On the grass between the meadow and the sand.

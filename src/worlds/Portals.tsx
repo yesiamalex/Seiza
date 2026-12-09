@@ -18,7 +18,7 @@ import { type ThreeEvent } from "@react-three/fiber";
 import * as THREE from "three";
 import type { PortalConfig, PortalWorld } from "../config/worldConfig";
 import { L, useLang } from "../i18n/lang";
-import { floorHeightAt } from "../scene/layout";
+import { floorHeightAt, makeObstacle, setPortalObstacles } from "../scene/layout";
 import { pillButtonStyle } from "../ui/styles";
 import { boardingUrl, type Traveller } from "./handoff";
 
@@ -132,6 +132,15 @@ export function Portals({ config, builtin }: { config: PortalConfig; builtin: bo
   // Side by side across the row, which faces `facing`.
   const across = [Math.cos(config.facing), -Math.sin(config.facing)];
   const first = -((config.worlds.length - 1) * spacing) / 2;
+  // Each board and its posts, solid: walked into, not through. (Under its
+  // foot, at 1.2 m, is no way past for anyone standing.)
+  useEffect(() => {
+    setPortalObstacles(
+      config.worlds.map((_, i) => makeObstacle(x + across[0] * (first + i * spacing), z + across[1] * (first + i * spacing), SIGN.w / 2, 0.09, config.facing))
+    );
+    return () => setPortalObstacles([]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [config, x, z, spacing]);
   return (
     <>
       {config.worlds.map((world, i) => {

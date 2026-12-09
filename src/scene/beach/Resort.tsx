@@ -11,34 +11,13 @@ import { useEffect, useMemo } from "react";
 import * as THREE from "three";
 import { Builder, Clickable, canvasTexture, noRaycast, paint } from "../kit";
 import { SeatPad } from "../SeatPad";
-import { bedSeat, coastX, makeObstacle, PIER, pierHeight, SEAT_HEIGHT, setBeachObstacles, SHORE, shoreY, type Obstacle, type Seat } from "../layout";
+import { bedSeat, makeObstacle, PIER, pierHeight, SEAT_HEIGHT, setBeachObstacles, SHORE, type Obstacle, type Seat } from "../layout";
+import { KUBO, LIFEGUARD, LIFEGUARD_SEAT, LOUNGE_Z, loungeX, MOORED, PAIR, sandAt, STOOL_DZ, STOOL_TOP, TORCHES } from "./resortPlan";
+import { ResortLights } from "./ResortLights";
 import { buildVehicle } from "../../addons/exer/vehicles";
 import { setVehicle } from "../../addons/exer/ride";
 import { warpSelf } from "../../player/selfWarp";
 import { L } from "../../i18n/lang";
-
-/** The sand's height at (x, z). */
-const sandAt = (x: number, z: number) => shoreY(Math.max(0, x - coastX(z)));
-
-/** The loungers: in pairs up the beach, a little up from the water, facing the sea (+x). */
-const LOUNGE_Z = [43.5, 47.5, 56.5, 60.5, 64.5];
-const loungeX = (z: number) => coastX(z) + 4.2;
-const PAIR = [-0.55, 0.55];
-
-/** Where the moored bangka lies, and where you're put in it to take it out (past the pier's end). */
-/** Where the bangka is tied up (its driver's seat): alongside the pier's north
- *  side, bow to the sea, so the water off the pier's end is clear to cast
- *  into (moored across the end, every cast landed in the boat). Its hull
- *  runs from 0.75 m behind this to 3.45 m ahead. */
-const MOORED: [number, number] = [PIER.x1 - 3.0, PIER.z1 + 2.0];
-
-/** The lifeguard's chair: up on its legs by the water, facing the sea. */
-const LIFEGUARD: [number, number] = [coastX(40) + 8.5, 39.5];
-/** Its seat's top, above the sand. */
-const LIFEGUARD_SEAT = 1.85;
-/** The kubo's bar stools: in a row seaward of its counter, their tops this high. */
-const STOOL_DZ = [-0.8, 0, 0.8];
-const STOOL_TOP = 0.745;
 
 /** Facing the sea (+x): an avatar at yaw y faces (-sin y, -cos y). */
 const TO_SEA = -Math.PI / 2;
@@ -68,7 +47,8 @@ export function resortSeats(): Seat[] {
 }
 
 /** What you bump into on the beach: each pair of loungers with its table
- *  and umbrella, the kubo's posts, counter and stools, the lifeguard's chair. */
+ *  and umbrella, the kubo's posts, counter and stools, the lifeguard's chair,
+ *  the pier's rails. */
 export function resortObstacles(): Obstacle[] {
   const out: Obstacle[] = [];
   for (const z of LOUNGE_Z) out.push(makeObstacle(loungeX(z) - 0.05, z, 0.92, 0.86));
@@ -78,6 +58,9 @@ export function resortObstacles(): Obstacle[] {
   for (const dz of STOOL_DZ) out.push(makeObstacle(kx + 1.25, kz + dz, 0.16, 0.16));
   const [lx, lz] = LIFEGUARD;
   out.push(makeObstacle(lx, lz, 0.66, 0.66));
+  for (const [x, z] of TORCHES) out.push(makeObstacle(x, z, 0.07, 0.07));
+  // The pier's rails, both sides of its level part: walk out along it, not off it.
+  for (const z of [PIER.z0 + 0.08, PIER.z1 - 0.08]) out.push(makeObstacle((PIER.ramp + PIER.x1) / 2, z, (PIER.x1 - PIER.ramp) / 2, 0.05));
   return out;
 }
 
@@ -223,9 +206,6 @@ function build() {
   return { solid: b.build(), canvas: canvas.build() };
 }
 
-/** The kubo's place (its sign hangs off the eaves toward the sea). */
-const KUBO: [number, number, number] = [coastX(70) + 2.6, 0, 70.5];
-
 /** A painted sign: a name in big letters, a line under it. */
 function signTexture(name: string, line: string, ground: string, ink: string, accent: string) {
   return canvasTexture(512, 112, (ctx, w, h) => {
@@ -304,6 +284,7 @@ export function Resort({ onSit, occupiedSeatId }: { onSit?: (seat: Seat) => void
       <mesh geometry={parts.solid} material={materials.solid} castShadow receiveShadow userData={{ navIgnore: true }} />
       <mesh geometry={parts.canvas} material={materials.canvas} castShadow raycast={noRaycast} userData={{ navIgnore: true }} />
       <primitive object={boat} />
+      <ResortLights />
       <Clickable onClick={takeBoat}>
         <mesh position={[MOORED[0] + 1.35, SHORE.seaY + 0.5, MOORED[1]]} visible={false} userData={{ navIgnore: true, label: L("Take the bangka out", "バンカーで海へ") }}>
           <boxGeometry args={[4.4, 1.2, 1.6]} />
@@ -314,6 +295,17 @@ export function Resort({ onSit, occupiedSeatId }: { onSit?: (seat: Seat) => void
       {/* Up on its legs, the lifeguard's seat is seen from below, where its pad
           (flat, facing up) can't be clicked: the chair itself, its seat and
           back, is what takes the click. */}
+      {/* The same for the kubo's stools: the whole stool, not only the small
+          pad on its top, which is hard to find without a hover (a phone). */}
+      {onSit &&
+        STOOL_DZ.map((dz, k) => (
+          <Clickable key={k} onClick={() => onSit(seats.find((seat) => seat.id === `beach-kubo-stool-${k}`)!)}>
+            <mesh position={[KUBO[0] + 1.25, kuboY + STOOL_TOP / 2 + 0.05, KUBO[2] + dz]} visible={false} userData={{ navIgnore: true, label: L("Sit at the bar", "カウンターに座る") }}>
+              <boxGeometry args={[0.5, STOOL_TOP + 0.1, 0.5]} />
+              <meshBasicMaterial />
+            </mesh>
+          </Clickable>
+        ))}
       {onSit && (
         <Clickable onClick={() => onSit(seats.find((seat) => seat.id === "beach-lifeguard")!)}>
           <mesh position={[LIFEGUARD[0] - 0.05, sandAt(...LIFEGUARD) + LIFEGUARD_SEAT + 0.3, LIFEGUARD[1]]} visible={false} userData={{ navIgnore: true, label: L("Sit in the lifeguard's chair", "監視台に座る") }}>

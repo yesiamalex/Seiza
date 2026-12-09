@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { CAMPFIRE, coastX, FIELD, SHORE, TENT } from "../../../src/scene/layout";
-import { BENCHES, COTTAGE, COTTAGES, HALL, PALMS, parolSeason, POLES, tulayObstacles, tulaySeats } from "./plan";
+import { BENCHES, COTTAGE, COTTAGE_REACH, COTTAGES, HALL, PALMS, parolSeason, POLES, tulayObstacles, tulaySeats } from "./plan";
 import world from "../world/world.json";
+import { resortFootprints } from "../../../src/scene/beach/resortPlan";
 
 const inField = (x: number, z: number, margin = 0) =>
   x > FIELD.minX + margin && x < FIELD.maxX - margin && z > FIELD.minZ + margin && z < FIELD.maxZ - margin;
@@ -27,6 +28,15 @@ describe("Tulay's plan", () => {
       expect(fromCoast).toBeGreaterThan(0);
       expect(c.x + COTTAGE.size / 2 - coastX(c.z)).toBeLessThan(SHORE.toWater - 2);
     }
+  });
+
+  it("keeps the cottages and palms off the beach resort's loungers, kubo, lifeguard's chair, cart and pier", () => {
+    const resort = resortFootprints();
+    const overlaps = (x0: number, x1: number, z0: number, z1: number) => resort.some((r) => x0 < r.maxX && x1 > r.minX && z0 < r.maxZ && z1 > r.minZ);
+    for (const c of COTTAGES) expect(overlaps(c.x - COTTAGE_REACH, c.x + COTTAGE_REACH, c.z - COTTAGE_REACH, c.z + COTTAGE_REACH)).toBe(false);
+    for (const p of PALMS) expect(overlaps(p.x - 0.3, p.x + 0.3, p.z - 0.3, p.z + 0.3)).toBe(false);
+    // Still a row of them along the sand.
+    expect(PALMS.length).toBeGreaterThan(10);
   });
 
   it("keeps the palms off the cottages, the hall, and each other", () => {
