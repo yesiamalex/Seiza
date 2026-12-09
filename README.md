@@ -122,7 +122,12 @@ For the full guide, see [DOCS.md](DOCS.md).
     <td align="center"><sub>Down in its hall: Seisoku Band plays a show</sub></td>
   </tr>
   <tr>
-    <td colspan="2" align="center"><img src="docs/media/chairlift-lights.jpg" width="480" alt="At night, the chairlift's bottom station glows under its roof, fairy lights in every colour along its eaves and the cable, a Christmas tree lit beside it."><br><sub>The chairlift at Christmas</sub></td>
+    <td width="50%"><img src="docs/media/chairlift-lights.jpg" alt="At night, the chairlift's bottom station glows under its roof, fairy lights in every colour along its eaves and the cable, a Christmas tree lit beside it."></td>
+    <td width="50%"><img src="docs/media/fireworks.gif" alt="Night from the end of Seishore's pier, its rail lights glowing: Seinabi's fireworks go up over the sea, bursts coming faster into a crescendo, then a slow golden willow."></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>The chairlift at Christmas</sub></td>
+    <td align="center"><sub>Seinabi: fireworks for the whole room, from the Edit panel</sub></td>
   </tr>
 </table>
 
