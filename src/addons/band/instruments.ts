@@ -1,5 +1,5 @@
 import { sfxOutput } from "../../audio/sfx";
-import { noiseHit, toneHit, voice, type Voice } from "../sound";
+import { finished, lasts, noiseHit, toneHit, voice, type Voice } from "../sound";
 import { loadSamples, readySamples, warmSamples } from "../samples";
 
 export const INSTRUMENTS = ["drums", "kit", "taiko", "keys", "kulintang", "guitar", "ukulele", "electric", "bass", "violin", "shaker", "lightstick"] as const;
@@ -272,6 +272,7 @@ export function playDrum(pad: number, distance?: number) {
     default: // closed hat
       noiseHit(v, { frequency: 9000, duration: 0.05, gain: 0.3, type: "highpass" });
   }
+  finished(v);
 }
 
 const kick = (v: Voice) => {
@@ -357,6 +358,7 @@ export function playKit(piece: number, distance?: number) {
     default: // closed hat
       noiseHit(v, { frequency: 9500, duration: 0.05, gain: 0.32, type: "highpass" });
   }
+  finished(v);
 }
 
 /** The longest a held key rings before it lets go by itself. */
@@ -554,6 +556,7 @@ function strum(v: Voice, notes: number[], to: AudioNode, gain: number, spread: n
     g.gain.value = gain;
     source.connect(g).connect(to);
     source.start(v.t + delay + i * spread);
+    lasts(v, v.t + delay + i * spread + source.buffer.duration / rate);
     return source;
   });
 }
@@ -587,6 +590,7 @@ function acoustic(notes: number[], distance?: number) {
   // One string picked rings a little louder than each of a strum's.
   strum(v, notes, body, single ? 0.75 : 0.48, 0.016);
   noiseHit(v, { frequency: 3500, duration: 0.025, gain: single ? 0.045 : 0.07, q: 1.5 });
+  finished(v);
 }
 
 /** The ukulele's nylon strings: softer under the finger, a shorter ring. */
@@ -606,6 +610,7 @@ function ukulele(notes: number[], distance?: number) {
   const body = chain(filter(v.ctx, "highpass", 140, 0.7), filter(v.ctx, "peaking", 420, 1.1, 4), filter(v.ctx, "peaking", 2400, 1, 2), filter(v.ctx, "highshelf", 4500, 0.7, -5), v.out);
   strum(v, notes, body, single ? 0.8 : 0.55, 0.013, NYLON);
   noiseHit(v, { frequency: 2600, duration: 0.02, gain: single ? 0.03 : 0.05, q: 1.2 });
+  finished(v);
 }
 
 const curves = new Map<string, Float32Array>();
@@ -628,7 +633,7 @@ function shaper(drive: number, lean = 0) {
 
 /**
  * The lead guitar, as a rock rig is: the strings into a tight low cut, an
- * overdriven valve amp (oversampled, so the fizz doesn't alias), a mid
+ * overdriven valve amp (oversampled twice, so little of its fizz aliases), a mid
  * shape (scooped for chords, pushed for a lead), a presence lift, and a
  * speaker cabinet rolling the top off. A power chord is double-tracked, a
  * second strum a hair later and a few cents up, for its width; a lead note
@@ -645,7 +650,7 @@ function amped(notes: number[], distance?: number) {
   const lead = notes.length === 1;
   const amp = v.ctx.createWaveShaper();
   amp.curve = shaper(lead ? 5 : 6, 0.2);
-  amp.oversample = "4x";
+  amp.oversample = "2x";
   const level = v.ctx.createGain();
   level.gain.value = lead ? 0.6 : 0.5;
   const input = chain(
@@ -676,7 +681,9 @@ function amped(notes: number[], distance?: number) {
     for (const s of sources) depth.connect(s.playbackRate);
     lfo.start(v.t);
     lfo.stop(v.t + 2.6);
+    lasts(v, v.t + 2.6);
   }
+  finished(v);
 }
 
 /**
@@ -716,6 +723,7 @@ function slapNote(midi: number, distance: number | undefined, pop: boolean) {
   // The thumb on the frets, or the finger letting the string snap back.
   noiseHit(v, { frequency: pop ? 3800 : 2600, duration: pop ? 0.025 : 0.035, gain: pop ? 0.22 : 0.18, q: 0.9 });
   if (!pop) noiseHit(v, { frequency: 180, duration: 0.05, gain: 0.12, q: 0.7 });
+  finished(v);
 }
 
 function bassNote(root: number, distance?: number) {
@@ -734,6 +742,7 @@ function bassNote(root: number, distance?: number) {
   toneHit(v, { frequency: hz(root), duration: 1.3, gain: 0.22, attack: 0.008 });
   // The thumb's thump on the string.
   noiseHit(v, { frequency: 700, duration: 0.03, gain: 0.05, q: 0.8 });
+  finished(v);
 }
 
 /**
@@ -751,6 +760,7 @@ export function playGong(gong: number, distance?: number) {
   toneHit(v, { frequency: f * 2.01, duration: 0.9, gain: 0.14 });
   toneHit(v, { frequency: f * 2.76, duration: 0.4, gain: 0.07 });
   noiseHit(v, { frequency: 1600, duration: 0.02, gain: 0.07, q: 1.2 });
+  finished(v);
 }
 
 /** The taiko: a deep, long don on the face that fills the room and rings
@@ -768,6 +778,7 @@ export function playTaiko(note: number, distance?: number) {
     toneHit(v, { frequency: 1250, duration: 0.05, gain: 0.28, type: "triangle" });
     noiseHit(v, { frequency: 2600, duration: 0.04, gain: 0.45, q: 3 });
   }
+  finished(v);
 }
 
 /** The shaker: seeds hitting the shell, a rattle of two quick grains. */
@@ -777,6 +788,7 @@ export function playShaker(note: number, distance?: number) {
   const g = note === 0 ? 1 : 0.5;
   noiseHit(v, { frequency: 6500, duration: 0.06, gain: 0.3 * g, q: 1.4 });
   noiseHit(v, { frequency: 8200, duration: 0.05, gain: 0.18 * g, q: 1.2, delay: 0.018 });
+  finished(v);
 }
 
 /** One string picked (see PICK_BASE), on whichever worn instrument. */

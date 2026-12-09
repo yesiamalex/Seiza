@@ -79,6 +79,8 @@ interface Fixture {
   /** Its brightness, smoothed, for ranking (RANK_SMOOTHING). */
   smoothed: number;
   position: THREE.Vector3;
+  /** Whether a render has placed its anchor yet. */
+  placed: boolean;
 }
 
 const fixtures = new Set<Fixture>();
@@ -114,6 +116,7 @@ export function PooledLight({ position, color, intensity = 0, intensityRef, colo
       heldSince: -Infinity,
       smoothed: -1,
       position: new THREE.Vector3(),
+      placed: false,
     }),
     // One fixture for the component's life; its fields update below.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -162,12 +165,20 @@ export function LightPool() {
     const ranked: { fixture: Fixture; score: number }[] = [];
     for (const fixture of fixtures) {
       if (!fixture.anchor) continue;
-      fixture.anchor.getWorldPosition(fixture.position);
       const intensity = fixture.intensityRef ? fixture.intensityRef.current : fixture.intensity;
       if (intensity <= 0) {
         fixture.lastSeen = -Infinity;
         fixture.smoothed = 0;
         continue;
+      }
+      // Where the last render put it (a frame behind is nothing for a
+      // light); asking for its world position would redo every matrix
+      // above it, for each of hundreds of fixtures, every frame. The first
+      // time, before any render has placed it, it's worked out.
+      if (fixture.placed) fixture.position.setFromMatrixPosition(fixture.anchor.matrixWorld);
+      else {
+        fixture.anchor.getWorldPosition(fixture.position);
+        fixture.placed = true;
       }
       fixture.smoothed = fixture.smoothed < 0 ? intensity : fixture.smoothed + (intensity - fixture.smoothed) * (1 - Math.exp(-step / RANK_SMOOTHING));
       const reach = Math.min(fixture.distance, Math.sqrt(intensity / REACH_THRESHOLD));

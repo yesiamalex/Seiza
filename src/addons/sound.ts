@@ -10,7 +10,16 @@ export interface Voice {
   /** Connect to this. */
   out: AudioNode;
   t: number;
+  /** When the last of what's been played on it ends, on the audio clock
+   *  (the hits raise it). Shared by a voice's copies (`{ ...v, out }`). */
+  span: { end: number; send?: AudioNode };
 }
+
+/** How long after a chain's last sound or a choke's fade it's let go. */
+const TAIL = 0.15;
+/** Lets `node` go `after` seconds of the audio clock from now: a chain
+ *  still connected is worked every 128 samples, sounding or not. */
+const letGo = (node: AudioNode, ctx: AudioContext, at: number) => setTimeout(() => node.disconnect(), Math.max(0, at - ctx.currentTime) * 1000);
 
 /** What the next sounds made inside `scheduled` take: when, how hard, and whose. */
 let pending: { at: number; velocity: number; choke?: string } | null = null;
@@ -37,7 +46,9 @@ export function scheduled<T>(at: number, options: { velocity?: number; choke?: s
 export function silence(choke: string, at: number) {
   const last = chokes.get(choke);
   if (!last) return;
-  last.node.gain.setTargetAtTime(0, Math.max(last.ctx.currentTime, at), 0.02);
+  const when = Math.max(last.ctx.currentTime, at);
+  last.node.gain.setTargetAtTime(0, when, 0.02);
+  letGo(last.node, last.ctx, when + TAIL);
   chokes.delete(choke);
 }
 
@@ -53,20 +64,40 @@ export function voice(gain = 1, distance?: number, falloff = 18, life = 4, wet =
   const node = ctx.createGain();
   node.gain.value = level;
   node.connect(output.out);
+  let send: GainNode | undefined;
   if (wet > 0) {
-    const send = ctx.createGain();
+    send = ctx.createGain();
     send.gain.value = wet;
     node.connect(send).connect(reverb(ctx, output.out));
+    // The reverb's send goes too (the room rings on by itself).
+    letGo(send, ctx, t + life);
   }
   if (pending?.choke) {
     const last = chokes.get(pending.choke);
-    // A quick fade, not a click.
-    if (last && last.ctx === ctx) last.node.gain.setTargetAtTime(0, t, 0.02);
+    // A quick fade, not a click; then it's done with.
+    if (last && last.ctx === ctx) {
+      last.node.gain.setTargetAtTime(0, t, 0.02);
+      letGo(last.node, ctx, t + TAIL);
+    }
     chokes.set(pending.choke, { node, ctx });
   }
   // Let the chain go once everything on it has finished (`life` seconds after it starts).
-  setTimeout(() => node.disconnect(), (life + (t - ctx.currentTime)) * 1000);
-  return { ctx, out: node, t };
+  letGo(node, ctx, t + life);
+  return { ctx, out: node, t, span: { end: t, send } };
+}
+
+/** That everything played on `v` ends by `end` (or by what its hits said):
+ *  its chain is let go then, not `life` after it starts. Only for a voice
+ *  whose every source is known to stop: one held open mustn't call it. */
+export function finished(v: Voice, end = v.span.end) {
+  const at = Math.max(end, v.span.end) + TAIL;
+  letGo(v.out, v.ctx, at);
+  if (v.span.send) letGo(v.span.send, v.ctx, at);
+}
+
+/** Notes that something on `v` sounds until `end`. */
+export function lasts(v: Voice, end: number) {
+  if (end > v.span.end) v.span.end = end;
 }
 
 /** One reverb for everything that asks: a convolver whose echo is decaying
@@ -118,6 +149,7 @@ export function noiseHit(
   source.connect(filter).connect(env).connect(v.out);
   source.start(t, Math.random() * 1.5);
   source.stop(t + o.duration + 0.05);
+  lasts(v, t + o.duration + 0.05);
 }
 
 /** A pitched note with an exponential tail. */
@@ -136,6 +168,7 @@ export function toneHit(
   osc.connect(env).connect(v.out);
   osc.start(t);
   osc.stop(t + o.duration + 0.05);
+  lasts(v, t + o.duration + 0.05);
 }
 
 function envelope(ctx: AudioContext, t: number, gain: number, duration: number, attack: number) {
