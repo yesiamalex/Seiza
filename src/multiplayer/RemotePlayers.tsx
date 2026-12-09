@@ -352,7 +352,7 @@ function RemotePlayerAvatar({
       <SeizaMood phase={seiza.phase} />
       {/* Only does anything while this player is in a headset. */}
       <TrackedBody vrm={vrm} source={player.id} layerWeightsRef={layerWeightsRef} />
-      <NameTag name={player.displayName} position={ORIGIN} speaking={speakingLevel > SPEAKING_THRESHOLD} />
+      <NameTag name={player.displayName} position={ORIGIN} speaking={speakingLevel > SPEAKING_THRESHOLD} megaphone={!!player.media?.megaphone && !player.media.micMuted} />
       {/* Clear of both the name tag (1.9m) and the speaker glyph that
           sits just above it (~2.2m) — at 2.22 the bubble and the glyph
           drew straight through each other whenever somebody typed while

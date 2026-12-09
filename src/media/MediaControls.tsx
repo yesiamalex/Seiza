@@ -39,6 +39,7 @@ export function MediaControls({ media, voiceEnabled, onShareScreen, onStopScreen
 
   const peerCount = Object.keys(media.speakingLevels).length;
   const anyoneSpeaking = Object.values(media.speakingLevels).some((level) => level > 0.05);
+  const onAir = media.megaphone && !!canMegaphone;
 
   return (
     <div style={{ position: "relative", display: "flex", alignItems: "center", gap: 4 }}>
@@ -60,14 +61,16 @@ export function MediaControls({ media, voiceEnabled, onShareScreen, onStopScreen
         <button
           type="button"
           className="seiza-bar-btn"
-          style={media.muted ? barButtonStyle : barButtonActiveStyle}
+          // On the megaphone, the mic's on air to the whole room: amber, as the megaphone is.
+          style={media.muted ? barButtonStyle : onAir ? MEGAPHONE_ON : barButtonActiveStyle}
           onClick={media.toggleMute}
           aria-pressed={!media.muted}
           aria-label={media.muted ? L("Unmute microphone", "マイクのミュートを解除") : L("Mute microphone", "マイクをミュート")}
           title={media.muted ? L("Unmute", "ミュート解除") : L("Mute", "ミュート")}
         >
           {media.muted ? <MicOffIcon /> : <MicIcon />}
-          {!media.muted && <MicMeter read={media.readMicLevel} color="#7CFF9E" />}
+          {/* On the megaphone, its bars amber too, and they swell the megaphone's glow. */}
+          {!media.muted && <MicMeter key={onAir ? "air" : "room"} read={media.readMicLevel} color={onAir ? AMBER : "#7CFF9E"} onLevel={onAir ? (v) => glow(megaphoneButton.current, v) : undefined} />}
           <span className={BAR_LABEL_CLASS}>{media.muted ? L("Unmute", "ミュート解除") : L("Mute", "ミュート")}</span>
         </button>
       )}
@@ -92,10 +95,9 @@ export function MediaControls({ media, voiceEnabled, onShareScreen, onStopScreen
           aria-label={media.megaphone ? L("Turn the megaphone off", "メガホンをオフ") : L("Megaphone: everyone in the room hears you, wherever they are", "メガホン:部屋の全員に、どこにいても聞こえます")}
           title={media.megaphone ? L("Megaphone on: everyone hears you", "メガホン中:全員に聞こえます") : L("Megaphone: everyone in the room hears you", "メガホン:部屋の全員に聞こえます")}
         >
+          {/* On air: a glow round it that swells with the voice it's
+              carrying (driven by the mic's meter, beside it). */}
           <MegaphoneIcon />
-          {/* On air: the meter in the megaphone's amber, and a glow round
-              the button that swells with the voice it's carrying. */}
-          {media.megaphone && !media.muted && <MicMeter read={media.readMicLevel} color={AMBER} onLevel={(v) => glow(megaphoneButton.current, v)} />}
           <span className={BAR_LABEL_CLASS}>{L("Megaphone", "メガホン")}</span>
         </button>
       )}
