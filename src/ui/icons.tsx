@@ -491,6 +491,44 @@ export function IceCreamIcon(props: IconProps) {
   );
 }
 
+/** Matsuri: shells going up one after another, each bigger: a crescendo. */
+export function MatsuriIcon(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path d="M5 21v-5M12 21v-8M19 21v-11" strokeDasharray="1.5 2" />
+      <path d="M5 11.5v-1.5M3.5 12.5l-1-1M6.5 12.5l1-1" />
+      <path d="M12 7.5V5.5M9.8 8.6l-1.4-1.4M14.2 8.6l1.4-1.4M9 10.5H7M15 10.5h2" />
+      <path d="M19 4.5V2M16.4 5.4l-1.7-1.7M21.6 5.4l1-1M15.6 7.5h-2M22.4 7.5h1" />
+      <circle cx="19" cy="7.5" r="1.3" fill="currentColor" stroke="none" />
+    </Svg>
+  );
+}
+
+/** Yanagi: a willow, its golden trails drooping from the burst. */
+export function YanagiIcon(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <circle cx="12" cy="6" r="1.3" fill="currentColor" stroke="none" />
+      <path d="M12 6c-3 0-6 3-6.5 9M12 6c-1.6 0.4-3 4-3.2 11M12 6v13M12 6c1.6 0.4 3 4 3.2 11M12 6c3 0 6 3 6.5 9" />
+    </Svg>
+  );
+}
+
+/** Senrin: a thousand small rings round a big one. */
+export function SenrinIcon(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <circle cx="12" cy="12" r="4.2" />
+      <circle cx="5" cy="5.5" r="1.8" />
+      <circle cx="19" cy="5" r="1.6" />
+      <circle cx="4.5" cy="17.5" r="1.5" />
+      <circle cx="19.5" cy="18" r="1.9" />
+      <circle cx="12" cy="3" r="1" />
+      <circle cx="12" cy="21" r="1" />
+    </Svg>
+  );
+}
+
 /** A burst on a rising trail: fireworks. */
 export function FireworkIcon(props: IconProps) {
   return (

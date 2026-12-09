@@ -7,13 +7,14 @@ import { L, useLang } from "../../i18n/lang";
 import { useStore } from "../../addons/store";
 import { panelStyle, pillButtonStyle } from "../../ui/styles";
 import { launchSeinabi, seinabi } from "./seinabi";
-import { FireworkIcon } from "../../ui/icons";
+import { FireworkIcon, MatsuriIcon, SenrinIcon, YanagiIcon } from "../../ui/icons";
 import type { SeinabiShow } from "../../multiplayer/types";
 
-const SHOWS: { id: SeinabiShow; en: string; ja: string; hint: [string, string] }[] = [
-  { id: "matsuri", en: "Matsuri", ja: "祭り", hint: ["A festival's show: one by one, a crescendo, a golden willow to end", "一発ずつ、だんだん盛り上がり、最後は金色の柳"] },
-  { id: "yanagi", en: "Yanagi", ja: "柳", hint: ["Slow golden willows and chrysanthemums", "ゆっくりした金の柳と菊"] },
-  { id: "senrin", en: "Senrin", ja: "千輪", hint: ["A thousand little rings, then a big one", "小さな輪がたくさん、最後に大輪"] },
+/** The three shows, with an icon each (here and in the ? guide). */
+export const SHOWS: { id: SeinabiShow; en: string; ja: string; Icon: typeof FireworkIcon; hint: [string, string] }[] = [
+  { id: "matsuri", en: "Matsuri", ja: "祭り", Icon: MatsuriIcon, hint: ["A festival's show: one by one, a crescendo, a golden willow to end", "一発ずつ、だんだん盛り上がり、最後は金色の柳"] },
+  { id: "yanagi", en: "Yanagi", ja: "柳", Icon: YanagiIcon, hint: ["Slow golden willows and chrysanthemums", "ゆっくりした金の柳と菊"] },
+  { id: "senrin", en: "Senrin", ja: "千輪", Icon: SenrinIcon, hint: ["A thousand little rings, then a big one", "小さな輪がたくさん、最後に大輪"] },
 ];
 
 /** In the Edit panel: the three shows, and what Seinabi is. */
@@ -26,8 +27,8 @@ export function SeinabiLauncher({ disabled }: { disabled?: boolean }) {
       </strong>
       <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
         {SHOWS.map((s) => (
-          <button key={s.id} type="button" style={pillButtonStyle} disabled={disabled} title={L(...s.hint)} onClick={() => launchSeinabi(s.id)}>
-            {L(s.en, s.ja)}
+          <button key={s.id} type="button" style={{ ...pillButtonStyle, display: "inline-flex", alignItems: "center", gap: 6 }} disabled={disabled} title={L(...s.hint)} onClick={() => launchSeinabi(s.id)}>
+            <s.Icon size={17} /> {L(s.en, s.ja)}
           </button>
         ))}
       </div>

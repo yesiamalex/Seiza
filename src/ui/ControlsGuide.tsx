@@ -1,7 +1,8 @@
-import { useEffect, useRef } from "react";
+import { Fragment, useEffect, useRef } from "react";
 import { useExclusiveMenu } from "./exclusiveMenu";
 import { useDismissOnOutside } from "./useDismissOnOutside";
-import { CloseIcon } from "./icons";
+import { CloseIcon, EditIcon, FireworkIcon } from "./icons";
+import { SHOWS } from "../fx/seinabi/SeinabiHud";
 import { ACCENT_COLOR, panelStyle, pillButtonStyle, primaryButtonStyle } from "./styles";
 import { Credit } from "./Credit";
 import { L, useLang } from "../i18n/lang";
@@ -306,7 +307,10 @@ export function ControlsGuide({ open, onClose, touch }: ControlsGuideProps) {
       </div>
 
       {sections.map((section) => (
-        <section key={section.title} style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+        <Fragment key={section.title}>
+        {/* Seinabi before the headset's controls, which few need. */}
+        {section.title === "In a headset" && <SeinabiGuide />}
+        <section style={{ display: "flex", flexDirection: "column", gap: 6 }}>
           <h3 style={{ margin: 0, fontSize: 11, fontWeight: 600, letterSpacing: "0.12em", textTransform: "uppercase", color: ACCENT_COLOR, opacity: 0.85 }}>
             {tr(section.title)}
           </h3>
@@ -325,7 +329,9 @@ export function ControlsGuide({ open, onClose, touch }: ControlsGuideProps) {
             ))}
           </dl>
         </section>
+        </Fragment>
       ))}
+      {!sections.some((section) => section.title === "In a headset") && <SeinabiGuide />}
 
       <button type="button" onClick={close} style={{ ...primaryButtonStyle, padding: "9px 14px", fontSize: 13 }} ref={gotItRef}>
         {L("Got it", "わかった")}
@@ -335,6 +341,37 @@ export function ControlsGuide({ open, onClose, touch }: ControlsGuideProps) {
       </small>
       <Credit />
     </div>
+  );
+}
+
+/** Seinabi, the room's fireworks: where to find them, and the three shows. */
+function SeinabiGuide() {
+  return (
+    <section style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+      <h3 style={{ margin: 0, fontSize: 11, fontWeight: 600, letterSpacing: "0.12em", textTransform: "uppercase", color: ACCENT_COLOR, opacity: 0.85, display: "flex", alignItems: "center", gap: 6 }}>
+        <FireworkIcon size={14} /> {L("Seinabi: fireworks", "セイナビ:花火")}
+      </h3>
+      <p style={{ margin: 0, fontSize: 13, opacity: 0.85, lineHeight: 1.45 }}>
+        {L("Open ", "")}
+        <kbd style={{ ...kbdStyle, display: "inline-flex", alignItems: "center", gap: 4, verticalAlign: "middle" }}>
+          <EditIcon size={12} /> {L("Edit", "編集")}
+        </kbd>
+        {L(
+          " and pick a show near the bottom. It goes up 70 m ahead of you, for everyone in the room. You can have two in line; best at night.",
+          " を開き、下の方からショーを選びます。前方70mに、部屋の全員へ打ち上がります。一人2つまで順番待ちできます。夜がおすすめ。"
+        )}
+      </p>
+      <dl style={{ margin: 0, display: "grid", gridTemplateColumns: "auto 1fr", columnGap: 12, rowGap: 6, alignItems: "center" }}>
+        {SHOWS.map((s) => (
+          <div key={s.id} style={{ display: "contents" }}>
+            <dt style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 13, fontWeight: 600 }}>
+              <s.Icon size={20} style={{ color: "#f2b84b" }} /> {L(s.en, s.ja)}
+            </dt>
+            <dd style={{ margin: 0, fontSize: 13, opacity: 0.85, minWidth: 0 }}>{L(...s.hint)}</dd>
+          </div>
+        ))}
+      </dl>
+    </section>
   );
 }
 
