@@ -24,7 +24,13 @@ import {
   DECKS,
   DIR,
   exitFor,
+  GATE_SLIDE,
+  GATE_WIDTH,
+  GATES,
   groundAt,
+  KIOSK,
+  PODIUMS,
+  railRuns,
   HANG,
   HEADING,
   LENGTH,
@@ -41,6 +47,8 @@ import {
   WHEEL,
 } from "./plan";
 import { clock, frameClock } from "../rideClock";
+import { forEachAddonAvatar, getAddonAvatar, LOCAL_AVATAR } from "../../addons/avatars";
+import { playDoorSlide } from "../../audio/sfx";
 
 const STEEL = "#5e6b74";
 const DARK = "#2c323b";
@@ -48,6 +56,12 @@ const CONCRETE = "#a7a39a";
 const CUSHION = "#d9682c";
 const RAIL = "#c9cdd2";
 const ORANGE = "#e0a33a";
+const YELLOW = "#e8c13a";
+const CREAM = "#e9e2d3";
+const ROOF = "#3d5a6e";
+const GLASS = "#2f4350";
+/** A gate's leaf runs just inside the railing, sliding back behind it. */
+const LEAF_IN = 0.17;
 /** Where the safety bar turns, above and behind the seat. */
 const PIVOT: Vec3 = [0, 1.15, -0.3];
 /** Raised in a station: swung up over the riders' heads. */
@@ -103,18 +117,102 @@ function buildLine() {
     const wallH = roof + 0.2 - deck;
     b.box([2 * halfW, wallH, 0.08], at(wallS, 0, deck + wallH / 2), "#7a5232", [0, HEADING, 0]);
     for (let k = -6; k <= 6; k++) b.box([0.035, wallH, 0.11], at(wallS, k * (halfW / 6.3), deck + wallH / 2), "#5e3d24", [0, HEADING, 0]);
-    // Railings down the deck's outer edges.
-    for (const side of [-1, 1]) {
+    // Railings down the deck's outer edges, a top and a middle rail,
+    // broken where a gate is.
+    for (const side of [-1, 1] as const) {
       const edge = side * (DECK_HALF - 0.08);
-      b.bar(at(s0 + 0.3, edge, deck + 0.95), at(s1 - 0.3, edge, deck + 0.95), 0.03, RAIL);
-      for (let s = s0 + 0.3; s <= s1 - 0.29; s += 1.6) b.bar(at(s, edge, deck), at(s, edge, deck + 0.95), 0.025, RAIL);
+      for (const [a, c] of railRuns(end, side)) {
+        b.bar(at(a, edge, deck + 0.95), at(c, edge, deck + 0.95), 0.03, RAIL);
+        b.bar(at(a, edge, deck + 0.5), at(c, edge, deck + 0.5), 0.018, RAIL);
+        const n = Math.max(1, Math.round((c - a) / 1.6));
+        for (let k = 0; k <= n; k++) {
+          const s = a + ((c - a) * k) / n;
+          b.bar(at(s, edge, deck), at(s, edge, deck + 0.95), 0.025, RAIL);
+        }
+      }
+    }
+    // Each gate's frame: two stout posts banded yellow and black at their
+    // feet, a header across them with the line's orange board, and the
+    // track its leaf runs in, on the deck inside the rail.
+    for (const g of GATES.filter((g) => g.end === end)) {
+      const edge = g.side * (DECK_HALF - 0.08);
+      for (const e of [g.s - GATE_WIDTH / 2, g.s + GATE_WIDTH / 2]) {
+        b.box([0.11, 2.25, 0.11], at(e, edge, deck + 1.125), STEEL, [0, HEADING, 0]);
+        for (let k = 0; k < 4; k++) b.box([0.12, 0.08, 0.12], at(e, edge, deck + 0.06 + k * 0.08), k % 2 ? "#1b1d21" : YELLOW, [0, HEADING, 0]);
+      }
+      b.box([0.12, 0.12, GATE_WIDTH + 0.12], at(g.s, edge, deck + 2.25), STEEL, [0, HEADING, 0]);
+      b.box([0.05, 0.3, GATE_WIDTH * 0.7], at(g.s, edge + g.side * 0.07, deck + 2.0), ORANGE, [0, HEADING, 0]);
+      const track = GATE_WIDTH + GATE_SLIDE;
+      b.box([0.09, 0.018, track], at(g.s + GATE_WIDTH / 2 - track / 2, edge - g.side * LEAF_IN, deck + 0.009), DARK, [0, HEADING, 0]);
+    }
+    // The operator's podium: a pedestal, its sloping panel toward the
+    // chairs, and a signal light on a pole behind it.
+    for (const p of PODIUMS.filter((p) => p.end === end)) {
+      b.box([0.42, 1.0, 0.36], at(p.s, p.side, deck + 0.5), "#d8d4ca", [0, HEADING, 0]);
+      b.box([0.5, 0.06, 0.44], at(p.s, p.side, deck + 1.03), DARK, [-0.35, HEADING, 0]);
+      b.box([0.46, 0.12, 0.08], at(p.s, p.side, deck + 0.06), DARK, [0, HEADING, 0]);
+      // The big red stop, a green go, a key; (its screen glows: buildGlow).
+      b.cylinder(0.06, 0.06, 0.06, at(p.s - 0.1, p.side + 0.12, deck + 1.1), "#c8282a", [-0.35, HEADING, 0], 12);
+      b.cylinder(0.035, 0.035, 0.04, at(p.s + 0.02, p.side + 0.12, deck + 1.08), "#2fa84f", [-0.35, HEADING, 0], 10);
+      b.cylinder(0.025, 0.025, 0.04, at(p.s + 0.12, p.side + 0.12, deck + 1.08), YELLOW, [-0.35, HEADING, 0], 8);
+      b.bar(at(p.s - 0.42, p.side - 0.2, deck), at(p.s - 0.42, p.side - 0.2, deck + 2.0), 0.03, STEEL);
+      b.box([0.14, 0.42, 0.14], at(p.s - 0.42, p.side - 0.2, deck + 2.15), "#1b1d21", [0, HEADING, 0]);
+      // A fire extinguisher at its foot.
+      b.cylinder(0.07, 0.07, 0.42, at(p.s + 0.32, p.side - 0.08, deck + 0.24), "#c8282a", undefined, 10);
+      b.box([0.05, 0.06, 0.05], at(p.s + 0.32, p.side - 0.08, deck + 0.48), DARK);
+    }
+    // A clock on the windbreak's inner face, over the wheel.
+    {
+      const face = back + Math.sign(mid - back) * 0.06;
+      const cy = roof - 0.6;
+      const [cx, cz] = linePoint(face);
+      b.cylinder(0.3, 0.3, 0.05, [cx, cy, cz], "#f4f1ea", [Math.PI / 2, HEADING, 0], 20);
+      b.cylinder(0.33, 0.33, 0.04, [cx - DIR[0] * Math.sign(mid - back) * 0.01, cy, cz - DIR[1] * Math.sign(mid - back) * 0.01], DARK, [Math.PI / 2, HEADING, 0], 20);
     }
   }
-  // The attendant's booth by the bottom station.
-  b.box([BOOTH.size, 2.3, BOOTH.size], at(BOOTH.s, BOOTH.side, DECKS.bottom + 1.15), "#e9e2d3", [0, HEADING, 0]);
-  b.box([BOOTH.size + 0.2, 0.12, BOOTH.size + 0.2], at(BOOTH.s, BOOTH.side, DECKS.bottom + 2.36), "#3d5a6e", [0, HEADING, 0]);
-  // (Its window is lit: buildGlow.)
-  b.box([1.6, 0.06, 1.6], at(BOOTH.s, BOOTH.side, DECKS.bottom + 2.28), ORANGE, [0, HEADING, 0]);
+  // The top station's control kiosk: a cream cabin with a band of glass
+  // all round (lit after dark: buildGlow), its roof overhanging.
+  {
+    const deck = DECKS.top;
+    const { s, side, across, along, height } = KIOSK;
+    b.box([across, height, along], at(s, side, deck + height / 2), CREAM, [0, HEADING, 0]);
+    b.box([across + 0.24, 0.1, along + 0.24], at(s, side, deck + height + 0.05), ROOF, [0, HEADING, 0]);
+    b.box([across + 0.26, 0.05, along + 0.26], at(s, side, deck + height + 0.12), ORANGE, [0, HEADING, 0]);
+    b.box([across + 0.04, 0.1, along + 0.04], at(s, side, deck + 0.05), DARK, [0, HEADING, 0]);
+    // A whip aerial.
+    b.bar(at(s + 0.3, side - 0.25, deck + height + 0.1), at(s + 0.3, side - 0.25, deck + height + 1.1), 0.012, DARK);
+  }
+  // The control room by the bottom station: a cream cabin on a plinth, glass
+  // toward the line and up it (lit: buildGlow), its door on the far side
+  // with a step and a lamp, an air conditioner on its downhill wall, an
+  // aerial and a beacon on the roof.
+  {
+    const d = DECKS.bottom;
+    const h = BOOTH.size / 2;
+    b.box([BOOTH.size + 0.16, 0.16, BOOTH.size + 0.16], at(BOOTH.s, BOOTH.side, d + 0.08), CONCRETE, [0, HEADING, 0]);
+    b.box([BOOTH.size, 2.3, BOOTH.size], at(BOOTH.s, BOOTH.side, d + 1.15), CREAM, [0, HEADING, 0]);
+    b.box([BOOTH.size + 0.2, 0.12, BOOTH.size + 0.2], at(BOOTH.s, BOOTH.side, d + 2.36), ROOF, [0, HEADING, 0]);
+    b.box([1.6, 0.06, 1.6], at(BOOTH.s, BOOTH.side, d + 2.28), ORANGE, [0, HEADING, 0]);
+    // Window frames round the lit glass: up the line, and over the deck.
+    b.box([1.08, 0.78, 0.03], at(BOOTH.s + h + 0.006, BOOTH.side, d + 1.5), DARK, [0, HEADING, 0]);
+    b.box([0.03, 0.78, 1.08], at(BOOTH.s, BOOTH.side + h + 0.006, d + 1.5), DARK, [0, HEADING, 0]);
+    // A sill under each.
+    b.box([1.12, 0.05, 0.1], at(BOOTH.s + h + 0.04, BOOTH.side, d + 1.08), CONCRETE, [0, HEADING, 0]);
+    b.box([0.1, 0.05, 1.12], at(BOOTH.s, BOOTH.side + h + 0.04, d + 1.08), CONCRETE, [0, HEADING, 0]);
+    // The door, on the side away from the deck, a step up to it.
+    b.box([0.03, 1.95, 0.78], at(BOOTH.s, BOOTH.side - h - 0.006, d + 1.14), ROOF, [0, HEADING, 0]);
+    b.box([0.06, 0.04, 0.14], at(BOOTH.s + 0.28, BOOTH.side - h - 0.03, d + 1.12), RAIL, [0, HEADING, 0]);
+    b.box([0.34, 0.12, 0.9], at(BOOTH.s, BOOTH.side - h - 0.17, d + 0.06), CONCRETE, [0, HEADING, 0]);
+    b.box([0.06, 0.12, 0.2], at(BOOTH.s, BOOTH.side - h - 0.03, d + 2.2), DARK, [0, HEADING, 0]);
+    // The air conditioner: a box on brackets, its fan's grille.
+    const ac = BOOTH.s - h - 0.2;
+    b.box([0.7, 0.5, 0.3], at(ac, BOOTH.side, d + 0.85), "#d8d4ca", [0, HEADING, 0]);
+    b.cylinder(0.17, 0.17, 0.02, at(ac - 0.155, BOOTH.side + 0.1, d + 0.85), DARK, [Math.PI / 2, HEADING, 0], 14);
+    for (const k of [-0.25, 0.25]) b.box([0.04, 0.04, 0.3], at(ac, BOOTH.side + k, d + 0.58), DARK, [0, HEADING, 0]);
+    // On the roof: an aerial, and a beacon (lit: buildGlow).
+    b.bar(at(BOOTH.s - 0.4, BOOTH.side - 0.4, d + 2.42), at(BOOTH.s - 0.4, BOOTH.side - 0.4, d + 3.5), 0.014, DARK);
+    b.cylinder(0.1, 0.12, 0.08, at(BOOTH.s + 0.35, BOOTH.side + 0.35, d + 2.46), DARK, undefined, 12);
+  }
   // The Christmas tree, on the ground across from the booth: three tiers on a trunk, in a planter.
   {
     const [tx, tz] = linePoint(XMAS_TREE.s, XMAS_TREE.side);
@@ -181,6 +279,24 @@ function buildGlow() {
   const lamps = new Builder();
   for (const p of STATION_LAMPS) lamps.box([0.7, 0.03, 0.26], p, "#fff3d6", [0, HEADING, 0]);
   lamps.box([1.0, 0.7, 0.02], at(BOOTH.s + BOOTH.size / 2 + 0.012, BOOTH.side, DECKS.bottom + 1.5), "#ffe2a8", [0, HEADING, 0]);
+  lamps.box([0.02, 0.7, 1.0], at(BOOTH.s, BOOTH.side + BOOTH.size / 2 + 0.012, DECKS.bottom + 1.5), "#ffe2a8", [0, HEADING, 0]);
+  // The booth's beacon, the lamp over its door.
+  lamps.cylinder(0.075, 0.075, 0.14, at(BOOTH.s + 0.35, BOOTH.side + 0.35, DECKS.bottom + 2.57), "#ffb23a", undefined, 12);
+  lamps.box([0.05, 0.05, 0.16], at(BOOTH.s, BOOTH.side - BOOTH.size / 2 - 0.06, DECKS.bottom + 2.13), "#fff1d0", [0, HEADING, 0]);
+  // The kiosk's band of glass, all round.
+  {
+    const { s, side, across, along } = KIOSK;
+    const y = DECKS.top + 1.55;
+    lamps.box([across + 0.02, 0.75, along - 0.2], at(s, side, y), "#ffe2a8", [0, HEADING, 0]);
+    lamps.box([across - 0.2, 0.75, along + 0.02], at(s, side, y), "#ffe2a8", [0, HEADING, 0]);
+  }
+  // The podiums' screens, and their signal lights: green for go.
+  for (const p of PODIUMS) {
+    const d = DECKS[p.end];
+    lamps.box([0.16, 0.012, 0.11], at(p.s + 0.08, p.side + 0.02, d + 1.075), "#7fe0ff", [-0.35, HEADING, 0]);
+    for (const [k, c] of [[0, "#3a1010"], [1, "#3a2a08"], [2, "#3dff7a"]] as const)
+      lamps.box([0.15, 0.1, 0.15], at(p.s - 0.42, p.side - 0.2, d + 2.29 - k * 0.13), c, [0, HEADING, 0]);
+  }
   const sets = [
     { position: [] as number[], color: [] as number[] },
     { position: [] as number[], color: [] as number[] },
@@ -292,6 +408,20 @@ function buildBar() {
   return b.build();
 }
 
+/** A gate's sliding leaf: a steel frame of bars, wheels under it, a yellow
+ *  handle at its leading edge. Origin at its foot's middle, along +z. */
+function buildLeaf() {
+  const b = new Builder();
+  const w = GATE_WIDTH - 0.06;
+  const h = 1.05;
+  for (const y of [0.1, 0.56, h]) b.box([0.05, 0.05, w], [0, y, 0], STEEL);
+  for (const z of [-w / 2, w / 2]) b.box([0.06, h - 0.04, 0.06], [0, h / 2 + 0.06, z], STEEL);
+  for (let z = -w / 2 + 0.12; z < w / 2 - 0.06; z += 0.12) b.bar([0, 0.12, z], [0, h - 0.02, z], 0.011, RAIL);
+  for (const x of [-0.05, 0.05]) b.box([0.03, 0.24, 0.035], [x, 0.78, w / 2 - 0.1], YELLOW);
+  for (const z of [-w / 2 + 0.18, w / 2 - 0.18]) b.cylinder(0.045, 0.045, 0.035, [0, 0.045, z], DARK, [0, 0, Math.PI / 2], 10);
+  return b.build();
+}
+
 /** A board on a station's roof: the lift's name, and where it goes. */
 function signTexture(ja: string, en: string) {
   return canvasTexture(512, 160, (ctx, w, h) => {
@@ -377,6 +507,10 @@ export function Lift({ sit }: { sit?: (seat: Seat) => void }) {
   const line = useMemo(buildLine, []);
   const chairGeometry = useMemo(buildChair, []);
   const barGeometry = useMemo(buildBar, []);
+  const leafGeometry = useMemo(buildLeaf, []);
+  const leaves = useRef<(THREE.Group | null)[]>([]);
+  // Each gate: how far open (0 shut, 1 open), and whether it's opening.
+  const gateState = useMemo(() => GATES.map(() => ({ open: 0, opening: false })), []);
   const material = useMemo(() => paint(), []);
   const signs = useMemo(() => ({ bottom: signTexture("マキリンリフト", "Makiling chairlift · up to the summit"), top: signTexture("ふもと方面", "Down to the meadow · the chairlift") }), []);
   const glow = useMemo(buildGlow, []);
@@ -406,6 +540,7 @@ export function Lift({ sit }: { sit?: (seat: Seat) => void }) {
       line.dispose();
       chairGeometry.dispose();
       barGeometry.dispose();
+      leafGeometry.dispose();
       material.dispose();
       signs.bottom.dispose();
       signs.top.dispose();
@@ -419,7 +554,7 @@ export function Lift({ sit }: { sit?: (seat: Seat) => void }) {
       poolGeometry.dispose();
       halo.dispose();
     },
-    [line, chairGeometry, barGeometry, material, signs, glow, glowMaterials, poolGeometry, halo]
+    [line, chairGeometry, barGeometry, leafGeometry, material, signs, glow, glowMaterials, poolGeometry, halo]
   );
 
   // Each chair's parts, filled in as they mount, moved every frame.
@@ -434,6 +569,41 @@ export function Lift({ sit }: { sit?: (seat: Seat) => void }) {
   useEffect(() => addMovingSeats(() => chairs.current.flatMap((c) => (c ? c.seats.seats : []))), []);
   // Before the player's rig reads its seat (priority 0), so a rider and their chair move together.
   const lampLevel = useRef(0);
+  // The gates: open while anyone (you, or anyone else here) is within a
+  // couple of metres, shut once they've gone. Shut, each blocks its gap.
+  useEffect(
+    () => () => {
+      for (const g of GATES) g.obstacle.disabled = false;
+    },
+    []
+  );
+  useFrame((_, delta) => {
+    if (!area.current?.visible) return;
+    const self = getAddonAvatar(LOCAL_AVATAR)?.scene.matrixWorld.elements;
+    GATES.forEach((g, i) => {
+      const [gx, gz] = linePoint(g.s, g.side * (DECK_HALF - 0.08));
+      const gy = DECKS[g.end];
+      let near = false;
+      forEachAddonAvatar((vrm) => {
+        const e = vrm.scene.matrixWorld.elements;
+        if (!near && Math.hypot(e[12] - gx, e[14] - gz) < 2.1 && Math.abs(e[13] - gy) < 2.5) near = true;
+      });
+      const state = gateState[i];
+      if (near !== state.opening) {
+        state.opening = near;
+        const far = self ? Math.hypot(self[12] - gx, self[13] - gy, self[14] - gz) : Infinity;
+        if (far < 25) playDoorSlide(0.9, far);
+      }
+      state.open += ((near ? 1 : 0) - state.open) * (1 - Math.exp(-5 * Math.min(delta, 0.05)));
+      // Solid until it's mostly open; solid again as soon as it starts to shut.
+      g.obstacle.disabled = near && state.open > 0.6;
+      const leaf = leaves.current[i];
+      if (leaf) {
+        const [x, z] = linePoint(g.s - GATE_SLIDE * state.open, g.side * (DECK_HALF - 0.08 - LEAF_IN));
+        leaf.position.set(x, gy, z);
+      }
+    });
+  });
   useFrame(({ clock: frames }) => {
     const now = clock();
     const sway = frames.elapsedTime;
@@ -502,6 +672,18 @@ export function Lift({ sit }: { sit?: (seat: Seat) => void }) {
           </mesh>
         );
       })}
+      {GATES.map((g, i) => (
+        <group
+          key={i}
+          ref={(leaf) => {
+            leaves.current[i] = leaf;
+          }}
+          position={at(g.s, g.side * (DECK_HALF - 0.08 - LEAF_IN), DECKS[g.end])}
+          rotation={[0, HEADING, 0]}
+        >
+          <mesh geometry={leafGeometry} material={material} castShadow raycast={noRaycast} userData={{ navIgnore: true }} />
+        </group>
+      ))}
       {Array.from({ length: CHAIRS }, (_, i) => (
         <Chair key={i} index={i} chairGeometry={chairGeometry} barGeometry={barGeometry} material={material} sit={sit} register={register} />
       ))}

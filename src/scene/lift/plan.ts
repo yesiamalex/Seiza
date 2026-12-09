@@ -207,6 +207,10 @@ export function stationPosts(end: "bottom" | "top"): [number, number][] {
   return [back, front].flatMap((s) => [linePoint(s, out), linePoint(s, -out)]);
 }
 
+/** The decks, along the line from behind each wheel to the station's end, a little wider than the chairs' path. */
+export const DECK_HALF = WHEEL + 1.9;
+export const DECK_SPANS = { bottom: [-2.6, STATION + 0.6] as [number, number], top: [LENGTH - STATION - 0.6, LENGTH + 2.6] as [number, number] };
+
 const box = (x: number, z: number, half: number): Obstacle => ({ x, z, halfX: half, halfZ: half, rotationY: 0 });
 
 /** The line's heading (three.js rotation.y): its +z uphill. */
@@ -216,20 +220,61 @@ export const BOOTH = { s: -0.5, side: -(WHEEL + 1.9 + 0.9), size: 1.4 };
 /** A Christmas tree by the bottom station, across from the booth: along the line, across it. */
 export const XMAS_TREE = { s: 1.2, side: WHEEL + 1.9 + 1.4, radius: 1.0 };
 
+const along = (s: number, side: number, halfX: number, halfZ: number): Obstacle => {
+  const [x, z] = linePoint(s, side);
+  return { x, z, halfX, halfZ, rotationY: HEADING };
+};
+
+/** Steel gates in the decks' side railings, so you can walk straight in from
+ *  beside a station rather than round to its end: both sides at the bottom,
+ *  on the flat; the uphill side at the top, where the slope meets the deck.
+ *  Each slides back along the rail (toward the bottom wheel) as anyone comes
+ *  up to it, and closes behind them. `s` is its middle along the line. */
+export const GATE_WIDTH = 1.6;
+export const GATE_SLIDE = GATE_WIDTH + 0.05;
+export const GATES: { end: "bottom" | "top"; s: number; side: 1 | -1; obstacle: Obstacle }[] = [
+  { end: "bottom" as const, s: 3.6, side: -1 as const },
+  { end: "bottom" as const, s: 3.6, side: 1 as const },
+  { end: "top" as const, s: LENGTH + 0.4, side: 1 as const },
+].map((g) => ({ ...g, obstacle: along(g.s, g.side * (DECK_HALF - 0.08), 0.06, GATE_WIDTH / 2) }));
+
+/** A deck side's railing, as the stretches either side of any gate in it. */
+export function railRuns(end: "bottom" | "top", side: 1 | -1): [number, number][] {
+  const [s0, s1] = DECK_SPANS[end];
+  const runs: [number, number][] = [];
+  let from = s0 + 0.3;
+  for (const g of GATES.filter((g) => g.end === end && g.side === side).sort((a, b) => a.s - b.s)) {
+    runs.push([from, g.s - GATE_WIDTH / 2]);
+    from = g.s + GATE_WIDTH / 2;
+  }
+  runs.push([from, s1 - 0.3]);
+  return runs;
+}
+
+/** The operators' podiums, inside each deck's railing on the booth's side:
+ *  the stop button, the speed dial, a signal light on a pole beside it. */
+export const PODIUMS: { end: "bottom" | "top"; s: number; side: number }[] = [
+  { end: "bottom", s: -0.6, side: -2.95 },
+  { end: "top", s: LENGTH - 0.9, side: -2.95 },
+];
+/** The top station's control kiosk, in the deck's back corner across from its gate: middle along and across, and its size. */
+export const KIOSK = { s: LENGTH + 0.75, side: -2.92, across: 0.9, along: 1.15, height: 2.25 };
+
 /** Its collision: each wheel's column, the roofs' posts, the towers, the
- *  railings down each deck's sides (you board from its ends), the booth. */
+ *  railings down each deck's sides and the gates in them (shut, until they
+ *  open), the booth. */
 export function liftObstacles(): Obstacle[] {
-  const along = (s: number, side: number, halfX: number, halfZ: number): Obstacle => {
-    const [x, z] = linePoint(s, side);
-    return { x, z, halfX, halfZ, rotationY: HEADING };
-  };
-  const rails = (["bottom", "top"] as const).flatMap((end) => {
-    const [s0, s1] = DECK_SPANS[end];
-    return [-1, 1].map((side) => along((s0 + s1) / 2, side * (DECK_HALF - 0.08), 0.06, (s1 - s0 - 0.6) / 2));
-  });
+  const rails = (["bottom", "top"] as const).flatMap((end) =>
+    ([-1, 1] as const).flatMap((side) => railRuns(end, side).map(([a, b]) => along((a + b) / 2, side * (DECK_HALF - 0.08), 0.06, (b - a) / 2)))
+  );
   return [
     ...rails,
+    ...GATES.map((g) => g.obstacle),
     along(BOOTH.s, BOOTH.side, BOOTH.size / 2, BOOTH.size / 2),
+    // The booth's air conditioner, on its downhill wall.
+    along(BOOTH.s - BOOTH.size / 2 - 0.2, BOOTH.side, 0.36, 0.2),
+    ...PODIUMS.map((p) => along(p.s - 0.1, p.side, 0.24, 0.32)),
+    along(KIOSK.s, KIOSK.side, KIOSK.across / 2, KIOSK.along / 2),
     along(XMAS_TREE.s, XMAS_TREE.side, 0.55, 0.55),
     // The stations' timber windbreaks, across the back behind each wheel.
     along(-2.0, 0, WHEEL + 1.4, 0.07),
@@ -241,10 +286,6 @@ export function liftObstacles(): Obstacle[] {
     ...TOWERS.map((t) => box(...linePoint(t.s), 0.3)),
   ];
 }
-
-/** The decks, along the line from behind each wheel to the station's end, a little wider than the chairs' path. */
-export const DECK_HALF = WHEEL + 1.9;
-export const DECK_SPANS = { bottom: [-2.6, STATION + 0.6] as [number, number], top: [LENGTH - STATION - 0.6, LENGTH + 2.6] as [number, number] };
 
 function deckFloor(end: "bottom" | "top"): WorldFloor {
   const [s0, s1] = DECK_SPANS[end];

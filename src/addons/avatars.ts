@@ -25,6 +25,11 @@ export function getAddonAvatar(id: string): VRM | null {
   return avatars.get(id) ?? null;
 }
 
+/** Each loaded avatar, this visitor's own and everyone else's. */
+export function forEachAddonAvatar(fn: (vrm: VRM, id: string) => void) {
+  avatars.forEach(fn);
+}
+
 /** Changes whenever an avatar is loaded, swapped, or gone. */
 export function addonAvatarsVersion() {
   return version;
