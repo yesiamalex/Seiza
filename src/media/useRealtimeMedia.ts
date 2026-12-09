@@ -313,6 +313,8 @@ export interface RealtimeMediaState {
    *  or off), read straight from it: for a meter that moves every frame
    *  without re-rendering anything. */
   readMicLevel: () => number;
+  /** Talking with the mic muted, just now: for a "you're muted" nudge. */
+  talkingWhileMuted: boolean;
   cameraOn: boolean;
   screenOn: boolean;
   /** Last thing that went wrong, for the UI to show. */
@@ -422,6 +424,8 @@ export function useRealtimeMedia({ selfId, players, sendSignal, presenters = NO_
   const [micEnabled, setMicEnabled] = useState(false);
   const [connecting, setConnecting] = useState(false);
   const [muted, setMuted] = useState(false);
+  const [talkingWhileMuted, setTalkingWhileMuted] = useState(false);
+  const lastMutedNudgeRef = useRef(-Infinity);
   const [megaphone, setMegaphoneState] = useState(false);
   const megaphoneRef = useRef(false);
   const [devices, setDevices] = useState<MediaDeviceInfo[]>([]);
@@ -1048,6 +1052,47 @@ export function useRealtimeMedia({ selfId, players, sendSignal, presenters = NO_
     localAnalyserRef.current = analyser;
   }, []);
 
+  // Muted, a copy of the mic is listened to (here only, never sent) for
+  // talking into it anyway, the "you're muted" nudge. Only while muted, a
+  // look five times a second, so it costs next to nothing; it says so after
+  // about half a second of voice, then not again for a while.
+  useEffect(() => {
+    if (!muted || !micEnabled) return;
+    const track = micStreamRef.current?.getAudioTracks()[0];
+    if (!track || track.readyState !== "live") return;
+    const copy = track.clone();
+    copy.enabled = true;
+    const context = ensureAudioContext();
+    const source = context.createMediaStreamSource(new MediaStream([copy]));
+    const analyser = context.createAnalyser();
+    // 43 ms a look at 48 kHz: a syllable, not a single wave of it. (Only
+    // the waveform is read: no FFT is ever run.)
+    analyser.fftSize = 2048;
+    source.connect(analyser);
+    // The last eight looks (1.6 s), a bit each: speech comes in syllables
+    // with gaps, so it's how many, not how many in a row.
+    let heard = 0;
+    let hide = 0;
+    const look = window.setInterval(() => {
+      heard = ((heard << 1) | (rmsLevel(analyser) > MUTED_VOICE ? 1 : 0)) & 0xff;
+      let count = 0;
+      for (let b = heard; b; b &= b - 1) count++;
+      if (count < 4 || performance.now() - lastMutedNudgeRef.current < MUTED_NUDGE_GAP_MS) return;
+      heard = 0;
+      lastMutedNudgeRef.current = performance.now();
+      setTalkingWhileMuted(true);
+      window.clearTimeout(hide);
+      hide = window.setTimeout(() => setTalkingWhileMuted(false), MUTED_NUDGE_MS);
+    }, 200);
+    return () => {
+      window.clearInterval(look);
+      window.clearTimeout(hide);
+      source.disconnect();
+      copy.stop();
+      setTalkingWhileMuted(false);
+    };
+  }, [muted, micEnabled, selectedDeviceId, ensureAudioContext]);
+
   const readMicLevel = useCallback(() => (localAnalyserRef.current ? rmsLevel(localAnalyserRef.current) : 0), []);
 
   const enableMic = useCallback(async () => {
@@ -1440,6 +1485,7 @@ export function useRealtimeMedia({ selfId, players, sendSignal, presenters = NO_
     localSpeaking,
     localSpeakingLevel,
     readMicLevel,
+    talkingWhileMuted,
     cameraOn,
     screenOn,
     error,
@@ -1465,6 +1511,12 @@ export function useRealtimeMedia({ selfId, players, sendSignal, presenters = NO_
     updateSpatial,
   };
 }
+
+/** A mic level (RMS) that's a voice, not the room, for the muted nudge. */
+const MUTED_VOICE = 0.05;
+/** How long the nudge shows, and the least time between two. */
+const MUTED_NUDGE_MS = 4000;
+const MUTED_NUDGE_GAP_MS = 15000;
 
 let levelData = new Uint8Array(0);
 function rmsLevel(analyser: AnalyserNode): number {

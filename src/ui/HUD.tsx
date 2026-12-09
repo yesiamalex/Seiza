@@ -442,6 +442,10 @@ export function HUD({ connectionState, worldName, topRight, topLeft, touchContro
         .seiza-live-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #ff5a5a; animation: seiza-live 1.6s ease-in-out infinite; }
         @keyframes seiza-live { 0%, 100% { box-shadow: 0 0 0 0 rgba(255,90,90,0.55); } 50% { box-shadow: 0 0 0 4px rgba(255,90,90,0); } }
         @media (prefers-reduced-motion: reduce) { .seiza-live-dot { animation: none; } }
+        /* MediaControls' "you're muted" nudge: rises in, gone on its own. */
+        .seiza-muted-nudge { animation: seiza-nudge-in 220ms var(--seiza-ease, ease-out); }
+        @keyframes seiza-nudge-in { from { opacity: 0; transform: translateY(6px); } }
+        @media (prefers-reduced-motion: reduce) { .seiza-muted-nudge { animation: none; } }
         /* A landscape phone's bar sits between the pad and the jump
            button, where every pixel counts: icon buttons a little tighter. */
         @media (max-height: 520px) {

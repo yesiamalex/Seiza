@@ -71,6 +71,15 @@ export function MediaControls({ media, voiceEnabled, onShareScreen, onStopScreen
           <span className={BAR_LABEL_CLASS}>{media.muted ? L("Unmute", "ミュート解除") : L("Mute", "ミュート")}</span>
         </button>
       )}
+      {/* Talking into a muted mic: a nudge above it, which unmutes on a tap. */}
+      <div role="status" aria-live="polite" style={{ position: "absolute", bottom: "calc(100% + 10px)", left: 0, zIndex: 20, pointerEvents: "none" }}>
+        {voiceAvailable && media.micEnabled && media.muted && media.talkingWhileMuted && (
+          <button type="button" className="seiza-muted-nudge" onClick={media.toggleMute} style={MUTED_NUDGE}>
+            <MicOffIcon />
+            {L("You're muted. Unmute?", "ミュート中です。解除しますか?")}
+          </button>
+        )}
+      </div>
       {/* The megaphone, beside the mic it carries: a host's, with the mic on. */}
       {voiceAvailable && media.micEnabled && canMegaphone && (
         <button
@@ -213,6 +222,17 @@ const MegaphoneIcon = () => (
 );
 
 const AMBER = "#f2b84b";
+const MUTED_NUDGE = {
+  ...pillButtonStyle,
+  pointerEvents: "auto",
+  display: "inline-flex",
+  alignItems: "center",
+  gap: 7,
+  whiteSpace: "nowrap",
+  background: "rgba(16,18,24,0.92)",
+  border: "1px solid rgba(255,138,128,0.7)",
+  boxShadow: "0 6px 18px rgba(0,0,0,0.35)",
+} as const;
 const MEGAPHONE_ON = { ...barButtonActiveStyle, background: "rgba(242,184,75,0.2)", border: "1px solid rgba(242,184,75,0.6)" };
 
 /** The megaphone button's glow, `v` 0 to 1: a ring that swells with the voice. */
