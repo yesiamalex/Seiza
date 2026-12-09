@@ -11,8 +11,9 @@
 import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
+import type { VRM } from "@pixiv/three-vrm";
 import { getAddonAvatar, LOCAL_AVATAR } from "../../addons/avatars";
-import { holdInHand } from "../../addons/rig";
+import { facing, holdInHand, rigFor } from "../../addons/rig";
 import { passenger, ride } from "../../addons/exer/ride";
 import { noRaycast } from "../kit";
 import { PIER, SHORE } from "../layout";
@@ -21,6 +22,20 @@ import { sendFx } from "../../fx/bus";
 import { L } from "../../i18n/lang";
 import { catchLabel, disposeObject, fishTrophy } from "./fishModel";
 import { armAt, drawLine, FLIGHT_S, floatBob, floatFlight, newHand, newLine, newSplash, poseAngler, RELEASE_S, splashAt, type ArmMove } from "./angler";
+
+/**
+ * Which way an avatar faces, flat, in the world: the way the rig worked out
+ * the model was made to face. The scene's own +z was taken before, which is
+ * the front of a VRM 1.0 model (turned round to face -z) and the back of a
+ * VRM 0.x one (most VRoid exports): their casts went over their shoulder.
+ */
+function forwardOf(vrm: VRM, out: THREE.Vector3): THREE.Vector3 {
+  const rig = rigFor(vrm);
+  if (rig) return facing(rig, out);
+  vrm.scene.getWorldQuaternion(fallbackQ);
+  return out.set(0, 0, vrm.meta.metaVersion === "1" ? 1 : -1).applyQuaternion(fallbackQ).setY(0).normalize();
+}
+const fallbackQ = new THREE.Quaternion();
 
 /** How long your catch is held up. */
 const SHOW_MS = 6000;
@@ -90,7 +105,6 @@ export function FishingRig() {
   const releasedFrom = useMemo(() => new THREE.Vector3(), []);
   const me = useMemo(() => new THREE.Vector3(), []);
   const ahead = useMemo(() => new THREE.Vector3(), []);
-  const q = useMemo(() => new THREE.Quaternion(), []);
   const castFrom = useRef(new THREE.Vector3());
   // The arm: which move, since when, and how much of it is laid on.
   const arm = useRef({ move: "hold" as ArmMove, since: 0, weight: 0, released: false });
@@ -127,8 +141,7 @@ export function FishingRig() {
       const was = sent.current;
       sent.current = s.phase;
       if (s.phase === "cast" && vrm) {
-        vrm.scene.getWorldQuaternion(q);
-        ahead.set(0, 0, 1).applyQuaternion(q).setY(0).normalize();
+        forwardOf(vrm, ahead);
         sendFx("fish", { k: "c", at: [Math.round((me.x + ahead.x * CAST) * 100) / 100, Math.round((me.z + ahead.z * CAST) * 100) / 100] });
       } else if (s.phase === "bite") sendFx("fish", { k: "b" });
       else if (s.phase === "result") sendFx("fish", s.result ? { k: "r", f: s.result.kind.id, cm: Math.round(s.result.cm * 10) / 10 } : { k: "i" });
@@ -177,9 +190,7 @@ export function FishingRig() {
       const sinceCast = (performance.now() - s.since) / 1000;
       const t = s.phase === "cast" ? sinceCast : Infinity;
       if (s.phase === "cast" && sinceCast < 0.06) castFrom.current.copy(me);
-      vrm.scene.getWorldQuaternion(q);
-      // An avatar faces −z in its own frame... and its scene +z here: take the scene's forward.
-      ahead.set(0, 0, 1).applyQuaternion(q).setY(0).normalize();
+      forwardOf(vrm, ahead);
       landing.copy(castFrom.current).addScaledVector(ahead, CAST);
       landing.y = SHORE.seaY + 0.01;
       let sag = 0.04;

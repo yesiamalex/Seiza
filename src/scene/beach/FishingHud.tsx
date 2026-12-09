@@ -12,6 +12,7 @@ import { panelStyle, pillButtonStyle } from "../../ui/styles";
 import { cast, fishing, fishLog, KINDS, kindsCaught, openLog, reelIn, strike, totalCaught } from "./fishing";
 import { FISH, RARITY_LABEL, type FishKind } from "./fish";
 import { BookIcon, FishingRodIcon, ReelIcon, StrikeIcon } from "../../ui/icons";
+import { JUMP_COLUMN_HEIGHT_CSS, TOUCH_WRAPPER_BOTTOM_OFFSET_PX } from "../../player/touchControlsMetrics";
 
 /** A fish, drawn: its body (slim, deep or long), its tail and fins, its pattern, an eye. */
 export function FishPicture({ kind, width = 140, dark = false }: { kind: FishKind; width?: number; dark?: boolean }) {
@@ -151,9 +152,25 @@ export function FishingHud({ touch = false }: { touch?: boolean }) {
   return (
     <>
       {s.spot && (
-        <div style={{ position: "fixed", right: "calc(16px + env(safe-area-inset-right, 0px))", bottom: touch ? "calc(210px + env(safe-area-inset-bottom, 0px))" : 96, display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 8, zIndex: 30, pointerEvents: "auto", maxWidth: "calc(100vw - 32px)" }}>
+        // On a touch screen, one low row just above the jump column and its
+        // frame-rate counter: the tall stack that sat 210 px up ran into the
+        // buttons at the top of a phone held sideways.
+        <div
+          style={{
+            position: "fixed",
+            right: "calc(16px + env(safe-area-inset-right, 0px))",
+            bottom: touch ? `calc(env(safe-area-inset-bottom, 0px) + ${TOUCH_WRAPPER_BOTTOM_OFFSET_PX}px + ${JUMP_COLUMN_HEIGHT_CSS} + 40px)` : 96,
+            display: "flex",
+            flexDirection: touch ? "row" : "column",
+            alignItems: touch ? "center" : "flex-end",
+            gap: 8,
+            zIndex: 30,
+            pointerEvents: "auto",
+            maxWidth: "calc(100vw - 32px)",
+          }}
+        >
           {out && (
-            <span style={{ ...panelStyle, padding: "6px 10px", fontSize: 12.5 }}>
+            <span style={{ ...panelStyle, padding: "6px 10px", fontSize: 12.5, order: touch ? 1 : undefined, maxWidth: touch ? 150 : undefined }}>
               {biting ? L("A bite! Strike now!", "アタリ!今だ!") : L("Waiting for a bite…", "アタリを待っています…")}
             </span>
           )}
@@ -162,13 +179,16 @@ export function FishingHud({ touch = false }: { touch?: boolean }) {
             onClick={biting || out ? strike : cast}
             aria-label={label}
             style={{
-              width: 72,
-              height: 72,
+              order: touch ? 3 : undefined,
+              width: touch ? 60 : 72,
+              height: touch ? 60 : 72,
+              flexShrink: 0,
               borderRadius: "50%",
               border: biting ? "2px solid #ffcf5a" : "1px solid rgba(255,255,255,0.25)",
               background: biting ? "rgba(255,207,90,0.9)" : "rgba(18,20,26,0.82)",
               color: biting ? "#141416" : "white",
-              fontSize: 12.5,
+              fontSize: touch ? 11 : 12.5,
+              whiteSpace: "nowrap",
               fontWeight: 800,
               cursor: "pointer",
               boxShadow: biting ? "0 0 0 6px rgba(255,207,90,0.25)" : "0 8px 24px rgba(0,0,0,0.4)",
@@ -183,7 +203,7 @@ export function FishingHud({ touch = false }: { touch?: boolean }) {
             {biting ? <StrikeIcon size={26} /> : out ? <ReelIcon size={26} /> : <FishingRodIcon size={26} />}
             {label}
           </button>
-          <button type="button" onClick={() => openLog(!s.logOpen)} style={{ ...pillButtonStyle, padding: "6px 12px", fontSize: 12.5, display: "inline-flex", alignItems: "center", gap: 6 }} aria-label={L(`Seisda fish log: ${totalCaught(log)} caught`, `セイスダ釣りの記録:${totalCaught(log)}匹`)}>
+          <button type="button" onClick={() => openLog(!s.logOpen)} style={{ ...pillButtonStyle, padding: "6px 12px", fontSize: 12.5, display: "inline-flex", alignItems: "center", gap: 6, order: touch ? 2 : undefined }} aria-label={L(`Seisda fish log: ${totalCaught(log)} caught`, `セイスダ釣りの記録:${totalCaught(log)}匹`)}>
             <BookIcon size={15} /> Seisda · {totalCaught(log)}
           </button>
           <style>{`@keyframes seiza-fish-bite { from { transform: scale(1); } to { transform: scale(1.08); } } @media (prefers-reduced-motion: reduce) { [aria-label="${label}"] { animation: none !important; } }`}</style>

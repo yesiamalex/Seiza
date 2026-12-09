@@ -383,25 +383,31 @@ export function lobbyNeonTexture() {
       ctx.font = `800 ${size}px ${FONT}`;
       ctx.textAlign = "center";
       ctx.lineJoin = "round";
+      // A tight, strong halo round a vivid tube: glowing, not glaring (a
+      // wide, blurred one smeared over the wall, seen as close as the lobby
+      // lets you; a faint one read as plain lettering).
+      // Sized to the lettering: the small word with the big word's halo filled
+      // in its letters and went white.
+      const k = size / 84;
       for (const [blur, alpha, width] of [
-        [26, 0.55, 10],
-        [10, 0.8, 6],
+        [18, 0.5, 8],
+        [7, 0.85, 5],
       ] as [number, number, number][]) {
         ctx.shadowColor = color;
-        ctx.shadowBlur = blur;
+        ctx.shadowBlur = blur * k;
         ctx.strokeStyle = color;
         ctx.globalAlpha = alpha;
-        ctx.lineWidth = width;
+        ctx.lineWidth = width * k;
         ctx.strokeText(text, x, y);
       }
       ctx.globalAlpha = 1;
       ctx.shadowBlur = 0;
-      ctx.lineWidth = 3.5;
+      ctx.lineWidth = 3.5 * Math.max(0.8, k);
       ctx.strokeStyle = core;
       ctx.strokeText(text, x, y);
     };
     tube("SEILTER", w / 2, 92, 84, "#ff4fa3", "#ff8cc4");
-    tube("STUDIO", w / 2 + 40, 168, 50, "#4fd8ff", "#8ee6ff");
+    tube("STUDIO", w / 2 + 40, 168, 50, "#2fc8ff", "#7fdcff");
     // The pick.
     ctx.shadowColor = "#ffd27a";
     ctx.shadowBlur = 16;

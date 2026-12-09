@@ -737,9 +737,9 @@ export function SeilterUpstairs({ worldState, setWorldState, onTry }: { worldSta
       neon: added(textures.neon),
       glow: added(softGlow(), { color: "#fff1d6", opacity: 0.22 }),
       lobbyGlow: added(softGlow(), { color: "#ffd9a0", opacity: 0.2 }),
-      neonGlow: added(softGlow(), { color: "#ff4fa3", opacity: 0.1 }),
-      washes: added(textures.wash, { vertexColors: true, opacity: 0.32 }),
-      rounds: added(softGlow(), { vertexColors: true, opacity: 0.4 }),
+      neonGlow: added(softGlow(), { color: "#ff4fa3", opacity: 0.16 }),
+      washes: added(textures.wash, { vertexColors: true, opacity: 0.16 }),
+      rounds: added(softGlow(), { vertexColors: true, opacity: 0.2 }),
     };
   }, [screen]);
   useEffect(
@@ -759,12 +759,14 @@ export function SeilterUpstairs({ worldState, setWorldState, onTry }: { worldSta
   useEffect(() => {
     const studio = new THREE.Color(0.05, 0.045, 0.05);
     if (ceilingOn) studio.add(new THREE.Color(0.9, 0.87, 0.82));
-    if (colourOn) studio.add(new THREE.Color(ceilingOn ? 0.08 : 0.26, ceilingOn ? 0.04 : 0.12, ceilingOn ? 0.1 : 0.32));
+    if (colourOn) studio.add(new THREE.Color(ceilingOn ? 0.05 : 0.16, ceilingOn ? 0.025 : 0.075, ceilingOn ? 0.06 : 0.2));
     setAmbient(materials.studioAmbient, studio);
     const lobby = lobbyOn ? new THREE.Color(0.95, 0.9, 0.82) : new THREE.Color(0.16, 0.09, 0.14);
     setAmbient(materials.lobbyAmbient, lobby);
     materials.panels.color.setScalar(ceilingOn ? 1 : 0.07);
-    materials.colour.color.setScalar(colourOn ? 1 : 0.06);
+    // The LED strips and corner bars at half, as Seilter's neon is (40–50%):
+    // unmapped and saturated at full, they glared as much as the signs did.
+    materials.colour.color.setScalar(colourOn ? 0.5 : 0.04);
     materials.lobbyLit.color.setScalar(lobbyOn ? 1 : 0.07);
     materials.studioA.color.setScalar(ceilingOn || colourOn ? 1 : 0.25);
   }, [materials, ceilingOn, colourOn, lobbyOn]);
@@ -777,7 +779,7 @@ export function SeilterUpstairs({ worldState, setWorldState, onTry }: { worldSta
     const t = neonClock.current;
     const flick = Math.sin(t * 0.7) > 0.985 ? 0.55 + 0.45 * Math.abs(Math.sin(t * 40)) : 1;
     // At 45%: at full (and still at 70%) it blew out to a white smear.
-    materials.neon.opacity = 0.45 * flick;
+    materials.neon.opacity = 0.55 * flick;
   });
 
   const gear = useMemo(() => {
@@ -900,7 +902,7 @@ export function SeilterUpstairs({ worldState, setWorldState, onTry }: { worldSta
         <planeGeometry args={[1.0, 0.62]} />
       </mesh>
       {/* The neon on the north wall, its glow on the wall round it. */}
-      <mesh position={[neonAt[0], neonAt[1], neonAt[2] + 0.004]} rotation={[0, Math.PI, 0]} scale={[2.2, 1.3, 1]} material={materials.neonGlow} raycast={noRaycast} userData={nav}>
+      <mesh position={[neonAt[0], neonAt[1] + 0.14, neonAt[2] + 0.004]} rotation={[0, Math.PI, 0]} scale={[2.7, 1.1, 1]} material={materials.neonGlow} raycast={noRaycast} userData={nav}>
         <planeGeometry args={[1, 1]} />
       </mesh>
       <mesh position={neonAt} rotation={[0, Math.PI, 0]} material={materials.neon} raycast={noRaycast} userData={nav}>
@@ -917,10 +919,10 @@ export function SeilterUpstairs({ worldState, setWorldState, onTry }: { worldSta
       {/* Light: real from the panels, the colours and the lobby's lamps (the shared pool), soft baked rounds under them. */}
       <PooledLight position={[-59.2, UP_CEILING - 0.3, (S.z0 + S.z1) / 2]} color="#fff1dc" intensity={ceilingOn ? 3 : 0} distance={7} />
       <PooledLight position={[-56.4, UP_CEILING - 0.3, (S.z0 + S.z1) / 2]} color="#fff1dc" intensity={ceilingOn ? 3 : 0} distance={7} />
-      <PooledLight position={[S.x0 + 0.7, UP_Y + 2.3, S.z0 + 0.7]} color="#ff3d9a" intensity={colourOn ? 2.4 : 0} distance={5.5} />
-      <PooledLight position={[S.x1 - 0.7, UP_Y + 2.3, S.z1 - 0.7]} color="#3de0ff" intensity={colourOn ? 2.4 : 0} distance={5.5} />
+      <PooledLight position={[S.x0 + 0.7, UP_Y + 2.3, S.z0 + 0.7]} color="#ff3d9a" intensity={colourOn ? 1.5 : 0} distance={5.5} />
+      <PooledLight position={[S.x1 - 0.7, UP_Y + 2.3, S.z1 - 0.7]} color="#3de0ff" intensity={colourOn ? 1.5 : 0} distance={5.5} />
       <PooledLight position={[(L.x0 + L.x1) / 2, UP_CEILING - 0.3, (L.z0 + L.z1) / 2]} color="#ffe6c4" intensity={lobbyOn ? 2.6 : 0} distance={6} />
-      <PooledLight position={[neonAt[0], neonAt[1], neonAt[2] - 0.4]} color="#ff6fb5" intensity={0.55} distance={3} />
+      <PooledLight position={[neonAt[0], neonAt[1], neonAt[2] - 0.4]} color="#ff6fb5" intensity={0.75} distance={3.5} />
       {[
         [-59.2, (S.z0 + S.z1) / 2, 3.4],
         [-56.4, (S.z0 + S.z1) / 2, 3.4],
