@@ -5,7 +5,8 @@
  * PlayerRig reads both on a flat screen; in a headset the ride's own layer
  * moves the playspace. On foot: 1 and 0.
  */
-export const drive = { scale: 1, cruise: 0, heat: 1, swim: 1, ease: 0 };
+export const drive = { scale: 1, cruise: 0, heat: 1, swim: 1, ease: 0, noJump: false };
+// noJump: on a ride you can't jump in (a boat: Space hopped the whole bangka out of the sea).
 // ease: on a ride, how quickly speed builds and fades, per second (its
 // VehicleSpec.ease); 0 on foot, where you start and stop at once.
 // swim: SWIM_SPEED while swimming at the beach (src/avatar/SwimLayer.tsx), else 1.

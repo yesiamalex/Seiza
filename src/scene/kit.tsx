@@ -7,6 +7,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useFrame, type ThreeEvent } from "@react-three/fiber";
 import * as THREE from "three";
+import { skipMatricesWhileHidden } from "./skipHidden";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { nightNeed, roomLights, signWashTexture } from "./roomLights";
 import { drawWrapped } from "../ui/wrapLines";
@@ -323,8 +324,11 @@ export function useDrawDistance(ref: React.RefObject<THREE.Object3D | null>, cen
     since.current += delta;
     if (since.current < 0.25 || !ref.current) return;
     since.current = 0;
+    const area = ref.current;
+    // Out of range, its matrices aren't walked either (skipHidden.ts).
+    skipMatricesWhileHidden(area);
     const eye = viewerPosition(camera, scratchEye);
-    ref.current.visible = Math.hypot(eye.x - centre[0], eye.z - centre[1]) < range;
+    area.visible = Math.hypot(eye.x - centre[0], eye.z - centre[1]) < range;
   });
 }
 

@@ -327,6 +327,7 @@ export function ExerLayer({ selfId, players, getSelfPosition, selfSeated }: { se
       l.gradient += ((ahead - here) / SLOPE_AHEAD - l.gradient) * (1 - Math.exp(-3 * dt));
       drive.scale = VEHICLE_SPECS[me.vehicle].speed * slopeFactor(me.vehicle, l.gradient);
       drive.ease = VEHICLE_SPECS[me.vehicle].ease;
+      drive.noJump = me.vehicle === "boat";
       // A smart trainer (SportSeiza) sets the speed itself, and hears the slope.
       const reading = latestReading();
       drive.cruise = reading?.speed ?? 0;
@@ -462,7 +463,12 @@ export function ExerLayer({ selfId, players, getSelfPosition, selfSeated }: { se
       // A change of ride: the old one shrinks away (and the rider eases off
       // it), then the new one grows in under them.
       if (vehicle !== h.vehicle && h.vehicle && h.grow > 0) h.grow = Math.max(0, h.grow - dt / SWAP);
-      else if (vehicle !== h.vehicle) {
+      // Not until the avatar is in the scene (VrmAvatar shows it once its
+      // shaders are ready, a moment after it loads): taken as done before,
+      // the ride was never built, and others never saw you in your bangka.
+      else if (vehicle !== h.vehicle && vehicle && (!rig || !vrm.scene.parent)) {
+        // Next frame.
+      } else if (vehicle !== h.vehicle) {
         dropProp(h);
         h.vehicle = vehicle;
         h.grow = 0;

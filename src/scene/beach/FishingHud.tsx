@@ -60,15 +60,18 @@ function CatchCard() {
   if (s.phase !== "result") return null;
   const c = s.result;
   const name = (k: FishKind) => L(k.en, k.ja);
+  const short = typeof window !== "undefined" && window.innerHeight < 520;
   return (
-    <div role="dialog" aria-label={L("Your catch: Seisda", "釣果:セイスダ")} style={{ ...panelStyle, position: "fixed", left: "50%", top: "16%", transform: "translateX(-50%)", width: "min(320px, calc(100vw - 32px))", padding: 16, display: "flex", flexDirection: "column", alignItems: "center", gap: 6, zIndex: 40, textAlign: "center" }}>
+    // Centred, and never taller than the screen: on a phone held sideways
+    // (360 px or so) the card at 16% down ran off the bottom, its buttons too.
+    <div role="dialog" aria-label={L("Your catch: Seisda", "釣果:セイスダ")} style={{ ...panelStyle, position: "fixed", left: "50%", top: "50%", transform: "translate(-50%, -50%)", width: "min(320px, calc(100vw - 32px))", maxHeight: "calc(100svh - 24px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px))", overflowY: "auto", boxSizing: "border-box", padding: short ? 10 : 16, display: "flex", flexDirection: "column", alignItems: "center", gap: short ? 3 : 6, zIndex: 40, textAlign: "center" }}>
       {c ? (
         <>
           <div style={{ display: "flex", gap: 6, minHeight: 20 }}>
             {c.first && !c.kind.junk && <span style={badge("#ffcf5a")}>{L("New!", "初!")}</span>}
             {c.best && <span style={badge("#7cd992")}>{L("Biggest yet!", "自己ベスト!")}</span>}
           </div>
-          <FishPicture kind={c.kind} width={180} />
+          <FishPicture kind={c.kind} width={short ? 110 : 180} />
           <strong style={{ fontSize: 19 }}>{name(c.kind)}</strong>
           <span style={{ fontSize: 13, opacity: 0.8 }}>{c.kind.fil}</span>
           {!c.kind.junk && (
@@ -101,6 +104,8 @@ function CatchCard() {
   );
 }
 
+const SR_ONLY: CSSProperties = { position: "absolute", width: 1, height: 1, overflow: "hidden", clip: "rect(0 0 0 0)", whiteSpace: "nowrap" };
+
 const badge = (color: string): CSSProperties => ({ background: color, color: "#141416", borderRadius: 999, padding: "2px 9px", fontSize: 11.5, fontWeight: 800 });
 
 function FishLogPanel() {
@@ -108,7 +113,7 @@ function FishLogPanel() {
   const log = useStore(fishLog);
   if (!s.logOpen) return null;
   return (
-    <div role="dialog" aria-label={L("Fish log", "釣りの記録")} style={{ ...panelStyle, position: "fixed", left: "50%", top: "50%", transform: "translate(-50%, -50%)", width: "min(560px, calc(100vw - 24px))", maxHeight: "min(78svh, 640px)", overflowY: "auto", padding: 16, zIndex: 41 }}>
+    <div role="dialog" aria-label={L("Fish log", "釣りの記録")} style={{ ...panelStyle, position: "fixed", left: "50%", top: "50%", transform: "translate(-50%, -50%)", width: "min(560px, calc(100vw - 24px))", maxHeight: "min(calc(100svh - 24px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)), 640px)", overflowY: "auto", boxSizing: "border-box", padding: 16, zIndex: 41 }}>
       <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 10 }}>
         <strong style={{ fontSize: 17, flex: 1 }}>
           Seisda · {L("Fish log", "釣りの記録")} · {kindsCaught(log)}/{KINDS} {L("kinds", "種")} · {totalCaught(log)} {L("caught", "匹")}
@@ -169,8 +174,11 @@ export function FishingHud({ touch = false }: { touch?: boolean }) {
             maxWidth: "calc(100vw - 32px)",
           }}
         >
+          {/* What's happening: on a touch screen only read out (the big button
+              already says it, Reel in, then a pulsing yellow Strike!), as a
+              pill there it sat over the other controls. */}
           {out && (
-            <span style={{ ...panelStyle, padding: "6px 10px", fontSize: 12.5, order: touch ? 1 : undefined, maxWidth: touch ? 150 : undefined }}>
+            <span aria-live="polite" style={touch ? SR_ONLY : { ...panelStyle, padding: "6px 10px", fontSize: 12.5 }}>
               {biting ? L("A bite! Strike now!", "アタリ!今だ!") : L("Waiting for a bite…", "アタリを待っています…")}
             </span>
           )}

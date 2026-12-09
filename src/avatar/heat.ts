@@ -135,21 +135,25 @@ export function drinkWater(): boolean {
 export type Consumable = "water" | "tea" | "coffeeCan" | "cup" | "onigiri" | "sandwich" | "meal" | "sorbetes";
 export const CONSUMABLES: readonly Consumable[] = ["water", "tea", "coffeeCan", "cup", "onigiri", "sandwich", "meal", "sorbetes"];
 export const isFood = (item: Consumable) => item === "onigiri" || item === "sandwich" || item === "meal" || item === "sorbetes";
+/** What it takes off your load: anything you have cools you (a sit-down
+ *  and a bite is a rest too); a drink more than food, ice cream most of all. */
+export const coolingOf = (item: Consumable) => (item === "sorbetes" ? DRINK * 1.3 : isFood(item) ? DRINK * 0.7 : DRINK);
 /** How long having one takes, from reaching for it to the last of the sigh. */
 export const CONSUME_SECONDS = 4.6;
 
 /**
  * Has something (bought, or from a table): seen by the room, as a drink of
- * water is. A drink cools you too, if your last was long enough ago. False
+ * water is. It cools you too (heat's coolingOf), if your last was long enough ago. False
  * if you're still busy with the last one.
  */
 export function consume(item: Consumable): boolean {
   const now = performance.now();
   const since = drinkers.get("local");
   if (since !== undefined && now - since < CONSUME_SECONDS * 1000) return false;
-  if (!isFood(item) && now - lastDrink >= DRINK_COOLDOWN_MS) {
+  const cool = coolingOf(item);
+  if (cool > 0 && now - lastDrink >= DRINK_COOLDOWN_MS) {
     lastDrink = now;
-    pendingCool += DRINK;
+    pendingCool += cool;
   }
   drinkers.set("local", now);
   consuming.set("local", item);

@@ -114,7 +114,9 @@ export function BeachLife() {
     const r = ride.get();
     if (r.vehicle === "boat") {
       wake.current ??= startWake();
-      wake.current?.set(Math.min(0.22, r.speed * 0.05), r.speed);
+      // Under the motor (which at a boat's pace putters at about 0.09): noise
+      // reads louder than a tone at the same level, and at 0.22 it drowned it.
+      wake.current?.set(Math.min(0.06, r.speed * 0.016), r.speed);
     } else if (wake.current) {
       wake.current.stop();
       wake.current = null;

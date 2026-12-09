@@ -246,9 +246,11 @@ const BAND_LEVEL = 0.5;
 /** How far ahead notes are scheduled on the audio clock (seconds): more
  *  than a hitch, not just a slow frame. At 0.18, a page held up for longer
  *  (an avatar arriving, a reconnect on a poor connection) bunched up or
- *  dropped the notes in between, and the song glitched; the audio clock
- *  plays what's scheduled however the page is doing. */
-const LOOKAHEAD = 0.6;
+ *  dropped the notes in between, and the song glitched; at 0.6 a phone's
+ *  longer stalls (people arriving for the show, in their own avatars) still
+ *  dropped the music while the voices, spoken by the system, carried on.
+ *  The audio clock plays what's scheduled however the page is doing. */
+const LOOKAHEAD = 1.5;
 
 /** Whose ringing a note stops: each guitarist's and the bass's own last note, and the hi-hat's (closing it chokes it open). */
 function chokeOf(e: SongEvent): string | undefined {

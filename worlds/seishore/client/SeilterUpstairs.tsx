@@ -738,8 +738,8 @@ export function SeilterUpstairs({ worldState, setWorldState, onTry }: { worldSta
       glow: added(softGlow(), { color: "#fff1d6", opacity: 0.22 }),
       lobbyGlow: added(softGlow(), { color: "#ffd9a0", opacity: 0.2 }),
       neonGlow: added(softGlow(), { color: "#ff4fa3", opacity: 0.16 }),
-      washes: added(textures.wash, { vertexColors: true, opacity: 0.16 }),
-      rounds: added(softGlow(), { vertexColors: true, opacity: 0.2 }),
+      washes: added(textures.wash, { vertexColors: true, opacity: 0.26 }),
+      rounds: added(softGlow(), { vertexColors: true, opacity: 0.32 }),
     };
   }, [screen]);
   useEffect(
@@ -764,9 +764,9 @@ export function SeilterUpstairs({ worldState, setWorldState, onTry }: { worldSta
     const lobby = lobbyOn ? new THREE.Color(0.95, 0.9, 0.82) : new THREE.Color(0.16, 0.09, 0.14);
     setAmbient(materials.lobbyAmbient, lobby);
     materials.panels.color.setScalar(ceilingOn ? 1 : 0.07);
-    // The LED strips and corner bars at half, as Seilter's neon is (40–50%):
-    // unmapped and saturated at full, they glared as much as the signs did.
-    materials.colour.color.setScalar(colourOn ? 0.5 : 0.04);
+    // The LED strips and corner bars a little under full, as Seilter's neon
+    // is: unmapped and saturated at full they glared, at half they barely read.
+    materials.colour.color.setScalar(colourOn ? 0.82 : 0.04);
     materials.lobbyLit.color.setScalar(lobbyOn ? 1 : 0.07);
     materials.studioA.color.setScalar(ceilingOn || colourOn ? 1 : 0.25);
   }, [materials, ceilingOn, colourOn, lobbyOn]);
@@ -910,7 +910,7 @@ export function SeilterUpstairs({ worldState, setWorldState, onTry }: { worldSta
       </mesh>
       {/* The studio's mirror. */}
       <group position={[-55.4, UP_Y + 1.35, S.z0 + 0.042]}>
-        <MirrorGlass width={1.9} height={1.8} active={inStudio} reach={7} far={10} resolution={640} />
+        <MirrorGlass width={1.9} height={1.8} active={inStudio} reach={7} far={10} />
       </group>
       {/* The lobby's vending machine: a drink, as the street's. */}
       <Clickable onClick={() => shop("vending")}>
@@ -919,8 +919,8 @@ export function SeilterUpstairs({ worldState, setWorldState, onTry }: { worldSta
       {/* Light: real from the panels, the colours and the lobby's lamps (the shared pool), soft baked rounds under them. */}
       <PooledLight position={[-59.2, UP_CEILING - 0.3, (S.z0 + S.z1) / 2]} color="#fff1dc" intensity={ceilingOn ? 3 : 0} distance={7} />
       <PooledLight position={[-56.4, UP_CEILING - 0.3, (S.z0 + S.z1) / 2]} color="#fff1dc" intensity={ceilingOn ? 3 : 0} distance={7} />
-      <PooledLight position={[S.x0 + 0.7, UP_Y + 2.3, S.z0 + 0.7]} color="#ff3d9a" intensity={colourOn ? 1.5 : 0} distance={5.5} />
-      <PooledLight position={[S.x1 - 0.7, UP_Y + 2.3, S.z1 - 0.7]} color="#3de0ff" intensity={colourOn ? 1.5 : 0} distance={5.5} />
+      <PooledLight position={[S.x0 + 0.7, UP_Y + 2.3, S.z0 + 0.7]} color="#ff3d9a" intensity={colourOn ? 2 : 0} distance={5.5} />
+      <PooledLight position={[S.x1 - 0.7, UP_Y + 2.3, S.z1 - 0.7]} color="#3de0ff" intensity={colourOn ? 2 : 0} distance={5.5} />
       <PooledLight position={[(L.x0 + L.x1) / 2, UP_CEILING - 0.3, (L.z0 + L.z1) / 2]} color="#ffe6c4" intensity={lobbyOn ? 2.6 : 0} distance={6} />
       <PooledLight position={[neonAt[0], neonAt[1], neonAt[2] - 0.4]} color="#ff6fb5" intensity={0.75} distance={3.5} />
       {[

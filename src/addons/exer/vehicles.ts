@@ -909,13 +909,15 @@ export function riderPose(kind: Vehicle, phase: number, out: BodyPose, motion: R
     out.drop += 0.006 * Math.sin(motion.t * 11) * moving;
     out.nod = 0.015 * Math.sin(motion.t * 7) * moving;
   } else if (kind === "boat") {
-    // Sat on the stern thwart, low in the hull, knees up, a hand back on
-    // the engine's tiller; the swell rocking them a little all the while.
-    out.lean = 0.04;
-    out.drop = 0.42;
+    // Sat on the stern thwart, feet on the hull's floor a little ahead,
+    // knees bent up from them, leaning in a touch; the swell rocking them a
+    // little all the while. (The feet were lifted level with the hips, legs
+    // held out stiff over the floor, the body tipped back to match.)
+    out.lean = 0.12;
+    out.drop = 0.3;
     out.shiftZ = 0.06;
-    out.left = [-0.12, -0.34, 0.2];
-    out.right = [0.12, -0.34, 0.2];
+    out.left = [-0.12, -0.3, 0];
+    out.right = [0.12, -0.3, 0];
     out.tilt = into * 0.25 + 0.03 * Math.sin(motion.t * 0.9);
     out.drop += 0.012 * Math.sin(motion.t * 1.3);
     out.nod = 0.01 * Math.sin(motion.t * 1.1);

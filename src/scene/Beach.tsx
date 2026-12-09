@@ -332,7 +332,11 @@ export function Beach({ onSit, occupiedSeatId }: { onSit?: (seat: Seat) => void;
     const eye = viewerPosition(camera, scratchEye);
     const toWater = Math.max(0, coastX(eye.z) + BEACH_TO_WATER - eye.x);
     const near = Math.max(0, 1 - toWater / 85);
-    setSeaAmbience(near * near * (sheltered(eye.x, eye.y, eye.z) ? 0.35 : 1), wind);
+    // Out past it (swimming, in the bangka) the breakers fall behind: half
+    // as loud 40 m out, so the boat's motor isn't buried under them.
+    const out = Math.max(0, eye.x - coastX(eye.z) - BEACH_TO_WATER);
+    const offshore = Math.max(0.5, 1 - out / 80);
+    setSeaAmbience(near * near * offshore * (sheltered(eye.x, eye.y, eye.z) ? 0.35 : 1), wind);
   });
 
   return (

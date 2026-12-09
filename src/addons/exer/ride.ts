@@ -50,6 +50,7 @@ export function setVehicle(vehicle: Vehicle | null) {
     drive.scale = 1;
     drive.ease = 0;
     drive.cruise = 0;
+    drive.noJump = false;
   }
   announceRide();
 }
@@ -434,6 +435,7 @@ export function resetRide() {
   drive.scale = 1;
   drive.cruise = 0;
   drive.ease = 0;
+  drive.noJump = false;
 }
 
 /** Riding now: a rider's legs pedal or stand on the board, so their

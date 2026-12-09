@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import * as THREE from "three";
-import { lookOf, mergeStaticMeshes, statsOf } from "./modelTools";
+import { lookOf, mergeStaticMeshes, statsOf, tameCostlyMaterials } from "./modelTools";
 
 const model = (materials: THREE.Material[]) => {
   const root = new THREE.Group();
@@ -41,5 +41,23 @@ describe("merging a placed model's meshes", () => {
     const once = model([m, m]);
     expect(mergeStaticMeshes(once)).toBe(1);
     expect(mergeStaticMeshes(once)).toBe(0);
+  });
+});
+
+describe("a placed model's glass", () => {
+  it("is see-through instead of transmissive, so the scene isn't drawn twice", () => {
+    const glass = new THREE.MeshPhysicalMaterial({ transmission: 1 });
+    const stone = new THREE.MeshPhysicalMaterial({ transmission: 0 });
+    const root = new THREE.Group();
+    root.add(new THREE.Mesh(new THREE.BoxGeometry(), glass), new THREE.Mesh(new THREE.BoxGeometry(), stone));
+    tameCostlyMaterials(root);
+    expect(glass.transmission).toBe(0);
+    expect(glass.transparent).toBe(true);
+    expect(glass.opacity).toBeCloseTo(0.35);
+    expect(stone.transparent).toBe(false);
+    expect(stone.opacity).toBe(1);
+    // Once a model: a second pass changes nothing.
+    tameCostlyMaterials(root);
+    expect(glass.opacity).toBeCloseTo(0.35);
   });
 });

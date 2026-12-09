@@ -10,6 +10,7 @@ import { avatarDetail, type AvatarDetail } from "../multiplayer/avatarDetail";
 import { leanCrowd } from "../scene/graphics";
 import { warmPrograms } from "../scene/warmPrograms";
 import { outOfSight } from "./outOfSight";
+import { skipMatricesWhileHidden } from "../scene/skipHidden";
 
 export interface VrmAvatarProps {
   url: string;
@@ -224,17 +225,21 @@ function VrmAvatarParts({ url, position = [0, 0, 0], rotationY = 0, onLoaded, up
     d.checked = Infinity;
   }, [vrm, lod]);
 
+  // Announced once it's in the scene (shown, after its shaders), not as soon
+  // as it loads: what's given it (a ride, an instrument's stand, a health
+  // bar) hangs on its parent, and before it had one they were skipped and
+  // never added (others saw you sitting on the sea, not in your bangka).
   useEffect(() => {
     // Once per model: lets long hair collide with the hips and thighs, not
     // just the torso, so crouching and kneeling don't pass it through the
     // legs (see springColliders.ts).
-    if (vrm) extendHairCollision(vrm);
+    if (shown) extendHairCollision(shown);
     // People are what mirrors reflect (scene/Mirror.tsx), until they go.
-    const unmark = vrm ? markForMirrors(vrm.scene) : null;
-    onLoadedRef.current?.(vrm);
+    const unmark = shown ? markForMirrors(shown.scene) : null;
+    onLoadedRef.current?.(shown);
     lastWorld.current = null;
     return () => unmark?.();
-  }, [vrm]);
+  }, [shown]);
 
   useEffect(() => {
     if (error) console.error("VRM load failed:", error);
@@ -284,8 +289,10 @@ function VrmAvatarParts({ url, position = [0, 0, 0], rotationY = 0, onLoaded, up
       // once its shaders are warm, after the first checks have run.
       const r = root.current;
       if (r && r.visible === hidden) {
+        // Hidden, its matrices aren't walked either (skipHidden.ts): a body's
+        // hundred-odd bones each frame, for someone nobody can see.
+        skipMatricesWhileHidden(r);
         r.visible = !hidden;
-        r.matrixWorldAutoUpdate = !hidden;
       }
       // For its animator too (AvatarAnimator reads it): posing a body behind
       // you every frame cost as much as drawing the ones in front.

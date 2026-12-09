@@ -317,7 +317,9 @@ function build() {
   glows.push({ at: [OTSUKARE[0] + 0.004, OTSUKARE[1], OTSUKARE[2]], size: [1.5, 0.9], rot: [0, Math.PI / 2, 0], color: "#5a3a14" });
   glows.push({ at: [SR.x0 + 0.012, FLOOR_Y + 1.25, 80.85], size: [0.9, 0.9], rot: [0, Math.PI / 2, 0], color: "#8a6a40" });
   // Labels on the merch boxes on the shelves.
-  for (const y of [0.25, 0.8, 1.35]) for (let k = 0; k < 3; k++) solid.box([0.16, 0.08, 0.004], [-59.75 + k * 0.52, FLOOR_Y + y + 0.19, SR.z0 + 0.396], "#f2efe6");
+  // Each box's label, sunk into its face and standing 14 mm proud: 4 mm out, it
+  // fought the box's face for the same depth and flickered red and white.
+  for (const y of [0.25, 0.8, 1.35]) for (let k = 0; k < 3; k++) solid.box([0.16, 0.08, 0.016], [-59.75 + k * 0.52, FLOOR_Y + y + 0.19, SR.z0 + 0.396], "#f2efe6");
 
   return { solid: solid.build(), lit: lit.build(), glows: tintedGlows(glows) };
 }
@@ -345,11 +347,12 @@ export function SeilterBackrooms() {
       textures: { ...t, posters },
       solid: paint({ lightMap: white, lightMapIntensity: 0.7 }),
       lit: new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }),
-      glows: added(softGlow(), { vertexColors: true, opacity: 0.55 }),
-      // Neon at 40–50%: at full, added on top of the wall and unmapped, it blew
-      // out to a white smear (the staff room's most of all, in a small pale room).
-      stage: added(t.stage, { color: new THREE.Color(0.5, 0.5, 0.5) }),
-      otsukare: added(t.otsukare, { color: new THREE.Color(0.42, 0.42, 0.42) }),
+      glows: added(softGlow(), { vertexColors: true, opacity: 0.75 }),
+      // Neon a little under full: at full, added on top of the wall and unmapped,
+      // it blew out to a white smear (the staff room's most of all, in a small
+      // pale room); at 40–50% it barely read.
+      stage: added(t.stage, { color: new THREE.Color(0.85, 0.85, 0.85) }),
+      otsukare: added(t.otsukare, { color: new THREE.Color(0.72, 0.72, 0.72) }),
       vinyl: new THREE.MeshLambertMaterial({ map: t.vinyl, lightMap: white, lightMapIntensity: 0.75, ...flat }),
       rug: new THREE.MeshLambertMaterial({ map: t.rug, transparent: true, alphaTest: 0.5, lightMap: white, lightMapIntensity: 0.8, ...flat, polygonOffsetFactor: -2, polygonOffsetUnits: -8 }),
       sheet: new THREE.MeshBasicMaterial({ map: t.sheet, toneMapped: false, color: "#d8dde2", ...flat }),
@@ -401,7 +404,7 @@ export function SeilterBackrooms() {
       {/* Real light: the landing's and the flight's bulkheads, the neon's pink at the turn, the desk lamp. */}
       <PooledLight position={[S2.x0 + 0.5, LANDING_Y + 1.9, 81.6]} color="#ffd9a8" intensity={2.2} distance={5} />
       <PooledLight position={[-54.2, flightY(-54.2) + 1.9, S2.turnZ + 0.4]} color="#ffd9a8" intensity={1.8} distance={4.5} />
-      <PooledLight position={[TURN_NEON[0], TURN_NEON[1], TURN_NEON[2] - 0.5]} color="#ff6fb5" intensity={0.65} distance={3} />
+      <PooledLight position={[TURN_NEON[0], TURN_NEON[1], TURN_NEON[2] - 0.5]} color="#ff6fb5" intensity={1} distance={3.5} />
       <PooledLight position={[DESK_X - 0.02, FLOOR_Y + 1.1, 80.85]} color="#ffd9a0" intensity={0.9} distance={2.6} />
     </group>
   );

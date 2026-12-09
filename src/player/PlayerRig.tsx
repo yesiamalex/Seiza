@@ -454,7 +454,7 @@ export function PlayerRig({
           onStandUpRef.current?.();
           return;
         }
-        if (rootedRef.current) return;
+        if (rootedRef.current || drive.noJump) return;
         const vcam = virtualCameraRef.current!;
         if (vcam.position.y <= groundEyeYRef.current + GROUNDED_EPSILON) {
           verticalVelocityRef.current = JUMP_SPEED;
@@ -949,7 +949,7 @@ export function PlayerRig({
       if (touch.jumpRequested) {
         touch.jumpRequested = false; // consume — one press, one jump
         jumpPressed = true;
-        if (!sitAnchorRef.current && !rootedRef.current && vcam.position.y <= groundEyeYRef.current + GROUNDED_EPSILON) {
+        if (!sitAnchorRef.current && !rootedRef.current && !drive.noJump && vcam.position.y <= groundEyeYRef.current + GROUNDED_EPSILON) {
           verticalVelocityRef.current = JUMP_SPEED;
         }
       }

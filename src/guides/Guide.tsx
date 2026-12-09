@@ -39,6 +39,7 @@ import { viewerPosition } from "../xr/viewer";
 import { keepMirrorClearOf } from "../scene/Mirror";
 import { canReach } from "./reach";
 import { applyStance, type Stance } from "./stance";
+import { drive } from "../player/drive";
 
 /** The viewer's eyes in the world (see viewerPosition). */
 const scratchEye = new THREE.Vector3();
@@ -444,7 +445,10 @@ export function Guide({ id, name, avatarUrl, stops, speed = 1, pathsOnPatrol = f
 
     // Talking and not walking anywhere: come and stand beside the visitor,
     // and follow if they wander off.
-    if (talking && !walk.current && toVisitor > 3.2 && !postRef.current) {
+    // Not out to the visitor at sea, though (swimming, or in a boat): they'd
+    // stand on the water. They answer from the shore.
+    const afloat = drive.swim < 1 || drive.noJump;
+    if (talking && !walk.current && toVisitor > 3.2 && !postRef.current && !afloat) {
       const eye = viewerPosition(camera, scratchEye);
       const side = new THREE.Vector2(eye.x - sx, eye.z - sz);
       if (side.lengthSq() < 0.01) side.set(1, 0);

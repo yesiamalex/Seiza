@@ -889,6 +889,14 @@ export function setSceneryObstacles(next: Obstacle[]): void {
   sceneryObstacles = next;
 }
 
+/** The beach's furniture (src/scene/beach/Resort.tsx): its loungers, the
+ *  kubo, the lifeguard's chair. Built-in worlds only, as the beach is. */
+let beachObstacles: Obstacle[] = [];
+
+export function setBeachObstacles(next: Obstacle[]): void {
+  beachObstacles = next;
+}
+
 /** What the built-in worlds share beyond their rooms, kept apart from a
  *  world's own so neither replaces the other: the chairlift up Mt.
  *  Makiling (src/scene/lift), wherever the mountain stands. Its collision,
@@ -973,6 +981,7 @@ export function resolveObstacles(position: THREE.Vector3, radius = PLAYER_RADIUS
     pushOutOf(sceneryObstacles, position, radius);
     pushOutOf(treeObstacles, position, radius);
     pushOutOf(sharedObstacles, position, radius);
+    pushOutOf(beachObstacles, position, radius);
   }
   pushOutOf(worldObstacles, position, radius, floorY);
   pushOutOf(placedObstacles, position, radius, ground ? undefined : (floorY ?? floorHeightAt(position.x, position.z)));

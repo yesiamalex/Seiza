@@ -14,7 +14,14 @@ let sender: ((mode: AddonMode, data: AddonEvent) => void) | null = null;
 
 /** App's side: where outgoing events go (the room socket), or null. */
 export function connectAddonBus(send: ((mode: AddonMode, data: AddonEvent) => void) | null) {
+  const was = sender;
   sender = send;
+  // Connected (again): a "hi" for every mode that's listening, so everyone
+  // says what they're riding, holding or playing. Each layer says hi as it
+  // mounts, but the world (a shore's boat with it) mounts while the room is
+  // still connecting: that hi went nowhere, and whoever arrived didn't see
+  // you in your bangka until you got out and in again. A reconnect too.
+  if (send && !was) for (const mode of Object.keys(handlers) as AddonMode[]) if (handlers[mode].size) send(mode, { k: "hi" });
 }
 
 export function sendAddonEvent(mode: AddonMode, data: AddonEvent) {

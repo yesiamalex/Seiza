@@ -11,7 +11,7 @@ import { useEffect, useMemo } from "react";
 import * as THREE from "three";
 import { Builder, Clickable, canvasTexture, noRaycast, paint } from "../kit";
 import { SeatPad } from "../SeatPad";
-import { bedSeat, coastX, PIER, pierHeight, SHORE, shoreY, type Seat } from "../layout";
+import { bedSeat, coastX, makeObstacle, PIER, pierHeight, SEAT_HEIGHT, setBeachObstacles, SHORE, shoreY, type Obstacle, type Seat } from "../layout";
 import { buildVehicle } from "../../addons/exer/vehicles";
 import { setVehicle } from "../../addons/exer/ride";
 import { warpSelf } from "../../player/selfWarp";
@@ -32,15 +32,53 @@ const PAIR = [-0.55, 0.55];
  *  runs from 0.75 m behind this to 3.45 m ahead. */
 const MOORED: [number, number] = [PIER.x1 - 3.0, PIER.z1 + 2.0];
 
+/** The lifeguard's chair: up on its legs by the water, facing the sea. */
+const LIFEGUARD: [number, number] = [coastX(40) + 8.5, 39.5];
+/** Its seat's top, above the sand. */
+const LIFEGUARD_SEAT = 1.85;
+/** The kubo's bar stools: in a row seaward of its counter, their tops this high. */
+const STOOL_DZ = [-0.8, 0, 0.8];
+const STOOL_TOP = 0.745;
+
+/** Facing the sea (+x): an avatar at yaw y faces (-sin y, -cos y). */
+const TO_SEA = -Math.PI / 2;
+
 export function resortSeats(): Seat[] {
   const seats: Seat[] = [];
   for (const z of LOUNGE_Z)
     for (const dz of PAIR) {
       const x = loungeX(z);
       // Lying back on it, head up the beach, feet to the sea: hips a little seaward of its middle.
-      seats.push(bedSeat(`beach-lounger-${z}-${dz > 0 ? 1 : 0}`, [x + 0.15, z + dz], sandAt(x, z) + 0.38, -Math.PI / 2, "Sun lounger", [x - 1.2, z + dz]));
+      seats.push(bedSeat(`beach-lounger-${z}-${dz > 0 ? 1 : 0}`, [x + 0.15, z + dz], sandAt(x, z) + 0.38, TO_SEA, "Sun lounger", [x - 1.2, z + dz]));
     }
+  // Up in the lifeguard's chair, watching the water (a seat's position is
+  // where its sitter's feet would be on a floor a chair's height below).
+  {
+    const [lx, lz] = LIFEGUARD;
+    const top = sandAt(lx, lz) + LIFEGUARD_SEAT;
+    seats.push({ id: "beach-lifeguard", position: [lx + 0.05, top - SEAT_HEIGHT, lz], rotationY: TO_SEA, label: "Lifeguard's chair", exit: [lx + 1.4, lz] });
+  }
+  // At the kubo's bar, on a stool, facing the counter (up the beach, −x).
+  {
+    const [kx, , kz] = KUBO;
+    const y = sandAt(kx, kz);
+    STOOL_DZ.forEach((dz, k) => seats.push({ id: `beach-kubo-stool-${k}`, position: [kx + 1.25, y + STOOL_TOP - SEAT_HEIGHT, kz + dz], rotationY: Math.PI / 2, label: "Bar stool", exit: [kx + 1.95, kz + dz] }));
+  }
   return seats;
+}
+
+/** What you bump into on the beach: each pair of loungers with its table
+ *  and umbrella, the kubo's posts, counter and stools, the lifeguard's chair. */
+export function resortObstacles(): Obstacle[] {
+  const out: Obstacle[] = [];
+  for (const z of LOUNGE_Z) out.push(makeObstacle(loungeX(z) - 0.05, z, 0.92, 0.86));
+  const [kx, , kz] = KUBO;
+  for (const dx of [-1.4, 1.4]) for (const dz of [-1.2, 1.2]) out.push(makeObstacle(kx + dx, kz + dz, 0.12, 0.12));
+  out.push(makeObstacle(kx + 0.5, kz, 0.3, 1.4));
+  for (const dz of STOOL_DZ) out.push(makeObstacle(kx + 1.25, kz + dz, 0.16, 0.16));
+  const [lx, lz] = LIFEGUARD;
+  out.push(makeObstacle(lx, lz, 0.66, 0.66));
+  return out;
 }
 
 function build() {
@@ -122,9 +160,9 @@ function build() {
     b.box([0.6, 0.05, 2.8], [kx + 0.5, y + 1.07, kz], "#b08a5a");
     b.box([0.25, 0.04, 2.2], [kx - 1.2, y + 1.5, kz], BAMBOO);
     for (let k = 0; k < 7; k++) b.cylinder(0.04, 0.04, 0.24, [kx - 1.2, y + 1.64, kz - 0.9 + k * 0.3], ["#2f6f4a", "#c8302b", "#f2c94c", "#8a5a33", "#2f6fd0", "#e8742a", "#f2efe6"][k], undefined, 8);
-    for (let k = 0; k < 3; k++) {
-      const sz = kz - 0.8 + k * 0.8;
-      b.cylinder(0.18, 0.18, 0.05, [kx + 1.25, y + 0.72, sz], "#8a6a4a", undefined, 12);
+    for (const dz of STOOL_DZ) {
+      const sz = kz + dz;
+      b.cylinder(0.18, 0.18, 0.05, [kx + 1.25, y + STOOL_TOP - 0.025, sz], "#8a6a4a", undefined, 12);
       b.cylinder(0.03, 0.03, 0.7, [kx + 1.25, y + 0.35, sz], BAMBOO, undefined, 6);
     }
     b.box([0.04, 0.4, 1.6], [kx + 1.45, y + 2.2, kz], "#6a5430");
@@ -133,8 +171,7 @@ function build() {
 
   // --- the lifeguard's chair, by the water ---------------------------------------------
   {
-    const lx = coastX(40) + 8.5;
-    const lz = 39.5;
+    const [lx, lz] = LIFEGUARD;
     const y = sandAt(lx, lz);
     for (const [dx, dz] of [
       [-0.5, -0.5],
@@ -143,7 +180,7 @@ function build() {
       [0.5, 0.5],
     ])
       b.bar([lx + dx * 1.2, y, lz + dz * 1.2], [lx + dx * 0.6, y + 1.8, lz + dz * 0.6], 0.04, WHITE);
-    b.box([0.85, 0.06, 0.85], [lx, y + 1.82, lz], "#e94f3d");
+    b.box([0.85, 0.06, 0.85], [lx, y + LIFEGUARD_SEAT - 0.03, lz], "#e94f3d");
     b.box([0.06, 0.7, 0.8], [lx - 0.4, y + 2.2, lz], "#e94f3d");
     for (let k = 0; k < 5; k++) b.box([0.04, 0.03, 0.8], [lx + 0.5 - k * 0.04, y + 0.3 + k * 0.34, lz], WHITE);
     b.cylinder(0.02, 0.02, 1.4, [lx - 0.4, y + 2.6, lz + 0.35], WHITE, undefined, 6);
@@ -211,6 +248,10 @@ function signTexture(name: string, line: string, ground: string, ink: string, ac
 export function Resort({ onSit, occupiedSeatId }: { onSit?: (seat: Seat) => void; occupiedSeatId?: string | null }) {
   const parts = useMemo(build, []);
   const seats = useMemo(resortSeats, []);
+  useEffect(() => {
+    setBeachObstacles(resortObstacles());
+    return () => setBeachObstacles([]);
+  }, []);
   const materials = useMemo(() => ({ solid: paint(), canvas: paint({ side: THREE.DoubleSide }) }), []);
   // The moored bangka: the rides' own model, bow to the sea.
   const boat = useMemo(() => {
@@ -270,6 +311,17 @@ export function Resort({ onSit, occupiedSeatId }: { onSit?: (seat: Seat) => void
         </mesh>
       </Clickable>
       {onSit && seats.map((seat) => <SeatPad key={seat.id} seat={seat} onSit={onSit} occupied={occupiedSeatId === seat.id} />)}
+      {/* Up on its legs, the lifeguard's seat is seen from below, where its pad
+          (flat, facing up) can't be clicked: the chair itself, its seat and
+          back, is what takes the click. */}
+      {onSit && (
+        <Clickable onClick={() => onSit(seats.find((seat) => seat.id === "beach-lifeguard")!)}>
+          <mesh position={[LIFEGUARD[0] - 0.05, sandAt(...LIFEGUARD) + LIFEGUARD_SEAT + 0.3, LIFEGUARD[1]]} visible={false} userData={{ navIgnore: true, label: L("Sit in the lifeguard's chair", "監視台に座る") }}>
+            <boxGeometry args={[0.95, 0.8, 0.95]} />
+            <meshBasicMaterial />
+          </mesh>
+        </Clickable>
+      )}
     </>
   );
 }

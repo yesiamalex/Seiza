@@ -17,6 +17,7 @@
 // to play.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
+import { compileQuietly } from "../../../src/scene/warmPrograms";
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { MirrorGlass } from "../../../src/scene/Mirror";
@@ -2058,6 +2059,15 @@ function colorLetters(ctx: CanvasRenderingContext2D, text: string, cx: number, c
   [...text].forEach((ch, i) => {
     const color = LETTER_COLORS[i % LETTER_COLORS.length];
     ctx.shadowColor = color;
+    // A wide soft halo under the letter first (one blur alone read as a faint smudge), then the letter.
+    ctx.globalAlpha = 0.7;
+    ctx.shadowBlur = size * 0.5;
+    ctx.lineWidth = size * 0.09;
+    ctx.strokeStyle = color;
+    ctx.fillStyle = color;
+    if (tube) ctx.strokeText(ch, x, cy);
+    else ctx.fillText(ch, x, cy);
+    ctx.globalAlpha = 1;
     ctx.shadowBlur = size * 0.22;
     if (tube) {
       ctx.lineWidth = size * 0.07;
@@ -2148,16 +2158,21 @@ function stairNeonTexture() {
     ctx.clearRect(0, 0, w, h);
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.lineWidth = 5;
-    ctx.shadowBlur = 22;
-    ctx.shadowColor = "#ff5fb8";
-    ctx.strokeStyle = "#ffc2dc";
-    ctx.font = `900 92px ${FONT}`;
-    ctx.strokeText("↓ B1", w * 0.3, h / 2);
-    ctx.shadowColor = "#38c6ff";
-    ctx.strokeStyle = "#c9f4ff";
-    ctx.font = `800 64px ${FONT}`;
-    ctx.strokeText("LIVE", w * 0.74, h / 2 + 4);
+    // Halo, then tube: [blur, width, alpha] passes, the last the bright core.
+    for (const [blur, width, alpha] of [[40, 9, 0.7], [18, 6, 1], [6, 3.5, 1]]) {
+      ctx.globalAlpha = alpha;
+      ctx.lineWidth = width;
+      ctx.shadowBlur = blur;
+      ctx.shadowColor = "#ff5fb8";
+      ctx.strokeStyle = width > 4 ? "#ff8cc8" : "#ffe6f1";
+      ctx.font = `900 92px ${FONT}`;
+      ctx.strokeText("↓ B1", w * 0.3, h / 2);
+      ctx.shadowColor = "#38c6ff";
+      ctx.strokeStyle = width > 4 ? "#6fd6ff" : "#e6fbff";
+      ctx.font = `800 64px ${FONT}`;
+      ctx.strokeText("LIVE", w * 0.74, h / 2 + 4);
+    }
+    ctx.globalAlpha = 1;
   });
 }
 
@@ -2371,10 +2386,14 @@ function neonTexture() {
     ctx.textBaseline = "middle";
     ctx.font = `800 62px ${FONT}`;
     ctx.shadowColor = "#4fd8ff";
-    ctx.shadowBlur = 18;
-    ctx.strokeStyle = "#bff3ff";
-    ctx.lineWidth = 4;
-    ctx.strokeText("DRINK", w / 2, h / 2);
+    for (const [blur, width, alpha] of [[30, 8, 0.7], [14, 5, 1], [5, 3, 1]]) {
+      ctx.globalAlpha = alpha;
+      ctx.shadowBlur = blur;
+      ctx.strokeStyle = width > 4 ? "#6fdcff" : "#e8fbff";
+      ctx.lineWidth = width;
+      ctx.strokeText("DRINK", w / 2, h / 2);
+    }
+    ctx.globalAlpha = 1;
   });
 }
 
@@ -3345,7 +3364,7 @@ const inBackstage = (eye: THREE.Vector3) => eye.x < BACKSTAGE.x1 && eye.z > BACK
 function DressingMirror({ at, width, height }: { at: Vec3; width: number; height: number }) {
   return (
     <group position={at} rotation={[0, Math.PI / 2, 0]}>
-      <MirrorGlass width={width} height={height} active={inBackstage} reach={4.5} far={9} resolution={512} />
+      <MirrorGlass width={width} height={height} active={inBackstage} reach={4.5} far={9} />
     </group>
   );
 }
@@ -3727,6 +3746,26 @@ export function LiveHouseScene({
 }) {
   const area = useRef<THREE.Group>(null);
   useDrawDistance(area, [(HALL.x0 + HALL.x1) / 2, (HALL.z0 + HALL.z1) / 2], 70);
+  // The show's beams, haze and mirror ball, made ready while the world
+  // loads: hidden till the stage lights come up, the world's warm-up (which
+  // compiles only what's shown) left them for the show's first moment, a
+  // stall long enough on a phone to drop the music's notes.
+  const showEffects = useRef<THREE.Group>(null);
+  const { gl, camera: viewCamera, scene: wholeScene } = useThree();
+  useEffect(() => {
+    const g = showEffects.current;
+    if (!g) return;
+    const shown: THREE.Object3D[] = [];
+    g.traverse((o) => {
+      if (!o.visible) {
+        o.visible = true;
+        shown.push(o);
+      }
+    });
+    void compileQuietly(gl, g, viewCamera, wholeScene);
+    for (const o of shown) o.visible = false;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const on = useMemo(() => Object.fromEntries(LIGHT_GROUPS.map((g) => [g.key, lightOn(worldState, g.key)])) as Record<LightGroup, boolean>, [worldState]);
   // During a show the house goes down and the stage comes up (SeilterBand.tsx).
   const showDown = useShowLights();
@@ -3990,9 +4029,10 @@ export function LiveHouseScene({
     L.pa.color.setScalar(level(paOn));
     L.signs.color.setScalar(level(signsOn));
     L.outside.color.setScalar(level(outsideOn));
-    // The neon tubes (added light on top of the wall, unmapped) at 50%: at
-    // full they blew out to white smears, brighter than any sign near them.
-    const NEON = 0.5;
+    // The neon tubes (added light on top of the wall, unmapped) a little under
+    // full: at full they blew out to white smears, at half they barely read.
+    // Their halos are drawn wide now, so the glow carries without the glare.
+    const NEON = 0.85;
     for (const m of [materials.vertical, materials.stand]) m.color.setScalar(level(outsideOn) * day);
     materials.stairNeon.color.setScalar(level(outsideOn) * day * NEON);
     materials.signStage.color.setScalar(level(signsOn));
@@ -4253,9 +4293,11 @@ export function LiveHouseScene({
       <primitive object={gear.guitar} />
       <primitive object={gear.bass} />
       <primitive object={gear.spareBass} />
-      <Beams on={stageOn} />
-      <MirrorBall map={materials.textures.mirror} on={stageOn} />
-      <Haze on={stageOn} />
+      <group ref={showEffects}>
+        <Beams on={stageOn} />
+        <MirrorBall map={materials.textures.mirror} on={stageOn} />
+        <Haze on={stageOn} />
+      </group>
       <Spot at={[STAGE_GEAR.kit[0], STAGE_Y + 0.7, STAGE_GEAR.kit[1]]} size={[1.1, 1.2, 1.3]} onClick={() => tryOnStage("kit")} label={["ドラム", "Drums: play a beat"]} />
       <Spot at={[STAGE_GEAR.keys[0], STAGE_Y + 0.9, STAGE_GEAR.keys[1]]} size={[0.5, 0.4, 1.1]} onClick={() => tryOnStage("keys")} label={["キーボード", "Keys: play a chord"]} />
       <Spot at={[STAGE_GEAR.guitar[0], STAGE_Y + 0.75, STAGE_GEAR.guitar[1]]} size={[0.4, 1.1, 0.45]} onClick={() => tryOnStage("electric")} label={["ギター", "Guitar: play a riff"]} />

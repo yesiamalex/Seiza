@@ -92,6 +92,34 @@ export function lookOf(m: THREE.Material): string | null {
 }
 
 /**
+ * Glass and water as plain see-through surfaces instead of transmissive
+ * ones (KHR_materials_transmission). three draws the whole scene a second
+ * time, into a full-size picture with its mipmaps, every frame any
+ * transmissive surface is in view, for what it shows through: one block
+ * build's water and stained glass in Seisugbo cut a phone's frame rate
+ * whenever it was looked at. The difference is the bending of what's
+ * behind, which at a world's scale is hard to see. Once per model.
+ */
+export function tameCostlyMaterials(root: THREE.Object3D) {
+  if (root.userData.seizaTamed) return;
+  root.userData.seizaTamed = true;
+  root.traverse((o) => {
+    const mesh = o as THREE.Mesh;
+    if (!mesh.isMesh) return;
+    for (const m of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
+      const p = m as THREE.MeshPhysicalMaterial;
+      if (!p.isMeshPhysicalMaterial || !(p.transmission > 0)) continue;
+      // Clearer the more it let through, never quite invisible.
+      p.opacity = Math.min(p.opacity, 1 - 0.65 * Math.min(1, p.transmission));
+      p.transmission = 0;
+      p.transparent = true;
+      p.depthWrite = false;
+      p.needsUpdate = true;
+    }
+  });
+}
+
+/**
  * Merges a static model's meshes that share a material into one each, in
  * place, once per model. Returns how many meshes it took away (0 when it
  * left the model alone).

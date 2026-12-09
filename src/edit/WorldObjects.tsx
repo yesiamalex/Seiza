@@ -1,6 +1,6 @@
 import { Component, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { TransformControls, useGLTF } from "@react-three/drei";
-import { mergeStaticMeshes } from "./modelTools";
+import { mergeStaticMeshes, tameCostlyMaterials } from "./modelTools";
 import { clone as cloneSkinned } from "three/examples/jsm/utils/SkeletonUtils.js";
 import { useFrame, type ThreeEvent } from "@react-three/fiber";
 import * as THREE from "three";
@@ -691,6 +691,8 @@ function LoadedModel({ url }: { url: string }) {
   // A static model's meshes that share a material are merged first (once
   // per model, modelTools.ts): it looks the same and draws in far fewer calls.
   const copy = useMemo(() => {
+    // Glass and water that don't redraw the world behind them (modelTools.ts).
+    tameCostlyMaterials(scene);
     mergeStaticMeshes(scene, animations);
     return cloneSkinned(scene);
   }, [scene, animations]);
