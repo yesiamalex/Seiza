@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
+import { afterSession, storedScale, storeScale } from "../xr/xrScale";
 
 /** Below this, averaged over a stretch, the frame rate is struggling. */
 const SLOW_FPS = 40;
@@ -30,15 +31,33 @@ const FLOOR = 0.6;
  * steps back up only after a whole minute at ease, so it settles instead of
  * oscillating.
  *
- * Never in a headset: there the frames come from the headset's own loop,
- * which a page's frame counter doesn't see, and the headset sets its own
- * resolution; changing the canvas mid-session resized the view and squashed
- * its panels.
+ * Never in a headset: changing the canvas mid-session resized the view and
+ * squashed its panels. There each session is only measured, and the next
+ * one starts a step softer or sharper from it (xr/xrScale.ts).
  */
 export function AdaptiveResolution({ base }: { base: number }) {
   const gl = useThree((s) => s.gl);
   const setDpr = useThree((s) => s.setDpr);
   const state = useRef({ scale: 1, frames: 0, time: 0, alive: 0, lastDown: -Infinity, easySince: Infinity });
+  const xr = useRef({ frames: 0, time: 0, alive: 0, target: 72 });
+
+  // A headset session: counted from its start, judged at its end.
+  useEffect(() => {
+    const start = () => {
+      xr.current = { frames: 0, time: 0, alive: 0, target: 72 };
+    };
+    const end = () => {
+      // (The session is already gone here: its frame rate was kept while it ran.)
+      const { frames, time, target } = xr.current;
+      storeScale(afterSession(storedScale(), time > 0 ? frames / time : NaN, target, time));
+    };
+    gl.xr.addEventListener("sessionstart", start);
+    gl.xr.addEventListener("sessionend", end);
+    return () => {
+      gl.xr.removeEventListener("sessionstart", start);
+      gl.xr.removeEventListener("sessionend", end);
+    };
+  }, [gl]);
 
   // A new graphics setting (a new base): start again from full.
   useEffect(() => {
@@ -51,7 +70,17 @@ export function AdaptiveResolution({ base }: { base: number }) {
   }, [base, setDpr]);
 
   useFrame((_, delta) => {
-    if (gl.xr.isPresenting) return;
+    if (gl.xr.isPresenting) {
+      // The first seconds load and settle; a headset off says nothing.
+      const x = xr.current;
+      if (delta > 0.5) return;
+      x.alive += delta;
+      if (x.alive < SETTLE) return;
+      x.target = gl.xr.getSession()?.frameRate ?? x.target;
+      x.frames += 1;
+      x.time += delta;
+      return;
+    }
     const s = state.current;
     // A hidden tab or a long hitch says nothing about the frame rate.
     if (delta > 0.5) return;

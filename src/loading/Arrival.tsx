@@ -7,6 +7,7 @@ import { joinedOnce } from "../avatar/joinPrimitives";
 import { isDesignerAvatarUrl } from "../avatar/designer/avatarSpec";
 import { speak } from "../guides/speech";
 import { stationReading } from "../guides/reading";
+import { pillButtonStyle, primaryButtonStyle } from "../ui/styles";
 import { startArrival, type ArrivalControl, type ArrivalEvent } from "./arrivalScene";
 import type { ToArrivalWorker } from "./arrival.worker";
 
@@ -215,6 +216,7 @@ export function Arrival({
   tagline,
   avatarUrl,
   onDone,
+  onEnterVr,
 }: {
   ready: boolean;
   worldId: string;
@@ -226,6 +228,9 @@ export function Arrival({
   tagline?: string;
   avatarUrl?: string | null;
   onDone: () => void;
+  /** In a headset's own browser: arriving offers VR or the screen, and this
+   *  goes into VR, from the tap itself (a browser only starts VR from one). */
+  onEnterVr?: () => void;
 }) {
   useLang();
   const host = useRef<HTMLDivElement>(null);
@@ -255,12 +260,14 @@ export function Arrival({
     const timer = window.setTimeout(() => finishRef.current(), 1200);
     return () => window.clearTimeout(timer);
   }, [flat, ready]);
-  // And whatever happens, in at most 12 s after the world's ready.
+  // And whatever happens, in at most 12 s after the world's ready (30 s
+  // with a choice to read), onto the screen.
+  const choosing = Boolean(onEnterVr);
   useEffect(() => {
     if (!ready) return;
-    const timer = window.setTimeout(() => finishRef.current(), 12_000);
+    const timer = window.setTimeout(() => finishRef.current(), choosing ? 30_000 : 12_000);
     return () => window.clearTimeout(timer);
-  }, [ready]);
+  }, [ready, choosing]);
   const [tip] = useState(() => TIPS[Math.floor(Math.random() * TIPS.length)]);
   const { loaded, total } = useProgress();
   const color = worldColor(worldId);
@@ -441,7 +448,20 @@ export function Arrival({
       style={{ position: "fixed", inset: 0, zIndex: 80, background: fading ? color : flat ? FLAT_SKY : "#0b0f20", opacity: fading ? 0 : 1, transition: `opacity ${FADE_SECONDS}s ease, background ${FADE_SECONDS / 2}s ease`, pointerEvents: fading ? "none" : "auto", overflow: "hidden", touchAction: "manipulation" }}
     >
       <div style={{ position: "absolute", zIndex: 1, left: 0, right: 0, bottom: 34, display: "grid", justifyItems: "center", gap: 8, color: "#fff", fontFamily: "system-ui, sans-serif", textShadow: "0 1px 6px rgba(0,0,0,0.7)", pointerEvents: "none", padding: "0 16px", textAlign: "center", opacity: fading ? 0 : 1, transition: "opacity 300ms" }}>
-        <span style={{ fontSize: 14, opacity: 0.85, letterSpacing: 1, transition: "opacity 600ms" }}>{ready ? L("Tap to step off", "タップで降りる") : breath === "in" ? L("Breathe in…", "吸って…") : L("…and out", "…吐いて")}</span>
+        <span style={{ fontSize: 14, opacity: 0.85, letterSpacing: 1, transition: "opacity 600ms" }}>{ready ? (choosing ? L("Step off into VR, or look around on the screen first", "VRで降りる?まずは画面で見てみる?") : L("Tap to step off", "タップで降りる")) : breath === "in" ? L("Breathe in…", "吸って…") : L("…and out", "…吐いて")}</span>
+        {ready && onEnterVr && !fading && (
+          // The headset's own browser: a flat window first is gentler, and
+          // everything can be set up there (name, avatar, mic); VR is one
+          // tap here, or the VR button later.
+          <span style={{ display: "flex", gap: 10, flexWrap: "wrap", justifyContent: "center", pointerEvents: "auto", margin: "4px 0 6px", textShadow: "none" }}>
+            <button type="button" style={{ ...primaryButtonStyle, fontSize: 16, padding: "14px 26px" }} onClick={() => { onEnterVr(); finishRef.current(); }}>
+              {L("Into VR", "VRへ")}
+            </button>
+            <button type="button" style={{ ...pillButtonStyle, fontSize: 15, padding: "13px 22px" }} onClick={() => finishRef.current()}>
+              {L("Stay on the screen", "画面のまま")}
+            </button>
+          </span>
+        )}
         <strong style={{ fontSize: 18, letterSpacing: 0.3 }}>{L(`Seikansen to ${worldName}`, `星環線 ${worldName}行き`)}</strong>
         {tagline && <span style={{ fontSize: 15, fontStyle: "italic", color, opacity: 0.95 }}>{tagline}</span>}
         <span aria-hidden style={{ width: 160, height: 3, borderRadius: 2, background: "rgba(255,255,255,0.18)", overflow: "hidden" }}>

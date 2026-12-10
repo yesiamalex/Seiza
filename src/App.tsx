@@ -96,7 +96,7 @@ import { takeTraveller } from "./worlds/handoff";
 import { registerSelfWarp } from "./player/selfWarp";
 import { connectFx } from "./fx/bus";
 import { unlockAudio } from "./media/audioContext";
-import { castsShadows, PIXEL_CAP, useGraphicsLevel } from "./scene/graphics";
+import { castsShadows, getGraphicsChoice, PIXEL_CAP, useGraphicsLevel } from "./scene/graphics";
 import { Toast } from "./ui/Toast";
 import { ControlsGuide, hasSeenControlsGuide } from "./ui/ControlsGuide";
 import { TopCenterCluster } from "./ui/TopCenterCluster";
@@ -120,6 +120,8 @@ import { addonSeats } from "./addons/avatars";
 import { connectTrack } from "./analytics/track";
 import { openTrophies, trophies, trophyEvent } from "./trophies/trophies";
 import { sayInHeadset } from "./xr/notice";
+import { sessionScale, storedScale } from "./xr/xrScale";
+import { useHeadsetVr } from "./xr/headsetVr";
 import { TrophiesPanel, TrophyButton, TrophyToast, useTrophyXrSections } from "./trophies/TrophiesPanel";
 import { useFishingXrSections } from "./scene/beach/FishingHud";
 import { useSorbetesXrSections } from "./scene/beach/SorbetesMenu";
@@ -159,6 +161,9 @@ const xrStore = createXRStore({
   // bar when a page asks): VR, not passthrough AR, which the library would
   // offer first wherever AR is supported. Seiza's worlds have their own sky.
   offerSession: "immersive-vr",
+  // How sharp, chosen once per session from how the last one ran and the
+  // graphics setting (xr/xrScale.ts): a headset can't change it mid-session.
+  frameBufferScaling: () => sessionScale(storedScale(), getGraphicsChoice()),
   ...(xrEmulateGaze ? { emulate: { type: "metaQuest3" as const, stereoEnabled: true, syntheticEnvironment: false } } : {}),
 });
 if (xrEmulateGaze) {
@@ -261,6 +266,8 @@ export default function App() {
   // Low graphics (older phones, scene/graphics.ts): a pixel per pixel, no sun shadows.
   const graphics = useGraphicsLevel();
   const [arrived, setArrived] = useState(false);
+  // In a headset's own browser, arriving asks: into VR, or the screen first.
+  const headsetVr = useHeadsetVr();
   const [localVrm, setLocalVrm] = useState<VRM | null>(null);
   const [localGesture, setLocalGesture] = useState<{ gesture: GestureDefinition; seq: number } | null>(null);
   const localGestureRef = useRef<{ gesture: GestureDefinition; seq: number } | null>(null);
@@ -631,7 +638,15 @@ export default function App() {
     () => (filter.blocked.size ? messages.filter((m) => !filter.blocked.has(m.senderId)) : messages),
     [messages, filter]
   );
-  forceMuteHandlerRef.current = media.forceMute;
+  // Muted for you while your headset was off (the away effect below): an
+  // admin's mute in the meantime is theirs to lift, not the headset's.
+  const headsetMutedRef = useRef(false);
+  forceMuteHandlerRef.current = (muted: boolean) => {
+    headsetMutedRef.current = false;
+    media.forceMute(muted);
+  };
+  const mediaRef = useRef(media);
+  mediaRef.current = media;
 
   // Tell the room which of our streams is which, so receivers can put each
   // one where it belongs (spatial audio, the panel beside us, a screen).
@@ -704,13 +719,34 @@ export default function App() {
     // session says so instead (hidden, or blurred behind the system menu).
     // Off counts as hidden, so an hour with the headset on the desk steps
     // you out as an hour in another tab would; back on, you're back.
+    //
+    // And off, your mic goes quiet: a headset on the desk would otherwise
+    // send the room whatever is near it (a TV, a call, family), and an open
+    // mic counts as being here, so it would never step out. Back on, the
+    // mic comes back as it was. Sound keeps playing: people listen with the
+    // headset pushed up, and its speakers are in the strap.
     let xrSession: XRSession | null = null;
     const onXrVisibility = () => {
       if (!xrSession) return;
-      if (xrSession.visibilityState === "hidden") hiddenSinceRef.current ??= Date.now();
-      else if (!document.hidden) {
-        hiddenSinceRef.current = null;
-        wake();
+      const media = mediaRef.current;
+      if (xrSession.visibilityState === "hidden") {
+        hiddenSinceRef.current ??= Date.now();
+        if (media.micEnabled && !media.muted) {
+          headsetMutedRef.current = true;
+          media.forceMute(true);
+        }
+      } else {
+        if (headsetMutedRef.current) {
+          headsetMutedRef.current = false;
+          if (media.muted) {
+            media.forceMute(false);
+            sayInHeadset({ title: L("Mic back on", "マイクをオンに戻しました"), sub: L("It was off while the headset was off.", "ヘッドセットを外している間はオフでした。"), seconds: 3 });
+          }
+        }
+        if (!document.hidden) {
+          hiddenSinceRef.current = null;
+          wake();
+        }
       }
     };
     const unsubscribeXr = xrStore.subscribe((state) => {
@@ -718,8 +754,14 @@ export default function App() {
       xrSession?.removeEventListener("visibilitychange", onXrVisibility);
       xrSession = state.session ?? null;
       xrSession?.addEventListener("visibilitychange", onXrVisibility);
-      // A session ending with the headset off isn't "still hidden".
+      // A session ending with the headset off isn't "still hidden". The mic
+      // it muted stays muted (whoever is back at the page sees it, and turns
+      // it on when they're ready), with a word on why.
       if (!xrSession && !document.hidden) hiddenSinceRef.current = null;
+      if (!xrSession && headsetMutedRef.current) {
+        headsetMutedRef.current = false;
+        setNotice(L("Your mic was muted when the headset came off. Unmute it when you're ready.", "ヘッドセットを外したときにマイクをミュートしました。準備ができたらミュートを解除してください。"));
+      }
     });
     // Background timers are throttled to about once a minute anyway.
     const check = window.setInterval(() => {
@@ -1976,6 +2018,7 @@ export default function App() {
           nameJa={(currentWorld.displayNameJa ?? currentWorld.displayName).split(" — ")[0]}
           tagline={currentWorld.tagline ? L(currentWorld.tagline, currentWorld.taglineJa ?? currentWorld.tagline) : undefined}
           onDone={() => setArrived(true)}
+          onEnterVr={headsetVr ? () => void enterVR() : undefined}
         />
       )}
 
