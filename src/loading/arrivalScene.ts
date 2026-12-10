@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { VRMLoaderPlugin, VRMUtils, type VRM } from "@pixiv/three-vrm";
 import { createVRMAnimationClip, type VRMAnimation } from "@pixiv/three-vrm-animation";
 import { loadVrmAnimation } from "../avatar/vrmAnimation";
@@ -364,11 +365,12 @@ export function startArrival(canvas: HTMLCanvasElement | OffscreenCanvas, option
     ctx.fillRect(0, 0, 4, 256);
   });
   keep(sky);
-  add(new THREE.PlaneGeometry(400, 120), basic("#ffffff", { map: sky, fog: false }), [0, 40, -90]);
-  const starCount = space ? 1600 : 500;
+  // Wide enough for an ultrawide's last window, looked through at a slant.
+  add(new THREE.PlaneGeometry(1000, 120), basic("#ffffff", { map: sky, fog: false }), [0, 40, -90]);
+  const starCount = space ? 3200 : 1000;
   const starPos = new Float32Array(starCount * 3);
   // In space they're below you too: there's no ground.
-  for (let i = 0; i < starCount; i++) starPos.set([(Math.random() - 0.5) * 160, (space ? -30 : -2) + Math.random() * (space ? 75 : 40), -40 - Math.random() * 40], i * 3);
+  for (let i = 0; i < starCount; i++) starPos.set([(Math.random() - 0.5) * 320, (space ? -30 : -2) + Math.random() * (space ? 75 : 40), -40 - Math.random() * 40], i * 3);
   const starGeometry = keep(new THREE.BufferGeometry());
   starGeometry.setAttribute("position", new THREE.BufferAttribute(starPos, 3));
   scene.add(new THREE.Points(starGeometry, keep(new THREE.PointsMaterial({ size: 1.6, sizeAttenuation: false, color: "#dfe6ff", transparent: true, opacity: 0.85 }))));
@@ -377,10 +379,13 @@ export function startArrival(canvas: HTMLCanvasElement | OffscreenCanvas, option
   hillShape.moveTo(-40, -6);
   for (let x = -40; x <= 40; x += 2) hillShape.lineTo(x, 1.5 + 1.6 * Math.sin((x / 80) * Math.PI * 2 * 3) + 0.9 * Math.sin((x / 80) * Math.PI * 2 * 7 + 1));
   hillShape.lineTo(40, -6);
-  const hillGeometry = keep(new THREE.ShapeGeometry(hillShape));
+  // Seven of it side by side, one geometry: the slanted view through the end windows too.
+  const hillOne = new THREE.ShapeGeometry(hillShape);
+  const hillGeometry = keep(mergeGeometries([-240, -160, -80, 0, 80, 160, 240].map((dx) => hillOne.clone().translate(dx, 0, 0))));
+  hillOne.dispose();
   const hillMaterial = basic("#0b1024");
   const hills = new THREE.Group();
-  for (const dx of [-80, 0, 80]) add(hillGeometry, hillMaterial, [dx, 0, -50], hills);
+  add(hillGeometry, hillMaterial, [0, 0, -50], hills);
   if (!space) scene.add(hills);
   // Poles along the line, a dark post and its arm every 9 m: beyond the
   // platform, so the station's name board is never behind one when the train stops.
@@ -490,28 +495,64 @@ export function startArrival(canvas: HTMLCanvasElement | OffscreenCanvas, option
   const wallMaterial = lambert("#ece7da");
   const H = 2.4;
   // Longer and deeper than the camera can see past, a wide phone's view
-  // included: at 16 m by 3.4 its ends and its near edge showed.
-  const LONG = 28;
+  // included (a landscape phone, an ultrawide): windows, seats and straps
+  // run its whole length, so no stretch of it is bare.
+  const LONG = 32;
+  // The fixed parts are gathered by material and merged at the end: the
+  // whole carriage in a handful of draws, however long it is.
+  const pieces = new Map<THREE.Material, THREE.BufferGeometry[]>();
+  const piece = (size: [number, number, number], at: [number, number, number], material: THREE.Material) => {
+    const g = new THREE.BoxGeometry(...size).translate(...at);
+    const list = pieces.get(material);
+    if (list) list.push(g);
+    else pieces.set(material, [g]);
+  };
+  const metal = lambert("#9da3a8");
+  const leather = lambert("#e6d8bd");
+  const shell = lambert("#5a3a22");
+  const trim = lambert("#8a5c36");
+  const base = lambert("#3a3d42");
+  const white = basic("#ffffff");
   box([LONG, 0.04, 5.6], [0, -0.02, 1.6], lambert("#8e8374"));
   box([LONG, 0.06, 5.6], [0, H, 1.6], basic("#e9e5da"));
-  for (const end of [-1, 1]) box([0.08, H, 5.6], [end * LONG / 2, H / 2, 1.6], wallMaterial);
-  for (const x of [-4, 0, 4]) box([0.16, 0.03, 2.2], [x, H - 0.05, 0.5], basic("#ffffff"));
-  // The window wall: big windows, the door, the panels between.
+  for (const end of [-1, 1]) piece([0.08, H, 5.6], [end * LONG / 2, H / 2, 1.6], wallMaterial);
+  for (let lx = -12; lx <= 12; lx += 4) piece([0.16, 0.03, 2.2], [lx, H - 0.05, 0.5], white);
+  // The aisle's carpet, a gold thread down each edge.
+  piece([LONG, 0.006, 1.0], [0, 0.003, 0.3], lambert("#7d6656"));
+  for (const side of [-1, 1]) piece([LONG, 0.007, 0.018], [0, 0.0035, 0.3 + side * 0.5], lambert("#b8975c"));
+  // The window wall: big windows, the door, the panels between. Yours is
+  // the wide one; the rest repeat a window's pitch either way.
+  const pane = (x0: number) => ({ x0, x1: x0 + 2, y0: 0.95, y1: 1.95 });
   const openings: { x0: number; x1: number; y0: number; y1: number; door?: boolean }[] = [
-    { x0: -4.6, x1: -2.6, y0: 0.95, y1: 1.95 },
+    ...[-13.15, -10.3, -7.45, -4.6].map(pane),
     { x0: -1.75, x1: 0.75, y0: 0.95, y1: 1.95 },
     { x0: DOOR_X - 0.6, x1: DOOR_X + 0.6, y0: 0, y1: 2.05, door: true },
-    { x0: 3.8, x1: 5.8, y0: 0.95, y1: 1.95 },
+    ...[3.8, 6.65, 9.5, 12.35].map(pane),
   ];
   let x = -LONG / 2;
   for (const o of openings) {
-    if (o.x0 > x) box([o.x0 - x, H, 0.08], [(x + o.x0) / 2, H / 2, WALL_Z], wallMaterial);
-    if (o.y0 > 0) box([o.x1 - o.x0, o.y0, 0.08], [(o.x0 + o.x1) / 2, o.y0 / 2, WALL_Z], wallMaterial);
-    box([o.x1 - o.x0, H - o.y1, 0.08], [(o.x0 + o.x1) / 2, (H + o.y1) / 2, WALL_Z], wallMaterial);
-    if (!o.door) for (const y of [o.y0, o.y1]) box([o.x1 - o.x0, 0.04, 0.12], [(o.x0 + o.x1) / 2, y, WALL_Z], lambert("#9da3a8"));
+    if (o.x0 > x) piece([o.x0 - x, H, 0.08], [(x + o.x0) / 2, H / 2, WALL_Z], wallMaterial);
+    if (o.y0 > 0) piece([o.x1 - o.x0, o.y0, 0.08], [(o.x0 + o.x1) / 2, o.y0 / 2, WALL_Z], wallMaterial);
+    piece([o.x1 - o.x0, H - o.y1, 0.08], [(o.x0 + o.x1) / 2, (H + o.y1) / 2, WALL_Z], wallMaterial);
+    if (!o.door) for (const y of [o.y0, o.y1]) piece([o.x1 - o.x0, 0.04, 0.12], [(o.x0 + o.x1) / 2, y, WALL_Z], metal);
     x = o.x1;
   }
-  box([LONG / 2 - x, H, 0.08], [(x + LONG / 2) / 2, H / 2, WALL_Z], wallMaterial);
+  piece([LONG / 2 - x, H, 0.08], [(x + LONG / 2) / 2, H / 2, WALL_Z], wallMaterial);
+  // Some blinds half down (never over your window, where the constellation is).
+  const blind = lambert("#f1ead8");
+  for (const [x0, drop] of [[-10.3, 0.3], [-7.45, 0.5], [6.65, 0.42], [12.35, 0.28]] as const) {
+    piece([2, drop, 0.02], [x0 + 1, 1.95 - drop / 2, WALL_Z + 0.06], blind);
+    piece([2.02, 0.03, 0.04], [x0 + 1, 1.95 - drop, WALL_Z + 0.07], metal);
+  }
+  // Below the windows, a warmer panel under a wooden rail; above them, the
+  // luggage rack on its brackets. Both stop either side of the door.
+  for (const [a, b] of [[-LONG / 2, DOOR_X - 0.62], [DOOR_X + 0.62, LONG / 2]]) {
+    piece([b - a, 0.86, 0.01], [(a + b) / 2, 0.45, WALL_Z + 0.045], lambert("#ddd3c0"));
+    piece([b - a, 0.05, 0.04], [(a + b) / 2, 0.9, WALL_Z + 0.06], trim);
+    piece([b - a, 0.025, 0.34], [(a + b) / 2, 2.14, WALL_Z + 0.21], metal);
+    piece([b - a, 0.04, 0.02], [(a + b) / 2, 2.17, WALL_Z + 0.38], metal);
+    for (let bx = a + 0.6; bx < b - 0.3; bx += 1.9) piece([0.03, 0.16, 0.32], [bx, 2.07, WALL_Z + 0.2], metal);
+  }
   // The door's leaves, sliding apart on arrival.
   const leafMaterial = lambert("#c9ccd0");
   // Each leaf a frame round its window, and glass in it: the night and
@@ -529,41 +570,49 @@ export function startArrival(canvas: HTMLCanvasElement | OffscreenCanvas, option
   });
   // Seats like a Gran Class car's: a row of big single wing-backs down
   // the window side, cream leather, a walnut shell behind each, wooden
-  // armrests, a footrest, every one facing forward (the way the train
-  // goes, toward the door), a seat's pitch apart. Yours is the one by
-  // the middle window: from the aisle you see yourself side on, as you'd
-  // see anyone sitting there. The cushion is 0.5 m up.
-  const leather = lambert("#e6d8bd");
-  const shell = lambert("#5a3a22");
-  const trim = lambert("#8a5c36");
-  const base = lambert("#3a3d42");
+  // armrests, a footrest, a white cover on the headrest, every one facing
+  // forward (the way the train goes, toward the door), a seat's pitch
+  // apart, the carriage's length. Yours is the one by the middle window:
+  // from the aisle you see yourself side on, as you'd see anyone sitting
+  // there. The cushion is 0.5 m up.
+  const cloth = lambert("#f7f4ec");
   const cz = SEAT.z;
-  for (const sx of [KNEEL[0] - 2.6, KNEEL[0] - 1.3, KNEEL[0], DOOR_X + 1.5, DOOR_X + 2.8, DOOR_X + 4.1]) {
-    box([0.36, 0.3, 0.36], [sx - 0.08, 0.15, cz], base);
-    box([0.56, 0.15, 0.6], [sx - 0.06, 0.43, cz], leather);
-    box([0.12, 0.92, 0.58], [sx - 0.36, 0.96, cz], leather);
-    box([0.05, 1.24, 0.72], [sx - 0.44, 0.84, cz], shell);
+  const seatXs: number[] = [];
+  for (let sx = KNEEL[0]; sx > -LONG / 2 + 0.8; sx -= 1.3) seatXs.push(sx);
+  for (let sx = DOOR_X + 1.5; sx < LONG / 2 - 0.6; sx += 1.3) seatXs.push(sx);
+  for (const sx of seatXs) {
+    piece([0.36, 0.3, 0.36], [sx - 0.08, 0.15, cz], base);
+    piece([0.56, 0.15, 0.6], [sx - 0.06, 0.43, cz], leather);
+    piece([0.12, 0.92, 0.58], [sx - 0.36, 0.96, cz], leather);
+    piece([0.05, 1.24, 0.72], [sx - 0.44, 0.84, cz], shell);
+    piece([0.02, 0.26, 0.4], [sx - 0.29, 1.27, cz], cloth);
     for (const side of [-1, 1]) {
-      box([0.16, 0.38, 0.08], [sx - 0.29, 1.24, cz + side * 0.25], leather);
-      box([0.48, 0.06, 0.1], [sx - 0.06, 0.66, cz + side * 0.3], trim);
-      box([0.06, 0.18, 0.08], [sx - 0.06, 0.54, cz + side * 0.3], shell);
+      piece([0.16, 0.38, 0.08], [sx - 0.29, 1.24, cz + side * 0.25], leather);
+      piece([0.48, 0.06, 0.1], [sx - 0.06, 0.66, cz + side * 0.3], trim);
+      piece([0.06, 0.18, 0.08], [sx - 0.06, 0.54, cz + side * 0.3], shell);
     }
-    box([0.22, 0.04, 0.48], [sx + 0.4, 0.12, cz], base);
+    piece([0.22, 0.04, 0.48], [sx + 0.4, 0.12, cz], base);
   }
-  // Straps on a rail over the aisle, rocking with the train.
-  box([16, 0.03, 0.03], [0, 2.08, 0.15], lambert("#c9ccd0"));
-  const strapMaterial = lambert("#ece4d2");
-  const straps: { group: THREE.Group; swing: number; speed: number }[] = [];
-  for (let sx = -5.5; sx <= 5.5; sx += 0.62) {
-    const group = new THREE.Group();
-    group.position.set(sx, 2.08, 0.15);
-    box([0.025, 0.24, 0.025], [0, -0.12, 0], strapMaterial, group);
-    add(new THREE.TorusGeometry(0.055, 0.012, 6, 16), strapMaterial, [0, -0.3, 0], group);
-    const target = box([0.16, 0.42, 0.16], [0, -0.2, 0], basic("#ffffff", { visible: false }), group);
-    target.userData.tap = "strap";
-    scene.add(group);
-    straps.push({ group, swing: 0, speed: 0 });
+  for (const [material, list] of pieces) {
+    add(mergeGeometries(list), material, [0, 0, 0]);
+    for (const g of list) g.dispose();
   }
+  // Straps on a rail over the aisle, rocking with the train: one instanced
+  // mesh, each strap's swing set in its matrix every frame.
+  box([LONG, 0.03, 0.03], [0, 2.08, 0.15], lambert("#c9ccd0"));
+  const strapParts = [new THREE.BoxGeometry(0.025, 0.24, 0.025).translate(0, -0.12, 0), new THREE.TorusGeometry(0.055, 0.012, 6, 16).translate(0, -0.3, 0)];
+  const strapGeometry = keep(mergeGeometries(strapParts));
+  for (const g of strapParts) g.dispose();
+  const straps: { x: number; swing: number; speed: number }[] = [];
+  for (let k = -16; k <= 33; k++) straps.push({ x: -5.5 + k * 0.62, swing: 0, speed: 0 });
+  const strapMesh = keep(new THREE.InstancedMesh(strapGeometry, lambert("#ece4d2"), straps.length));
+  strapMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  // Its bounds don't follow the swing (a few centimetres): never culled.
+  strapMesh.frustumCulled = false;
+  scene.add(strapMesh);
+  const strapMatrix = new THREE.Matrix4();
+  const strapTarget = box([LONG, 0.42, 0.16], [0, 1.88, 0.15], basic("#ffffff", { visible: false }));
+  strapTarget.userData.tap = "strap";
   // The ad over the aisle, and the speaker in the ceiling.
   add(new THREE.PlaneGeometry(0.9, 0.56), basic("#ffffff", { map: keep(lineAd(color)), side: THREE.DoubleSide }), [-2.2, 1.95, 0.9]);
   const speaker = box([0.34, 0.06, 0.34], [1.0, H - 0.03, 0.9], lambert("#d9d6cc"));
@@ -571,8 +620,8 @@ export function startArrival(canvas: HTMLCanvasElement | OffscreenCanvas, option
   box([0.22, 0.01, 0.22], [1.0, H - 0.065, 0.9], basic("#4a4e58"));
   // The windows, as places to tap.
   for (const o of openings.filter((o) => !o.door)) {
-    const pane = add(new THREE.PlaneGeometry(o.x1 - o.x0, o.y1 - o.y0), basic("#ffffff", { visible: false }), [(o.x0 + o.x1) / 2, (o.y0 + o.y1) / 2, WALL_Z]);
-    pane.userData.tap = "window";
+    const glass = add(new THREE.PlaneGeometry(o.x1 - o.x0, o.y1 - o.y0), basic("#ffffff", { visible: false }), [(o.x0 + o.x1) / 2, (o.y0 + o.y1) / 2, WALL_Z]);
+    glass.userData.tap = "window";
   }
   const selfTarget = box([0.6, 1.1, 0.7], [KNEEL[0], 0.75, SEAT.z + 0.1], basic("#ffffff", { visible: false }));
   selfTarget.userData.tap = "self";
@@ -661,12 +710,12 @@ export function startArrival(canvas: HTMLCanvasElement | OffscreenCanvas, option
     if (what === "window") {
       // A shooting star across the sky behind, and the next line of the constellation.
       shootingAt = clock;
-      shootingFrom.set(hit.point.x * 14 + 10, 9 + Math.random() * 4, -60);
+      shootingFrom.set(THREE.MathUtils.clamp(hit.point.x, -5, 6) * 14 + 10, 9 + Math.random() * 4, -60);
       extraLines++;
       emit({ k: "sound", v: "sparkle" });
     } else if (what === "strap") {
       for (const s of straps) {
-        const d = Math.abs(s.group.position.x - hit.point.x);
+        const d = Math.abs(s.x - hit.point.x);
         if (d < 1.4) s.speed += (1.4 - d) * 2.6 * (Math.random() < 0.5 ? -1 : 1);
       }
       emit({ k: "sound", v: "strap" });
@@ -734,7 +783,7 @@ export function startArrival(canvas: HTMLCanvasElement | OffscreenCanvas, option
     const sp = starGeometry.attributes.position as THREE.BufferAttribute;
     for (let i = 0; i < starCount; i++) {
       let sx = sp.getX(i) - pace * 0.012 * dt * (60 / -sp.getZ(i));
-      if (sx < -80) sx += 160;
+      if (sx < -160) sx += 320;
       sp.setX(i, sx);
     }
     sp.needsUpdate = true;
@@ -829,11 +878,13 @@ export function startArrival(canvas: HTMLCanvasElement | OffscreenCanvas, option
       a.vrm.update(dt);
     }
     // The straps rock with the train, and swing when you set them going.
-    for (const s of straps) {
+    for (let i = 0; i < straps.length; i++) {
+      const s = straps[i];
       s.speed += (-s.swing * 18 - s.speed * 1.8) * dt;
       s.swing += s.speed * dt;
-      s.group.rotation.z = s.swing + (still ? 0 : 0.05 * speed * Math.sin(t * 1.7 + s.group.position.x));
+      strapMesh.setMatrixAt(i, strapMatrix.makeRotationZ(s.swing + (still ? 0 : 0.05 * speed * Math.sin(t * 1.7 + s.x))).setPosition(s.x, 2.08, 0.15));
     }
+    strapMesh.instanceMatrix.needsUpdate = true;
 
     // Watching from the aisle, rocking a little with the train, and
     // following you to the door.

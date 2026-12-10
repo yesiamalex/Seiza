@@ -544,11 +544,12 @@ export function FireworkIcon(props: IconProps) {
 export function TrophyIcon(props: IconProps) {
   return (
     <Svg {...props}>
-      <path d="M8 4h8v5a4 4 0 0 1-8 0z" />
-      <path d="M8 6H5.5a2.5 2.5 0 0 0 2.6 3.6" />
-      <path d="M16 6h2.5a2.5 2.5 0 0 1-2.6 3.6" />
-      <path d="M12 13v3.5" />
-      <path d="M8.5 20h7l-1-3.5h-5z" />
+      <path d="M7.5 4h9v5a4.5 4.5 0 0 1-9 0z" />
+      <path d="M7.5 6H5.6a2 2 0 0 0 0 4h2.1" />
+      <path d="M16.5 6h1.9a2 2 0 0 1 0 4h-2.1" />
+      <path d="M12 13.5V17" />
+      <path d="M8.5 20.5h7" />
+      <path d="M10 17h4l.5 3.5h-5z" />
     </Svg>
   );
 }

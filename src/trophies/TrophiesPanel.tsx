@@ -221,10 +221,10 @@ export function TrophyButton() {
       title={L("Trophies (Y)", "トロフィー (Y)")}
       aria-expanded={s.open}
       onClick={() => openTrophies(!s.open)}
-      style={{ ...pillButtonStyle, height: 36, padding: "0 10px", gap: 5, flexShrink: 0, pointerEvents: "auto", fontSize: 13, fontWeight: 600, color: n ? ACCENT_COLOR : undefined }}
+      style={{ ...pillButtonStyle, height: 36, padding: "0 10px", gap: 5, flexShrink: 0, pointerEvents: "auto", fontSize: 13, fontWeight: 600 }}
     >
       <TrophyIcon size={17} />
-      {n}
+      <span style={{ opacity: n ? 0.92 : 0.6, fontVariantNumeric: "tabular-nums" }}>{n}</span>
     </button>
   );
 }
