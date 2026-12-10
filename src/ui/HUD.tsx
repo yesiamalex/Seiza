@@ -204,6 +204,13 @@ export function HUD({ connectionState, worldName, topRight, topLeft, touchContro
     return () => window.clearTimeout(timer);
   }, [drawerOpen]);
 
+  // A phone's drawer of controls open: the thumb's action buttons
+  // (ActionDock) step aside, as they would sit on it.
+  useEffect(() => {
+    document.body.toggleAttribute("data-seiza-drawer-open", isCompact && drawerOpen);
+    return () => document.body.removeAttribute("data-seiza-drawer-open");
+  }, [isCompact, drawerOpen]);
+
   // Switching layouts (rotating the phone, docking a keyboard) starts the
   // new layout closed, instead of carrying the other one's open flag over.
   useEffect(() => {

@@ -123,9 +123,6 @@ const CSS = `
      edge, and nothing two lines long becomes four. */
   @media (max-width: 600px), (max-height: 480px) {
     .seiza-popover { max-height: min(58svh, 520px) !important; font-size: 13px; }
-    /* Smaller, but never cut: with two or three statuses at once (a pet, a
-       ride, Fantasy's bars) a height cap sliced the lower ones in half. */
-    #seiza-status-dock { transform: translateX(-50%) scale(0.86) !important; transform-origin: top center; }
     [data-seiza-toast] { font-size: 12.5px !important; padding: 7px 8px 7px 11px !important; max-width: calc(100vw - 32px) !important; }
     [data-seiza-toast] [data-seiza-clamp] { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
     [data-seiza-caption] { bottom: 96px !important; padding: 6px 12px !important; }
@@ -138,6 +135,9 @@ const CSS = `
        pill off the edge, and clipped the menus that hang from it. */
     [data-seiza-topright] { min-width: 0; flex-shrink: 0; max-width: calc(100% - 120px); }
   }
+  /* A key to press, in a status-strip prompt (Pat P, Get on E): only
+     with a keyboard. (The controls guide shows its keys on purpose.) */
+  @media (pointer: coarse) { #seiza-status-dock kbd { display: none; } }
   /* A guide's chat on a phone held upright: room for a few answers at the
      chat's own reading size (it was cut to 13px, which was hard to read).
      Held sideways it stands beside the D-pad instead (GuideHud). */
@@ -146,9 +146,9 @@ const CSS = `
   }
   /* A phone on its side has width to spare and little height: the statuses
      sit side by side, wrapping if they must, rather than stacking down over
-     the view. (The dock is scaled to 0.86, so its room is a little wider.) */
+     the view. */
   @media (max-height: 480px) {
-    #seiza-status-dock { flex-direction: row !important; flex-wrap: wrap; justify-content: center; align-items: flex-start !important; width: max-content; max-width: calc((100vw - 24px) / 0.86) !important; }
+    #seiza-status-dock { flex-direction: row !important; flex-wrap: wrap; justify-content: center; align-items: flex-start !important; }
   }
 
   @media (prefers-reduced-motion: reduce) {

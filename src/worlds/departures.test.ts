@@ -26,3 +26,16 @@ describe("the departures board", () => {
     expect(departures(undefined)).toEqual([]);
   });
 });
+
+describe("the Seikansen line", () => {
+  it("stops at Seiza and at every world in worlds/, in every world", async () => {
+    const { SEIKANSEN, stopId } = await import("./seikansen");
+    const ids = SEIKANSEN.worlds.map((w) => w.id);
+    expect(ids[0]).toBe("seiza");
+    const worlds = Object.keys(import.meta.glob("../../worlds/*/world/world.json")).map((path) => path.split("/")[3]);
+    expect(worlds.length).toBeGreaterThan(5);
+    for (const id of worlds) expect(ids).toContain(id);
+    expect(stopId("default")).toBe("seiza");
+    expect(departures(SEIKANSEN).length).toBe(ids.length);
+  });
+});

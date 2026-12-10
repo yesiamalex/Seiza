@@ -5,7 +5,8 @@
 import { useEffect, useState } from "react";
 import { L, useLang } from "../../i18n/lang";
 import { useStore } from "../../addons/store";
-import { panelStyle, pillButtonStyle } from "../../ui/styles";
+import { chipStyle, pillButtonStyle } from "../../ui/styles";
+import { Docked } from "../../ui/StatusDock";
 import { launchSeinabi, seinabi } from "./seinabi";
 import { FireworkIcon, MatsuriIcon, SenrinIcon, YanagiIcon } from "../../ui/icons";
 import type { SeinabiShow } from "../../multiplayer/types";
@@ -71,8 +72,11 @@ export function SeinabiNotice() {
   }, [notice, noticeAt]);
   if (!notice || performance.now() - noticeAt > 4000) return null;
   return (
-    <div role="status" style={{ ...panelStyle, position: "fixed", left: "50%", top: "max(64px, 14svh)", transform: "translateX(-50%)", padding: "8px 14px", fontSize: 13.5, zIndex: 35, pointerEvents: "none", maxWidth: "calc(100vw - 32px)", display: "flex", alignItems: "center", gap: 8 }}>
-      <FireworkIcon size={16} /> {notice}
-    </div>
+    // In the status strip with the other notices (StatusDock), not a place of its own.
+    <Docked order={6}>
+      <div role="status" style={{ ...chipStyle("rgba(255,200,120,0.5)"), pointerEvents: "none" }}>
+        <FireworkIcon size={16} /> {notice}
+      </div>
+    </Docked>
   );
 }

@@ -4,7 +4,8 @@
 // cards the stations open. One component, shown through Seiza's
 // showWorldOverlay, re-rendering from the safety store (safety.ts).
 import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
-import { ACCENT_COLOR, panelStyle, pillButtonActiveStyle, pillButtonStyle, primaryButtonStyle } from "../../../src/ui/styles";
+import { ACCENT_COLOR, chipStyle, panelStyle, pillButtonActiveStyle, pillButtonStyle, primaryButtonStyle } from "../../../src/ui/styles";
+import { Docked } from "../../../src/ui/StatusDock";
 import { setAllowRequests, useTogether } from "../../../src/interactions/together";
 import { useExclusiveMenu } from "../../../src/ui/exclusiveMenu";
 import { bystander, card as cardText, helpContacts, quiz } from "./info";
@@ -45,22 +46,18 @@ const chip = (active: boolean): CSSProperties => ({ ...(active ? pillButtonActiv
 
 /**
  * Layout that inline styles can't express. On a phone the panel takes the
- * width of the screen and stops above the control bar; prompts and notices
- * move to the top, clear of the touch joystick and buttons; and every
- * button gets a finger-sized target.
+ * width of the screen and stops above the control bar; and every button
+ * gets a finger-sized target. Banners and notices are in the status strip
+ * under the top bar (StatusDock), with everyone else's.
  */
 const HUD_CSS = `
   .sl-panel { top: 116px; left: 16px; width: min(340px, calc(100vw - 32px)); max-height: calc(100dvh - 220px); }
-  .sl-bottom { bottom: 104px; }
   @media (max-width: 640px) {
     /* Stops above the touch controls (the D-pad and jump button). */
     .sl-panel { top: 112px; left: 8px; right: 8px; width: auto; max-height: calc(100dvh - 330px); }
-    .sl-bottom { bottom: auto; top: 112px; }
-    .sl-notices { bottom: auto !important; top: 64px; }
-    .sl-banner { top: 116px !important; max-width: calc(100vw - 16px) !important; width: calc(100vw - 16px) !important; }
   }
   @media (pointer: coarse) {
-    .sl-panel button, .sl-bottom button, .sl-card button { min-height: 40px; }
+    .sl-panel button, .sl-banner button, .sl-card button { min-height: 40px; }
   }
 `;
 
@@ -122,6 +119,7 @@ function SafetyButton() {
       type="button"
       onClick={toggle}
       className="sl-safety"
+      data-seiza-dock-clear
       aria-expanded={s.panelOpen}
       aria-label={L("Safety tools", "安全の機能")}
       style={fixed({ top: 72, left: 16, ...(s.panelOpen ? pillButtonActiveStyle : { ...pillButtonStyle, background: "rgba(18,18,22,0.72)" }) })}
@@ -360,13 +358,15 @@ function RoomNotice() {
   // A request on screen takes the spot first.
   if (!notice || hidden === notice || s.panelOpen || t.incoming[0] || t.outgoing) return null;
   return (
-    <div role="status" className="sl-banner" style={fixed({ ...panelStyle, top: 72, left: "50%", transform: "translateX(-50%)", maxWidth: "min(420px, calc(100vw - 160px))", display: "flex", gap: 10, alignItems: "center", padding: "8px 12px" })}>
+    <Docked order={7}>
+    <div role="status" className="sl-banner" style={{ ...chipStyle(ACCENT_COLOR), maxWidth: "min(420px, calc(100vw - 24px))" }}>
       <span style={{ fontSize: 11, letterSpacing: "0.1em", textTransform: "uppercase", color: ACCENT_COLOR }}>{L("Facilitator", "ファシリテーター")}</span>
       <span style={{ flex: 1 }}>{notice}</span>
       <button type="button" aria-label="Hide notice" style={{ ...pillButtonStyle, padding: "4px 9px", fontSize: 12 }} onClick={() => setHidden(notice)}>
         ✕
       </button>
     </div>
+    </Docked>
   );
 }
 
@@ -374,7 +374,8 @@ function RoomNotice() {
 
 function RefugeBanner() {
   return (
-    <div role="status" className="sl-banner" style={fixed({ ...panelStyle, top: 72, left: "50%", transform: "translateX(-50%)", width: "min(420px, calc(100vw - 32px))", display: "flex", flexDirection: "column", gap: 8, textAlign: "center" })}>
+    <Docked order={7}>
+    <div role="status" className="sl-banner" style={{ ...panelStyle, pointerEvents: "auto", width: "min(420px, calc(100vw - 24px))", boxSizing: "border-box", display: "flex", flexDirection: "column", gap: 8, textAlign: "center" }}>
       <strong>{L("You've stepped out to Kanlungan.", "カンルンガンに一時退避しています。")}</strong>
       <span style={small}>{L("You won't see or hear anyone, and nobody can ask you for anything, until you return. Others may still see your avatar here.", "戻るまで、誰も見えず聞こえず、誰もあなたに何かを頼めません。ほかの人からはここにいるあなたのアバターが見えます。")}</span>
       <div style={{ display: "flex", gap: 8, justifyContent: "center", flexWrap: "wrap" }}>
@@ -386,21 +387,23 @@ function RefugeBanner() {
         </button>
       </div>
     </div>
+    </Docked>
   );
 }
 
 function Notices() {
   const s = useSafety();
-  const t = useTogether();
   if (s.notices.length === 0) return null;
   return (
-    <div role="status" aria-live="polite" className="sl-notices" style={fixed({ bottom: t.incoming[0] || t.outgoing || t.notices.length ? 250 : 104, left: "50%", transform: "translateX(-50%)", display: "flex", flexDirection: "column", gap: 6, alignItems: "center", pointerEvents: "none", width: "min(420px, calc(100vw - 32px))" })}>
+    <Docked order={8}>
+    <div role="status" aria-live="polite" style={{ display: "flex", flexDirection: "column", gap: 6, alignItems: "center" }}>
       {s.notices.map((n) => (
-        <div key={n.id} style={{ ...panelStyle, padding: "8px 12px", textAlign: "center" }}>
+        <div key={n.id} style={{ ...chipStyle(), pointerEvents: "none", textAlign: "center" }}>
           {n.text}
         </div>
       ))}
     </div>
+    </Docked>
   );
 }
 

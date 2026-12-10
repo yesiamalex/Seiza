@@ -19,7 +19,7 @@ export { FishPicture };
 import { BookIcon, FishingRodIcon, ReelIcon, StrikeIcon } from "../../ui/icons";
 import { motion, usePresence } from "../../ui/motion";
 import { closeAllMenus } from "../../ui/exclusiveMenu";
-import { JUMP_COLUMN_HEIGHT_CSS, TOUCH_WRAPPER_BOTTOM_OFFSET_PX } from "../../player/touchControlsMetrics";
+import { Action, actionButtonStyle } from "../../ui/ActionDock";
 
 /** The Seisda log as a card in the world (XrCard): each kind caught, how
  *  many and the biggest; the rest as question marks. */
@@ -130,6 +130,7 @@ function CatchCard() {
   );
 }
 
+const BITE = "seiza-fish-bite 0.35s ease-in-out infinite alternate";
 const SR_ONLY: CSSProperties = { position: "absolute", width: 1, height: 1, overflow: "hidden", clip: "rect(0 0 0 0)", whiteSpace: "nowrap" };
 
 const badge = (color: string): CSSProperties => ({ background: color, color: "#141416", borderRadius: 999, padding: "2px 9px", fontSize: 11.5, fontWeight: 800 });
@@ -188,67 +189,40 @@ export function FishingHud({ touch = false }: { touch?: boolean }) {
   useEffect(() => {
     if (touch && atSpot) closeAllMenus();
   }, [touch, atSpot]);
+  const action = biting || out ? strike : cast;
+  const status = biting ? L("A bite! Strike now!", "アタリ!今だ!") : L("Waiting for a bite…", "アタリを待っています…");
+  const icon = biting ? <StrikeIcon size={24} /> : out ? <ReelIcon size={24} /> : <FishingRodIcon size={24} />;
+  const logButton = (
+    <button type="button" onClick={() => openLog(!s.logOpen)} style={{ ...pillButtonStyle, padding: "6px 12px", fontSize: 12.5, pointerEvents: "auto" }} aria-label={L(`Seisda fish log: ${totalCaught(log)} caught`, `セイスダ釣りの記録:${totalCaught(log)}匹`)}>
+      <BookIcon size={15} /> Seisda · {totalCaught(log)}
+    </button>
+  );
+  const biteStyle = <style>{`@keyframes seiza-fish-bite { from { transform: scale(1); } to { transform: scale(1.08); } } @media (prefers-reduced-motion: reduce) { .seiza-fish-biting { animation: none !important; } }`}</style>;
   return (
     <>
-      {s.spot && (
-        // On a touch screen, one low row just above the jump column and its
-        // frame-rate counter: the tall stack that sat 210 px up ran into the
-        // buttons at the top of a phone held sideways.
-        <div
-          style={{
-            position: "fixed",
-            right: "calc(16px + env(safe-area-inset-right, 0px))",
-            bottom: touch ? `calc(env(safe-area-inset-bottom, 0px) + ${TOUCH_WRAPPER_BOTTOM_OFFSET_PX}px + ${JUMP_COLUMN_HEIGHT_CSS} + 40px)` : 96,
-            display: "flex",
-            flexDirection: touch ? "row" : "column",
-            alignItems: touch ? "center" : "flex-end",
-            gap: 8,
-            zIndex: 30,
-            pointerEvents: "auto",
-            maxWidth: "calc(100vw - 32px)",
-          }}
-        >
-          {/* What's happening: on a touch screen only read out (the big button
-              already says it, Reel in, then a pulsing yellow Strike!), as a
-              pill there it sat over the other controls. */}
-          {out && (
-            <span aria-live="polite" style={touch ? SR_ONLY : { ...panelStyle, padding: "6px 10px", fontSize: 12.5 }}>
-              {biting ? L("A bite! Strike now!", "アタリ!今だ!") : L("Waiting for a bite…", "アタリを待っています…")}
-            </span>
-          )}
-          <button
-            type="button"
-            onClick={biting || out ? strike : cast}
-            aria-label={label}
-            style={{
-              order: touch ? 3 : undefined,
-              width: touch ? 60 : 72,
-              height: touch ? 60 : 72,
-              flexShrink: 0,
-              borderRadius: "50%",
-              border: biting ? "2px solid #ffcf5a" : "1px solid rgba(255,255,255,0.25)",
-              background: biting ? "rgba(255,207,90,0.9)" : "rgba(18,20,26,0.82)",
-              color: biting ? "#141416" : "white",
-              fontSize: touch ? 11 : 12.5,
-              whiteSpace: "nowrap",
-              fontWeight: 800,
-              cursor: "pointer",
-              boxShadow: biting ? "0 0 0 6px rgba(255,207,90,0.25)" : "0 8px 24px rgba(0,0,0,0.4)",
-              animation: biting ? "seiza-fish-bite 0.35s ease-in-out infinite alternate" : undefined,
-              display: "flex",
-              flexDirection: "column",
-              alignItems: "center",
-              justifyContent: "center",
-              gap: 2,
-            }}
-          >
-            {biting ? <StrikeIcon size={26} /> : out ? <ReelIcon size={26} /> : <FishingRodIcon size={26} />}
+      {touch ? (
+        // On a touch screen: in the thumb's column with the other modes'
+        // buttons (ActionDock), the fish log beside it. What's happening is
+        // only read out: the button already says it (Reel in, then a pulsing
+        // yellow Strike!).
+        <Action order={2} show={Boolean(s.spot)}>
+          {out && <span aria-live="polite" style={SR_ONLY}>{status}</span>}
+          {logButton}
+          <button type="button" className={biting ? "seiza-round seiza-fish-biting" : "seiza-round"} onClick={action} aria-label={label} style={{ ...actionButtonStyle(biting ? "#141416" : "white", "primary", biting ? "rgba(255,207,90,0.92)" : undefined), borderColor: biting ? "#ffcf5a" : "rgba(255,255,255,0.3)", animation: biting ? BITE : undefined, boxShadow: biting ? "0 0 0 6px rgba(255,207,90,0.25)" : undefined }}>
+            {icon}
             {label}
           </button>
-          <button type="button" onClick={() => openLog(!s.logOpen)} style={{ ...pillButtonStyle, padding: "6px 12px", fontSize: 12.5, display: "inline-flex", alignItems: "center", gap: 6, order: touch ? 2 : undefined }} aria-label={L(`Seisda fish log: ${totalCaught(log)} caught`, `セイスダ釣りの記録:${totalCaught(log)}匹`)}>
-            <BookIcon size={15} /> Seisda · {totalCaught(log)}
+          {biteStyle}
+        </Action>
+      ) : s.spot && (
+        <div style={{ position: "fixed", right: "calc(16px + env(safe-area-inset-right, 0px))", bottom: 96, display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 8, zIndex: 30, pointerEvents: "auto" }}>
+          {out && <span aria-live="polite" style={{ ...panelStyle, padding: "6px 10px", fontSize: 12.5 }}>{status}</span>}
+          <button type="button" className={biting ? "seiza-fish-biting" : undefined} onClick={action} aria-label={label} style={{ ...actionButtonStyle(biting ? "#141416" : "white", "primary", biting ? "rgba(255,207,90,0.92)" : undefined), width: 72, height: 72, fontSize: 12.5, borderColor: biting ? "#ffcf5a" : "rgba(255,255,255,0.3)", animation: biting ? BITE : undefined, boxShadow: biting ? "0 0 0 6px rgba(255,207,90,0.25)" : undefined }}>
+            {icon}
+            {label}
           </button>
-          <style>{`@keyframes seiza-fish-bite { from { transform: scale(1); } to { transform: scale(1.08); } } @media (prefers-reduced-motion: reduce) { [aria-label="${label}"] { animation: none !important; } }`}</style>
+          {logButton}
+          {biteStyle}
         </div>
       )}
       <CatchCard />

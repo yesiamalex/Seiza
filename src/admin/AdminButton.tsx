@@ -1,7 +1,7 @@
 import { useRef, useState, type ReactNode } from "react";
 import { useExclusiveMenu } from "../ui/exclusiveMenu";
 import { useDismissOnOutside } from "../ui/useDismissOnOutside";
-import { panelStyle, pillButtonActiveStyle, pillButtonStyle, primaryButtonStyle, inputStyle } from "../ui/styles";
+import { panelStyle, pillButtonActiveStyle, pillButtonStyle, primaryButtonStyle, inputStyle, TOP_MENU_Z } from "../ui/styles";
 import { ShieldIcon, CloseIcon, LockIcon } from "../ui/icons";
 import { L, useLang } from "../i18n/lang";
 
@@ -85,7 +85,7 @@ export function AdminButton({ isAdmin, authPending, authFailed, onSubmit, roomPa
               overflowY: "auto",
               boxSizing: "border-box",
               // Over the status dock (a fighter's health, a ride's speed), which sits just under the top bar.
-              zIndex: 32,
+              zIndex: TOP_MENU_Z,
               padding: 12,
               display: "flex",
               flexDirection: "column",

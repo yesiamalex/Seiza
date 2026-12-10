@@ -84,8 +84,13 @@ async function findPreviousUpload(worldId: string): Promise<PreviousUpload | nul
 
 /** First-visit avatar: the deployer's configured default if there is one,
  *  otherwise the designer's default look. Never an empty placeholder. */
-export function initialAvatarChoice(world: WorldConfig): StoredAvatarChoice {
-  return world.defaultAvatarUrl ? { kind: "preset", url: world.defaultAvatarUrl } : { kind: "designer", spec: DEFAULT_AVATAR_SPEC };
+/** A first visit's look. Unless the deployment names one, it is drawn at
+ *  random from the designer's built-in looks, so no one character becomes
+ *  "the newcomer" everyone arrives as (and the one ill will collects on). */
+export function initialAvatarChoice(world: WorldConfig, random = Math.random): StoredAvatarChoice {
+  if (world.defaultAvatarUrl) return { kind: "preset", url: world.defaultAvatarUrl };
+  const looks = [DEFAULT_AVATAR_SPEC, ...AVATAR_DESIGN_PRESETS.map((p) => p.spec)];
+  return { kind: "designer", spec: looks[Math.min(looks.length - 1, Math.floor(random() * looks.length))] };
 }
 
 type Tab = "design" | "presets" | "upload" | "avaturn";

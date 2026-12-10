@@ -103,7 +103,7 @@ export function GuideHud({ onOpenCard, cardTitle, tagline, fallback = false }: G
   return (
     <>
       {!guide && guides.length > 0 && (
-        <div style={{ position: "fixed", top: 64, left: 16, zIndex: 30, display: "flex", flexDirection: "column", gap: 6, pointerEvents: "auto", maxWidth: "calc(100vw - 32px)" }}>
+        <div data-seiza-dock-clear style={{ position: "fixed", top: 64, left: 16, zIndex: 30, display: "flex", flexDirection: "column", gap: 6, pointerEvents: "auto", maxWidth: "calc(100vw - 32px)" }}>
           {many && (
             <button type="button" onClick={() => setListing((v) => !v)} style={askButton} aria-expanded={listing} aria-label={L("Talk to someone here", "ここの人と話す")}>
               <span aria-hidden>💬</span> {L(`Talk to… (${guides.length})`, `話しかける…(${guides.length}人)`)}

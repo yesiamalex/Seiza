@@ -129,8 +129,8 @@ export function AddonOverlay({ worldState, touch }: { worldState: WorldState; to
     <>
       {on(worldState, "fantasy") && <FantasyStatus touch={touch} />}
       {on(worldState, "band") && <BandStage />}
-      {on(worldState, "exer") && <ExerStatus touch={touch} above={on(worldState, "fantasy")} />}
-      {on(worldState, "exer") && <RideAlong touch={touch} above={on(worldState, "fantasy")} />}
+      {on(worldState, "exer") && <ExerStatus touch={touch} />}
+      {on(worldState, "exer") && <RideAlong touch={touch} />}
       {on(worldState, "exer") && <SkateHud touch={touch} />}
       {on(worldState, "pet") && <PetPrompt />}
       {/* Fishing, where there's somewhere to fish from (the beach's boat and pier). */}

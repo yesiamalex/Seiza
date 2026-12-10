@@ -1,10 +1,10 @@
-import { useRef, useState } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { WorldTitle } from "../ui/WorldName";
 import { useExclusiveMenu } from "../ui/exclusiveMenu";
 import { useDismissOnOutside } from "../ui/useDismissOnOutside";
 import type { PlayerState } from "../multiplayer/types";
 import type { ConnectionState } from "../multiplayer/useRoomSocket";
-import { panelStyle, pillButtonStyle } from "../ui/styles";
+import { panelStyle, pillButtonStyle, TOP_MENU_Z } from "../ui/styles";
 import { CloseIcon, GatherIcon, KickIcon, LocationIcon, MicOffIcon, SeizaCircleIcon, ShieldIcon, UsersIcon } from "../ui/icons";
 import { L, useLang } from "../i18n/lang";
 
@@ -22,6 +22,8 @@ interface ParticipantRosterProps {
   /** Kneels everyone else round you in a circle, facing you. */
   onSeizaAll?: () => void;
   onGatherAll: () => void;
+  /** Under the list: the departures board's row (Departures.tsx). */
+  footer?: ReactNode;
 }
 
 /** A small palette to derive a stable per-person color from, so the same
@@ -68,6 +70,7 @@ export function ParticipantRoster({
   onBring,
   onGatherAll,
   onSeizaAll,
+  footer,
 }: ParticipantRosterProps) {
   useLang();
   const [open, setOpen] = useState(false);
@@ -156,10 +159,7 @@ export function ParticipantRoster({
               top: "calc(100% + 8px)",
               left: 0,
               width: "min(320px, calc(100vw - 32px))",
-              // Above a world's own overlays (Seilaya's Safety pill sits
-              // just below this pill, at 35): a menu you just opened comes
-              // first. Still under dialogs and the controls guide (40+).
-              zIndex: 37,
+              zIndex: TOP_MENU_Z,
               padding: 10,
               display: "flex",
               flexDirection: "column",
@@ -288,9 +288,10 @@ export function ParticipantRoster({
 
             {!isAdmin && (
               <small style={{ opacity: 0.55, display: "flex", alignItems: "center", gap: 4 }}>
-                <ShieldIcon size={12} /> Moderation actions are only available to a signed-in admin.
+                <ShieldIcon size={12} /> {L("Moderation actions are only available to a signed-in admin.", "管理操作はサインインした管理者だけが使えます。")}
               </small>
             )}
+            {footer}
           </div>
         </>
       )}

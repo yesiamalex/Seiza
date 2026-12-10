@@ -1,7 +1,7 @@
-import { useEffect, useState, type CSSProperties } from "react";
+import { useEffect, useState } from "react";
 import { L, useLang } from "../../i18n/lang";
-import { pillButtonStyle } from "../../ui/styles";
 import { Docked } from "../../ui/StatusDock";
+import { Action, actionButtonStyle } from "../../ui/ActionDock";
 import { useStore } from "../store";
 import { Choices, Hint, MODE_ACCENTS, ModeButton, SwordIcon } from "../ui";
 import { fantasy, KO_SECONDS, pressCancel, pressEnd, pressStart, setElement, setGuard, setWeapon } from "./combat";
@@ -80,27 +80,33 @@ const FlameIcon = () => (
 );
 
 /** One of the record's numbers, as a small badge: its mark, the number, its name. */
-function Stat({ icon, value, label, color, title }: { icon: JSX.Element; value: string | number; label: string; color: string; title: string }) {
+function Stat({ icon, value, label, color, title, compact = false }: { icon: JSX.Element; value: string | number; label: string; color: string; title: string; compact?: boolean }) {
   return (
-    <span title={title} style={{ display: "inline-flex", alignItems: "center", gap: 4, padding: "2px 7px 2px 5px", borderRadius: 6, background: "linear-gradient(180deg, rgba(40,22,30,0.85), rgba(16,12,18,0.85))", border: `1px solid ${color}66`, boxShadow: `inset 0 1px 0 rgba(255,255,255,0.08), 0 0 8px ${color}22`, color, fontVariantNumeric: "tabular-nums", lineHeight: 1.2 }}>
+    <span title={title} aria-label={`${title} ${value}`} style={{ display: "inline-flex", alignItems: "center", gap: compact ? 3 : 4, padding: compact ? "1px 6px 1px 4px" : "2px 7px 2px 5px", borderRadius: 6, background: "linear-gradient(180deg, rgba(40,22,30,0.85), rgba(16,12,18,0.85))", border: `1px solid ${color}66`, boxShadow: `inset 0 1px 0 rgba(255,255,255,0.08), 0 0 8px ${color}22`, color, fontVariantNumeric: "tabular-nums", lineHeight: 1.2 }}>
       {icon}
       <b style={{ color: "#fff", fontSize: 12 }}>{value}</b>
-      <span style={{ fontSize: 9, letterSpacing: 0.6, textTransform: "uppercase", opacity: 0.8 }}>{label}</span>
+      {!compact && <span style={{ fontSize: 9, letterSpacing: 0.6, textTransform: "uppercase", opacity: 0.8 }}>{label}</span>}
     </span>
   );
 }
 
 /** The record for the weapon in hand, under the bars: knockouts, downs,
- *  assists, and its best combo, as badges. */
-function RecordLine({ weapon }: { weapon: Weapon }) {
+ *  assists, and its best combo, as small badges on one line, and a run of
+ *  hits (`combo`) at its end rather than on a line of its own. */
+function RecordLine({ weapon, combo }: { weapon: Weapon; combo?: JSX.Element | null }) {
   const r = useStore(record)[weapon];
-  if (!r) return null;
+  if (!r && !combo) return null;
   return (
-    <div style={{ display: "flex", justifyContent: "center", flexWrap: "wrap", gap: 4, fontSize: 11, textShadow: "none" }}>
-      <Stat icon={<KoIcon />} value={r.k} label="K" color={ACCENT} title={L("Knockouts", "撃破")} />
-      <Stat icon={<DownIcon />} value={r.d} label="D" color="#b9a7b0" title={L("Knocked out", "ダウン")} />
-      <Stat icon={<AssistIcon />} value={r.a} label="A" color="#8fd3ff" title={L("Assists", "アシスト")} />
-      <Stat icon={<FlameIcon />} value={`×${r.combo}`} label={L("best", "最高")} color={GOLD} title={L("Best combo", "最高コンボ")} />
+    <div style={{ display: "flex", justifyContent: "center", alignItems: "center", gap: 4, fontSize: 11, textShadow: "none", whiteSpace: "nowrap" }}>
+      {r && (
+        <>
+          <Stat compact icon={<KoIcon />} value={r.k} label="K" color={ACCENT} title={L("Knockouts", "撃破")} />
+          <Stat compact icon={<DownIcon />} value={r.d} label="D" color="#b9a7b0" title={L("Knocked out", "ダウン")} />
+          <Stat compact icon={<AssistIcon />} value={r.a} label="A" color="#8fd3ff" title={L("Assists", "アシスト")} />
+          <Stat compact icon={<FlameIcon />} value={`×${r.combo}`} label={L("best", "最高")} color={GOLD} title={L("Best combo", "最高コンボ")} />
+        </>
+      )}
+      {combo}
     </div>
   );
 }
@@ -160,9 +166,48 @@ export function FantasyStatus({ touch }: { touch: boolean }) {
     const timer = setInterval(() => tick((n) => n + 1), 250);
     return () => clearInterval(timer);
   }, [koSince]);
-  if (!state.weapon) return null;
-
   const full = state.meter >= 100;
+  // The attack and guard, by the right thumb (ActionDock): kept mounted so
+  // they can fade out when the weapon's put away or you're knocked out.
+  const actions = (
+    <Action order={0} show={touch && Boolean(state.weapon) && !state.ko}>
+      {state.weapon && isBladed(state.weapon) && (
+        <button
+          type="button"
+          className="seiza-round"
+          aria-label={L("Guard (hold)", "防御(長押し)")}
+          aria-pressed={state.guard}
+          onPointerDown={(e) => {
+            e.currentTarget.setPointerCapture(e.pointerId);
+            setGuard(true);
+          }}
+          onPointerUp={() => setGuard(false)}
+          onPointerCancel={() => setGuard(false)}
+          onContextMenu={(e) => e.preventDefault()}
+          style={actionButtonStyle(state.guard ? "#cfe6ff" : "rgba(255,255,255,0.8)", "secondary")}
+        >
+          <ShieldIcon />
+        </button>
+      )}
+      <button
+        type="button"
+        className="seiza-round"
+        aria-label={L("Attack (hold for special)", "攻撃(長押しで必殺技)")}
+        onPointerDown={(e) => {
+          e.currentTarget.setPointerCapture(e.pointerId);
+          pressStart();
+        }}
+        onPointerUp={pressEnd}
+        onPointerCancel={pressCancel}
+        onContextMenu={(e) => e.preventDefault()}
+        style={actionButtonStyle(full ? ELEMENT_COLORS[state.element] : ACCENT, "primary", attackFill(full ? ELEMENT_COLORS[state.element] : ACCENT, state.charge))}
+      >
+        <SwordIcon />
+      </button>
+    </Action>
+  );
+  if (!state.weapon) return actions;
+
   const left = koSince === null ? 0 : Math.max(0, Math.ceil(KO_SECONDS - (Date.now() - koSince) / 1000));
   return (
     <>
@@ -171,9 +216,9 @@ export function FantasyStatus({ touch }: { touch: boolean }) {
       <div
         role="status"
         style={{
-          width: "min(260px, calc(100vw - 140px))",
+          width: "min(250px, calc(100vw - 32px))",
           display: "grid",
-          gap: 4,
+          gap: 3,
           pointerEvents: "none",
           zIndex: 24,
           fontFamily: "system-ui, sans-serif",
@@ -183,7 +228,7 @@ export function FantasyStatus({ touch }: { touch: boolean }) {
       >
         <Bar share={state.hp / MAX_HP} color={state.hp > 35 ? "#5dff8a" : "#ff4d4d"} height={9} />
         <Bar share={state.meter / 100} color={full ? ELEMENT_COLORS[state.element] : "rgba(255,255,255,0.55)"} height={5} glow={full} />
-        <small
+        {(state.ko || state.primed || full) && <small
           style={{
             textAlign: "center",
             fontSize: full && !state.ko ? 13 : 11,
@@ -204,52 +249,22 @@ export function FantasyStatus({ touch }: { touch: boolean }) {
                     ? L("Hold the attack button: special!", "攻撃ボタン長押しで必殺技!")
                     : L("Hold the click: special!", "クリック長押しで必殺技!")
                 : null}
-        </small>
+        </small>}
         {state.charge > 0 && <Bar share={state.charge} color="#ffffff" height={3} />}
-        <RecordLine weapon={state.weapon} />
-        {state.chain >= 2 && !state.ko && (
+        <RecordLine
+          weapon={state.weapon}
+          combo={state.chain >= 2 && !state.ko ? (
           // Hits in a row fill the special faster (combat.ts), so say so.
           // Keyed by the count, so each hit in the run pops it again (GlobalStyles).
-          <div key={state.chain} className="seiza-combo-pop" style={{ justifySelf: "center", display: "inline-flex", alignItems: "baseline", gap: 5, padding: "1px 10px", borderRadius: 999, background: "rgba(16,12,18,0.7)", border: `1px solid ${full ? ELEMENT_COLORS[state.element] : GOLD}`, color: full ? ELEMENT_COLORS[state.element] : "#ffe3a3", boxShadow: `0 0 12px ${full ? ELEMENT_COLORS[state.element] : GOLD}55` }}>
+          <div key={state.chain} className="seiza-combo-pop" style={{ display: "inline-flex", alignItems: "baseline", gap: 5, padding: "1px 10px", borderRadius: 999, background: "rgba(16,12,18,0.7)", border: `1px solid ${full ? ELEMENT_COLORS[state.element] : GOLD}`, color: full ? ELEMENT_COLORS[state.element] : "#ffe3a3", boxShadow: `0 0 12px ${full ? ELEMENT_COLORS[state.element] : GOLD}55` }}>
             <span style={{ fontSize: 10, letterSpacing: 1, textTransform: "uppercase", opacity: 0.85 }}>{L("Combo", "コンボ")}</span>
-            <b style={{ fontSize: 15, fontStyle: "italic", fontVariantNumeric: "tabular-nums" }}>×{state.chain}</b>
+            <b style={{ fontSize: 14, fontStyle: "italic", fontVariantNumeric: "tabular-nums" }}>×{state.chain}</b>
           </div>
-        )}
+          ) : null}
+        />
       </div>
       </Docked>
-      {touch && !state.ko && isBladed(state.weapon) && (
-        <button
-          type="button"
-          aria-label={L("Guard (hold)", "防御(長押し)")}
-          aria-pressed={state.guard}
-          onPointerDown={(e) => {
-            e.currentTarget.setPointerCapture(e.pointerId);
-            setGuard(true);
-          }}
-          onPointerUp={() => setGuard(false)}
-          onPointerCancel={() => setGuard(false)}
-          onContextMenu={(e) => e.preventDefault()}
-          style={{ ...attackButton(state.guard ? "#cfe6ff" : "rgba(255,255,255,0.75)", 0), width: 52, height: 52, right: "calc(96px + env(safe-area-inset-right, 0px))", bottom: "calc(218px + env(safe-area-inset-bottom, 0px))" }}
-        >
-          <ShieldIcon />
-        </button>
-      )}
-      {touch && !state.ko && (
-        <button
-          type="button"
-          aria-label={L("Attack (hold for special)", "攻撃(長押しで必殺技)")}
-          onPointerDown={(e) => {
-            e.currentTarget.setPointerCapture(e.pointerId);
-            pressStart();
-          }}
-          onPointerUp={pressEnd}
-          onPointerCancel={pressCancel}
-          onContextMenu={(e) => e.preventDefault()}
-          style={attackButton(full ? ELEMENT_COLORS[state.element] : ACCENT, state.charge)}
-        >
-          <SwordIcon />
-        </button>
-      )}
+      {actions}
     </>
   );
 }
@@ -288,24 +303,5 @@ function useFlash(hurt: number) {
   return on;
 }
 
-const attackButton = (color: string, charge: number): CSSProperties => ({
-  ...pillButtonStyle,
-  position: "fixed",
-  right: "calc(18px + env(safe-area-inset-right, 0px))",
-  // Above the jump and seiza buttons on the right of the touch controls.
-  bottom: "calc(210px + env(safe-area-inset-bottom, 0px))",
-  width: 66,
-  height: 66,
-  padding: 0,
-  justifyContent: "center",
-  borderRadius: "50%",
-  zIndex: 26,
-  touchAction: "none",
-  userSelect: "none",
-  WebkitUserSelect: "none",
-  color,
-  background: `conic-gradient(${color} ${charge * 360}deg, rgba(16,17,22,0.82) 0deg)`,
-  border: `2px solid ${color}`,
-  boxShadow: "0 8px 24px rgba(0,0,0,0.4)",
-  pointerEvents: "auto",
-});
+/** The attack button's charge, sweeping round under the glass. */
+const attackFill = (color: string, charge: number) => `conic-gradient(${color} ${charge * 360}deg, rgba(16,17,22,0.82) 0deg)`;

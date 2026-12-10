@@ -16,6 +16,11 @@ export const panelStyle: CSSProperties = {
   border: "1px solid rgba(255,255,255,0.08)",
 };
 
+/** The menus that hang from the top bar (who's here, the avatar, admin):
+ *  over a world's own overlays (a guide's Talk to pill, at 30), so the menu
+ *  you just opened comes first; under dialogs and the controls guide (40+). */
+export const TOP_MENU_Z = 37;
+
 export const popoverStyle: CSSProperties = {
   position: "absolute",
   bottom: "calc(100% + 8px)",
@@ -118,4 +123,44 @@ export const inputStyle: CSSProperties = {
   fontSize: 14,
   fontFamily: "system-ui, sans-serif",
   outline: "none",
+};
+/** A pill in the status strip (StatusDock): a status or a prompt (Pat the
+ *  dog, Ride behind, Gesture together, the heat), one line, ringed in its
+ *  mode's colour. One look for all of them, so they read as one family. */
+export const chipStyle = (ring = "rgba(255,255,255,0.18)"): CSSProperties => ({
+  display: "flex",
+  alignItems: "center",
+  gap: 8,
+  padding: "5px 12px",
+  borderRadius: 999,
+  background: "rgba(16,18,24,0.8)",
+  backdropFilter: "blur(8px)",
+  WebkitBackdropFilter: "blur(8px)",
+  color: "#fff",
+  border: `1px solid ${ring}`,
+  boxShadow: "0 6px 18px rgba(0,0,0,0.35)",
+  fontFamily: "system-ui, sans-serif",
+  fontSize: 12.5,
+  lineHeight: 1.3,
+  maxWidth: "calc(100vw - 24px)",
+  boxSizing: "border-box",
+  pointerEvents: "auto",
+});
+
+/** A button at the end of a chip, tucked into its rounded end. */
+export const chipButtonStyle: CSSProperties = {
+  background: "rgba(255,255,255,0.1)",
+  border: "1px solid rgba(255,255,255,0.16)",
+  color: "white",
+  borderRadius: 999,
+  padding: "4px 10px",
+  marginRight: -6,
+  fontSize: 12,
+  fontFamily: "system-ui, sans-serif",
+  cursor: "pointer",
+  display: "inline-flex",
+  alignItems: "center",
+  gap: 5,
+  whiteSpace: "nowrap",
+  flexShrink: 0,
 };

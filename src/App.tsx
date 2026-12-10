@@ -42,6 +42,7 @@ import type { VRM } from "@pixiv/three-vrm";
 import { useRoomSocket } from "./multiplayer/useRoomSocket";
 import { RemotePlayers } from "./multiplayer/RemotePlayers";
 import { ParticipantRoster } from "./admin/ParticipantRoster";
+import { DeparturesBoard, DeparturesButton } from "./worlds/Departures";
 import { AdminButton } from "./admin/AdminButton";
 import { PlayerRig, type ViewMode } from "./player/PlayerRig";
 import { TouchControls } from "./player/TouchControls";
@@ -114,6 +115,7 @@ import { DrinkLayer, HeatLayer } from "./avatar/HeatLayer";
 import { SwimLayer } from "./avatar/SwimLayer";
 import { FaintOverlay, HeatChip, WakeChoice, wakeSpot } from "./avatar/HeatChip";
 import { StatusDock } from "./ui/StatusDock";
+import { ActionDock } from "./ui/ActionDock";
 import { AVATAR_DESIGN_PRESETS } from "./avatar/designer/avatarSpec";
 import { deliverWorldMessage, hasWorldModule, unwrapWorldMessage, WorldExtension, WorldOverlay, wrapWorldMessage } from "./worlds/WorldExtension";
 import { addonSeats } from "./addons/avatars";
@@ -128,7 +130,7 @@ import { useSorbetesXrSections } from "./scene/beach/SorbetesMenu";
 import { useSeinabiXrSections } from "./fx/seinabi/SeinabiHud";
 import { AddonBarButtons, AddonOverlay, AddonScene, addonHandsBusy, addonHoldsClicks, connectAddonBus, ridingNow, useAddonRideScale, LOCAL_AVATAR, RoomFilters, RoomModes, setAddonAvatar, useAddonRooted, useAddonXrSections } from "./addons";
 import { PortalCard, Portals } from "./worlds/Portals";
-import { BAR_LABEL_CLASS, barButtonActiveStyle, barButtonStyle, inputStyle, panelStyle, pillButtonStyle, primaryButtonStyle } from "./ui/styles";
+import { BAR_LABEL_CLASS, barButtonActiveStyle, barButtonStyle, inputStyle, panelStyle, pillButtonStyle, primaryButtonStyle, TOP_MENU_Z } from "./ui/styles";
 import { CloseIcon, LockIcon, PersonIcon, VrHeadsetIcon } from "./ui/icons";
 import { isTextObjectKind, type PresentSource, type WorldObject, type WorldObjectKind } from "./multiplayer/types";
 
@@ -307,6 +309,8 @@ export default function App() {
   const [avatarMenuOpen, setAvatarMenuOpen] = useState(false);
   // One panel open at a time across the whole HUD (see exclusiveMenu.ts).
   useExclusiveMenu("chat", chatOpen, () => setChatOpen(false));
+  // The line's departures board, opened from the roster (Departures.tsx).
+  const [departuresOpen, setDeparturesOpen] = useState(false);
   useExclusiveMenu("avatar", avatarMenuOpen, () => setAvatarMenuOpen(false));
   // Edit mode's panel counts too, but opening another panel only tucks it
   // away: edit mode itself ends only by its own close button (or Done).
@@ -2060,6 +2064,7 @@ export default function App() {
             onBring={adminBring}
             onSeizaAll={adminSeizaAll}
             onGatherAll={adminGatherAll}
+            footer={<DeparturesButton worldId={world.id} traveller={{ name: joined.displayName, avatar: joined.url }} onOpen={() => setDeparturesOpen(true)} />}
           />
         )}
         topRight={(
@@ -2127,7 +2132,7 @@ export default function App() {
                   position: "absolute",
                   top: "calc(100% + 8px)",
                   right: 0,
-                  zIndex: 30,
+                  zIndex: TOP_MENU_Z,
                   width: "min(360px, calc(100vw - 32px))",
                   maxHeight: "calc(100svh - 96px)",
                   overflowY: "auto",
@@ -2312,9 +2317,11 @@ export default function App() {
       <WorldOverlay />
       <AddonOverlay worldState={worldState} touch={showTouchControls} />
       <StatusDock />
+      <ActionDock />
       <MegaphoneChip players={players} selfId={selfId} self={media.megaphone && media.micEnabled && !media.muted} />
       {heatOn && <HeatChip />}
       <FaintOverlay respawn={() => warpTo(wakeSpot(getSelfPosition(), [world.spawnPoint.x, world.spawnPoint.y, world.spawnPoint.z]))} />
+      {!xrSessionActive && <DeparturesBoard open={departuresOpen} worldId={world.id} traveller={{ name: joined.displayName, avatar: joined.url }} onClose={() => setDeparturesOpen(false)} />}
       {world.portals && <PortalCard config={world.portals} inXr={xrSessionActive} traveller={{ name: joined.displayName, avatar: joined.url }} />}
       {openImageId && objects[openImageId]?.kind === "image" && <ImageViewer object={objects[openImageId]} onClose={closeImage} />}
       {/* Someone is talking but the browser still holds audio back (the

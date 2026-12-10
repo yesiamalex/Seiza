@@ -17,6 +17,9 @@ import { L, useLang } from "../i18n/lang";
 import { CloseIcon, TrainIcon } from "../ui/icons";
 import { portalUrl } from "./Portals";
 import { boardingUrl, type Traveller } from "./handoff";
+import { SEIKANSEN, stopId } from "./seikansen";
+import { useExclusiveMenu } from "../ui/exclusiveMenu";
+import { motion, usePresence } from "../ui/motion";
 
 const BAND = "#1d2433";
 const AMBER = "#ffc35a";
@@ -79,13 +82,15 @@ function useClock() {
   return now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false });
 }
 
-function Board({ stops, here, traveller, onClose }: { stops: Stop[]; here: string; traveller: Traveller | null; onClose: () => void }) {
+function Board({ stops, here, traveller, onClose, closing = false }: { stops: Stop[]; here: string; traveller: Traveller | null; onClose: () => void; closing?: boolean }) {
   const lang = useLang();
   const clock = useClock();
   const [picked, setPicked] = useState<Stop | null>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
   const close = useRef(onClose);
   close.current = onClose;
+  // In the world, one panel at a time: this puts away whatever opened it.
+  useExclusiveMenu("departures", true, onClose);
   // Once, on opening: focus to the close button, and Escape to close.
   useEffect(() => {
     const opener = document.activeElement as HTMLElement | null;
@@ -108,12 +113,13 @@ function Board({ stops, here, traveller, onClose }: { stops: Stop[]; here: strin
   const blurb = (w: PortalWorld) => (lang === "ja" ? w.blurbJa ?? w.blurb : w.blurb);
   return (
     <div
-      className="seiza-departures-backdrop"
+      className={`seiza-departures-backdrop ${motion("backdrop", closing).className}`}
+      style={{ ...motion("backdrop", closing).style, pointerEvents: closing ? "none" : undefined }}
       onClick={(event) => {
         if (event.target === event.currentTarget) onClose();
       }}
     >
-      <div role="dialog" aria-modal="true" aria-label={L("Departures: other worlds", "発車案内:ほかのワールド")} className="seiza-departures seiza-rise-in">
+      <div role="dialog" aria-modal="true" aria-label={L("Departures: other worlds", "発車案内:ほかのワールド")} className={`seiza-departures ${motion("rise", closing).className}`} style={motion("rise", closing).style}>
         <div style={{ background: BAND, padding: "12px 14px 10px", display: "flex", alignItems: "center", gap: 12 }}>
           <span style={{ color: AMBER }}>
             <TrainIcon size={22} />
@@ -209,23 +215,26 @@ const CSS = `
     .seiza-departures-detail > div { flex: 1 1 calc(100% - 64px) !important; }
     .seiza-departures-board { flex: 1 1 100%; text-align: center; }
   }
-  /* A phone on its side: a shorter header and tiles, so the shelf shows. */
+  /* A phone on its side: shorter tiles, and the hint only once there's a pick, so the shelf shows. */
   @media (max-height: 480px) {
     .seiza-departures-tile { padding: 8px 4px 6px; gap: 4px; }
+    .seiza-departures-detail:not(:has(a)) { display: none; }
   }
-  @media (prefers-reduced-motion: reduce) { .seiza-departures-tile { transition: none; } }
   .seiza-departures-open { display: flex; align-items: center; gap: 10px; width: 100%; box-sizing: border-box; padding: 9px 12px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.14); background: rgba(255,255,255,0.05); color: white; font: inherit; font-size: 13px; cursor: pointer; text-align: left; }
   .seiza-departures-open:hover { background: rgba(255,255,255,0.09); }
 `;
 
 /**
- * On the join screen: a row that opens the departures board, with a few of
- * the worlds' icons on it. Nothing at all where the world has no line.
+ * A row that opens the departures board, with a few of the worlds' icons on
+ * it: on the join screen, and in the world under who's here. The same line
+ * in every world (seikansen.ts); `config` only for a deployment of its own.
  */
-export function DeparturesButton({ config, here, traveller }: { config: PortalConfig | undefined; here: string; traveller: Traveller | null }) {
+export function DeparturesButton({ config = SEIKANSEN, worldId, traveller, onOpen }: { config?: PortalConfig; worldId: string; traveller: Traveller | null; onOpen?: () => void }) {
   useLang();
+  const here = stopId(worldId);
   const stops = useMemo(() => departures(config), [config]);
   const [open, setOpen] = useState(false);
+  const [mounted, closing] = usePresence(open);
   if (stops.length === 0) return null;
   const shown = stops.filter((s) => s.world.id !== here).slice(0, 4);
   const more = stops.length - shown.length - (stops.some((s) => s.world.id === here) ? 1 : 0);
@@ -233,7 +242,7 @@ export function DeparturesButton({ config, here, traveller }: { config: PortalCo
   return (
     <>
       <style>{CSS}</style>
-      <button type="button" className="seiza-departures-open" onClick={() => setOpen(true)} aria-haspopup="dialog">
+      <button type="button" className="seiza-departures-open" onClick={() => (onOpen ? onOpen() : setOpen(true))} aria-haspopup="dialog">
         <span style={{ color: AMBER }}>
           <TrainIcon size={18} />
         </span>
@@ -252,7 +261,23 @@ export function DeparturesButton({ config, here, traveller }: { config: PortalCo
       </button>
       {/* On the page itself: the join form's frosted glass (a backdrop
           filter) would otherwise be the box this "fixed" board is placed in. */}
-      {open && createPortal(<Board stops={stops} here={here} traveller={traveller} onClose={() => setOpen(false)} />, document.body)}
+      {mounted && createPortal(<Board stops={stops} here={here} traveller={traveller} onClose={() => setOpen(false)} closing={closing} />, document.body)}
     </>
+  );
+}
+
+/** The board on its own, for a world to open from wherever it likes (the
+ *  roster's Other worlds row), so it outlives the panel that opened it. */
+export function DeparturesBoard({ config = SEIKANSEN, worldId, traveller, open, onClose }: { config?: PortalConfig; worldId: string; traveller: Traveller | null; open: boolean; onClose: () => void }) {
+  useLang();
+  const stops = useMemo(() => departures(config), [config]);
+  const [mounted, closing] = usePresence(open);
+  if (stops.length === 0 || !mounted) return null;
+  return createPortal(
+    <>
+      <style>{CSS}</style>
+      <Board stops={stops} here={stopId(worldId)} traveller={traveller} onClose={onClose} closing={closing} />
+    </>,
+    document.body
   );
 }

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { L, useLang } from "../../i18n/lang";
-import { pillButtonStyle } from "../../ui/styles";
+import { chipStyle, pillButtonStyle } from "../../ui/styles";
 import { Docked } from "../../ui/StatusDock";
 import { uploadAvatarFile } from "../../profile/profileStore";
 import { optimizeVrmAvatar } from "../../avatar/optimizeVrm";
@@ -128,7 +128,10 @@ export function PetPrompt() {
   if (near.owner === null) return null;
   return (
     <Docked order={3}>
-      <button type="button" onClick={() => patPet(near.owner!)} style={{ ...pillButtonStyle, pointerEvents: "auto", border: `1px solid ${ACCENT}`, background: "rgba(16,18,24,0.78)" }}>
+      <button type="button" onClick={() => patPet(near.owner!)} style={{ ...chipStyle(ACCENT), cursor: "pointer" }}>
+        <span style={{ color: ACCENT, display: "flex" }}>
+          <PawIcon />
+        </span>
         {L(`Pat ${near.name}`, `${near.name}をなでる`)} <kbd style={{ opacity: 0.6, fontSize: 10 }}>P</kbd>
       </button>
     </Docked>

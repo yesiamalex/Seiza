@@ -4,7 +4,7 @@ import type { RealtimeMediaState } from "./useRealtimeMedia";
 import type { PlayerMedia, PresentSource } from "../multiplayer/types";
 import { Docked } from "../ui/StatusDock";
 import { VOICE_ENABLED } from "./useRealtimeMedia";
-import { BAR_LABEL_CLASS, barButtonActiveStyle, barButtonStyle, panelStyle, pillButtonActiveStyle, pillButtonStyle, popoverStyle } from "../ui/styles";
+import { BAR_LABEL_CLASS, barButtonActiveStyle, barButtonStyle, chipStyle, panelStyle, pillButtonActiveStyle, pillButtonStyle, popoverStyle } from "../ui/styles";
 import { CameraIcon, MicIcon, MicOffIcon, ScreenShareIcon } from "../ui/icons";
 import { L, useLang } from "../i18n/lang";
 
@@ -209,7 +209,7 @@ export function MegaphoneChip({ players, selfId, self }: { players: Record<strin
   if (!names.length) return null;
   return (
     <Docked order={-1}>
-      <div role="status" style={{ padding: "5px 12px", borderRadius: 999, background: "rgba(16,18,24,0.78)", border: "1px solid #f2b84b", color: "#fff", fontSize: 12 }}>
+      <div role="status" style={{ ...chipStyle("#f2b84b"), pointerEvents: "none" }}>
         {L(`📣 ${names.join(", ")} on the megaphone`, `📣 ${names.join("、")}がメガホンで話しています`)}
       </div>
     </Docked>

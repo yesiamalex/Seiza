@@ -244,7 +244,7 @@ export function JoinScreen({ world, onJoin, initialName }: JoinScreenProps) {
             {joining ? L("Joining…", "参加中…") : L("Enter world", "ワールドに入る")}
           </button>
           {/* The line's other worlds, from this app (worlds/Departures.tsx). */}
-          <DeparturesButton config={world.portals} here={world.id} traveller={displayName.trim() ? { name: displayName.trim(), ...(selection.url ? { avatar: selection.url } : {}) } : null} />
+          <DeparturesButton worldId={world.id} traveller={displayName.trim() ? { name: displayName.trim(), ...(selection.url ? { avatar: selection.url } : {}) } : null} />
           <Credit />
         </div>
       </form>

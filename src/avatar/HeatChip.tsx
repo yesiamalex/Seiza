@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { L, useLang } from "../i18n/lang";
-import { pillButtonStyle } from "../ui/styles";
+import { chipButtonStyle, chipStyle } from "../ui/styles";
 import { Docked } from "../ui/StatusDock";
 import { floorHeightAt, getGround, isBlocked, roofedAt } from "../scene/layout";
 import { coolBy, currentHeatIndex, drinkReadyIn, drinkWater, faintPhase, HEAT_LEVEL_LABELS, heatLevel, heatLoad, inDeclaredShade, LOCAL_HEAT, onFaintChange, setFaint, useHeatReactions } from "./heat";
@@ -40,7 +40,7 @@ export function HeatChip() {
       )}
       <style>{"@keyframes seiza-heat-throb { 50% { opacity: 0.7; } } @media (prefers-reduced-motion: reduce) { [style*='seiza-heat-throb'] { animation: none !important; } }"}</style>
       <Docked order={2}>
-        <div role="status" style={{ display: "flex", alignItems: "center", gap: 8, padding: "5px 6px 5px 12px", borderRadius: 999, background: "rgba(16,18,24,0.72)", color: "#fff", border: `1px solid ${color}`, fontSize: 12, pointerEvents: "auto" }}>
+        <div role="status" style={{ ...chipStyle(color), flexWrap: "wrap", justifyContent: "center" }}>
           <span>{L(`Heat index ${Math.round(state.hi)} °C`, `暑さ指数 ${Math.round(state.hi)} °C`)}</span>
           <strong style={{ color }}>{L(...HEAT_LEVEL_LABELS[level])}</strong>
           <span aria-hidden style={{ width: 54, height: 6, borderRadius: 3, background: "rgba(255,255,255,0.15)", overflow: "hidden" }}>
@@ -52,7 +52,7 @@ export function HeatChip() {
             onClick={drink}
             disabled={state.wait > 0}
             title={state.wait > 0 ? L(`Again in ${Math.ceil(state.wait / 1000)} s`, `あと${Math.ceil(state.wait / 1000)}秒`) : L("Drink some water", "水を飲む")}
-            style={{ ...pillButtonStyle, padding: "3px 10px", fontSize: 12, opacity: state.wait > 0 ? 0.5 : 1 }}
+            style={{ ...chipButtonStyle, opacity: state.wait > 0 ? 0.5 : 1 }}
           >
             {Date.now() - sip < 1500 ? L("Ahh", "ふう") : state.wait > 0 ? `${Math.ceil(state.wait / 1000)} s` : L("Drink water", "水を飲む")}
           </button>

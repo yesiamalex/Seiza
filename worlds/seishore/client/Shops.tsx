@@ -22,6 +22,8 @@ import { clearServed, serveNearYou, setPlaces, setSelf, takeServed, useServed, t
 import { atm, cardBeep, coinClink, register, steamWand, vendingDrop } from "./sounds";
 import { Steam } from "./Extras";
 import { track } from "../../../src/analytics/track";
+import { chipButtonStyle, chipStyle } from "../../../src/ui/styles";
+import { Docked } from "../../../src/ui/StatusDock";
 
 const FONT = "system-ui, 'Hiragino Sans', 'Noto Sans CJK JP', sans-serif";
 
@@ -216,15 +218,18 @@ export function ShopMenu() {
 function BasketPill({ ware }: { ware: Ware }) {
   useLang();
   return (
-    <div style={{ position: "fixed", left: "50%", bottom: 96, transform: "translateX(-50%)", zIndex: 40, display: "flex", alignItems: "center", gap: 10, padding: "8px 10px 8px 14px", borderRadius: 999, background: "rgba(16,18,24,0.86)", color: "#fff", fontFamily: FONT, fontSize: 14, boxShadow: "0 6px 18px rgba(0,0,0,0.3)", maxWidth: "calc(100vw - 32px)" }}>
+    // A pill in the status strip with the others (StatusDock), in their look.
+    <Docked order={4}>
+    <div style={chipStyle("rgba(255,255,255,0.3)")}>
       <span aria-hidden="true">🧺</span>
       <span>
         {L(ware.en, ware.ja)} {yen(ware.price)} · <span style={{ opacity: 0.75 }}>{L("pay at the register", "レジでお会計")}</span>
       </span>
-      <button type="button" onClick={() => setBasket(null)} style={{ border: "none", borderRadius: 999, padding: "4px 10px", background: "rgba(255,255,255,0.14)", color: "#fff", cursor: "pointer", font: "inherit", fontSize: 13 }}>
+      <button type="button" onClick={() => setBasket(null)} style={chipButtonStyle}>
         {L("Put back", "戻す")}
       </button>
     </div>
+    </Docked>
   );
 }
 
