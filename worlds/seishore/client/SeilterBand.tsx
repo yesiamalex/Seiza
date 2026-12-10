@@ -31,6 +31,9 @@ import { soundZoneAt, wallsBetween } from "../../../src/scene/layout";
 import { FLOOR_Y, LANDING_Y, PA_DESK, PILLAR, STAGE_GEAR, STAGE_Y, STAIR2 } from "./livehouse";
 import { arrange, CUES, cueSeconds, hangoutAt, lyricTimes, MEMBERS, MUTE, parseShow, showAt, showSeconds, SHOW_KEY, SONGS, stepSeconds, TALKS, type Arrangement, type Member, type SongEvent } from "./seilterSongs";
 
+/** Where you hear the band from, each frame (scratch, never kept). */
+const EAR = new THREE.Vector3();
+
 type Point = [number, number, number];
 
 // --- what everyone's asked to do: read by the townspeople's Guides ------------------------------
@@ -341,7 +344,7 @@ export function SeilterNights({ worldState }: { worldState: Record<string, World
     const seconds = sh ? (now - sh.start) / 1000 : 0;
     const live = sh && song && arrangement && seconds >= 0 && seconds < showSeconds(song, arrangement);
     const moment = live ? showAt(song!, arrangement!, seconds) : null;
-    const ear = camera.getWorldPosition(new THREE.Vector3());
+    const ear = camera.getWorldPosition(EAR);
     const away = ear.distanceTo(STAGE_MIDDLE);
 
     // --- orders, a few times a second -----------------------------------------------------------

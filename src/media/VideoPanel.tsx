@@ -3,6 +3,8 @@ import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { viewerPosition } from "../xr/viewer";
 
+const scratchPanel = new THREE.Vector3();
+
 /** The viewer's eyes in the world (see viewerPosition). */
 const scratchEye = new THREE.Vector3();
 
@@ -188,7 +190,7 @@ export function VideoPanel({ stream, width, height, maxDistance = 30, active = t
     if (elapsed.current < CHECK_INTERVAL) return;
     elapsed.current = 0;
 
-    const distance = viewerPosition(state.camera, scratchEye).distanceTo(mesh.getWorldPosition(new THREE.Vector3()));
+    const distance = viewerPosition(state.camera, scratchEye).distanceTo(mesh.getWorldPosition(scratchPanel));
     const shouldShow = active && distance <= maxDistance;
     mesh.visible = shouldShow;
     if (shouldShow && !playing.current) {

@@ -306,7 +306,7 @@ export function useNearbyPicture(url: string, anchor: React.RefObject<THREE.Obje
     const priority = () => {
       const a = anchor.current;
       const c = camera.current;
-      return a && c ? a.getWorldPosition(new THREE.Vector3()).distanceTo(viewerPosition(c, new THREE.Vector3())) : 1e9;
+      return a && c ? a.getWorldPosition(scratch).distanceTo(viewerPosition(c, scratchEye)) : 1e9;
     };
     loadPicture(url, priority).then(setTexture, (error) => console.warn(`[seisugbo] Could not load ${url}.`, error));
   });

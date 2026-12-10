@@ -25,7 +25,11 @@ import type { Seat } from "../scene/layout";
 import { viewerPosition } from "../xr/viewer";
 import { setAddonAvatar } from "../addons/avatars";
 import { ridesWithMe, ridingNow } from "../addons";
+
 import { heatExpression, useHeatStage } from "../avatar/heat";
+
+/** Scratch for the per-frame, per-player maths below (never held across calls). */
+const goalScratch = new THREE.Vector3();
 
 /** A position that never changes, for an animator that shouldn't walk. */
 const STILL: [number, number, number] = [0, 0, 0];
@@ -128,9 +132,7 @@ export function RemotePlayers({ players, selfId, speakingLevels, lastMessages, g
       .filter((player) => player.id !== selfId && player.media?.camera)
       .map((player) => ({
         id: player.id,
-        distance: eye.distanceToSquared(
-          new THREE.Vector3(player.position[0], player.position[1], player.position[2])
-        ),
+        distance: eye.distanceToSquared(goalScratch.set(player.position[0], player.position[1], player.position[2])),
       }))
       .sort((a, b) => a.distance - b.distance)
       .slice(0, MAX_VISIBLE_CAMERAS)
@@ -232,13 +234,14 @@ function RemotePlayerAvatar({
     const riding = ridingNow(target.id);
     const trailYaw = riding ? trail.sample(nowS, predicted) : null;
     if (trailYaw === null) motion.predict(nowS, predicted);
-    const goal = new THREE.Vector3(predicted[0], predicted[1], predicted[2]);
+    // Per player, every frame: a scratch vector, not a new one each time.
+    const goal = goalScratch.set(predicted[0], predicted[1], predicted[2]);
     const t = 1 - Math.exp(-FOLLOW_RATE * Math.min(delta, 0.1));
     if (!smoothed.current || smoothed.current.distanceTo(goal) > SNAP_DISTANCE) {
       // A warp or a respawn: jump there, and start the pace afresh.
       motion.reset();
       trail.reset();
-      smoothed.current = new THREE.Vector3(target.position[0], target.position[1], target.position[2]);
+      smoothed.current = (smoothed.current ?? new THREE.Vector3()).set(target.position[0], target.position[1], target.position[2]);
     } else {
       smoothed.current.lerp(goal, t);
     }

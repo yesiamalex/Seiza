@@ -30,6 +30,9 @@ import { SEAT_HEIGHT } from "../../scene/layout";
 import { skyState } from "../../sky/skyState";
 import { ROVER_MID, buildVehicle, gripTarget, RIDE_EYE, riderPose, slopeFactor, TRICKS, VEHICLE_SPECS, type RideMotion, type Vehicle } from "./vehicles";
 
+/** Scratch for reading a rider's yaw each frame (never kept). */
+const YAW = new THREE.Euler();
+
 /** Walking speed (PlayerRig's MOVE_SPEED), m/s: rides go a multiple of it. */
 const WALK = 3.2;
 /** How far ahead the slope is read, metres. */
@@ -533,7 +536,7 @@ export function ExerLayer({ selfId, players, getSelfPosition, selfSeated }: { se
       h.last = (h.last ?? new THREE.Vector3()).copy(p);
       // Which way it's going along itself (ahead is -z, turned by its yaw):
       // pushed backward, the wheels turn back and the pedals rest.
-      const facing = new THREE.Euler().setFromQuaternion((vrm.scene.parent ?? vrm.scene).getWorldQuaternion(turnQ), "YXZ").y;
+      const facing = YAW.setFromQuaternion((vrm.scene.parent ?? vrm.scene).getWorldQuaternion(turnQ), "YXZ").y;
       const ahead = step > 1e-4 ? (-mx * Math.sin(facing) - mz * Math.cos(facing)) / step : 1;
       const backward = ahead < -0.5;
       const wasSpeed = h.speed;
@@ -561,7 +564,7 @@ export function ExerLayer({ selfId, players, getSelfPosition, selfSeated }: { se
       const m = h.motion;
       m.t = frame;
       m.speed = h.speed;
-      const anchorYaw = new THREE.Euler().setFromQuaternion((vrm.scene.parent ?? vrm.scene).getWorldQuaternion(turnQ), "YXZ").y;
+      const anchorYaw = YAW.setFromQuaternion((vrm.scene.parent ?? vrm.scene).getWorldQuaternion(turnQ), "YXZ").y;
       if (h.yaw !== null) m.turn += (Math.atan2(Math.sin(anchorYaw - h.yaw), Math.cos(anchorYaw - h.yaw)) / Math.max(dt, 1e-3) - m.turn) * (1 - Math.exp(-5 * dt));
       h.yaw = anchorYaw;
       const airborne = p.y - floorHeightAt(p.x, p.z) > 0.15;

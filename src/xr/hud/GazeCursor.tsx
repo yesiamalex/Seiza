@@ -4,6 +4,9 @@ import * as THREE from "three";
 import { trackingStore } from "../body/trackingStore";
 import { DWELL_SECONDS, gazeHit, gazeMode, type GazeHit } from "./gaze";
 
+/** Scratch for the per-frame look direction (never kept). */
+const AHEAD = new THREE.Vector3();
+
 /** Steps the dwell ring is drawn in: one prebuilt geometry per step, so
  *  filling it never builds geometry mid-frame. */
 const RING_STEPS = 24;
@@ -97,7 +100,7 @@ export function GazeCursor({ session }: { session: XRSession }) {
     // The reticle sits just in front of what it points at, or floats ahead.
     g.visible = true;
     if (hit) g.position.copy(hit.point).lerp(head, 0.02);
-    else g.position.copy(head).add(new THREE.Vector3(0, 0, -IDLE_DISTANCE).applyQuaternion(world.head.quaternion));
+    else g.position.copy(head).add(AHEAD.set(0, 0, -IDLE_DISTANCE).applyQuaternion(world.head.quaternion));
     g.quaternion.copy(world.head.quaternion);
     // Constant size on screen, whatever the distance.
     g.scale.setScalar(g.position.distanceTo(head));
@@ -105,7 +108,7 @@ export function GazeCursor({ session }: { session: XRSession }) {
     // Dwell: a ring fills while the gaze stays on one button.
     const d = dwell.current;
     d.rearm = Math.max(0, d.rearm - delta);
-    if (!d.armed && new THREE.Vector3(0, 0, -1).applyQuaternion(world.head.quaternion).angleTo(d.pressedAt) > REARM_TURN) d.armed = true;
+    if (!d.armed && AHEAD.set(0, 0, -1).applyQuaternion(world.head.quaternion).angleTo(d.pressedAt) > REARM_TURN) d.armed = true;
     const key = hit?.key ?? null;
     if (!hit || key === null || key !== d.key || hit.mesh !== d.mesh) {
       d.key = key;

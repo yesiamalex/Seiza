@@ -12,6 +12,9 @@ import { isPlayerHidden } from "../../../src/multiplayer/playerFilter";
 import { FONT } from "./kit";
 import { applyFilter, checkTogether, effectiveBubble, emit, REACH, state, useSafety } from "./safety";
 
+/** Scratch for each tag's goal, each frame (never kept: a snap copies it). */
+const GOAL = new THREE.Vector3();
+
 /** Checks per second: people walk slowly enough that this never shows. */
 const CHECK_HZ = 6;
 /** Someone hidden by the bubble reappears a little further out than where
@@ -119,8 +122,8 @@ function PronounTag({ player, pronouns }: { player: PlayerState; pronouns: strin
     if (!g) return;
     const p = playerRef.current;
     // The same easing Seiza's avatars use, so the tag stays with its avatar.
-    const goal = new THREE.Vector3(p.position[0], p.position[1] + TAG_HEIGHT, p.position[2]);
-    if (!smoothed.current || smoothed.current.distanceTo(goal) > 6) smoothed.current = goal;
+    const goal = GOAL.set(p.position[0], p.position[1] + TAG_HEIGHT, p.position[2]);
+    if (!smoothed.current || smoothed.current.distanceTo(goal) > 6) smoothed.current = goal.clone();
     else smoothed.current.lerp(goal, 1 - Math.exp(-FOLLOW_RATE * Math.min(delta, 0.1)));
     g.position.copy(smoothed.current);
     g.visible = !isPlayerHidden(p.id);

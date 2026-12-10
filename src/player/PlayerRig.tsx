@@ -26,6 +26,27 @@ import {
   type Seat,
 } from "../scene/layout";
 
+/**
+ * Scratch for the rig's every-frame maths: one of each, reused, so moving
+ * about makes no garbage (a collection pause is a dropped frame, and in a
+ * headset a dropped frame is felt). Never kept across frames.
+ */
+const SCRATCH = {
+  forward: new THREE.Vector3(),
+  right: new THREE.Vector3(),
+  move: new THREE.Vector3(),
+  heading: new THREE.Vector3(),
+  toTarget: new THREE.Vector3(),
+  pivot: new THREE.Vector3(),
+  back: new THREE.Vector3(),
+  view: new THREE.Vector3(),
+  ahead: new THREE.Vector3(),
+  lookEuler: new THREE.Euler(),
+  look: new THREE.Euler(),
+  headPitch: new THREE.Euler(),
+  rigInverse: new THREE.Quaternion(),
+};
+
 export type ViewMode = "first" | "third";
 
 const EYE_HEIGHT = 1.6;
@@ -916,14 +937,14 @@ export function PlayerRig({
 
     const vcam = virtualCameraRef.current!;
     const keys = keysRef.current;
-    const forward = new THREE.Vector3();
+    const forward = SCRATCH.forward;
     vcam.getWorldDirection(forward);
     forward.y = 0;
     forward.normalize();
-    const right = new THREE.Vector3().crossVectors(forward, vcam.up).normalize();
+    const right = SCRATCH.right.crossVectors(forward, vcam.up).normalize();
 
     const touch = touchInputRef?.current;
-    const move = new THREE.Vector3();
+    const move = SCRATCH.move.set(0, 0, 0);
     let jumpPressed = false;
     // On a ride, back (S, or the pad pulled back) is the brake: a quicker stop,
     // then, stopped, a slow push backward with the feet (see the velocity below).
@@ -996,7 +1017,7 @@ export function PlayerRig({
     // render camera, and the group the local avatar is rendered in.
     const applyTransforms = (feetY: number, grounded = true) => {
       const bob = updateHeadBob(grounded);
-      const lookEuler = new THREE.Euler().setFromQuaternion(vcam.quaternion, "YXZ");
+      const lookEuler = SCRATCH.lookEuler.setFromQuaternion(vcam.quaternion, "YXZ");
       const lookYaw = lookEuler.y;
       positionRef.current = [vcam.position.x, feetY, vcam.position.z];
       rotationRef.current = avatarYawRef.current;
@@ -1028,8 +1049,8 @@ export function PlayerRig({
             ? ORBIT_PIVOT_KNEELING
             : ORBIT_PIVOT_HEIGHT;
         orbitPivotHeightRef.current = THREE.MathUtils.damp(orbitPivotHeightRef.current, pivotTarget, 4, delta);
-        const pivot = new THREE.Vector3(vcam.position.x, feetY + orbitPivotHeightRef.current, vcam.position.z);
-        const back = new THREE.Vector3(0, 0, 1).applyQuaternion(vcam.quaternion).multiplyScalar(thirdPersonDistanceRef.current);
+        const pivot = SCRATCH.pivot.set(vcam.position.x, feetY + orbitPivotHeightRef.current, vcam.position.z);
+        const back = SCRATCH.back.set(0, 0, 1).applyQuaternion(vcam.quaternion).multiplyScalar(thirdPersonDistanceRef.current);
         camera.position.copy(pivot).add(back);
 
         // A together gesture: out to the side of the two, so both are in
@@ -1159,17 +1180,17 @@ export function PlayerRig({
             // past vertical, flipping the view over to look back at your own
             // shoulders. Your look itself is kept, so the view returns to it
             // as you rise.
-            const look = new THREE.Euler().setFromQuaternion(vcam.quaternion, "YXZ");
-            const headPitch = new THREE.Euler().setFromQuaternion(selfViewStore.turn, "YXZ").x;
+            const look = SCRATCH.look.setFromQuaternion(vcam.quaternion, "YXZ");
+            const headPitch = SCRATCH.headPitch.setFromQuaternion(selfViewStore.turn, "YXZ").x;
             look.x = THREE.MathUtils.clamp(look.x, -SELF_VIEW_PITCH_LIMIT - headPitch, SELF_VIEW_PITCH_LIMIT - headPitch);
             camera.quaternion
               .setFromEuler(look)
-              .premultiply(eyeTurnScratch.copy(rig.quaternion).multiply(selfViewStore.turn).multiply(rig.quaternion.clone().invert()));
+              .premultiply(eyeTurnScratch.copy(rig.quaternion).multiply(selfViewStore.turn).multiply(SCRATCH.rigInverse.copy(rig.quaternion).invert()));
           }
           // Ahead along the ground, not along the view: looking straight
           // down, "along the view" is down into the collar.
-          const view = camera.getWorldDirection(new THREE.Vector3());
-          const ahead = new THREE.Vector3(view.x, 0, view.z);
+          const view = camera.getWorldDirection(SCRATCH.view);
+          const ahead = SCRATCH.ahead.set(view.x, 0, view.z);
           if (ahead.lengthSq() < 1e-6) ahead.set(0, 0, -1).applyQuaternion(rig.quaternion);
           // Not lying down: there "ahead" is down the length of your body.
           if (sitAnchorRef.current?.pose !== "lie") {
@@ -1256,7 +1277,7 @@ export function PlayerRig({
             // this look have been put together.
           }
         } else if (viewMode === "first") {
-          avatarYawRef.current = new THREE.Euler().setFromQuaternion(vcam.quaternion, "YXZ").y;
+          avatarYawRef.current = SCRATCH.look.setFromQuaternion(vcam.quaternion, "YXZ").y;
         } else {
           avatarYawRef.current = lerpAngle(avatarYawRef.current, sit.rotationY, 1 - Math.exp(-SIT_TURN_RATE * delta));
         }
@@ -1268,7 +1289,7 @@ export function PlayerRig({
       onStandUpRef.current?.();
     }
 
-    const heading = new THREE.Vector3();
+    const heading = SCRATCH.heading.set(0, 0, 0);
     const want = wantVelocity.set(0, 0, 0);
     if (move.lengthSq() > 0) {
       heading.copy(move).normalize();
@@ -1284,7 +1305,7 @@ export function PlayerRig({
       want.copy(forward).multiplyScalar(drive.cruise);
     } else if (moveTargetRef.current) {
       const target = moveTargetRef.current;
-      const toTarget = new THREE.Vector3(target.x - vcam.position.x, 0, target.z - vcam.position.z);
+      const toTarget = SCRATCH.toTarget.set(target.x - vcam.position.x, 0, target.z - vcam.position.z);
       if (toTarget.length() < MOVE_TARGET_ARRIVE_DISTANCE) {
         // Reached this waypoint — advance along the navmesh path, or stop
         // if that was the last one.
@@ -1395,7 +1416,7 @@ export function PlayerRig({
     if (rootedRef.current) {
       // Facing the instrument, wherever they look.
     } else if (viewMode === "first" && !riding) {
-      avatarYawRef.current = new THREE.Euler().setFromQuaternion(vcam.quaternion, "YXZ").y;
+      avatarYawRef.current = SCRATCH.look.setFromQuaternion(vcam.quaternion, "YXZ").y;
     } else if (heading.lengthSq() > 0) {
       // On a ride, in first person too: it faces the way it goes, never
       // crabwise, and stays put while you look round.

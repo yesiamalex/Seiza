@@ -40,6 +40,9 @@ import { BeachLife } from "./beach/BeachLife";
 import { Sorbetes } from "./beach/SorbetesCart";
 import { viewerPosition } from "../xr/viewer";
 
+/** The sea's sky at night (lerped toward each frame; one, not one a frame). */
+const NIGHT_SEA_SKY = new THREE.Color(0.02, 0.025, 0.06);
+
 /** The sea's level, and how far down the sand it meets it (layout.ts). */
 const SEA_Y = SHORE.seaY;
 const BEACH_TO_WATER = SHORE.toWater;
@@ -326,7 +329,7 @@ export function Beach({ onSit, occupiedSeatId }: { onSit?: (seat: Seat) => void;
       u.uMoonVisible.value = skyState.moonVisible;
       u.uSunDirection.value.copy(skyState.sunDirection);
       u.uMoonDirection.value.copy(skyState.moonDirection);
-      u.uSky.value.copy(skyState.dayHorizon).lerp(new THREE.Color(0.02, 0.025, 0.06), skyState.night);
+      u.uSky.value.copy(skyState.dayHorizon).lerp(NIGHT_SEA_SKY, skyState.night);
     }
     // The surf, from where you stand: distance to the waterline.
     const eye = viewerPosition(camera, scratchEye);
