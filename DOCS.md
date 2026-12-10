@@ -392,6 +392,37 @@ guarantee yet.
   planters, and the pond's rocks all block movement, and the tatami platform
   is a real step up. The third-person camera stays inside the building
   instead of zooming out through a wall.
+- **Fishing.** At the end of the beach's pier, or in the bangka (at its
+  helm, stopped, or sat in it), a Cast button appears. Cast, wait for the
+  float to bob, and strike when it dips: you have a second and a half. The
+  catch is one of fifteen Philippine fish, from galunggong to a blue marlin,
+  or someone's lost tsinelas, each drawn from its own field marks, with a
+  card for it (its names, size, rarity, and a line about it) and your avatar
+  holding it up. The fish log keeps everything you've caught on this device,
+  with counts and your best of each (`src/scene/beach/fishing.ts`, `fish.ts`,
+  `FishPicture.tsx`). In a headset, swing your arm forward to cast and give
+  a sharp tug upward to strike, or use the menu's buttons.
+- **Trophies.** Thirty-three, in bronze, silver, gold, and platinum, for
+  fishing, rides, seiza, the worlds you visit, and more, each with a name of
+  its own and a line under it. They're kept on this device only: press the
+  trophy button (or Y) for the page, where the ones still to earn are
+  greyed out with their progress. Nobody else sees them unless you share
+  one, which makes a picture to post (or, where sharing isn't offered,
+  downloads it and copies a caption). Things done before trophies existed,
+  such as fish already in your log, count the first time the page loads
+  (`src/trophies/`). In a headset they have their own menu page.
+- **Seinabi.** A summer festival's fireworks over any world, launched by
+  anyone from the Edit panel and seen by everyone in the room at once. Shows
+  queue rather than overlap, and each ends on a golden willow
+  (`src/fx/seinabi/`).
+- **Installable as an app.** Each deployment has a web app manifest, so a
+  browser that offers it can install Seiza with its own icon and window:
+  Install in Chrome or Edge, Add to Home screen on Android, Share → Add to
+  Home Screen on an iPhone or iPad. A world's build gives it that world's
+  name and icon. There's no service worker, so an installed app is always
+  the deployed site, never a stale copy. The icons are drawn from each
+  `favicon.svg` by `node scripts/app-icons.mjs` and committed; run it again
+  after changing a favicon.
 
 ## Get started
 
@@ -1482,6 +1513,22 @@ Entering VR keeps the same world and the same people:
 - An admin's gather places your head at the gathering spot.
 - You enter VR where you stood, facing where you looked, and leave it where
   the headset last stood.
+- In a headset's own browser, arriving asks whether to step into VR or look
+  around on the screen first. The screen is gentler for a first visit, and
+  name, avatar, and mic are easy to set up there; the VR button is always in
+  the control bar. The browser's own Enter VR (in the Quest Browser's
+  address bar) opens VR too, not passthrough.
+- World cards, books, pictures, the fish log, and notices that a flat screen
+  shows as overlays come up on a panel in front of you (`src/xr/XrCard.tsx`,
+  `src/xr/notice.ts`).
+- Take the headset off and your mic is muted; put it back on and it comes
+  back as it was. Sound keeps playing. An hour with the headset off steps
+  you out of the room, as an hour in another tab does.
+- How sharp the headset draws is chosen as you enter VR, from how the last
+  session ran: one that kept dropping frames makes the next a step softer,
+  an easy one a step sharper (`src/xr/xrScale.ts`). It never changes during
+  a session, since resizing under a headset squashes its view. Graphics set
+  to High always draws at full sharpness.
 
 #### Moving, turning, and feeling it
 
@@ -1514,6 +1561,11 @@ The headset menu shows one page at a time, with tabs across the top:
 - **Edit** (editors): place a board, sign, screen, chair, table, mirror, or
   ball in front of you, or remove the nearest thing (two presses).
 - **Setup:** moving, turning, and vibration.
+- **Trophies:** the groups, then each group's trophies; press one for how to
+  earn it.
+
+Fishing and the sorbetes cart add their buttons to Play while you're at
+them; Seinabi's shows are on Edit.
 
 A request waiting for an answer shows on every page. In Fantasy, your own
 health, meter, and combo are on a watch on the back of your left wrist.
@@ -2524,7 +2576,7 @@ worlds/         Separate worlds built from this repository, each with
                 seiou/: UP Open University's campus, with two guides)
 public/animations/, public/gestures/
                 Built-in motion clips (generated) and custom gesture clips
-scripts/        Motion clip generator, KV setup, and asset fetching
+scripts/        Motion clip generator, KV setup, asset fetching, and app icons
 ```
 
 ## Known limitations

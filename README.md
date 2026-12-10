@@ -81,12 +81,22 @@ For the full guide, see [DOCS.md](DOCS.md).
   points (bail mid-trick and they're gone), your best kept on your device. Pets gives you a dog, a cat, or
   a capybara that follows you, sits when you stop, swims, and can be
   patted.
+- **Fish, and collect trophies.** Cast off the end of the beach's pier or
+  from a bangka, strike when the float dips, and reel in one of fifteen
+  Philippine fish, from galunggong to a blue marlin (or someone's lost
+  tsinelas), each drawn from its own field marks, with a card for every
+  catch and a log of all of them. Thirty-three trophies, with names of their
+  own, mark what you've done around Seiza. They're kept on your device, and
+  nobody sees them unless you share one as a picture.
 - **Reflect and throw.** Every world has a mirror near arrival, and
   editors can place more, along with balls anyone can pick up and throw.
 - **More freedom in a headset.** Teleport or walk, snap or smooth turning,
   vibration, tracked hands (pinch to press, play keys with a fingertip),
   picking things up, a menu in pages, and your health on your wrist in a
-  fight.
+  fight. Cast a fishing line with a swing of your arm, read world cards and
+  books on panels in front of you, and choose on arrival whether to step
+  into VR or look around on the screen first. Take the headset off and your
+  mic goes quiet until it's back on.
 
 <table>
   <tr>
@@ -128,6 +138,14 @@ For the full guide, see [DOCS.md](DOCS.md).
   <tr>
     <td align="center"><sub>The chairlift at Christmas</sub></td>
     <td align="center"><sub>Seinabi: fireworks for the whole room, from the Edit panel</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/media/fishing.gif" alt="On a sunny afternoon an avatar stands at the end of the beach's pier beside a bangka and casts; the float lands out on the sea, bobs, dips, and with a strike a galunggong flies up on the line as a card comes up: New! Round scad, Galunggong, 22.8 cm, 130 g, common, the everyday fish of Filipino tables, fried crisp."></td>
+    <td width="50%"><img src="docs/media/trophies.jpg" alt="The trophies page, 6 of 33, kept on this device only: the fishing trophies as medals on ribbons, three earned (Hook, Line and Beginner's Luck and One Slipper Short of a Pair in bronze, We're Gonna Need a Bigger Bangka in silver), each with its date and a Share button, and It Was THIS Big, I Swear greyed out with a progress bar, 0 of 5."></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>Fishing off the pier: a galunggong, and its card</sub></td>
+    <td align="center"><sub>Trophies, kept on your device, shared only if you want</sub></td>
   </tr>
 </table>
 
@@ -192,6 +210,12 @@ The same link works on a phone, a laptop, or a VR headset. In a headset, your
 avatar follows your head and hands, and turning your left palm toward you
 opens a menu for voice and gestures (in a phone viewer, look at Menu and
 tap, or keep looking).
+
+It installs as an app too, with its own icon and window, where your browser
+offers it: **Install** in Chrome or Edge's address bar or menu, **Add to Home
+screen** on Android, and **Share → Add to Home Screen** on an iPhone or iPad.
+Each world installs under its own name and icon. Nothing is downloaded
+ahead: it's the same site, a tap away.
 
 ## 🔒 Why run it yourself
 
