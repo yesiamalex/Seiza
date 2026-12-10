@@ -182,36 +182,93 @@ function buildLine() {
     // A whip aerial.
     b.bar(at(s + 0.3, side - 0.25, deck + height + 0.1), at(s + 0.3, side - 0.25, deck + height + 1.1), 0.012, DARK);
   }
-  // The control room by the bottom station: a cream cabin on a plinth, glass
-  // toward the line and up it (lit: buildGlow), its door on the far side
+  // The control room by the bottom station: a cream cabin on a plinth, its
+  // windows open onto a room you can look into (up the line, and over the
+  // deck): the operator's console under them with its two screens (lit:
+  // buildGlow), a radio and a mug, an office chair, the timetable and a
+  // clock on the walls, a hard hat on its hook. Its door on the far side
   // with a step and a lamp, an air conditioner on its downhill wall, an
-  // aerial and a beacon on the roof.
+  // aerial and a beacon on the roof. (Too small to walk into: its
+  // collision is the whole cabin.)
   {
     const d = DECKS.bottom;
-    const h = BOOTH.size / 2;
-    b.box([BOOTH.size + 0.16, 0.16, BOOTH.size + 0.16], at(BOOTH.s, BOOTH.side, d + 0.08), CONCRETE, [0, HEADING, 0]);
-    b.box([BOOTH.size, 2.3, BOOTH.size], at(BOOTH.s, BOOTH.side, d + 1.15), CREAM, [0, HEADING, 0]);
-    b.box([BOOTH.size + 0.2, 0.12, BOOTH.size + 0.2], at(BOOTH.s, BOOTH.side, d + 2.36), ROOF, [0, HEADING, 0]);
-    b.box([1.6, 0.06, 1.6], at(BOOTH.s, BOOTH.side, d + 2.28), ORANGE, [0, HEADING, 0]);
-    // Window frames round the lit glass: up the line, and over the deck.
-    b.box([1.08, 0.78, 0.03], at(BOOTH.s + h + 0.006, BOOTH.side, d + 1.5), DARK, [0, HEADING, 0]);
-    b.box([0.03, 0.78, 1.08], at(BOOTH.s, BOOTH.side + h + 0.006, d + 1.5), DARK, [0, HEADING, 0]);
-    // A sill under each.
-    b.box([1.12, 0.05, 0.1], at(BOOTH.s + h + 0.04, BOOTH.side, d + 1.08), CONCRETE, [0, HEADING, 0]);
-    b.box([0.1, 0.05, 1.12], at(BOOTH.s, BOOTH.side + h + 0.04, d + 1.08), CONCRETE, [0, HEADING, 0]);
+    const { s, side, size } = BOOTH;
+    const h = size / 2;
+    const W = 0.06;
+    const r: Vec3 = [0, HEADING, 0];
+    b.box([size + 0.16, 0.16, size + 0.16], at(s, side, d + 0.08), CONCRETE, r);
+    // The walls (box x runs across the line, z along it): whole on the
+    // door's side and the downhill side; round a window on the other two.
+    b.box([size, 2.3, W], at(s - h + W / 2, side, d + 1.15), CREAM, r);
+    b.box([W, 2.3, size], at(s, side - h + W / 2, d + 1.15), CREAM, r);
+    const LOW = 1.15;
+    const HIGH = 1.85;
+    const HALF = 0.5;
+    const jamb = h - HALF;
+    b.box([size, LOW, W], at(s + h - W / 2, side, d + LOW / 2), CREAM, r);
+    b.box([size, 2.3 - HIGH, W], at(s + h - W / 2, side, d + (2.3 + HIGH) / 2), CREAM, r);
+    for (const k of [-1, 1]) b.box([jamb, HIGH - LOW, W], at(s + h - W / 2, side + k * (HALF + jamb / 2), d + (LOW + HIGH) / 2), CREAM, r);
+    b.box([W, LOW, size], at(s, side + h - W / 2, d + LOW / 2), CREAM, r);
+    b.box([W, 2.3 - HIGH, size], at(s, side + h - W / 2, d + (2.3 + HIGH) / 2), CREAM, r);
+    for (const k of [-1, 1]) b.box([W, HIGH - LOW, jamb], at(s + k * (HALF + jamb / 2), side + h - W / 2, d + (LOW + HIGH) / 2), CREAM, r);
+    b.box([size, W, size], at(s, side, d + 2.3 - W / 2), CREAM, r);
+    b.box([size - 2 * W, 0.02, size - 2 * W], at(s, side, d + 0.17), "#5b6068", r);
+    b.box([size + 0.2, 0.12, size + 0.2], at(s, side, d + 2.36), ROOF, r);
+    b.box([1.6, 0.06, 1.6], at(s, side, d + 2.28 + 0.06), ORANGE, r);
+    // Each window's frame and its middle bar, and a sill under it.
+    for (const y of [LOW, HIGH]) {
+      b.box([2 * HALF + 0.08, 0.04, 0.05], at(s + h + 0.01, side, d + y), DARK, r);
+      b.box([0.05, 0.04, 2 * HALF + 0.08], at(s, side + h + 0.01, d + y), DARK, r);
+    }
+    for (const k of [-1, 0, 1]) {
+      b.box([k ? 0.04 : 0.03, HIGH - LOW, 0.05], at(s + h + 0.01, side + k * (HALF + 0.02), d + (LOW + HIGH) / 2), DARK, r);
+      b.box([0.05, HIGH - LOW, k ? 0.04 : 0.03], at(s + k * (HALF + 0.02), side + h + 0.01, d + (LOW + HIGH) / 2), DARK, r);
+    }
+    b.box([2 * HALF + 0.12, 0.05, 0.1], at(s + h + 0.04, side, d + LOW - 0.07), CONCRETE, r);
+    b.box([0.1, 0.05, 2 * HALF + 0.12], at(s, side + h + 0.04, d + LOW - 0.07), CONCRETE, r);
+    // The console along the window up the line: its cabinet, its top, the
+    // two screens' cases, a row of buttons, the radio with its aerial, a mug.
+    const cs = s + h - W - 0.2;
+    b.box([size - 2 * W, 0.72, 0.36], at(cs, side, d + 0.18 + 0.36), "#d8d4ca", r);
+    b.box([size - 2 * W, 0.04, 0.42], at(cs - 0.02, side, d + 0.92), "#3f444b", r);
+    for (const k of [-1, 1]) {
+      b.box([0.34, 0.25, 0.04], at(cs + 0.1, side + k * 0.27, d + 1.12), DARK, r);
+      b.box([0.06, 0.06, 0.08], at(cs + 0.1, side + k * 0.27, d + 0.96), DARK, r);
+    }
+    for (let k = 0; k < 5; k++) b.cylinder(0.018, 0.018, 0.02, at(cs - 0.12, side - 0.2 + k * 0.1, d + 0.95), ["#c8282a", "#2fa84f", YELLOW, "#2f6fd0", "#2fa84f"][k], undefined, 8);
+    b.box([0.1, 0.16, 0.07], at(cs - 0.05, side + 0.5, d + 1.02), "#1b1d21", r);
+    b.bar(at(cs - 0.05, side + 0.53, d + 1.1), at(cs - 0.05, side + 0.53, d + 1.32), 0.006, DARK);
+    b.cylinder(0.032, 0.03, 0.08, at(cs - 0.14, side - 0.48, d + 0.98), "#f4f1ea", undefined, 10);
+    // The chair, turned to the console: its seat, back, post, and feet.
+    const ch = s - 0.08;
+    b.cylinder(0.19, 0.19, 0.06, at(ch, side + 0.05, d + 0.62), "#2d3a52", undefined, 14);
+    b.box([0.36, 0.42, 0.05], at(ch - 0.2, side + 0.05, d + 0.92), "#2d3a52", r);
+    b.cylinder(0.025, 0.025, 0.4, at(ch, side + 0.05, d + 0.39), DARK, undefined, 8);
+    b.box([0.5, 0.03, 0.05], at(ch, side + 0.05, d + 0.2), DARK, r);
+    b.box([0.05, 0.03, 0.5], at(ch, side + 0.05, d + 0.2), DARK, r);
+    // On the walls: the timetable on the downhill wall, a clock and a hard
+    // hat on its hook on the door's.
+    const back = s - h + W;
+    b.box([0.62, 0.42, 0.02], at(back + 0.01, side + 0.12, d + 1.55), "#f4f1ea", r);
+    b.box([0.62, 0.06, 0.022], at(back + 0.012, side + 0.12, d + 1.73), "#2f6fd0", r);
+    for (let k = 0; k < 5; k++) b.box([k % 2 ? 0.4 : 0.48, 0.018, 0.024], at(back + 0.013, side + 0.12 - (k % 2 ? 0.04 : 0), d + 1.64 - k * 0.06), "#3f444b", r);
+    const wall = side - h + W;
+    b.cylinder(0.12, 0.12, 0.03, at(s + 0.25, wall + 0.015, d + 1.85), "#f4f1ea", [0, HEADING, Math.PI / 2], 18);
+    b.cylinder(0.13, 0.13, 0.025, at(s + 0.25, wall + 0.01, d + 1.85), DARK, [0, HEADING, Math.PI / 2], 18);
+    b.raw(new THREE.SphereGeometry(0.13, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2).translate(...at(s - 0.35, wall + 0.14, d + 1.62)), YELLOW);
     // The door, on the side away from the deck, a step up to it.
-    b.box([0.03, 1.95, 0.78], at(BOOTH.s, BOOTH.side - h - 0.006, d + 1.14), ROOF, [0, HEADING, 0]);
-    b.box([0.06, 0.04, 0.14], at(BOOTH.s + 0.28, BOOTH.side - h - 0.03, d + 1.12), RAIL, [0, HEADING, 0]);
-    b.box([0.34, 0.12, 0.9], at(BOOTH.s, BOOTH.side - h - 0.17, d + 0.06), CONCRETE, [0, HEADING, 0]);
-    b.box([0.06, 0.12, 0.2], at(BOOTH.s, BOOTH.side - h - 0.03, d + 2.2), DARK, [0, HEADING, 0]);
+    b.box([0.03, 1.95, 0.78], at(s, side - h - 0.006, d + 1.14), ROOF, r);
+    b.box([0.06, 0.04, 0.14], at(s + 0.28, side - h - 0.03, d + 1.12), RAIL, r);
+    b.box([0.34, 0.12, 0.9], at(s, side - h - 0.17, d + 0.06), CONCRETE, r);
+    b.box([0.06, 0.12, 0.2], at(s, side - h - 0.03, d + 2.2), DARK, r);
     // The air conditioner: a box on brackets, its fan's grille.
-    const ac = BOOTH.s - h - 0.2;
-    b.box([0.7, 0.5, 0.3], at(ac, BOOTH.side, d + 0.85), "#d8d4ca", [0, HEADING, 0]);
-    b.cylinder(0.17, 0.17, 0.02, at(ac - 0.155, BOOTH.side + 0.1, d + 0.85), DARK, [Math.PI / 2, HEADING, 0], 14);
-    for (const k of [-0.25, 0.25]) b.box([0.04, 0.04, 0.3], at(ac, BOOTH.side + k, d + 0.58), DARK, [0, HEADING, 0]);
+    const ac = s - h - 0.2;
+    b.box([0.7, 0.5, 0.3], at(ac, side, d + 0.85), "#d8d4ca", r);
+    b.cylinder(0.17, 0.17, 0.02, at(ac - 0.155, side + 0.1, d + 0.85), DARK, [Math.PI / 2, HEADING, 0], 14);
+    for (const k of [-0.25, 0.25]) b.box([0.04, 0.04, 0.3], at(ac, side + k, d + 0.58), DARK, r);
     // On the roof: an aerial, and a beacon (lit: buildGlow).
-    b.bar(at(BOOTH.s - 0.4, BOOTH.side - 0.4, d + 2.42), at(BOOTH.s - 0.4, BOOTH.side - 0.4, d + 3.5), 0.014, DARK);
-    b.cylinder(0.1, 0.12, 0.08, at(BOOTH.s + 0.35, BOOTH.side + 0.35, d + 2.46), DARK, undefined, 12);
+    b.bar(at(s - 0.4, side - 0.4, d + 2.42), at(s - 0.4, side - 0.4, d + 3.5), 0.014, DARK);
+    b.cylinder(0.1, 0.12, 0.08, at(s + 0.35, side + 0.35, d + 2.46), DARK, undefined, 12);
   }
   // The Christmas tree, on the ground across from the booth: three tiers on a trunk, in a planter.
   {
@@ -275,11 +332,16 @@ function glowTexture() {
  *  faces), and the fairy lights: down the cable, round each tower, along the
  *  stations' eaves and the booth's, spiralling the tree, in two sets that
  *  twinkle in turn. Each light a point with a soft halo, one draw a set. */
+/** The booth's glass: a cool sheen by day; after dark, warm with the room's light. */
+const GLASS_DAY = new THREE.Color("#bcd3ea");
+const GLASS_NIGHT = new THREE.Color("#ffd9a0");
+
 function buildGlow() {
   const lamps = new Builder();
   for (const p of STATION_LAMPS) lamps.box([0.7, 0.03, 0.26], p, "#fff3d6", [0, HEADING, 0]);
-  lamps.box([1.0, 0.7, 0.02], at(BOOTH.s + BOOTH.size / 2 + 0.012, BOOTH.side, DECKS.bottom + 1.5), "#ffe2a8", [0, HEADING, 0]);
-  lamps.box([0.02, 0.7, 1.0], at(BOOTH.s, BOOTH.side + BOOTH.size / 2 + 0.012, DECKS.bottom + 1.5), "#ffe2a8", [0, HEADING, 0]);
+  // The booth: the panel in its ceiling, its console's two screens (facing in, toward the chair).
+  lamps.box([0.5, 0.02, 0.5], at(BOOTH.s, BOOTH.side, DECKS.bottom + 2.235), "#fff1d0", [0, HEADING, 0]);
+  for (const k of [-1, 1]) lamps.box([0.3, 0.2, 0.01], at(BOOTH.s + BOOTH.size / 2 - 0.26 + 0.1 - 0.025, BOOTH.side + k * 0.27, DECKS.bottom + 1.12), "#7fe0ff", [0, HEADING, 0]);
   // The booth's beacon, the lamp over its door.
   lamps.cylinder(0.075, 0.075, 0.14, at(BOOTH.s + 0.35, BOOTH.side + 0.35, DECKS.bottom + 2.57), "#ffb23a", undefined, 12);
   lamps.box([0.05, 0.05, 0.16], at(BOOTH.s, BOOTH.side - BOOTH.size / 2 - 0.06, DECKS.bottom + 2.13), "#fff1d0", [0, HEADING, 0]);
@@ -372,7 +434,12 @@ function buildGlow() {
     g.setAttribute("color", new THREE.Float32BufferAttribute(color, 3));
     return g;
   });
-  return { lamps: lamps.build(), points };
+  // The booth's two windows' glass (see-through, tinted: GLASS_DAY and GLASS_NIGHT).
+  const glass = new Builder();
+  const h = BOOTH.size / 2 - 0.03;
+  glass.box([1.0, 0.7, 0.01], at(BOOTH.s + h, BOOTH.side, DECKS.bottom + 1.5), "#ffffff", [0, HEADING, 0]);
+  glass.box([0.01, 0.7, 1.0], at(BOOTH.s, BOOTH.side + h, DECKS.bottom + 1.5), "#ffffff", [0, HEADING, 0]);
+  return { lamps: lamps.build(), points, glass: glass.build() };
 }
 
 /** A chair: seat for two, backrest, armrests, its hanger and grip. Origin at the seat's middle, facing +z. */
@@ -518,6 +585,7 @@ export function Lift({ sit }: { sit?: (seat: Seat) => void }) {
   const glowMaterials = useMemo(
     () => ({
       lamps: new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }),
+      glass: new THREE.MeshBasicMaterial({ color: GLASS_DAY, transparent: true, opacity: 0.16, depthWrite: false, toneMapped: false }),
       fairy: [0, 1].map(() => new THREE.PointsMaterial({ size: 0.42, map: halo, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false })),
       // The station signs: lightboxes, lit from inside after dark.
       signs: { bottom: new THREE.MeshBasicMaterial({ map: signs.bottom, toneMapped: false }), top: new THREE.MeshBasicMaterial({ map: signs.top, toneMapped: false }) },
@@ -547,6 +615,8 @@ export function Lift({ sit }: { sit?: (seat: Seat) => void }) {
       glow.lamps.dispose();
       glow.points.forEach((g) => g.dispose());
       glowMaterials.lamps.dispose();
+      glowMaterials.glass.dispose();
+      glow.glass.dispose();
       glowMaterials.fairy.forEach((m) => m.dispose());
       glowMaterials.pool.dispose();
       glowMaterials.signs.bottom.dispose();
@@ -612,6 +682,8 @@ export function Lift({ sit }: { sit?: (seat: Seat) => void }) {
     const night = lampNeed();
     lampLevel.current = 6 * night;
     glowMaterials.lamps.color.setScalar(0.4 + 0.6 * night);
+    glowMaterials.glass.color.copy(GLASS_DAY).lerp(GLASS_NIGHT, night);
+    glowMaterials.glass.opacity = 0.16 + 0.2 * night;
     // By day about as bright as the sunlit wall round it; by night, lit.
     for (const m of [glowMaterials.signs.bottom, glowMaterials.signs.top]) m.color.setScalar(0.75 + 0.25 * night);
     glowMaterials.pool.opacity = 0.32 * night;
@@ -655,6 +727,7 @@ export function Lift({ sit }: { sit?: (seat: Seat) => void }) {
     <group ref={area}>
       <mesh geometry={line} material={material} castShadow receiveShadow raycast={noRaycast} userData={{ navIgnore: true, overheadWhole: true }} />
       <mesh geometry={glow.lamps} material={glowMaterials.lamps} raycast={noRaycast} userData={{ navIgnore: true }} />
+      <mesh geometry={glow.glass} material={glowMaterials.glass} raycast={noRaycast} userData={{ navIgnore: true }} />
       {glow.points.map((g, i) => (
         <points key={i} geometry={g} material={glowMaterials.fairy[i]} raycast={noRaycast} frustumCulled={false} userData={{ navIgnore: true }} />
       ))}
