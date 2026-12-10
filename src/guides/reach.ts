@@ -17,6 +17,11 @@ import { getAddonAvatar, LOCAL_AVATAR } from "../addons/avatars";
 export const REACH_METRES = 8;
 
 const ray = new THREE.Raycaster();
+/** A sprite's raycast faces it to the raycaster's camera, and throws without
+ *  one (a sweat drop, a mood mark, in the way of a tap on a guide): this one
+ *  stands at the eye. Sprites never block anyway (below). */
+const eyeCamera = new THREE.PerspectiveCamera();
+ray.camera = eyeCamera;
 const toTarget = new THREE.Vector3();
 const hits: THREE.Intersection[] = [];
 
@@ -49,6 +54,9 @@ export function canReach(own: THREE.Object3D, point: THREE.Vector3, eye: THREE.V
   const distance = toTarget.subVectors(point, eye).length();
   if (distance < 1e-3) return true;
   ray.set(eye, toTarget.divideScalar(distance));
+  eyeCamera.position.copy(eye);
+  eyeCamera.lookAt(point);
+  eyeCamera.updateMatrixWorld();
   ray.near = 0.05;
   ray.far = distance - 0.05;
   hits.length = 0;

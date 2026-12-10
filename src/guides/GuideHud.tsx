@@ -8,10 +8,21 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { panelStyle, pillButtonStyle } from "../ui/styles";
 import { useMediaQuery } from "../ui/useMediaQuery";
-import { TOUCH_CONTROLS_CLEARANCE_CSS } from "../player/touchControlsMetrics";
+import { TOUCH_CONTROLS_CLEARANCE_CSS, TOUCH_CONTROLS_SIDE_CLEARANCE_CSS } from "../player/touchControlsMetrics";
+import { useExclusiveMenu } from "../ui/exclusiveMenu";
 
 /** From under the top bar down to just above the touch controls. */
 const CLEAR_OF_CONTROLS = `calc(100dvh - 64px - ${TOUCH_CONTROLS_CLEARANCE_CSS} - env(safe-area-inset-bottom, 0px))`;
+/** A phone on its side: above the D-pad there's barely a strip, so the chat
+ *  stands beside it instead, from under the top bar down to just over the
+ *  menu button, between the pad and the jump column. */
+const BESIDE_PAD: CSSProperties = {
+  top: "calc(56px + env(safe-area-inset-top, 0px))",
+  bottom: "calc(72px + env(safe-area-inset-bottom, 0px))",
+  left: TOUCH_CONTROLS_SIDE_CLEARANCE_CSS,
+  width: `min(420px, calc(100vw - ${TOUCH_CONTROLS_SIDE_CLEARANCE_CSS} - 110px))`,
+  maxHeight: "none",
+};
 import { L, useLang } from "../i18n/lang";
 import { ask, goTo, hudMounted, lead, MAX_QUESTION, openGuide, setModelOn, useGuides, useWorldHud, type Message } from "./store";
 
@@ -85,6 +96,7 @@ export function GuideHud({ onOpenCard, cardTitle, tagline, fallback = false }: G
   // may reach them. And a town of guides is one button that opens a list,
   // not a column of them down the screen.
   const touch = useMediaQuery("(pointer: coarse)");
+  const sideways = useMediaQuery("(max-height: 480px)") && touch;
   const [listing, setListing] = useState(false);
   const many = guides.length > 2;
   const room = touch ? CLEAR_OF_CONTROLS : "calc(100dvh - 64px - 120px)";
@@ -117,7 +129,7 @@ export function GuideHud({ onOpenCard, cardTitle, tagline, fallback = false }: G
           )}
         </div>
       )}
-      {guide && <Chat guideId={guide.id} name={guide.name} messages={threads[guide.id] ?? []} tagline={tagline} onOpenCard={onOpenCard} cardTitle={cardTitle} touch={touch} />}
+      {guide && <Chat guideId={guide.id} name={guide.name} messages={threads[guide.id] ?? []} tagline={tagline} onOpenCard={onOpenCard} cardTitle={cardTitle} touch={touch} sideways={sideways} />}
     </>
   );
 }
@@ -133,8 +145,10 @@ function Chat({
   onOpenCard,
   cardTitle,
   touch = false,
+  sideways = false,
 }: {
   touch?: boolean;
+  sideways?: boolean;
   guideId: string;
   name: string;
   messages: Message[];
@@ -143,6 +157,9 @@ function Chat({
   cardTitle?: (card: string) => string;
 }) {
   const { model } = useGuides();
+  // One panel at a time: opening the edit tools, the text chat or a menu
+  // closes this, and this closes them, so they never pile up over the view.
+  useExclusiveMenu("guide", true, () => openGuide(null));
   const [text, setText] = useState("");
   const list = useRef<HTMLDivElement>(null);
   // The newest reply types itself out once; replies already typed (or here
@@ -184,15 +201,17 @@ function Chat({
         pointerEvents: "auto",
         fontSize: 14,
         lineHeight: 1.45,
+        ...(sideways ? BESIDE_PAD : null),
       }}
       onKeyDown={(event) => {
         if (event.key === "Escape") openGuide(null);
       }}
     >
-      <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "10px 12px", borderBottom: "1px solid rgba(255,255,255,0.1)" }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 8, padding: sideways ? "6px 10px" : "10px 12px", borderBottom: "1px solid rgba(255,255,255,0.1)" }}>
         <div style={{ flex: 1 }}>
           <strong>{name}</strong>
-          <div style={{ fontSize: 11, opacity: 0.65 }}>{L("Guide", "ガイド")} · {tagline}</div>
+          {/* Sideways, every line of height is a line of the answer. */}
+          {!sideways && <div style={{ fontSize: 11, opacity: 0.65 }}>{L("Guide", "ガイド")} · {tagline}</div>}
         </div>
         <button type="button" style={pillButtonStyle} onClick={() => openGuide(null)} aria-label={L("Close the chat", "チャットを閉じる")}>
           {L("Close", "閉じる")}
@@ -287,7 +306,7 @@ function Chat({
           event.preventDefault();
           send(text);
         }}
-        style={{ display: "flex", gap: 6, padding: 10, borderTop: "1px solid rgba(255,255,255,0.1)" }}
+        style={{ display: "flex", gap: 6, padding: sideways ? 7 : 10, borderTop: "1px solid rgba(255,255,255,0.1)" }}
       >
         <input
           ref={input}

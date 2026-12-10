@@ -127,7 +127,13 @@ function useFitLabels(active: boolean) {
       // landscape bar's menu button).
       const row = getComputedStyle(parent);
       let room = parent.clientWidth - px(row.paddingLeft) - px(row.paddingRight);
-      for (const sibling of Array.from(parent.children) as HTMLElement[]) if (sibling !== bar && inFlow(sibling)) room -= sibling.offsetWidth + px(row.columnGap);
+      // (Only the sibling's own position: inFlow walks up to the bar, and
+      // from outside it would climb to the HUD's absolute root and wrongly
+      // count the menu button out, leaving the bar's end under it.)
+      for (const sibling of Array.from(parent.children) as HTMLElement[]) {
+        const position = getComputedStyle(sibling).position;
+        if (sibling !== bar && sibling.offsetParent !== null && position !== "absolute" && position !== "fixed") room -= sibling.offsetWidth + px(row.columnGap);
+      }
       // A little give either way, so a bar right at the edge doesn't flip.
       const tight = bar.hasAttribute("data-tight");
       const next = tight ? need > room - 12 : need > room;
@@ -250,7 +256,9 @@ export function HUD({ connectionState, worldName, topRight, topLeft, touchContro
         // panels open above the D-pad, and step aside for the drawer while
         // it's open instead of opening underneath it.
         ["--seiza-popover-bottom" as string]: popoverBottom,
-        ["--seiza-popover-right" as string]: isCompact && drawerOpen ? `${drawerClearance}px` : "12px",
+        // (Clear of the drawer and of its hide tab beside it, which sat over
+        // the panel's right edge.)
+        ["--seiza-popover-right" as string]: isCompact && drawerOpen ? `${drawerClearance + 44 + DRAWER_GAP_PX}px` : "12px",
       }}
     >
       <style>{`
@@ -283,7 +291,8 @@ export function HUD({ connectionState, worldName, topRight, topLeft, touchContro
             width: auto !important;
             max-width: none !important;
             transform: none !important;
-            max-height: calc(100svh - var(--seiza-popover-bottom, 96px) - 72px) !important;
+            /* Stops under the top bar and the guide's Talk to pill beneath it. */
+            max-height: calc(100svh - var(--seiza-popover-bottom, 96px) - 116px - env(safe-area-inset-top, 0px)) !important;
             overflow-y: auto !important;
             animation: seiza-popover-dock-in var(--seiza-slow, 360ms) var(--seiza-ease, ease-out) both;
           }
@@ -324,19 +333,23 @@ export function HUD({ connectionState, worldName, topRight, topLeft, touchContro
         }
         /* A landscape phone is wide enough for the bar but far too short
            for a panel anchored to its trigger: centred above a button it
-           runs off the top. Dock it centred above the bar instead, using
-           whatever height there is. */
+           runs off the top. Centred above the bar it sat in the middle of
+           the view, so it docks to the right instead, above the bar and
+           clear of the jump column, leaving the middle of the world open
+           (and the left to the D-pad and a guide's chat). */
         @media (min-width: 641px) and (max-height: 520px) {
           .seiza-popover {
             position: fixed !important;
-            left: 50% !important;
-            right: auto !important;
+            left: auto !important;
+            right: calc(${TOUCH_CONTROLS_RIGHT_CLEARANCE_CSS} + env(safe-area-inset-right, 0px)) !important;
             top: auto !important;
             bottom: calc(76px + env(safe-area-inset-bottom, 0px)) !important;
-            max-width: calc(100vw - 24px) !important;
-            max-height: calc(100svh - 76px - env(safe-area-inset-bottom, 0px) - 64px - env(safe-area-inset-top, 0px)) !important;
+            transform: none !important;
+            max-width: min(360px, calc(100vw - ${TOUCH_CONTROLS_RIGHT_CLEARANCE_CSS} - ${TOUCH_CONTROLS_SIDE_CLEARANCE_CSS})) !important;
+            max-height: calc(100svh - 76px - env(safe-area-inset-bottom, 0px) - 60px - env(safe-area-inset-top, 0px)) !important;
             overflow-y: auto !important;
-            transform-origin: bottom center;
+            transform-origin: bottom right;
+            animation: seiza-popover-dock-in var(--seiza-slow, 360ms) var(--seiza-ease, ease-out) both;
           }
         }
         /* Desktop/tablet horizontal bar. Two things here used to be wrong

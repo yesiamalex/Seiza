@@ -126,7 +126,6 @@ const CSS = `
     /* Smaller, but never cut: with two or three statuses at once (a pet, a
        ride, Fantasy's bars) a height cap sliced the lower ones in half. */
     #seiza-status-dock { transform: translateX(-50%) scale(0.86) !important; transform-origin: top center; }
-    [data-seiza-guidecard] { max-height: min(46svh, 420px) !important; font-size: 13px !important; }
     [data-seiza-toast] { font-size: 12.5px !important; padding: 7px 8px 7px 11px !important; max-width: calc(100vw - 32px) !important; }
     [data-seiza-toast] [data-seiza-clamp] { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
     [data-seiza-caption] { bottom: 96px !important; padding: 6px 12px !important; }
@@ -138,6 +137,12 @@ const CSS = `
        scrolls), not as a whole: scrolling the whole of it pushed the Avatar
        pill off the edge, and clipped the menus that hang from it. */
     [data-seiza-topright] { min-width: 0; flex-shrink: 0; max-width: calc(100% - 120px); }
+  }
+  /* A guide's chat on a phone held upright: room for a few answers at the
+     chat's own reading size (it was cut to 13px, which was hard to read).
+     Held sideways it stands beside the D-pad instead (GuideHud). */
+  @media (max-width: 600px) and (min-height: 481px) {
+    [data-seiza-guidecard] { max-height: min(52svh, 460px) !important; }
   }
   /* A phone on its side has width to spare and little height: the statuses
      sit side by side, wrapping if they must, rather than stacking down over

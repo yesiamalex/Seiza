@@ -5,7 +5,7 @@
  * where you can fish (fishing.ts says where). Over the world, beside the
  * other modes' controls.
  */
-import type { CSSProperties } from "react";
+import { useEffect, type CSSProperties } from "react";
 import { L, useLang } from "../../i18n/lang";
 import { useStore } from "../../addons/store";
 import { panelStyle, pillButtonStyle } from "../../ui/styles";
@@ -18,6 +18,7 @@ import { showXrCard } from "../../xr/XrCard";
 export { FishPicture };
 import { BookIcon, FishingRodIcon, ReelIcon, StrikeIcon } from "../../ui/icons";
 import { motion, usePresence } from "../../ui/motion";
+import { closeAllMenus } from "../../ui/exclusiveMenu";
 import { JUMP_COLUMN_HEIGHT_CSS, TOUCH_WRAPPER_BOTTOM_OFFSET_PX } from "../../player/touchControlsMetrics";
 
 /** The Seisda log as a card in the world (XrCard): each kind caught, how
@@ -181,6 +182,12 @@ export function FishingHud({ touch = false }: { touch?: boolean }) {
   const biting = s.phase === "bite";
   const out = s.phase === "cast" || s.phase === "waiting" || biting;
   const label = biting ? L("Strike!", "合わせる!") : out ? L("Reel in", "巻き取る") : L("Cast", "投げる");
+  // On a phone the rod's buttons come up where a panel may be standing (a
+  // guide's chat, the edit tools): stepping up to the water puts them away.
+  const atSpot = Boolean(s.spot);
+  useEffect(() => {
+    if (touch && atSpot) closeAllMenus();
+  }, [touch, atSpot]);
   return (
     <>
       {s.spot && (
