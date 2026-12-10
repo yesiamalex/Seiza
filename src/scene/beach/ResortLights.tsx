@@ -41,6 +41,7 @@ function build() {
   const bulbs: [Vec3[], Vec3[]] = [[], []];
   const wire = new Builder();
   const flames = new Builder();
+  const glass = new Builder();
   let n = 0;
   const bulb = (p: Vec3) => bulbs[n++ % 2].push(p);
   /** A swag of bulbs from `a` to `b`, `drop` at its middle, a bulb every `every` metres. */
@@ -85,10 +86,36 @@ function build() {
   for (const z of [PIER.z0 + 0.08, PIER.z1 - 0.08]) {
     for (let x = PIER.ramp + 0.3; x < PIER.x1 - 0.1; x += 0.7) bulb([x, PIER.deck + 0.92, z]);
   }
-  // The lamp on the post at its end, a lantern on top.
-  wire.box([0.2, 0.26, 0.2], [PIER.x1 - 0.15, PIER.deck + 1.7, PIER.z0 + 0.1], "#2b2d30");
-  bulb([PIER.x1 - 0.15, PIER.deck + 1.7, PIER.z0 + 0.1]);
-  bulb([PIER.x1 - 0.15, PIER.deck + 1.66, PIER.z0 + 0.1]);
+  // The lamp at its end: an iron post on a stepped foot, a collar or two,
+  // and a lantern on top: four corner posts round its glass (lit: glass),
+  // a plate under it, a peaked cap and a finial over it.
+  {
+    const [lx, lz] = [PIER.x1 - 0.15, PIER.z0 + 0.12];
+    const d = PIER.deck;
+    const IRON = "#24272b";
+    wire.cylinder(0.12, 0.14, 0.08, [lx, d + 0.04, lz], IRON, undefined, 12);
+    wire.cylinder(0.08, 0.1, 0.22, [lx, d + 0.19, lz], IRON, undefined, 12);
+    wire.cylinder(0.04, 0.05, 1.75, [lx, d + 1.17, lz], IRON, undefined, 10);
+    for (const y of [0.34, 1.0, 2.0]) wire.cylinder(0.062, 0.062, 0.05, [lx, d + y, lz], IRON, undefined, 12);
+    const ly = d + 2.25;
+    wire.box([0.27, 0.03, 0.27], [lx, ly - 0.17, lz], IRON);
+    for (const [dx, dz] of [[-1, -1], [-1, 1], [1, -1], [1, 1]]) wire.box([0.025, 0.34, 0.025], [lx + dx * 0.115, ly, lz + dz * 0.115], IRON);
+    wire.raw(new THREE.ConeGeometry(0.21, 0.16, 4).rotateY(Math.PI / 4).translate(lx, ly + 0.25, lz), IRON);
+    wire.raw(new THREE.SphereGeometry(0.035, 8, 6).translate(lx, ly + 0.36, lz), IRON);
+    glass.box([0.2, 0.3, 0.2], [lx, ly, lz], "#ffd58a");
+    bulb([lx, ly, lz]);
+    bulb([lx, ly - 0.05, lz]);
+  }
+  // And a harbour light, green, on a short white post at the other corner:
+  // the end of the pier, to a boat coming in.
+  {
+    const [gx, gz] = [PIER.x1 - 0.12, PIER.z1 - 0.12];
+    wire.cylinder(0.04, 0.05, 1.1, [gx, PIER.deck + 0.55, gz], "#f2efe6", undefined, 8);
+    wire.cylinder(0.075, 0.075, 0.03, [gx, PIER.deck + 1.12, gz], "#24272b", undefined, 10);
+    glass.cylinder(0.06, 0.06, 0.12, [gx, PIER.deck + 1.2, gz], "#3dff8a", undefined, 10);
+    wire.cylinder(0.075, 0.06, 0.04, [gx, PIER.deck + 1.28, gz], "#24272b", undefined, 10);
+    bulb([gx, PIER.deck + 1.2, gz]);
+  }
 
   // Tiki torches: a bamboo pole, a woven cup, a flame.
   for (const [x, z] of TORCHES) {
@@ -114,7 +141,7 @@ function build() {
     g.computeBoundingSphere();
     return g;
   };
-  return { points: [cloud(bulbs[0], 0), cloud(bulbs[1], 3)], wire: wire.build(), flames: flames.build() };
+  return { points: [cloud(bulbs[0], 0), cloud(bulbs[1], 3)], wire: wire.build(), flames: flames.build(), glass: glass.build() };
 }
 
 /** Where the shared lights go: inside the kubo, over the pier's end, and the loungers' middle. */
@@ -133,6 +160,8 @@ export function ResortLights() {
       bulbs: [0, 1].map(() => new THREE.PointsMaterial({ size: 0.3, map: halo, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false })),
       wire: paint(),
       flames: new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }),
+      // Lamp glass: lit after dark, a pale pane by day.
+      glass: new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }),
     };
   }, []);
   useEffect(
@@ -140,6 +169,8 @@ export function ResortLights() {
       parts.points.forEach((g) => g.dispose());
       parts.wire.dispose();
       parts.flames.dispose();
+      parts.glass.dispose();
+      materials.glass.dispose();
       materials.halo.dispose();
       materials.bulbs.forEach((m) => m.dispose());
       materials.wire.dispose();
@@ -159,6 +190,7 @@ export function ResortLights() {
     // The flames: never quite still, and dimmer by day.
     const flicker = 0.82 + 0.1 * Math.sin(t * 11.3) + 0.08 * Math.sin(t * 17.9 + 1.7);
     materials.flames.color.setScalar((0.55 + 0.45 * night) * flicker);
+    materials.glass.color.setScalar(0.45 + 0.55 * night);
   });
   return (
     <>
@@ -167,6 +199,7 @@ export function ResortLights() {
       ))}
       <mesh geometry={parts.wire} material={materials.wire} raycast={noRaycast} userData={{ navIgnore: true }} />
       <mesh geometry={parts.flames} material={materials.flames} raycast={noRaycast} userData={{ navIgnore: true }} />
+      <mesh geometry={parts.glass} material={materials.glass} raycast={noRaycast} userData={{ navIgnore: true }} />
       {LIGHTS.map((p, i) => (
         <PooledLight key={i} position={p} color={i === 1 ? "#ffd9a0" : "#ffc480"} intensityRef={level} distance={9} />
       ))}

@@ -63,6 +63,9 @@ export function resortObstacles(): Obstacle[] {
   out.push(makeObstacle(CART_X + 0.3, CART_Z, 0.66, 0.66));
   // The pier's rails, both sides of its level part: walk out along it, not off it.
   for (const z of [PIER.z0 + 0.08, PIER.z1 - 0.08]) out.push(makeObstacle((PIER.ramp + PIER.x1) / 2, z, (PIER.x1 - PIER.ramp) / 2, 0.05));
+  // At its end: the lamp, the harbour light, the bollards.
+  out.push(makeObstacle(PIER.x1 - 0.15, PIER.z0 + 0.12, 0.13, 0.13), makeObstacle(PIER.x1 - 0.12, PIER.z1 - 0.12, 0.08, 0.08));
+  for (const dz of [-0.55, 0.55]) out.push(makeObstacle(PIER.x1 - 0.3, (PIER.z0 + PIER.z1) / 2 + dz, 0.1, 0.1));
   return out;
 }
 
@@ -195,9 +198,29 @@ function build() {
       b.box([P.x1 - P.ramp, 0.06, 0.06], [(P.ramp + P.x1) / 2, P.deck + 0.85, z], "#8a6a4a");
       b.box([P.x1 - P.ramp, 0.04, 0.04], [(P.ramp + P.x1) / 2, P.deck + 0.45, z], "#8a6a4a");
     }
-    // A life ring and a lantern post at its end; a sign.
+    // A life ring and a sign at its end (its lamp: ResortLights).
     b.raw(new THREE.TorusGeometry(0.28, 0.07, 8, 18).rotateY(Math.PI / 2).translate(P.x1 - 0.6, P.deck + 0.55, P.z1 - 0.02), "#e94f3d");
-    b.cylinder(0.05, 0.05, 1.6, [P.x1 - 0.15, P.deck + 0.8, P.z0 + 0.1], "#2b2d30", undefined, 8);
+    for (const a of [0.6, 2.2, 3.8, 5.4]) b.box([0.04, 0.03, 0.074], [P.x1 - 0.6 + 0.24 * Math.cos(a), P.deck + 0.55 + 0.24 * Math.sin(a), P.z1 - 0.02], "#f2efe6", [a, Math.PI / 2, 0]);
+    // The end: a board across its face, a pair of bollards, a ladder down
+    // into the water with its grab rails, a coil of rope, a bucket, and
+    // two rod holders lashed to the rail.
+    b.box([0.05, 0.16, w], [P.x1 + 0.02, P.deck - 0.08, zc], "#5a4636");
+    for (const dz of [-0.55, 0.55]) {
+      b.cylinder(0.07, 0.08, 0.22, [P.x1 - 0.3, P.deck + 0.11, zc + dz], "#2b2d30", undefined, 10);
+      b.cylinder(0.1, 0.1, 0.04, [P.x1 - 0.3, P.deck + 0.24, zc + dz], "#2b2d30", undefined, 10);
+    }
+    for (const dz of [-0.22, 0.22]) {
+      b.bar([P.x1 + 0.06, SHORE.seaY - 0.7, zc + dz], [P.x1 + 0.06, P.deck, zc + dz], 0.018, "#8f969c");
+      b.bar([P.x1 + 0.06, P.deck, zc + dz], [P.x1 - 0.12, P.deck + 0.85, zc + dz], 0.018, "#8f969c");
+    }
+    for (let y = P.deck - 0.3; y > SHORE.seaY - 0.65; y -= 0.28) b.bar([P.x1 + 0.06, y, zc - 0.22], [P.x1 + 0.06, y, zc + 0.22], 0.014, "#8f969c");
+    for (let k = 0; k < 3; k++) b.raw(new THREE.TorusGeometry(0.13 - k * 0.02, 0.018, 5, 16).rotateX(Math.PI / 2).translate(P.x1 - 0.55, P.deck + 0.02 + k * 0.03, zc + 0.15), "#d9c39a");
+    b.cylinder(0.11, 0.09, 0.24, [P.x1 - 1.1, P.deck + 0.12, P.z0 + 0.3], "#2f6fd0", undefined, 12);
+    b.raw(new THREE.TorusGeometry(0.1, 0.006, 4, 12, Math.PI).translate(P.x1 - 1.1, P.deck + 0.24, P.z0 + 0.3), "#3a3d42");
+    for (const x of [P.x1 - 1.6, P.x1 - 2.0]) {
+      b.cylinder(0.025, 0.025, 0.4, [x, P.deck + 0.72, P.z1 - 0.13], "#f2efe6", [0.25, 0, 0], 8);
+      for (const y of [0.62, 0.84]) b.box([0.06, 0.02, 0.1], [x, P.deck + y, P.z1 - 0.11], "#d9c39a");
+    }
     b.box([0.5, 0.35, 0.04], [P.x1 - 0.6, P.deck + 1.05, P.z0 + 0.06], "#f2efe6");
     b.box([0.44, 0.06, 0.045], [P.x1 - 0.6, P.deck + 1.16, P.z0 + 0.06], "#2f6fd0");
     // A cleat at the end, the mooring line down to the boat.
