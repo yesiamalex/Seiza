@@ -11,6 +11,7 @@ import { gazeMode, LazyYaw, registerGazeTarget } from "./gaze";
 import { GazeCursor } from "./GazeCursor";
 import { getLang, L, useLang } from "../../i18n/lang";
 import { onFrameError } from "../frameGuard";
+import { onTrophyEarned, TIER_LABELS, trophyById } from "../../trophies/trophies";
 
 export type { XrHudModel } from "./hudPanel";
 
@@ -263,13 +264,35 @@ function XrHudPanel({ model, session }: { model: XrHudModel; session: XRSession 
   // in view, so it can be reported: in a headset there's no console to see.
   const [problem, setProblem] = useState<string | null>(null);
   useEffect(() => onFrameError(setProblem), []);
-  const notice = useMemo(() => (problem ? makeProblemTexture(problem) : nearbyName ? makeNoticeTexture(nearbyName, gaze) : null), [problem, nearbyName, gaze, lang]); // eslint-disable-line react-hooks/exhaustive-deps
+  // A trophy earned: said in view (the flat screen's toast can't be seen
+  // in a headset), with a buzz in both hands.
+  const [trophy, setTrophy] = useState<string | null>(null);
+  useEffect(
+    () =>
+      onTrophyEarned((id) => {
+        setTrophy(id);
+        if (gl.xr.isPresenting) {
+          buzz(gl, "left", 0.5, 90);
+          buzz(gl, "right", 0.5, 90);
+          window.setTimeout(() => (buzz(gl, "left", 0.8, 140), buzz(gl, "right", 0.8, 140)), 180);
+        }
+      }),
+    [gl]
+  );
+  const notice = useMemo(() => (problem ? makeProblemTexture(problem) : trophy ? makeTrophyTexture(trophy) : nearbyName ? makeNoticeTexture(nearbyName, gaze) : null), [problem, trophy, nearbyName, gaze, lang]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => notice?.dispose(), [notice]);
   useEffect(() => {
     if (!nearbyName || openRef.current) return;
     noticeUntilRef.current = elapsedRef.current + NOTICE_SECONDS;
     noticePlacedRef.current = false;
   }, [nearbyName]);
+  useEffect(() => {
+    if (!trophy) return;
+    noticeUntilRef.current = elapsedRef.current + NOTICE_SECONDS;
+    noticePlacedRef.current = false;
+    const clear = window.setTimeout(() => setTrophy(null), NOTICE_SECONDS * 1000);
+    return () => window.clearTimeout(clear);
+  }, [trophy]);
   useEffect(() => {
     if (!problem) return;
     noticeUntilRef.current = elapsedRef.current + NOTICE_SECONDS * 2;
@@ -650,6 +673,38 @@ function makeNoticeTexture(name: string, gaze: boolean): THREE.CanvasTexture {
       "400",
       36
     );
+  }
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  return texture;
+}
+
+/** "Trophy earned", its tier and name. */
+function makeTrophyTexture(id: string): THREE.CanvasTexture {
+  const t = trophyById(id);
+  const canvas = document.createElement("canvas");
+  canvas.width = HINT_WIDTH;
+  canvas.height = HINT_HEIGHT;
+  const ctx = canvas.getContext("2d");
+  if (ctx && t) {
+    const metal = { bronze: "#e0a070", silver: "#d6dde6", gold: "#ffd75e", platinum: "#c9d6ff" }[t.tier];
+    const fill = ctx.createLinearGradient(0, 0, HINT_WIDTH, 0);
+    fill.addColorStop(0, t.hue);
+    fill.addColorStop(0.6, "rgba(18,18,22,0.92)");
+    ctx.fillStyle = fill;
+    ctx.beginPath();
+    ctx.roundRect(3, 3, HINT_WIDTH - 6, HINT_HEIGHT - 6, 40);
+    ctx.fill();
+    ctx.strokeStyle = metal;
+    ctx.lineWidth = 4;
+    ctx.stroke();
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    const room = HINT_WIDTH - 90;
+    ctx.fillStyle = metal;
+    fitText(ctx, `${L("Trophy earned", "トロフィー獲得")} · ${L(...TIER_LABELS[t.tier])}`, HINT_WIDTH / 2, 62, room, "700", 32);
+    ctx.fillStyle = "#ffffff";
+    fitText(ctx, L(...t.name), HINT_WIDTH / 2, 122, room, "700", 44);
   }
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;

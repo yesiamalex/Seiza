@@ -118,7 +118,10 @@ import { deliverWorldMessage, hasWorldModule, unwrapWorldMessage, WorldExtension
 import { addonSeats } from "./addons/avatars";
 import { connectTrack } from "./analytics/track";
 import { openTrophies, trophies, trophyEvent } from "./trophies/trophies";
-import { TrophiesPanel, TrophyButton, TrophyToast } from "./trophies/TrophiesPanel";
+import { TrophiesPanel, TrophyButton, TrophyToast, useTrophyXrSections } from "./trophies/TrophiesPanel";
+import { useFishingXrSections } from "./scene/beach/FishingHud";
+import { useSorbetesXrSections } from "./scene/beach/SorbetesMenu";
+import { useSeinabiXrSections } from "./fx/seinabi/SeinabiHud";
 import { AddonBarButtons, AddonOverlay, AddonScene, addonHandsBusy, addonHoldsClicks, connectAddonBus, ridingNow, useAddonRideScale, LOCAL_AVATAR, RoomFilters, RoomModes, setAddonAvatar, useAddonRooted, useAddonXrSections } from "./addons";
 import { PortalCard, Portals } from "./worlds/Portals";
 import { BAR_LABEL_CLASS, barButtonActiveStyle, barButtonStyle, inputStyle, panelStyle, pillButtonStyle, primaryButtonStyle } from "./ui/styles";
@@ -1484,6 +1487,10 @@ export default function App() {
   // headset menu: what their buttons on the flat control bar offer.
   // Editors and admins also get the switches that turn the modes on.
   const addonXrSections = useAddonXrSections(worldState, { allowed: (canEditWorld || isAdmin) && connected, setWorldState });
+  const fishingXrSections = useFishingXrSections();
+  const sorbetesXrSections = useSorbetesXrSections();
+  const seinabiXrSections = useSeinabiXrSections(canEditWorld && connected);
+  const trophyXrSections = useTrophyXrSections();
   // At a drum pad, keys, or a kit, which stand on the floor: no walking off.
   const rooted = useAddonRooted(worldState);
   // On a ride: how much faster than walking the thumbstick goes.
@@ -1614,8 +1621,12 @@ export default function App() {
             },
           ]
         : []),
+      ...sorbetesXrSections,
+      ...fishingXrSections,
       ...addonXrSections,
       avatarSection,
+      ...seinabiXrSections,
+      ...trophyXrSections,
       ...(editSection ? [editSection] : []),
       {
         id: "controls",

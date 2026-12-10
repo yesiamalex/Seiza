@@ -12,11 +12,44 @@ import { panelStyle, pillButtonStyle } from "../../ui/styles";
 import { cast, fishing, fishLog, KINDS, kindsCaught, openLog, reelIn, strike, totalCaught } from "./fishing";
 import { FISH, RARITY_LABEL, type FishKind } from "./fish";
 import { FishPicture } from "./FishPicture";
+import type { XrHudSection } from "../../xr/hud/hudPanel";
 
 export { FishPicture };
 import { BookIcon, FishingRodIcon, ReelIcon, StrikeIcon } from "../../ui/icons";
 import { motion, usePresence } from "../../ui/motion";
 import { JUMP_COLUMN_HEIGHT_CSS, TOUCH_WRAPPER_BOTTOM_OFFSET_PX } from "../../player/touchControlsMetrics";
+
+/** The headset's menu: the same one button (cast, strike, reel in), and the
+ *  log's count. The throw itself works too (FishingRig.tsx): right hand up
+ *  over your head, then forward. */
+export function useFishingXrSections(): XrHudSection[] {
+  useLang();
+  const s = useStore(fishing);
+  const log = useStore(fishLog);
+  if (!s.spot) return [];
+  const biting = s.phase === "bite";
+  const out = s.phase === "cast" || s.phase === "waiting" || biting;
+  return [
+    {
+      id: "fishing",
+      tab: "play",
+      title: biting ? L("Fishing · A bite! Strike!", "釣り · アタリ!合わせて!") : `${L("Fishing", "釣り")} · Seisda ${kindsCaught(log)}/${KINDS}`,
+      note: out
+        ? L("Float dips: tug your right hand up.", "ウキが沈んだら右手を上へ。")
+        : L("Right hand over your head, then throw.", "右手を頭上に、そして前へ投げる。"),
+      columns: 2,
+      choices: out
+        ? [
+            { id: "strike", label: biting ? L("Strike!", "合わせる!") : L("Strike", "合わせる"), active: biting, onPress: strike },
+            { id: "reel", label: L("Reel in", "巻き取る"), active: false, onPress: reelIn },
+          ]
+        : [
+            { id: "cast", label: L("Cast", "投げる"), active: false, onPress: cast },
+            { id: "done", label: L("Done", "やめる"), active: false, onPress: reelIn },
+          ],
+    },
+  ];
+}
 
 const stars = (n: number) => "★".repeat(n) + "☆".repeat(4 - n);
 const RARITY_COLOR = ["", "#b9c2cc", "#7cd992", "#6fb6ff", "#ffcf5a"];

@@ -319,7 +319,7 @@ const earnListeners = new Set<(id: string) => void>();
 /** Told whenever one's earned (the headset buzzes). */
 export function onTrophyEarned(listener: (id: string) => void) {
   earnListeners.add(listener);
-  return () => earnListeners.delete(listener);
+  return () => void earnListeners.delete(listener);
 }
 
 export function openTrophies(open: boolean) {

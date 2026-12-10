@@ -9,8 +9,48 @@ import { useStore } from "../../addons/store";
 import { panelStyle, pillButtonStyle } from "../../ui/styles";
 import { buy, FLAVORS, openMenu, sorbetes } from "./sorbetes";
 import { IceCreamIcon } from "../../ui/icons";
+import { createStore } from "../../addons/store";
+import type { XrHudSection } from "../../xr/hud/hudPanel";
 
 const MAX_FLAVORS = 3;
+
+/** The headset's own picks (its menu can't share the page's React state). */
+const xrOrder = createStore<{ picked: string[]; holder: "cone" | "bun"; busy: boolean }>({ picked: ["ube", "keso"], holder: "cone", busy: false });
+
+/** In a headset, the page's menu can't be seen: clicking the cart puts this
+ *  at the top of the menu's Play tab instead, the same choices. */
+export function useSorbetesXrSections(): XrHudSection[] {
+  useLang();
+  const { menu } = useStore(sorbetes);
+  const order = useStore(xrOrder);
+  if (!menu) return [];
+  const toggle = (id: string) => {
+    const p = order.picked;
+    xrOrder.set({ ...order, busy: false, picked: p.includes(id) ? p.filter((x) => x !== id) : p.length >= MAX_FLAVORS ? [...p.slice(1), id] : [...p, id] });
+  };
+  return [
+    {
+      id: "sorbetes",
+      tab: "play",
+      title: L("Sorbetes · Mang Isko", "ソルベテス · イスコおじさん"),
+      note: order.busy ? L("Finish the one you have first!", "まず今のを食べてから!") : L("Up to three flavours.", "3種まで。"),
+      columns: 3,
+      choices: FLAVORS.map((f) => ({ id: f.id, label: f.fil, active: order.picked.includes(f.id), onPress: () => toggle(f.id) })),
+    },
+    {
+      id: "sorbetes-buy",
+      tab: "play",
+      title: L("Cone or bun", "コーンかパン"),
+      columns: 2,
+      choices: [
+        { id: "cone", label: L("Cone · ₱20", "コーン · ₱20"), active: order.holder === "cone", onPress: () => xrOrder.set({ ...order, holder: "cone" }) },
+        { id: "bun", label: L("Bun · ₱30", "パン · ₱30"), active: order.holder === "bun", onPress: () => xrOrder.set({ ...order, holder: "bun" }) },
+        { id: "buy", label: L("Buy", "買う"), active: true, onPress: () => order.picked.length && xrOrder.set({ ...order, busy: !buy(order.picked, order.holder) }) },
+        { id: "close", label: L("Not now", "やめる"), active: false, onPress: () => openMenu(false) },
+      ],
+    },
+  ];
+}
 
 export function SorbetesMenu() {
   useLang();

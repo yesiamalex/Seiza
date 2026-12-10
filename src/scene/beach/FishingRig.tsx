@@ -17,7 +17,9 @@ import { facing, holdInHand, rigFor } from "../../addons/rig";
 import { passenger, ride } from "../../addons/exer/ride";
 import { noRaycast } from "../kit";
 import { PIER, SHORE } from "../layout";
-import { fishing, setFishingSpot, tickFishing, type FishingPhase } from "./fishing";
+import { cast, fishing, setFishingSpot, strike, tickFishing, type FishingPhase } from "./fishing";
+import { trackingStore } from "../../xr/body/trackingStore";
+import { buzz } from "../../xr/controls";
 import { sendFx } from "../../fx/bus";
 import { L } from "../../i18n/lang";
 import { catchLabel, disposeObject, fishTrophy } from "./fishModel";
@@ -42,6 +44,35 @@ const SHOW_MS = 6000;
 
 /** How far ahead of you the float lands. */
 const CAST = 5.5;
+
+/**
+ * Fishing with your own arm, in a headset: raise your right hand over your
+ * head, then throw it forward, and the line goes where you threw it, the
+ * harder the further; when the float dips, a sharp tug upward strikes.
+ * Hand speeds are taken relative to the head, so walking or riding along
+ * doesn't count as a throw.
+ */
+const THROW = {
+  /** Over the head: this far above the eyes. */
+  overhead: 0.02,
+  /** How long a raised hand stays ready to throw, in seconds. */
+  ready: 1.2,
+  /** Forward speed that makes it a throw (m/s), and a tug upward a strike. */
+  throwSpeed: 1.8,
+  strikeSpeed: 1.4,
+  /** The line's reach, from a gentle throw to a hard one. */
+  near: 3.5,
+  far: 9,
+};
+interface Throw {
+  readyAt: number;
+  last: THREE.Vector3;
+  velocity: THREE.Vector3;
+  primed: boolean;
+  /** Where the next cast is aimed (flat), and how far, if it was thrown. */
+  aim: THREE.Vector3 | null;
+  reach: number;
+}
 
 export function buildRod() {
   const g = new THREE.Group();
@@ -109,11 +140,17 @@ export function FishingRig() {
   // The arm: which move, since when, and how much of it is laid on.
   const arm = useRef({ move: "hold" as ArmMove, since: 0, weight: 0, released: false });
   const hand = useMemo(newHand, []);
+  const throwing = useRef<Throw>({ readyAt: -1, last: new THREE.Vector3(), velocity: new THREE.Vector3(), primed: false, aim: null, reach: CAST });
+  const rel = useMemo(() => new THREE.Vector3(), []);
+  const step = useMemo(() => new THREE.Vector3(), []);
+  const lastPhase = useRef<FishingPhase>("idle");
 
   // The arm, after the idle animation (-1) and before the avatar's bones are set (0).
   useFrame((state, delta) => {
     const vrm = getAddonAvatar(LOCAL_AVATAR);
     const a = arm.current;
+    // In a headset your own tracked arm holds the rod: no acted cast over it.
+    if (state.gl.xr.isPresenting) return;
     const now = performance.now() / 1000;
     const holding = !!held.current;
     a.weight += ((holding ? 1 : 0) - a.weight) * (1 - Math.exp(-8 * Math.min(delta, 0.1)));
@@ -121,8 +158,65 @@ export function FishingRig() {
     poseAngler(vrm, armAt(a.move, now - a.since, hand), a.weight, state.clock.elapsedTime);
   }, -0.5);
 
-  useFrame(({ clock }) => {
+  /** Which way the line goes (into `ahead`) and how far: where you threw it, or straight ahead. */
+  const aimCast = (vrm: VRM) => {
+    const th = throwing.current;
+    if (th.aim) {
+      ahead.copy(th.aim);
+      return th.reach;
+    }
+    forwardOf(vrm, ahead);
+    return CAST;
+  };
+
+  useFrame(({ clock, gl }, delta) => {
     const vrm = getAddonAvatar(LOCAL_AVATAR);
+    // The throw and the tug, read off the right controller.
+    const xr = gl.xr.isPresenting;
+    const body = xr ? trackingStore.getLocalWorld() : null;
+    const th = throwing.current;
+    const now = clock.elapsedTime;
+    if (body?.right.active && delta > 0) {
+      rel.copy(body.right.position).sub(body.head.position);
+      if (th.primed) {
+        step.copy(rel).sub(th.last).divideScalar(Math.min(delta, 0.05));
+        th.velocity.lerp(step, 0.5);
+      }
+      th.last.copy(rel);
+      th.primed = true;
+      const f = fishing.get();
+      if (f.spot && (f.phase === "idle" || f.phase === "result")) {
+        if (rel.y > THROW.overhead) {
+          if (th.readyAt < 0) buzz(gl, "right", 0.15, 30);
+          th.readyAt = now;
+        }
+        const flat = Math.hypot(th.velocity.x, th.velocity.z);
+        if (th.readyAt >= 0 && now - th.readyAt < THROW.ready && flat > THROW.throwSpeed && th.velocity.y < 0.5) {
+          th.aim = new THREE.Vector3(th.velocity.x, 0, th.velocity.z).normalize();
+          th.reach = THREE.MathUtils.clamp(THROW.near + (flat - THROW.throwSpeed) * 1.6, THROW.near, THROW.far);
+          th.readyAt = -1;
+          buzz(gl, "right", 0.5, 70);
+          cast();
+        } else if (th.readyAt >= 0 && now - th.readyAt > THROW.ready) th.readyAt = -1;
+      } else if (f.phase === "bite" && th.velocity.y > THROW.strikeSpeed) {
+        strike();
+      }
+    } else th.primed = false;
+    {
+      // A bite tugs at the rod in your hand; a catch, a long pull; a loss, a short one.
+      const f = fishing.get();
+      if (xr && f.phase !== lastPhase.current) {
+        if (f.phase === "bite") {
+          buzz(gl, "right", 0.9, 120);
+          window.setTimeout(() => buzz(gl, "right", 0.7, 90), 200);
+        } else if (f.phase === "result") buzz(gl, "right", f.result ? 1 : 0.3, f.result ? 260 : 60);
+        else if (f.phase === "waiting") buzz(gl, "right", 0.2, 30);
+      }
+      if (f.phase === "idle" || f.phase === "result") {
+        if (lastPhase.current === "cast" || lastPhase.current === "waiting" || lastPhase.current === "bite") th.aim = null;
+      }
+      lastPhase.current = f.phase;
+    }
     // Where you could fish from, now.
     let spot: "boat" | "pier" | null = null;
     if (vrm) {
@@ -141,8 +235,8 @@ export function FishingRig() {
       const was = sent.current;
       sent.current = s.phase;
       if (s.phase === "cast" && vrm) {
-        forwardOf(vrm, ahead);
-        sendFx("fish", { k: "c", at: [Math.round((me.x + ahead.x * CAST) * 100) / 100, Math.round((me.z + ahead.z * CAST) * 100) / 100] });
+        const reach = aimCast(vrm);
+        sendFx("fish", { k: "c", at: [Math.round((me.x + ahead.x * reach) * 100) / 100, Math.round((me.z + ahead.z * reach) * 100) / 100] });
       } else if (s.phase === "bite") sendFx("fish", { k: "b" });
       else if (s.phase === "result") sendFx("fish", s.result ? { k: "r", f: s.result.kind.id, cm: Math.round(s.result.cm * 10) / 10 } : { k: "i" });
       else if (s.phase === "idle" && was !== "result") sendFx("fish", { k: "i" });
@@ -190,8 +284,8 @@ export function FishingRig() {
       const sinceCast = (performance.now() - s.since) / 1000;
       const t = s.phase === "cast" ? sinceCast : Infinity;
       if (s.phase === "cast" && sinceCast < 0.06) castFrom.current.copy(me);
-      forwardOf(vrm, ahead);
-      landing.copy(castFrom.current).addScaledVector(ahead, CAST);
+      const reach = aimCast(vrm);
+      landing.copy(castFrom.current).addScaledVector(ahead, reach);
       landing.y = SHORE.seaY + 0.01;
       let sag = 0.04;
       if (t < RELEASE_S) {

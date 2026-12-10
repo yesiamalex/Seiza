@@ -37,6 +37,10 @@ const vertexShader = /* glsl */ `
   uniform vec4 uD[${SLOTS}];
   uniform float uTime;
   uniform float uPx;
+  // Sparks' largest size scales with the eye's pixels (a headset's are
+  // finer); the flash and glow keep a fixed cap, the fill-rate budget.
+  uniform float uCapScale;
+  uniform float uGlowCap;
   varying vec3 vColor;
   varying float vAlpha;
   varying float vSoft;
@@ -57,7 +61,7 @@ const vertexShader = /* glsl */ `
     vec3 p = A.xyz;
     float alpha = 0.0;
     float size = 0.0;
-    float maxPx = 40.0;
+    float maxPx = 40.0 * uCapScale;
     vSoft = 0.0;
     vColor = B.rgb;
     if (tail > 1.5) {
@@ -76,7 +80,7 @@ const vertexShader = /* glsl */ `
           vColor = mix(vec3(1.0, 0.95, 0.85), B.rgb, 0.25) * 1.4;
           vSoft = 0.6;
         }
-        maxPx = 520.0;
+        maxPx = uGlowCap;
       }
     } else if (climb > 0.0 && t < 0.0 && t > -C.z && rnd < 0.12 && tail < 0.5) {
       // The climb: a spark and its trail, slowing toward the top (eased out).
@@ -203,6 +207,8 @@ export function Seinabi() {
           uD: { value: Array.from({ length: SLOTS }, () => new THREE.Vector4()) },
           uTime: { value: 0 },
           uPx: { value: 500 },
+          uCapScale: { value: 1 },
+          uGlowCap: { value: 520 },
         },
       }),
     []
@@ -223,7 +229,7 @@ export function Seinabi() {
   const eye = useMemo(() => new THREE.Vector3(), []);
   const forward = useMemo(() => new THREE.Vector3(), []);
 
-  useFrame(({ camera }) => {
+  useFrame(({ camera, gl }) => {
     viewerPosition(camera, eye);
     camera.getWorldDirection(forward);
     viewer.eye = [eye.x, eye.y, eye.z];
@@ -231,8 +237,28 @@ export function Seinabi() {
     const now = performance.now() / 1000;
     const u = material.uniforms;
     u.uTime.value = now - origin;
-    const fov = (camera as THREE.PerspectiveCamera).fov ?? 60;
-    u.uPx.value = size.height / (2 * Math.tan(THREE.MathUtils.degToRad(fov) / 2));
+    // Pixels per unit of size at one metre: from the canvas on a screen, and
+    // in a headset from an eye's own framebuffer and projection (the canvas
+    // there is the page's, nothing to do with what each eye draws).
+    const xrLayer = gl.xr.isPresenting ? gl.xr.getBaseLayer() : null;
+    // A WebGL layer says framebufferHeight; a projection layer, textureHeight (each eye's).
+    const dims = xrLayer as { framebufferHeight?: number; textureHeight?: number } | null;
+    const eyeH = dims ? (dims.textureHeight ?? dims.framebufferHeight ?? 0) : 0;
+    if (eyeH > 0) {
+      const eyeCam = gl.xr.getCamera().cameras[0];
+      const focal = eyeCam ? eyeCam.projectionMatrix.elements[5] : 1;
+      u.uPx.value = (eyeH * focal) / 2;
+      u.uCapScale.value = Math.max(1, eyeH / Math.max(1, size.height));
+      // Each eye draws it, at up to 90 frames a second: a third of the
+      // glow's screen area (sixty per cent of the width), which still
+      // fills the sky around a burst.
+      u.uGlowCap.value = 320;
+    } else {
+      const fov = (camera as THREE.PerspectiveCamera).fov ?? 60;
+      u.uPx.value = size.height / (2 * Math.tan(THREE.MathUtils.degToRad(fov) / 2));
+      u.uCapScale.value = 1;
+      u.uGlowCap.value = 520;
+    }
     let busy = false;
     // Shells whose moment has come go up, each into a free slot.
     for (let s = shows.length - 1; s >= 0; s--) {

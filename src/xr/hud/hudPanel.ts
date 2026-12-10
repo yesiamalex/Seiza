@@ -201,6 +201,7 @@ const TAB_LABELS: Record<string, [string, string]> = {
   edit: ["Edit", "編集"],
   settings: ["Setup", "設定"],
   more: ["More", "その他"],
+  trophies: ["Trophies", "トロフィー"],
 };
 
 /** Lays the panel out for this model. Height follows the content. */

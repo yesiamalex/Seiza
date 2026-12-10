@@ -16,6 +16,8 @@ import { useStore } from "../addons/store";
 import { ACCENT_COLOR, panelStyle, pillButtonStyle } from "../ui/styles";
 import { CloseIcon, ShareIcon, TrophyIcon } from "../ui/icons";
 import { motion, usePresence } from "../ui/motion";
+import type { XrHudSection } from "../xr/hud/hudPanel";
+import { createStore } from "../addons/store";
 import { TrophyArt } from "./TrophyArt";
 import { GROUP_LABELS, openTrophies, progressOf, TIER_LABELS, TROPHIES, trophies, trophyById, type Tier, type Trophy, type TrophyGroup } from "./trophies";
 
@@ -223,6 +225,53 @@ export function TrophyButton() {
       {n}
     </button>
   );
+}
+
+// --- in the headset ---------------------------------------------------------------------
+
+/** The headset's Trophies tab: which group is open, and which trophy was last pressed. */
+const XR_GROUP: Record<TrophyGroup, [string, string]> = { fishing: ["Fish", "釣り"], rides: ["Rides", "乗りもの"], shrines: ["Shrines", "神社"], seiza: ["Seiza", "正座"], festival: ["Festival", "祭り"], town: ["Town", "町"], worlds: ["Worlds", "世界"], meta: ["All", "全部"] };
+const xrPicked = createStore<{ group: TrophyGroup; id: string | null }>({ group: "fishing", id: null });
+
+/** The headset's Trophies tab, kept to a page's height (the menu is one
+ *  canvas: a section a group would make it three times the others): the
+ *  groups across the top, then the open group's trophies as buttons, lit
+ *  when earned. Press one and the note says how to earn it and how far
+ *  along you are, or its line once you have it. */
+export function useTrophyXrSections(): XrHudSection[] {
+  useLang();
+  const s = useStore(trophies);
+  const pick = useStore(xrPicked);
+  const total = TROPHIES.filter((t) => s.earned[t.id]).length;
+  const list = TROPHIES.filter((t) => t.group === pick.group);
+  const picked = list.find((t) => t.id === pick.id);
+  let note = L("Press one to see how to earn it.", "押すと獲得方法が出ます。");
+  if (picked) {
+    const [have, goal] = progressOf(picked, s);
+    note = s.earned[picked.id] ? `${L(...TIER_LABELS[picked.tier])} · “${L(...picked.quip)}”` : picked.secret ? L("A secret. Keep exploring.", "ひみつ。探してみよう。") : `${L(...picked.how)}${goal > 1 ? ` (${have}/${goal})` : ""}`;
+  }
+  const count = (g: TrophyGroup) => {
+    const all = TROPHIES.filter((t) => t.group === g);
+    return `${all.filter((t) => s.earned[t.id]).length}/${all.length}`;
+  };
+  return [
+    {
+      id: "trophy-groups",
+      tab: "trophies",
+      title: `${L("Trophies", "トロフィー")} · ${total}/${TROPHIES.length}`,
+      columns: 4,
+      choices: GROUPS.map((g) => ({ id: g, label: L(...XR_GROUP[g]), active: g === pick.group, onPress: () => xrPicked.set({ group: g, id: null }) })),
+    },
+    {
+      id: "trophy-list",
+      tab: "trophies",
+      title: `${L(...GROUP_LABELS[pick.group])} · ${count(pick.group)}`,
+      note,
+      // One to a row: their names are the joke, and two to a row cut them off.
+      columns: 1,
+      choices: list.map((t) => ({ id: t.id, label: `${s.earned[t.id] ? "★ " : ""}${t.secret && !s.earned[t.id] ? "???" : L(...t.name)}`, active: !!s.earned[t.id], onPress: () => xrPicked.set({ group: pick.group, id: pick.id === t.id ? null : t.id }) })),
+    },
+  ];
 }
 
 // --- the toast --------------------------------------------------------------------------

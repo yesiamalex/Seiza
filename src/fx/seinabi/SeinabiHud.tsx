@@ -9,6 +9,7 @@ import { panelStyle, pillButtonStyle } from "../../ui/styles";
 import { launchSeinabi, seinabi } from "./seinabi";
 import { FireworkIcon, MatsuriIcon, SenrinIcon, YanagiIcon } from "../../ui/icons";
 import type { SeinabiShow } from "../../multiplayer/types";
+import type { XrHudSection } from "../../xr/hud/hudPanel";
 
 /** The three shows, with an icon each (here and in the ? guide). */
 export const SHOWS: { id: SeinabiShow; en: string; ja: string; Icon: typeof FireworkIcon; hint: [string, string] }[] = [
@@ -43,6 +44,22 @@ export function SeinabiLauncher({ disabled }: { disabled?: boolean }) {
 }
 
 /** Who launched a show, or how long to wait: a few seconds at the top. */
+/** In the headset's Edit tab: the three shows, for an editor connected to the room. */
+export function useSeinabiXrSections(allowed: boolean): XrHudSection[] {
+  useLang();
+  if (!allowed) return [];
+  return [
+    {
+      id: "seinabi",
+      tab: "edit",
+      title: "Seinabi",
+      note: L("For the whole room, 70 m where you look.", "部屋のみんなに。見ている方向の70m先。"),
+      columns: 3,
+      choices: SHOWS.map((s) => ({ id: s.id, label: L(s.en, s.ja), active: false, onPress: () => launchSeinabi(s.id) })),
+    },
+  ];
+}
+
 export function SeinabiNotice() {
   useLang();
   const { notice, noticeAt } = useStore(seinabi);
