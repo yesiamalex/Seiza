@@ -15,7 +15,7 @@
 import { createStore } from "../../addons/store";
 import { trophyEvent } from "../../trophies/trophies";
 import { fxConnected, onFx, sendFx } from "../bus";
-import { noiseHit, toneHit, voice } from "../../addons/sound";
+import { lasts, noiseBuffer, noiseHit, toneHit, voice, type Voice } from "../../addons/sound";
 import { SEINABI_QUEUE, SEINABI_SHOW_MS, SEINABI_SHOWS, type SeinabiShow } from "../../multiplayer/types";
 import { L } from "../../i18n/lang";
 
@@ -199,14 +199,65 @@ export function launchSound(distance: number, rise: number, whistle: boolean) {
   if (!v) return;
   noiseHit(v, { frequency: 150, duration: 0.3, gain: 0.45, q: 0.8, type: "lowpass" });
   toneHit(v, { frequency: 90, sweepTo: 45, duration: 0.18, gain: 0.25, type: "sine" });
-  if (whistle) {
-    // Two tones a little apart, so it warbles as a real whistle does.
-    const from = 600 + Math.random() * 300;
-    const to = 2000 + Math.random() * 900;
-    toneHit(v, { frequency: from, sweepTo: to, duration: rise * 0.92, gain: 0.05, type: "sine", attack: 0.12, delay: 0.05 });
-    toneHit(v, { frequency: from, sweepTo: to, duration: rise * 0.92, gain: 0.03, type: "triangle", attack: 0.12, delay: 0.05, detune: 28 });
-  }
+  if (whistle) whistleUp(v, rise);
   else noiseHit(v, { frequency: 5000, duration: rise * 0.85, gain: 0.035, q: 0.6, type: "highpass", attack: 0.1, delay: 0.05 });
+}
+
+/** A whistling shell's climb: not a slide whistle's clean sweep but a
+ *  shriek, held at full voice the whole way up. Its pitch leaps up and
+ *  levels off as the whistle burns down, then sags a little as it climbs
+ *  away from you; it flutters, and it's breathy (noise through a narrow
+ *  band riding the same pitch), with a quieter octave over it. */
+function whistleUp(v: Voice, rise: number) {
+  const { ctx } = v;
+  const t = v.t + 0.06;
+  const end = t + rise * 0.9;
+  const from = 900 + Math.random() * 400;
+  const to = from * (2.3 + Math.random() * 0.6);
+  const sagAt = end - rise * 0.22;
+  const pitch = (param: AudioParam, k: number) => {
+    param.setValueAtTime(from * k, t);
+    param.setTargetAtTime(to * k, t, rise * 0.3);
+    param.setTargetAtTime(to * k * 0.93, sagAt, rise * 0.12);
+  };
+  const out = ctx.createGain();
+  out.gain.setValueAtTime(0.0001, t);
+  out.gain.linearRampToValueAtTime(1, t + 0.12);
+  out.gain.setValueAtTime(1, sagAt);
+  out.gain.linearRampToValueAtTime(0.55, end - 0.04);
+  out.gain.linearRampToValueAtTime(0.0001, end);
+  out.connect(v.out);
+  const layer = (gain: number) => {
+    const g = ctx.createGain();
+    g.gain.value = gain;
+    g.connect(out);
+    return g;
+  };
+  const tone = ctx.createOscillator();
+  pitch(tone.frequency, 1);
+  const octave = ctx.createOscillator();
+  pitch(octave.frequency, 2);
+  const flutter = ctx.createOscillator();
+  flutter.frequency.value = 22 + Math.random() * 10;
+  const depth = ctx.createGain();
+  depth.gain.value = from * 0.018;
+  flutter.connect(depth);
+  depth.connect(tone.frequency);
+  tone.connect(layer(0.032));
+  octave.connect(layer(0.006));
+  const breath = ctx.createBufferSource();
+  breath.buffer = noiseBuffer(ctx);
+  breath.loop = true;
+  const band = ctx.createBiquadFilter();
+  band.type = "bandpass";
+  band.Q.value = 7;
+  pitch(band.frequency, 1);
+  breath.connect(band).connect(layer(0.09));
+  for (const source of [tone, octave, flutter, breath]) {
+    source.start(t);
+    source.stop(end + 0.05);
+  }
+  lasts(v, end + 0.05);
 }
 
 /** The burst, from where it is, arriving late from far off: the crack of

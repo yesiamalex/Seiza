@@ -1315,6 +1315,21 @@ export function PlayerRig({
         want.copy(heading).multiplyScalar(MOVE_SPEED * drive.scale * drive.heat * drive.swim);
       }
     }
+    // On a ride, it turns to the new way at its own pace (drive.turn): A or
+    // D swings a boat round over a couple of seconds and a bike quicker,
+    // rather than every ride snapping to it at once. The ride faces where
+    // it goes, so the avatar's yaw is the ride's.
+    if (riding && heading.lengthSq() > 0 && !rootedRef.current) {
+      const yaw = avatarYawRef.current;
+      const goal = Math.atan2(-heading.x, -heading.z);
+      const apart = Math.atan2(Math.sin(goal - yaw), Math.cos(goal - yaw));
+      const most = drive.turn * delta;
+      const next = yaw + THREE.MathUtils.clamp(apart * (1 - Math.exp(-5 * delta)), -most, most);
+      avatarYawRef.current = next;
+      const speed = want.length();
+      heading.set(-Math.sin(next), 0, -Math.cos(next));
+      want.copy(heading).multiplyScalar(speed);
+    }
     // On a ride, speed builds and fades (drive.ease); on foot it's at once.
     const velocity = velocityRef.current;
     // Braking: down to a stop four times quicker than coasting (the VR brake's

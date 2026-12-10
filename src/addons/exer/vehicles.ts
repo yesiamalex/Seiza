@@ -52,18 +52,21 @@ export interface VehicleSpec {
   /** How quickly it gets up to speed and slows again, per second: a bike
    *  answers the pedals, a moped's motor winds up, a board rolls on. */
   ease: number;
+  /** How fast it turns to a new way, radians a second (a flat screen's A,
+   *  D or stick): a boat swings round slowly, a bike quickly. */
+  turn: number;
 }
 
 export const VEHICLE_SPECS: Record<Vehicle, VehicleSpec> = {
-  bike: { speed: 1.9, slope: 3, wheel: 0.33, bell: "bell", ease: 2.6 },
-  skateboard: { speed: 1.5, slope: 3.5, wheel: 0.03, bell: null, ease: 1.4 },
-  moped: { speed: 3, slope: 1, wheel: 0.22, bell: "horn", ease: 1.8 },
+  bike: { speed: 1.9, slope: 3, wheel: 0.33, bell: "bell", ease: 2.6, turn: 2.2 },
+  skateboard: { speed: 1.5, slope: 3.5, wheel: 0.03, bell: null, ease: 1.4, turn: 1.9 },
+  moped: { speed: 3, slope: 1, wheel: 0.22, bell: "horn", ease: 1.8, turn: 1.7 },
   // An electric buggy on six wire wheels: quick off the mark, unbothered by
   // slopes, a top speed like a real one's (about 18 km/h). No horn: no air.
-  rover: { speed: 1.6, slope: 0.4, wheel: 0.36, bell: null, ease: 1.3 },
+  rover: { speed: 1.6, slope: 0.4, wheel: 0.36, bell: null, ease: 1.3, turn: 1.5 },
   // A bangka with a little long-tail engine: about 20 km/h flat out, slow to
   // get going and slow to stop, as a boat is. Its horn is a toot.
-  boat: { speed: 1.8, slope: 0, wheel: 0, bell: "horn", ease: 0.7 },
+  boat: { speed: 1.8, slope: 0, wheel: 0, bell: "horn", ease: 0.7, turn: 0.8 },
 };
 
 /**
@@ -343,30 +346,76 @@ function buildBangka(root: THREE.Group, wheels: THREE.Object3D[]) {
   );
   root.add(mesh([new THREE.BoxGeometry(0.18, 0.22, 0.12).translate(-0.16, 0.06, AFT - 0.35)], material("#c8302b", { roughness: 0.5 })));
   root.add(mesh([new THREE.TorusGeometry(0.09, 0.02, 5, 14).rotateX(Math.PI / 2).translate(0, at(-0.6).keel + 0.12, zAt(-0.6)), new THREE.TorusGeometry(0.07, 0.02, 5, 14).rotateX(Math.PI / 2).translate(0.01, at(-0.6).keel + 0.15, zAt(-0.6))], material("#d9c39a", { roughness: 0.9 })));
-  // The long-tail engine at the stern: its block on a post, the long shaft
-  // out behind into the water, a tiller arm to steer it by, the prop.
+  // The long-tail engine at the stern: a little air-cooled motor (its
+  // crankcase, the finned cylinder, a red fuel tank with its cap, the pull
+  // starter behind, an air cleaner, the muffler in its guard) on a pivot
+  // post; the long shaft down behind it into the water, sleeved where it
+  // leaves the motor; the tiller forward to the driver's hand; the prop.
   const metal = material("#3a3d42", { metalness: 0.5, roughness: 0.45 });
+  const X = 0.12;
+  const Z = AFT + 0.05;
+  // Down and aft from under the motor, 0.28 rad below level, to the prop.
+  const SHAFT = 0.28;
   root.add(
     mesh(
       [
-        new THREE.BoxGeometry(0.26, 0.24, 0.3).translate(0.12, 0.62, AFT + 0.05),
-        new THREE.CylinderGeometry(0.03, 0.03, 0.24, 8).translate(0.12, 0.42, AFT + 0.05),
-        new THREE.CylinderGeometry(0.02, 0.02, 1.35, 6).rotateX(Math.PI / 2 - 0.28).translate(0.12, 0.3, AFT + 0.7),
-        new THREE.CylinderGeometry(0.014, 0.014, 0.6, 6).rotateX(Math.PI / 2 + 0.2).translate(0.12, 0.7, AFT - 0.22),
+        rounded(0.2, 0.14, 0.22, 0.25).translate(X, 0.55, Z),
+        new THREE.CylinderGeometry(0.03, 0.03, 0.24, 8).translate(X, 0.42, Z),
+        new THREE.BoxGeometry(0.17, 0.02, 0.17).translate(X, 0.475, Z),
+        new THREE.CylinderGeometry(0.02, 0.02, 1.35, 6).rotateX(Math.PI / 2 + SHAFT).translate(X, 0.3, AFT + 0.7),
+        new THREE.CylinderGeometry(0.032, 0.032, 0.34, 8).rotateX(Math.PI / 2 + SHAFT).translate(X, 0.43, AFT + 0.25),
+        new THREE.CylinderGeometry(0.014, 0.014, 0.6, 6).rotateX(Math.PI / 2 + 0.2).translate(X, 0.7, AFT - 0.22),
       ],
       metal
     )
   );
-  root.add(mesh([new THREE.BoxGeometry(0.2, 0.07, 0.24).translate(0.12, 0.78, AFT + 0.05), new THREE.CylinderGeometry(0.02, 0.02, 0.1, 8).rotateZ(Math.PI / 2).translate(0.12, 0.75, AFT - 0.5)], material("#c8302b")));
-  // The prop, turned like a wheel (ExerLayer spins a wheel about its x): a
-  // pivot turned so that x runs along the shaft, two blades across it.
+  const fins: THREE.BufferGeometry[] = [new THREE.BoxGeometry(0.08, 0.1, 0.09).translate(X + 0.04, 0.66, Z - 0.01)];
+  for (let k = 0; k < 6; k++) fins.push(new THREE.BoxGeometry(0.14, 0.01, 0.14).translate(X + 0.04, 0.62 + k * 0.017, Z - 0.01));
+  root.add(mesh(fins, material("#6a6e73", { metalness: 0.4, roughness: 0.5 })));
+  root.add(
+    mesh(
+      [
+        rounded(0.19, 0.08, 0.17, 0.6).translate(X - 0.03, 0.75, Z - 0.03),
+        new THREE.CylinderGeometry(0.075, 0.075, 0.05, 16).rotateX(Math.PI / 2).translate(X, 0.58, Z + 0.135),
+      ],
+      material("#c8302b", { roughness: 0.45 })
+    )
+  );
+  root.add(
+    mesh(
+      [
+        new THREE.CylinderGeometry(0.018, 0.018, 0.02, 10).translate(X - 0.07, 0.8, Z - 0.07),
+        new THREE.CylinderGeometry(0.036, 0.036, 0.15, 12).rotateX(Math.PI / 2).translate(X + 0.15, 0.56, Z + 0.02),
+        new THREE.CylinderGeometry(0.012, 0.012, 0.06, 6).rotateX(Math.PI / 2).translate(X + 0.15, 0.56, Z + 0.12),
+      ],
+      material("#b8bcc0", { metalness: 0.7, roughness: 0.35 })
+    )
+  );
+  root.add(
+    mesh(
+      [
+        new THREE.CylinderGeometry(0.045, 0.045, 0.06, 14).rotateZ(Math.PI / 2).translate(X - 0.13, 0.63, Z - 0.02),
+        new THREE.BoxGeometry(0.06, 0.014, 0.014).translate(X + 0.03, 0.58, Z + 0.175),
+        new THREE.CylinderGeometry(0.02, 0.02, 0.12, 8).rotateZ(Math.PI / 2).translate(X, 0.76, AFT - 0.51),
+      ],
+      material("#17181b", { roughness: 0.8 })
+    )
+  );
+  // The prop, turned like a wheel (ExerLayer spins a wheel about its x),
+  // on a mount laid along the shaft: three pitched blades round a hub,
+  // a nose cone behind.
+  const propMount = new THREE.Group();
+  propMount.rotation.order = "YXZ";
+  propMount.rotation.y = Math.PI / 2;
+  propMount.rotation.z = SHAFT;
+  propMount.position.set(X, 0.1, AFT + 1.32);
   const prop = new THREE.Group();
-  prop.rotation.order = "YXZ";
-  prop.rotation.y = Math.PI / 2;
-  prop.position.set(0.12, 0.1, AFT + 1.32);
   prop.userData.wheel = 0.05;
-  prop.add(mesh([new THREE.BoxGeometry(0.012, 0.2, 0.045), new THREE.BoxGeometry(0.012, 0.045, 0.2)], metal));
-  root.add(prop);
+  const blades: THREE.BufferGeometry[] = [new THREE.CylinderGeometry(0.022, 0.022, 0.05, 10).rotateZ(Math.PI / 2), new THREE.ConeGeometry(0.022, 0.05, 10).rotateZ(Math.PI / 2).translate(-0.05, 0, 0)];
+  for (let k = 0; k < 3; k++) blades.push(new THREE.SphereGeometry(1, 10, 6).scale(0.01, 0.065, 0.034).rotateY(0.5).translate(0, 0.075, 0).rotateX((k * Math.PI * 2) / 3));
+  prop.add(mesh(blades, material("#c9b48a", { metalness: 0.6, roughness: 0.35 })));
+  propMount.add(prop);
+  root.add(propMount);
   wheels.push(prop);
 }
 

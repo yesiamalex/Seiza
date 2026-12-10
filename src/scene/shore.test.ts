@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import * as THREE from "three";
-import { clampToRooms, coastX, FIELD, floorHeightAt, setShore, SHORE, surfaceAt, swimmingAt } from "./layout";
+import { clampToRooms, coastX, FIELD, floorHeightAt, PIER, setShore, SHORE, surfaceAt, swimmingAt } from "./layout";
 
 describe("walking down to the beach", () => {
   afterEach(() => setShore(false));
@@ -24,6 +24,13 @@ describe("walking down to the beach", () => {
     const offshore = new THREE.Vector3(coastX(55) + 200, 0, 55);
     clampToRooms(offshore);
     expect(offshore.x).toBeLessThan(100);
+  });
+
+  it("sounds like boards out along the pier, over the water", () => {
+    setShore(true);
+    const z = (PIER.z0 + PIER.z1) / 2;
+    expect(surfaceAt(PIER.x1 - 1, z)).toBe("wood");
+    expect(surfaceAt(PIER.x1 - 1, PIER.z1 + 3)).toBe("water");
   });
 
   it("wades the shallows, then swims out of your depth, head above the water", () => {

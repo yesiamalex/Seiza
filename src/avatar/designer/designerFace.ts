@@ -369,6 +369,28 @@ export function paintBrow(hairHex: string): THREE.CanvasTexture {
   return texture(element);
 }
 
+/** A mustache, in the hair's colour a shade darker: full under the nose,
+ *  each side sweeping out and down to a soft point. */
+export function paintMustache(hairHex: string): THREE.CanvasTexture {
+  const [element, g] = canvas(256, 64);
+  g.fillStyle = mix(hairHex, "#120c0a", 0.35);
+  for (const side of [1, -1]) {
+    g.save();
+    g.translate(128, 0);
+    g.scale(side, 1);
+    g.beginPath();
+    g.moveTo(0, 12);
+    g.quadraticCurveTo(-60, 0, -104, 26);
+    g.quadraticCurveTo(-122, 40, -118, 58);
+    g.quadraticCurveTo(-96, 40, -58, 42);
+    g.quadraticCurveTo(-24, 44, 0, 34);
+    g.closePath();
+    g.fill();
+    g.restore();
+  }
+  return texture(element);
+}
+
 /**
  * A small smile-shaped mouth, drawn open. The expression system scales
  * the mouth group vertically, so at rest it is squashed to a soft closed

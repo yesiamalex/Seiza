@@ -12,7 +12,7 @@ import * as THREE from "three";
 import { Builder, Clickable, canvasTexture, noRaycast, paint } from "../kit";
 import { SeatPad } from "../SeatPad";
 import { bedSeat, makeObstacle, PIER, pierHeight, SEAT_HEIGHT, setBeachObstacles, SHORE, type Obstacle, type Seat } from "../layout";
-import { KUBO, LIFEGUARD, LIFEGUARD_SEAT, LOUNGE_Z, loungeX, MOORED, PAIR, sandAt, STOOL_DZ, STOOL_TOP, TORCHES } from "./resortPlan";
+import { CART_X, CART_Z, KUBO, LIFEGUARD, LIFEGUARD_SEAT, LOUNGE_Z, loungeX, MOORED, PAIR, sandAt, STOOL_DZ, STOOL_TOP, TORCHES } from "./resortPlan";
 import { ResortLights } from "./ResortLights";
 import { buildVehicle } from "../../addons/exer/vehicles";
 import { setVehicle } from "../../addons/exer/ride";
@@ -59,6 +59,8 @@ export function resortObstacles(): Obstacle[] {
   const [lx, lz] = LIFEGUARD;
   out.push(makeObstacle(lx, lz, 0.66, 0.66));
   for (const [x, z] of TORCHES) out.push(makeObstacle(x, z, 0.07, 0.07));
+  // Mang Isko's sorbetes cart: its box on the wheels, the handles out toward the sea.
+  out.push(makeObstacle(CART_X + 0.3, CART_Z, 0.66, 0.66));
   // The pier's rails, both sides of its level part: walk out along it, not off it.
   for (const z of [PIER.z0 + 0.08, PIER.z1 - 0.08]) out.push(makeObstacle((PIER.ramp + PIER.x1) / 2, z, (PIER.x1 - PIER.ramp) / 2, 0.05));
   return out;

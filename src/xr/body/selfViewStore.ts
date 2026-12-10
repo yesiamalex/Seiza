@@ -29,4 +29,13 @@ export const selfViewStore = {
    *  sees from it. Those moods are for others to see; riding them, your
    *  own view shook, and a shared screen with it. */
   calmHead: { matrix: new THREE.Matrix4(), valid: false },
+  /** How far the add-ons' body poses (src/addons/body.ts's poseBody: a
+   *  ride's seat, a drummer's stool) moved your own avatar's hips last
+   *  frame, in the world: on a screen the first-person eye goes down with
+   *  them, or the camera floated over the folded neck of a body sat below
+   *  it. SelfView reads it and starts it again from zero each frame. */
+  bodyShift: new THREE.Vector3(),
+  /** In a headset (SelfView says): there the headset is your head, so your
+   *  own body isn't lowered from under it (others still see you seated). */
+  presenting: false,
 };

@@ -134,7 +134,9 @@ export function SelfView({ vrm, firstPerson, lying = false }: { vrm: VRM | null;
     }
     const head = vrm?.humanoid.getNormalizedBoneNode("head");
     const parent = vrm?.scene.parent;
+    selfViewStore.presenting = presenting;
     if (!vrm || !rig || !head || !parent) {
+      selfViewStore.bodyShift.set(0, 0, 0);
       selfViewStore.valid = false;
       scratch.lastGroundPos = null;
       return;
@@ -151,6 +153,10 @@ export function SelfView({ vrm, firstPerson, lying = false }: { vrm: VRM | null;
       scratch.head.copy(head.matrixWorld);
     }
     const eye = scratch.eye.copy(rig.eyeOffset).applyMatrix4(scratch.head);
+    // Down (or along) with the hips, where an add-on's pose moved them after
+    // that head was measured (a ride's seat): last frame's, as the head is.
+    eye.add(selfViewStore.bodyShift);
+    selfViewStore.bodyShift.set(0, 0, 0);
     parent.worldToLocal(eye);
 
     // The head's turn away from rest, in the group's space. Normalized

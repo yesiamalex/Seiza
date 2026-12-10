@@ -25,7 +25,7 @@ import { setFaceCue, type FaceCue } from "../../avatar/useFacialExpressions";
 const TRICK_FACE: FaceCue = { happy: 0.8, surprised: 0.3 };
 const SKID_FACE: FaceCue = { surprised: 0.6 };
 const FAST_FACE: FaceCue = { happy: 0.45 };
-import { announceRide, getOffBehind, myPassenger, nearRide, parseExerEvent, passenger, passengers, playBell, releaseBell, remoteRiders, resetRide, ride, rideHitSound, ringBell, setVehicle, startEngine, startHorn, startRoll, startRover, type Engine } from "./ride";
+import { announceRide, getOffBehind, myPassenger, nearRide, parseExerEvent, passenger, passengers, playBell, releaseBell, remoteRiders, resetRide, ride, rideHitSound, ringBell, setVehicle, startBoatEngine, startEngine, startHorn, startRoll, startRover, type Engine } from "./ride";
 import { SEAT_HEIGHT } from "../../scene/layout";
 import { skyState } from "../../sky/skyState";
 import { ROVER_MID, buildVehicle, gripTarget, RIDE_EYE, riderPose, slopeFactor, TRICKS, VEHICLE_SPECS, type RideMotion, type Vehicle } from "./vehicles";
@@ -330,6 +330,7 @@ export function ExerLayer({ selfId, players, getSelfPosition, selfSeated }: { se
       l.gradient += ((ahead - here) / SLOPE_AHEAD - l.gradient) * (1 - Math.exp(-3 * dt));
       drive.scale = VEHICLE_SPECS[me.vehicle].speed * slopeFactor(me.vehicle, l.gradient);
       drive.ease = VEHICLE_SPECS[me.vehicle].ease;
+      drive.turn = VEHICLE_SPECS[me.vehicle].turn;
       drive.noJump = me.vehicle === "boat";
       // A smart trainer (SportSeiza) sets the speed itself, and hears the slope.
       const reading = latestReading();
@@ -506,8 +507,8 @@ export function ExerLayer({ selfId, players, getSelfPosition, selfSeated }: { se
       // A moped's engine, heard nearby, putting along faster as it goes.
       const distance = camera.getWorldPosition(v1).distanceTo(vrm.scene.getWorldPosition(v2));
       if ((h.vehicle === "moped" || h.vehicle === "rover" || h.vehicle === "boat") && distance < ENGINE_RANGE) {
-        // (The bangka's long-tail putters as a moped's does.)
-        h.engine ??= h.vehicle === "rover" ? startRover() : startEngine();
+        // (The rover hums through the suit; the bangka puts along on the water.)
+        h.engine ??= h.vehicle === "rover" ? startRover() : h.vehicle === "boat" ? startBoatEngine() : startEngine();
         if (h.engine && frame - h.engineAt > 0.1) {
           h.engineAt = frame;
           h.engine.set(h.speed, shown * (1 - distance / ENGINE_RANGE));

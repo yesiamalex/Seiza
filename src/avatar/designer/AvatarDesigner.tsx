@@ -44,7 +44,7 @@ const TOP_LABELS: Bilingual<TopStyle> = {
   dress: ["Dress", "ワンピース"],
 };
 const BOTTOM_LABELS: Bilingual<BottomStyle> = { pants: ["Pants", "パンツ"], shorts: ["Shorts", "ショートパンツ"], skirt: ["Skirt", "スカート"] };
-const ACCESSORY_LABELS: Bilingual<Accessory> = { glasses: ["Glasses", "メガネ"], cap: ["Cap", "キャップ"], headphones: ["Headphones", "ヘッドホン"], tie: ["Tie", "ネクタイ"], hairclip: ["Hair clips", "ヘアピン"], ribbon: ["Ribbon", "リボン"], earrings: ["Earrings", "ピアス"], beanie: ["Beanie", "ニット帽"], tuft: ["Triangle tuft", "三角アホ毛"] };
+const ACCESSORY_LABELS: Bilingual<Accessory> = { glasses: ["Glasses", "メガネ"], cap: ["Cap", "キャップ"], headphones: ["Headphones", "ヘッドホン"], tie: ["Tie", "ネクタイ"], hairclip: ["Hair clips", "ヘアピン"], ribbon: ["Ribbon", "リボン"], earrings: ["Earrings", "ピアス"], beanie: ["Beanie", "ニット帽"], tuft: ["Triangle tuft", "三角アホ毛"], mustache: ["Mustache", "口ひげ"] };
 const EXPRESSION_LABELS: Record<string, [string, string]> = {
   neutral: ["neutral", "ふつう"],
   happy: ["happy", "うれしい"],

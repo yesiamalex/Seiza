@@ -210,6 +210,93 @@ export function startEngine(): Engine | null {
 }
 
 /**
+ * A bangka's long-tail: one cylinder, so a put-put you can count at idle,
+ * quickening with the speed. Each firing is a pop of exhaust (noise in a
+ * low band, gated by a pulse at the firing rate, softened so the gate
+ * doesn't click), over the block's low buzz at twice that; and under it
+ * the water: the wash along the hull, rising with the speed, swelling and
+ * easing with the waves.
+ */
+export function startBoatEngine(): Engine | null {
+  const output = sfxOutput();
+  if (!output || output.ctx.state !== "running") return null;
+  const { ctx } = output;
+  const out = ctx.createGain();
+  out.gain.value = 0;
+  out.connect(output.out);
+  const soften = ctx.createBiquadFilter();
+  soften.type = "lowpass";
+  soften.frequency.value = 900;
+  soften.connect(out);
+  // The exhaust's pops.
+  const exhaust = ctx.createBufferSource();
+  exhaust.buffer = noiseBuffer(ctx);
+  exhaust.loop = true;
+  const band = ctx.createBiquadFilter();
+  band.type = "bandpass";
+  band.frequency.value = 260;
+  band.Q.value = 1.3;
+  const gate = ctx.createGain();
+  gate.gain.value = 0.5;
+  const pulse = ctx.createOscillator();
+  pulse.type = "square";
+  pulse.frequency.value = 9;
+  const pulseDepth = ctx.createGain();
+  pulseDepth.gain.value = 0.5;
+  pulse.connect(pulseDepth).connect(gate.gain);
+  exhaust.connect(band).connect(gate).connect(soften);
+  // The block's buzz.
+  const buzz = ctx.createOscillator();
+  buzz.type = "sawtooth";
+  buzz.frequency.value = 18;
+  const buzzFilter = ctx.createBiquadFilter();
+  buzzFilter.type = "lowpass";
+  buzzFilter.frequency.value = 220;
+  const buzzGain = ctx.createGain();
+  buzzGain.gain.value = 0.35;
+  buzz.connect(buzzFilter).connect(buzzGain).connect(soften);
+  // The water.
+  const water = ctx.createBufferSource();
+  water.buffer = noiseBuffer(ctx);
+  water.loop = true;
+  const wash = ctx.createBiquadFilter();
+  wash.type = "lowpass";
+  wash.frequency.value = 700;
+  const washGain = ctx.createGain();
+  washGain.gain.value = 0;
+  const swell = ctx.createOscillator();
+  swell.frequency.value = 0.35;
+  const swellDepth = ctx.createGain();
+  swellDepth.gain.value = 0.25;
+  const washLevel = ctx.createGain();
+  washLevel.gain.value = 1;
+  swell.connect(swellDepth).connect(washLevel.gain);
+  water.connect(wash).connect(washLevel).connect(washGain).connect(out);
+  const sources: AudioScheduledSourceNode[] = [exhaust, pulse, buzz, water, swell];
+  for (const s of sources) s.start();
+  return {
+    set(speed, level) {
+      const t = ctx.currentTime;
+      const rev = Math.min(1, speed / 5.8);
+      pulse.frequency.setTargetAtTime(9 + 13 * rev, t, 0.3);
+      buzz.frequency.setTargetAtTime(18 + 26 * rev, t, 0.3);
+      band.frequency.setTargetAtTime(260 + 160 * rev, t, 0.3);
+      soften.frequency.setTargetAtTime(900 + 700 * rev, t, 0.3);
+      washGain.gain.setTargetAtTime(0.05 + 0.4 * rev, t, 0.3);
+      wash.frequency.setTargetAtTime(500 + 900 * rev, t, 0.3);
+      out.gain.setTargetAtTime(level * (0.1 + 0.08 * rev), t, 0.1);
+    },
+    stop() {
+      out.gain.setTargetAtTime(0, ctx.currentTime, 0.05);
+      setTimeout(() => {
+        for (const s of sources) s.stop();
+        out.disconnect();
+      }, 400);
+    },
+  };
+}
+
+/**
  * The Moon rover, as its driver hears it: there's no air to carry sound,
  * so it comes up through the seat and the suit, muffled. Its electric
  * drive motors' whine, rising with the speed (two sines an octave apart,

@@ -33,7 +33,7 @@ const ISKO_LOOK = encodeAvatarSpec({
   bottom: "shorts",
   bottomColor: "#2f3b52",
   shoeColor: "#3a2a20",
-  accessories: ["cap"],
+  accessories: ["cap", "mustache"],
   accessoryColor: "#e94f3d",
   height: 0.97,
   build: 1.02,

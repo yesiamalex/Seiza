@@ -3,7 +3,7 @@ import { VRM, VRMHumanoid, type VRM1Meta, type VRMHumanBoneName, type VRMHumanBo
 import type { AvatarSpec } from "./avatarSpec";
 import { buildDesignerExpressions, type DesignerFaceParts } from "./designerExpressions";
 import { chainWeights, sampleProfile, sweepGeometry, type ProfileKey } from "./designerBody";
-import { decalMaterial, faceDecalGeometry, paintBlush, paintBrow, paintClosedEye, paintEye, paintMouth, headFaceSurface, sculptedHeadGeometry } from "./designerFace";
+import { decalMaterial, faceDecalGeometry, paintBlush, paintBrow, paintClosedEye, paintEye, paintMouth, paintMustache, headFaceSurface, sculptedHeadGeometry } from "./designerFace";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { HEAD_OFFSET, hairLock, SCALP, scalpLock, scalpPoint } from "./designerHair";
 import { mergeParts, OUTLINE_WIDTH, outlineMaterial, rigidPart, torsoPanel } from "./designerMesh";
@@ -464,6 +464,11 @@ export function buildDesignerVrm(spec: AvatarSpec): VRM {
   mouth.name = "mouth";
   mouth.scale.y = 0.42;
   face(mouthDecal.geometry, decalMaterial(paintMouth()), [0, 0, 0], [0, 0, 0], [1, 1, 1], mouth);
+  if (spec.accessories.includes("mustache")) {
+    // Just over the mouth, not in its group: it stays put as the lips part.
+    const mustache = faceDecalGeometry(headSurface, 0, -0.067, 0.058, 0.016, 0.0017);
+    face(mustache.geometry, decalMaterial(paintMustache(spec.hairColor)), mustache.origin);
+  }
 
   // ---- hair -----------------------------------------------------------------
   // A cap over the crown and one over the back give the hair its volume;

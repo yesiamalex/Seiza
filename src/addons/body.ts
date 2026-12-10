@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { setWorldQuaternion, solveTwoBone, type BodyRig, type PoseOverlay } from "../xr/body/bodyIk";
+import { selfViewStore } from "../xr/body/selfViewStore";
 import type { HandTarget } from "./rig";
 
 /**
@@ -178,6 +179,13 @@ export function poseBody(rig: BodyRig, overlay: PoseOverlay, pose: BodyPose, wei
   const hipTurn = pose.twist * HIP_SHARE * withLegs;
   if (withLegs > 0 && rig.hips.parent) {
     offset.set(0, 0, 0).addScaledVector(up, -pose.drop).addScaledVector(right, pose.shiftX).addScaledVector(back, pose.shiftZ).multiplyScalar(eye * withLegs);
+    // Your own avatar: on a screen your first-person eye follows it down
+    // (selfViewStore.bodyShift); in a headset, which is your head, it stays
+    // under you instead of sinking away from it.
+    if (rig.scene === selfViewStore.avatar) {
+      if (selfViewStore.presenting) offset.set(0, 0, 0);
+      else selfViewStore.bodyShift.add(offset);
+    }
     if (offset.lengthSq() > 1e-10) {
       rig.hips.getWorldPosition(hips).add(offset);
       rig.hips.parent.updateWorldMatrix(true, false);

@@ -1285,6 +1285,8 @@ export function surfaceAt(x: number, z: number): FloorSurface {
   // win over the outdoor default underneath it.
   if (Math.hypot(x - POND_CENTER[0], z - POND_CENTER[1]) <= POND_WATER_RADIUS) return "water";
   if (contains(TATAMI, x, z)) return "tatami";
+  // The pier is boards over the water: the rooms' wooden steps, not a splash.
+  if (onPier(x, z)) return "wood";
   if (onShore(x, z)) return x - coastX(z) > SHORE.toWater ? "water" : "grass";
   // The garden is gravel and stepping stones rather than floorboards.
   if (contains(OUTDOOR, x, z) || onSteps(x, z)) return "stone";
