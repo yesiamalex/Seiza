@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, rmSync, statSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { extname, resolve } from "node:path";
 import { defineConfig, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
@@ -46,12 +46,88 @@ function serveWorldFolders(): Plugin {
   };
 }
 
+/**
+ * Makes Seiza installable as an app (a phone's home screen, a computer's
+ * apps, a headset's library where its browser offers that): a web app
+ * manifest, named and drawn for the world being built.
+ *
+ * A world's build (worlds/<id>/build.mjs) runs this build with
+ * VITE_SEIZA_WORLD_ID set, so installing Seizora gives "Seizora" with its
+ * own icon; Seiza's default world is "Seiza". The icons are pictures drawn
+ * once and committed (scripts/app-icons.mjs), so a build only copies them.
+ * No service worker: the app needs the network for its rooms anyway, and a
+ * cached old version is the classic way an installed web app breaks after
+ * a deploy.
+ */
+function appManifest(): Plugin {
+  const worldId = process.env.VITE_SEIZA_WORLD_ID || "default";
+  const worldDir = worldId === "default" ? resolve(__dirname, "public", "worlds", "default") : resolve(__dirname, "worlds", worldId, "world");
+  const iconDir = worldId === "default" ? null : resolve(__dirname, "worlds", worldId, "icons");
+  const manifest = () => {
+    let displayName = "Seiza";
+    try {
+      displayName = JSON.parse(readFileSync(resolve(worldDir, "world.json"), "utf8")).displayName ?? displayName;
+    } catch {
+      // No world config here: Seiza's name.
+    }
+    // "Seizora — Solar Futures Lab": the name before the dash, under an icon.
+    const short = worldId === "default" ? "Seiza" : displayName.split(" — ")[0];
+    const icon = (src: string, sizes: string, purpose: string) => ({ src, sizes, type: "image/png", purpose });
+    return JSON.stringify(
+      {
+        id: "/",
+        name: worldId === "default" ? "Seiza" : displayName,
+        short_name: short,
+        description: "Meet as avatars in shared 3D worlds, on a phone, a laptop, or a VR headset.",
+        start_url: "/",
+        scope: "/",
+        display: "standalone",
+        orientation: "any",
+        background_color: "#111111",
+        theme_color: "#111111",
+        icons: [icon("/icons/app-192.png", "192x192", "any"), icon("/icons/app-512.png", "512x512", "any"), icon("/icons/app-maskable-512.png", "512x512", "maskable")],
+      },
+      null,
+      2
+    );
+  };
+  return {
+    name: "seiza-app-manifest",
+    configureServer(server) {
+      server.middlewares.use((req, res, next) => {
+        const path = req.url?.split("?")[0];
+        if (path === "/manifest.webmanifest") {
+          res.setHeader("Content-Type", "application/manifest+json");
+          res.end(manifest());
+          return;
+        }
+        // A world's own icons over Seiza's, as in its build.
+        const icon = path?.match(/^\/icons\/([a-z0-9-]+\.png)$/)?.[1];
+        if (icon && iconDir && existsSync(resolve(iconDir, icon))) {
+          res.setHeader("Content-Type", "image/png");
+          res.end(readFileSync(resolve(iconDir, icon)));
+          return;
+        }
+        next();
+      });
+    },
+    writeBundle(options) {
+      const out = options.dir ?? resolve(__dirname, "dist");
+      writeFileSync(resolve(out, "manifest.webmanifest"), manifest());
+      if (iconDir && existsSync(iconDir)) {
+        mkdirSync(resolve(out, "icons"), { recursive: true });
+        for (const file of readdirSync(iconDir)) copyFileSync(resolve(iconDir, file), resolve(out, "icons", file));
+      }
+    },
+  };
+}
+
 // Static frontend dev server only. The Worker (worker/index.ts, which
 // also hosts the room server as a bound Durable Object — worker/room.ts)
 // runs separately via `npm run worker:dev` — see DOCS.md's "Local
 // development" section.
 export default defineConfig({
-  plugins: [react(), excludeLocalOnlyAssets(), serveWorldFolders()],
+  plugins: [react(), excludeLocalOnlyAssets(), serveWorldFolders(), appManifest()],
   build: {
     outDir: "dist",
     sourcemap: true,
