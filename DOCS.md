@@ -307,7 +307,10 @@ guarantee yet.
     accessories, height, and build, with presets such as businessman,
     businesswoman, and casual. Designed avatars are generated in code and
     shared as a few hundred bytes of settings, so there's nothing to upload
-    and no license to check.
+    and no license to check. A first visit starts as a random design, every
+    part drawn on its own (the designer's Dice), so newcomers don't all
+    arrive as the same character; `defaultAvatarUrl` in `world.json` sets
+    one look instead, and a returning visitor gets their own back.
   - **Presets:** the deployment's own `.vrm` files, listed in `world.json`.
     The default world includes four CC0 VRoid Studio samples.
   - **Upload VRM:** your own VRM 0.x or 1.0 file, stored in the deployer's KV
@@ -670,7 +673,18 @@ world has one on the meadow, to each of the other worlds:
   metres between them (default 2.6).
 - `labelJa` and `blurbJa` are shown to visitors who chose Japanese.
 - In a headset, which can't open another site, the card says to exit VR
-  first. For example, you can turn off in-world
+  first.
+
+The same line runs as a departures board, the Seikansen, in every world:
+**Other worlds** under **Enter world** on the join screen, and again at the
+foot of the people panel once you're in. It lists every world with its icon
+and blurb and marks the one you're in; **Board** opens the next in a new
+tab, taking your name and a designed avatar along, and this one stays open. Its stops are the default world's
+`portals` with Seiza first (`src/worlds/seikansen.ts`), so adding a world
+there adds it to every board; a test checks that each world under
+`worlds/` is on the line.
+
+Other fields switch things off. For example, you can turn off in-world
 editing with `editingEnabled: false`, or avatar uploads with
 `allowAvatarUpload: false`.
 
@@ -1358,8 +1372,11 @@ adds its own coloured button to the bar while it is on.
   to get off. The moped's engine putters, rising with its speed, for anyone
   within 28 m (a few Web Audio nodes, no samples), and its headlight shines
   a soft beam that brightens at night; your own moped's is also a real
-  spotlight (one, no shadows, only while you ride it). On a keyboard Esc gets off; everyone has a Get off button on the
-  ride's bar at the top. The panel shows speed, distance, climb, and the
+  spotlight (one, no shadows, only while you ride it). On a keyboard Esc gets off, and on a computer there's a Get off
+  button on the ride's bar at the top. On a phone, Get off and the bell or
+  horn are round buttons above the jump button, in the same column as
+  Fantasy's attack and guard and fishing's Cast, and they fade while a
+  panel is open. The panel shows speed, distance, climb, and the
   slope. Rides are kept on your device. Real equipment plugs in through
   SportSeiza (`src/addons/sport/`): a connected smart trainer moves you at
   its speed and is told the slope every second.

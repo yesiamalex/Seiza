@@ -22,7 +22,8 @@ any:
   To use your own space, set `sceneUrl` in `world.json` to any glTF 2.0 file.
   If it fails to load, the app falls back to the built-in rooms.
 - **Everyone gets an avatar.** Because `defaultAvatarUrl` is empty, a
-  first-time visitor starts with the designer's default look. They can pick a
+  first-time visitor starts as a random designer look, every part drawn on its
+  own. They can pick a
   designer preset (businessman, businesswoman, casual, student, or creative),
   customize one, choose a VRM preset, or upload their own `.vrm` file.
   Designer avatars are generated in code, so there's no file to license.
@@ -51,7 +52,7 @@ any:
 | `meadowTree` | Optional. The tree on the meadow, which stands in every world on the built-in grounds and changes with the seasons, at x 14, z 47. `{ "x": -12, "z": 46 }` moves it (Seisugbo does, for its covered court); `false` removes it. |
 | `spawnPoint` | Where players appear, as `{ "x", "y", "z" }`. |
 | `spawnRotationY` | Optional. Which way they face on arrival, in radians (0 looks toward -Z). |
-| `defaultAvatarUrl` | A `.vrm` URL for first-time visitors, or `""` for the designer's default look. |
+| `defaultAvatarUrl` | A `.vrm` URL for first-time visitors, or `""` for a random designer look. |
 | `defaultAvatars` | Optional `.vrm` presets: `[{ "label", "url", "author"?, "license"?, "licenseUrl"? }]`. The optional fields appear as a credit line. |
 | `enabledGestures` | Optional. A list of built-in gesture names to offer. Leave it out to offer all of them. |
 | `customGestures` | Optional `.vrma` clips: `[{ "name", "label", "url", "fullBody"?, "hold"? }]`. See `public/gestures/README.md`. |
