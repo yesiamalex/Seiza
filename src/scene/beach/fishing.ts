@@ -13,6 +13,7 @@
  * happens.
  */
 import { createStore } from "../../addons/store";
+import { trophyEvent } from "../../trophies/trophies";
 import { noiseHit, toneHit, voice } from "../../addons/sound";
 import { FISH, fishById, holdChance, pickFish, sizeOf, type FishKind } from "./fish";
 
@@ -104,12 +105,14 @@ export function strike() {
   if (Math.random() > holdChance(kind)) {
     set({ phase: "result", since: now(), result: null, hooked: null });
     gotAwaySound();
+    trophyEvent("fish.escape");
     return;
   }
   const size = sizeOf(kind, Math.random);
   const { first, best } = record({ kind, cm: size.cm });
   set({ phase: "result", since: now(), result: { kind, ...size, first, best }, hooked: null });
   caughtSound(kind.rarity, !!kind.junk);
+  trophyEvent("fish.catch", { id: kind.id, n: size.cm });
 }
 
 export function reelIn() {
@@ -142,6 +145,7 @@ export function tickFishing() {
     // Too slow: it took the bait and went. Cast again.
     set({ phase: "result", since: t, hooked: null, result: null });
     gotAwaySound();
+    trophyEvent("fish.escape");
   }
 }
 

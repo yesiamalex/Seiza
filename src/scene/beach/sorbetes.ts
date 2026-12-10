@@ -6,6 +6,7 @@
  */
 import type { Knowledge, Persona, Topic } from "../../guides/brain";
 import { createStore } from "../../addons/store";
+import { trophyEvent } from "../../trophies/trophies";
 import { noiseHit, toneHit, voice } from "../../addons/sound";
 import { FISH } from "./fish";
 import { busyConsuming, consume } from "../../avatar/heat";
@@ -94,6 +95,7 @@ export function buy(flavors: string[], holder: "cone" | "bun"): boolean {
   if (!flavors.length || busyConsuming()) return false;
   sorbetes.set({ menu: false, scoop: { flavors: flavors.slice(0, 3), holder, at: performance.now() } });
   bell();
+  trophyEvent("sorbetes.buy");
   return consume("sorbetes");
 }
 

@@ -8,6 +8,7 @@ import { logRide } from "../sport/strava";
 import { VEHICLE_SPECS, VEHICLES, type Vehicle } from "./vehicles";
 import { addonSeats, getAddonAvatar } from "../avatars";
 import type { Seat } from "../../scene/layout";
+import { trophyEvent } from "../../trophies/trophies";
 
 /**
  * ExerSeiza's state: what this visitor rides, and how the ride is going.
@@ -42,7 +43,10 @@ export function setVehicle(vehicle: Vehicle | null) {
   const before = ride.get();
   if (before.vehicle === vehicle) return;
   releaseBell();
-  // The ride that just ended, kept on this device (SportSeiza's log).
+  // The ride that just ended, kept on this device (SportSeiza's log), and
+  // its distance toward a trophy; then the new one, toward the others.
+  if (before.vehicle) trophyEvent("ride.distance", { n: before.distance });
+  if (vehicle) trophyEvent(`ride.${vehicle}`);
   if (before.vehicle)
     logRide({ vehicle: before.vehicle, distance: Math.round(before.distance), climb: Math.round(before.climb), seconds: Math.round((Date.now() - before.startedAt) / 1000), startedAt: before.startedAt, world: typeof location === "undefined" ? "" : location.hostname });
   ride.set((s) => ({ ...s, vehicle, speed: 0, gradient: 0, distance: 0, climb: 0, startedAt: Date.now() }));

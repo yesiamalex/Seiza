@@ -539,3 +539,27 @@ export function FireworkIcon(props: IconProps) {
     </Svg>
   );
 }
+
+/** A trophy cup: the trophy page. */
+export function TrophyIcon(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path d="M8 4h8v5a4 4 0 0 1-8 0z" />
+      <path d="M8 6H5.5a2.5 2.5 0 0 0 2.6 3.6" />
+      <path d="M16 6h2.5a2.5 2.5 0 0 1-2.6 3.6" />
+      <path d="M12 13v3.5" />
+      <path d="M8.5 20h7l-1-3.5h-5z" />
+    </Svg>
+  );
+}
+
+/** Share: a box with an arrow leaving it. */
+export function ShareIcon(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path d="M12 3v12" />
+      <path d="M8 7l4-4 4 4" />
+      <path d="M6 11H5v9h14v-9h-1" />
+    </Svg>
+  );
+}

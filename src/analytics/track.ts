@@ -3,6 +3,8 @@
  * an artwork opened, a card read. Only counted, by how many people and how
  * often; nothing about who. Sent only where the room keeps counts.
  */
+import { trophyEvent } from "../trophies/trophies";
+
 let send: ((key: string, label?: string) => void) | null = null;
 const lastSent = new Map<string, number>();
 
@@ -16,6 +18,8 @@ export function connectTrack(next: ((key: string, label?: string) => void) | nul
  *  what it's called, as people see it (the dashboard shows it instead of the
  *  key). Repeats within 3 s count once. */
 export function track(key: string, label?: string) {
+  // Trophies hear of it first, analytics on or off (nothing leaves the device for those).
+  trophyEvent(key);
   if (!send) return;
   const clean = key.toLowerCase().replace(/[^a-z0-9._-]+/g, "-").replace(/^[^a-z0-9]+/, "").slice(0, 48);
   if (!clean) return;

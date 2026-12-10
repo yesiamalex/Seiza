@@ -117,6 +117,8 @@ import { AVATAR_DESIGN_PRESETS } from "./avatar/designer/avatarSpec";
 import { deliverWorldMessage, hasWorldModule, unwrapWorldMessage, WorldExtension, WorldOverlay, wrapWorldMessage } from "./worlds/WorldExtension";
 import { addonSeats } from "./addons/avatars";
 import { connectTrack } from "./analytics/track";
+import { openTrophies, trophies, trophyEvent } from "./trophies/trophies";
+import { TrophiesPanel, TrophyButton, TrophyToast } from "./trophies/TrophiesPanel";
 import { AddonBarButtons, AddonOverlay, AddonScene, addonHandsBusy, addonHoldsClicks, connectAddonBus, ridingNow, useAddonRideScale, LOCAL_AVATAR, RoomFilters, RoomModes, setAddonAvatar, useAddonRooted, useAddonXrSections } from "./addons";
 import { PortalCard, Portals } from "./worlds/Portals";
 import { BAR_LABEL_CLASS, barButtonActiveStyle, barButtonStyle, inputStyle, panelStyle, pillButtonStyle, primaryButtonStyle } from "./ui/styles";
@@ -751,6 +753,7 @@ export default function App() {
       }
       seatRef.current = target;
       setSeat(target);
+      trophyEvent("sit", { id: target.id });
       const lying = target.pose === "lie" && lieGesture;
       applyPosture(lying ? lieGesture : sitGesture);
       // Lying, the view starts straight up the body (see PlayerRig).
@@ -849,6 +852,10 @@ export default function App() {
       }
       if (event.key === "?") {
         setGuideOpen((open) => !open);
+        return;
+      }
+      if (event.code === "KeyY" && !event.repeat) {
+        openTrophies(!trophies.get().open);
         return;
       }
       // Crouch, held rather than toggled. Z and not Ctrl: crouch-walking
@@ -1004,6 +1011,9 @@ export default function App() {
   const heatReactions = useHeatReactions() && heatOn;
   const localHeat = useHeatStage(LOCAL_HEAT);
   const seiza = useSeizaEndurance(posture?.name === SEIZA_GESTURE_NAME && seizaReactions);
+  useEffect(() => {
+    if (seiza.phase) trophyEvent(`seiza.${seiza.phase}`);
+  }, [seiza.phase]);
   // Off also means others never see this avatar doze: tell the room, on
   // every (re)connection, since a new connection starts without the flag.
   useEffect(() => {
@@ -1480,6 +1490,12 @@ export default function App() {
   const rideScale = useAddonRideScale(worldState);
   // How a headset player moves, turns, and feels things (src/xr/controls.ts).
   const xrControls = useXrControls();
+
+  // A world visited (once joined: the join screen isn't a visit).
+  const visitedWorld = joined ? world?.id : undefined;
+  useEffect(() => {
+    if (visitedWorld) trophyEvent("world", { id: visitedWorld });
+  }, [visitedWorld]);
 
   if (worldError) return <CenteredMessage text={L(`Couldn't load world: ${worldError.message}`, `ワールドを読み込めませんでした:${worldError.message}`)} />;
   if (!world) return <CenteredMessage text={L("Loading world…", "ワールドを読み込み中…")} />;
@@ -1993,6 +2009,7 @@ export default function App() {
               >
                 ?
               </button>
+              <TrophyButton />
               <GraphicsToggle compact style={{ height: 36, flexShrink: 0, pointerEvents: "auto", padding: "0 10px", fontSize: 13 }} />
               <LangToggle style={{ height: 36, flexShrink: 0, pointerEvents: "auto" }} />
             </TopCenterCluster>
@@ -2266,6 +2283,8 @@ export default function App() {
           to leave the screen — see Toast.tsx for why that's stated so
           firmly. Whichever is showing is the one `onDismiss` clears. */}
       <ControlsGuide open={guideOpen} onClose={() => setGuideOpen(false)} touch={showTouchControls} />
+      <TrophiesPanel />
+      <TrophyToast ready={arrived} />
       {seiza.startedAt != null && seizaView !== "badge" && (
         <SeizaTimer
           startedAt={seiza.startedAt}

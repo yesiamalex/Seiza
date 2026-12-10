@@ -12,6 +12,7 @@ import { panelStyle, pillButtonStyle } from "../../ui/styles";
 import { cast, fishing, fishLog, KINDS, kindsCaught, openLog, reelIn, strike, totalCaught } from "./fishing";
 import { FISH, RARITY_LABEL, type FishKind } from "./fish";
 import { BookIcon, FishingRodIcon, ReelIcon, StrikeIcon } from "../../ui/icons";
+import { motion, usePresence } from "../../ui/motion";
 import { JUMP_COLUMN_HEIGHT_CSS, TOUCH_WRAPPER_BOTTOM_OFFSET_PX } from "../../player/touchControlsMetrics";
 
 /** A fish, drawn: its body (slim, deep or long), its tail and fins, its pattern, an eye. */
@@ -57,21 +58,26 @@ const RARITY_COLOR = ["", "#b9c2cc", "#7cd992", "#6fb6ff", "#ffcf5a"];
 
 function CatchCard() {
   const s = useStore(fishing);
-  if (s.phase !== "result") return null;
-  const c = s.result;
+  // Eased in, and out again (the catch it showed kept for its way out).
+  const [shown, closing, last] = usePresence(s.phase === "result", { c: s.result });
+  if (!shown || !last) return null;
+  const c = last.c;
+  const m = motion("modal", closing);
   const name = (k: FishKind) => L(k.en, k.ja);
   const short = typeof window !== "undefined" && window.innerHeight < 520;
   return (
     // Centred, and never taller than the screen: on a phone held sideways
     // (360 px or so) the card at 16% down ran off the bottom, its buttons too.
-    <div role="dialog" aria-label={L("Your catch: Seisda", "釣果:セイスダ")} style={{ ...panelStyle, position: "fixed", left: "50%", top: "50%", transform: "translate(-50%, -50%)", width: "min(320px, calc(100vw - 32px))", maxHeight: "calc(100svh - 24px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px))", overflowY: "auto", boxSizing: "border-box", padding: short ? 10 : 16, display: "flex", flexDirection: "column", alignItems: "center", gap: short ? 3 : 6, zIndex: 40, textAlign: "center" }}>
+    <div role="dialog" aria-label={L("Your catch: Seisda", "釣果:セイスダ")} className={m.className} style={{ ...m.style, pointerEvents: closing ? "none" : undefined, ...panelStyle, position: "fixed", left: "50%", top: "50%", transform: "translate(-50%, -50%)", width: "min(320px, calc(100vw - 32px))", maxHeight: "calc(100svh - 24px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px))", overflowY: "auto", boxSizing: "border-box", padding: short ? 10 : 16, display: "flex", flexDirection: "column", alignItems: "center", gap: short ? 3 : 6, zIndex: 40, textAlign: "center" }}>
       {c ? (
         <>
           <div style={{ display: "flex", gap: 6, minHeight: 20 }}>
             {c.first && !c.kind.junk && <span style={badge("#ffcf5a")}>{L("New!", "初!")}</span>}
             {c.best && <span style={badge("#7cd992")}>{L("Biggest yet!", "自己ベスト!")}</span>}
           </div>
-          <FishPicture kind={c.kind} width={short ? 110 : 180} />
+          <div {...motion("rise", false, 90)}>
+            <FishPicture kind={c.kind} width={short ? 110 : 180} />
+          </div>
           <strong style={{ fontSize: 19 }}>{name(c.kind)}</strong>
           <span style={{ fontSize: 13, opacity: 0.8 }}>{c.kind.fil}</span>
           {!c.kind.junk && (
@@ -111,9 +117,11 @@ const badge = (color: string): CSSProperties => ({ background: color, color: "#1
 function FishLogPanel() {
   const s = useStore(fishing);
   const log = useStore(fishLog);
-  if (!s.logOpen) return null;
+  const [shown, closing] = usePresence(s.logOpen);
+  if (!shown) return null;
+  const m = motion("modal", closing);
   return (
-    <div role="dialog" aria-label={L("Fish log", "釣りの記録")} style={{ ...panelStyle, position: "fixed", left: "50%", top: "50%", transform: "translate(-50%, -50%)", width: "min(560px, calc(100vw - 24px))", maxHeight: "min(calc(100svh - 24px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)), 640px)", overflowY: "auto", boxSizing: "border-box", padding: 16, zIndex: 41 }}>
+    <div role="dialog" aria-label={L("Fish log", "釣りの記録")} className={m.className} style={{ ...m.style, pointerEvents: closing ? "none" : undefined, ...panelStyle, position: "fixed", left: "50%", top: "50%", transform: "translate(-50%, -50%)", width: "min(560px, calc(100vw - 24px))", maxHeight: "min(calc(100svh - 24px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)), 640px)", overflowY: "auto", boxSizing: "border-box", padding: 16, zIndex: 41 }}>
       <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 10 }}>
         <strong style={{ fontSize: 17, flex: 1 }}>
           Seisda · {L("Fish log", "釣りの記録")} · {kindsCaught(log)}/{KINDS} {L("kinds", "種")} · {totalCaught(log)} {L("caught", "匹")}
@@ -123,10 +131,11 @@ function FishLogPanel() {
         </button>
       </div>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(150px, 1fr))", gap: 8 }}>
-        {FISH.map((f) => {
+        {FISH.map((f, k) => {
           const e = log[f.id];
+          const rise = motion("rise", false, 40 + k * 22);
           return (
-            <div key={f.id} style={{ background: "rgba(255,255,255,0.05)", border: `1px solid ${e ? RARITY_COLOR[f.rarity] + "66" : "rgba(255,255,255,0.08)"}`, borderRadius: 10, padding: 8, display: "flex", flexDirection: "column", alignItems: "center", gap: 2, textAlign: "center" }}>
+            <div key={f.id} className={rise.className} style={{ ...rise.style, background: "rgba(255,255,255,0.05)", border: `1px solid ${e ? RARITY_COLOR[f.rarity] + "66" : "rgba(255,255,255,0.08)"}`, borderRadius: 10, padding: 8, display: "flex", flexDirection: "column", alignItems: "center", gap: 2, textAlign: "center" }}>
               <FishPicture kind={f} width={110} dark={!e} />
               <strong style={{ fontSize: 13 }}>{e ? L(f.en, f.ja) : "???"}</strong>
               <span style={{ fontSize: 11.5, opacity: 0.75 }}>{e ? f.fil : L(...RARITY_LABEL[f.rarity])}</span>
@@ -150,7 +159,6 @@ export function FishingHud({ touch = false }: { touch?: boolean }) {
   useLang();
   const s = useStore(fishing);
   const log = useStore(fishLog);
-  if (!s.spot && !s.logOpen) return null;
   const biting = s.phase === "bite";
   const out = s.phase === "cast" || s.phase === "waiting" || biting;
   const label = biting ? L("Strike!", "合わせる!") : out ? L("Reel in", "巻き取る") : L("Cast", "投げる");

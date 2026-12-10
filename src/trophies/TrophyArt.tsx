@@ -1,0 +1,491 @@
+/**
+ * A trophy, drawn: a medal on two ribbons. Its rim a scalloped rosette in
+ * its tier's metal, a knurled ring inside that, then an enamel disc in its
+ * own colour with its picture (the motif) in cream, a shine across it, and
+ * on top a knot (bronze), a gem (silver), a crown (gold) or a star
+ * (platinum), with sparkles for the best two. Plain SVG: crisp at any size,
+ * nothing to load. Greyed out (by the page's CSS) until earned.
+ */
+import { useId, type ReactNode } from "react";
+import type { Tier, Trophy } from "./trophies";
+
+const METAL: Record<Tier, [string, string, string, string]> = {
+  // highlight, light, mid, shadow
+  bronze: ["#ffe2c4", "#e9a46c", "#b56a35", "#6e3a17"],
+  silver: ["#ffffff", "#e4e9ef", "#a9b3be", "#5e6874"],
+  gold: ["#fffbe0", "#ffd75e", "#d99a22", "#8a5a10"],
+  platinum: ["#ffffff", "#d9f1ff", "#a9b8f0", "#6a6aa8"],
+};
+const CREAM = "#fff6e2";
+
+/** The scalloped rosette's outline: `n` bumps round a circle. */
+function rosette(cx: number, cy: number, r: number, bump: number, n: number) {
+  let d = "";
+  for (let i = 0; i <= n * 4; i++) {
+    const a = (i / (n * 4)) * Math.PI * 2 - Math.PI / 2;
+    const rr = r + bump * Math.max(0, Math.cos(((i % 4) / 4) * Math.PI * 2)) ** 0.6;
+    d += `${i ? "L" : "M"}${(cx + Math.cos(a) * rr).toFixed(2)} ${(cy + Math.sin(a) * rr).toFixed(2)}`;
+  }
+  return d + "Z";
+}
+
+/** A four-pointed sparkle. */
+const sparkle = (x: number, y: number, s: number) => `M${x} ${y - s} Q${x + s * 0.18} ${y - s * 0.18} ${x + s} ${y} Q${x + s * 0.18} ${y + s * 0.18} ${x} ${y + s} Q${x - s * 0.18} ${y + s * 0.18} ${x - s} ${y} Q${x - s * 0.18} ${y - s * 0.18} ${x} ${y - s}Z`;
+
+export function TrophyArt({ trophy, size = 96 }: { trophy: Trophy; size?: number }) {
+  const uid = useId().replace(/:/g, "");
+  const [hi, light, mid, dark] = METAL[trophy.tier];
+  const id = (k: string) => `t${uid}${k}`;
+  const best = trophy.tier === "gold" || trophy.tier === "platinum";
+  return (
+    <svg viewBox="0 0 120 140" width={size} height={(size * 140) / 120} aria-hidden style={{ display: "block", overflow: "visible" }}>
+      <defs>
+        <linearGradient id={id("m")} x1="0.15" y1="0" x2="0.85" y2="1">
+          <stop offset="0" stopColor={hi} />
+          <stop offset="0.3" stopColor={light} />
+          <stop offset="0.62" stopColor={mid} />
+          <stop offset="1" stopColor={dark} />
+        </linearGradient>
+        <linearGradient id={id("r")} x1="1" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor={dark} />
+          <stop offset="0.5" stopColor={light} />
+          <stop offset="1" stopColor={mid} />
+        </linearGradient>
+        <radialGradient id={id("d")} cx="0.38" cy="0.32" r="0.8">
+          <stop offset="0" stopColor={trophy.hue} stopOpacity="0.55" />
+          <stop offset="0.45" stopColor={trophy.hue} />
+          <stop offset="1" stopColor="#0b0b12" />
+        </radialGradient>
+        {trophy.tier === "platinum" && (
+          <linearGradient id={id("p")} x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stopColor="#ffd6f2" />
+            <stop offset="0.35" stopColor="#d6f2ff" />
+            <stop offset="0.7" stopColor="#e2ffd6" />
+            <stop offset="1" stopColor="#c9c2ff" />
+          </linearGradient>
+        )}
+      </defs>
+      {/* The ribbons, behind: two tails, notched, a stripe down each. */}
+      {[-1, 1].map((side) => (
+        <g key={side} transform={`translate(60 92) rotate(${side * 16})`}>
+          <path d="M-11 0 L11 0 L11 42 L0 34 L-11 42 Z" fill={trophy.hue} stroke="#0b0b12" strokeOpacity="0.45" strokeWidth="1" />
+          <path d="M-3 0 L3 0 L3 37 L0 34.5 L-3 37 Z" fill={light} opacity="0.75" />
+        </g>
+      ))}
+      {/* The rosette, its knurled ring, the inner bezel. */}
+      <path d={rosette(60, 62, 44, 4.5, 18)} fill={`url(#${id("m")})`} stroke={dark} strokeWidth="1.2" />
+      <circle cx="60" cy="62" r="39.5" fill={`url(#${id("r")})`} stroke={dark} strokeWidth="0.8" />
+      <g stroke={dark} strokeWidth="0.9" opacity="0.55">
+        {Array.from({ length: 60 }, (_, i) => {
+          const a = (i / 60) * Math.PI * 2;
+          return <line key={i} x1={60 + Math.cos(a) * 36.2} y1={62 + Math.sin(a) * 36.2} x2={60 + Math.cos(a) * 39} y2={62 + Math.sin(a) * 39} />;
+        })}
+      </g>
+      <circle cx="60" cy="62" r="35.5" fill={trophy.tier === "platinum" ? `url(#${id("p")})` : light} stroke={dark} strokeWidth="0.8" />
+      {/* The enamel, and its picture. */}
+      <circle cx="60" cy="62" r="32.5" fill={`url(#${id("d")})`} />
+      <circle cx="60" cy="62" r="29.5" fill="none" stroke={CREAM} strokeOpacity="0.28" strokeWidth="0.8" strokeDasharray="1.5 2.4" />
+      <g transform="translate(60 62)" fill="none" stroke={CREAM} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+        {MOTIFS[trophy.motif]?.(trophy.hue) ?? MOTIFS.burst(trophy.hue)}
+      </g>
+      {/* The shine. */}
+      <path d="M33 46 A30 30 0 0 1 72 32" fill="none" stroke="#fff" strokeOpacity="0.38" strokeWidth="3" strokeLinecap="round" />
+      <path d={rosette(60, 62, 44, 4.5, 18)} fill="none" stroke="#fff" strokeOpacity="0.25" strokeWidth="0.8" transform="translate(-0.6 -0.6)" />
+      {/* On top, by tier. */}
+      <g transform="translate(60 15)">
+        {trophy.tier === "bronze" && (
+          <>
+            <ellipse cx="-6" cy="0" rx="7" ry="4" fill={`url(#${id("m")})`} stroke={dark} strokeWidth="0.9" />
+            <ellipse cx="6" cy="0" rx="7" ry="4" fill={`url(#${id("m")})`} stroke={dark} strokeWidth="0.9" />
+            <circle r="3.4" fill={mid} stroke={dark} strokeWidth="0.9" />
+          </>
+        )}
+        {trophy.tier === "silver" && (
+          <>
+            <path d="M-8 2 L0 -9 L8 2 L0 7 Z" fill="#bfe6ff" stroke={dark} strokeWidth="0.9" />
+            <path d="M-8 2 L0 -1 L8 2 M0 -9 L0 -1" stroke="#fff" strokeWidth="0.7" opacity="0.8" fill="none" />
+          </>
+        )}
+        {trophy.tier === "gold" && (
+          <>
+            <path d="M-13 5 L-15 -7 L-7 -1 L0 -11 L7 -1 L15 -7 L13 5 Z" fill={`url(#${id("m")})`} stroke={dark} strokeWidth="0.9" />
+            {[-15, 0, 15].map((x) => (
+              <circle key={x} cx={x} cy={x === 0 ? -11 : -7} r="2" fill="#e8475a" stroke={dark} strokeWidth="0.5" />
+            ))}
+            <rect x="-13" y="3" width="26" height="3.5" rx="1" fill={mid} stroke={dark} strokeWidth="0.7" />
+          </>
+        )}
+        {trophy.tier === "platinum" && <path d={sparkle(0, -2, 12)} fill={`url(#${id("p")})`} stroke={dark} strokeWidth="0.9" />}
+      </g>
+      {best && (
+        <g fill="#fff">
+          <path d={sparkle(98, 30, 5)} opacity="0.95" />
+          <path d={sparkle(22, 88, 3.5)} opacity="0.8" />
+          <path d={sparkle(92, 96, 2.6)} opacity="0.7" />
+        </g>
+      )}
+    </svg>
+  );
+}
+
+// --- the pictures in the middle: each in a 48-unit square round (0, 0) ---------------------
+
+const fish = (x: number, y: number, s = 1, fill = false): ReactNode => (
+  <g transform={`translate(${x} ${y}) scale(${s})`}>
+    <path d="M-12 0 Q-2 -9 9 0 Q-2 9 -12 0 Z" fill={fill ? CREAM : "none"} />
+    <path d="M9 0 L16 -6 L14 0 L16 6 Z" fill={CREAM} />
+    <circle cx="-6" cy="-1.5" r="1.3" fill={fill ? "#0b0b12" : CREAM} stroke="none" />
+  </g>
+);
+const burst = (x: number, y: number, r: number, n = 12): ReactNode => (
+  <g>
+    {Array.from({ length: n }, (_, i) => {
+      const a = (i / n) * Math.PI * 2;
+      return (
+        <g key={i}>
+          <line x1={x + Math.cos(a) * r * 0.3} y1={y + Math.sin(a) * r * 0.3} x2={x + Math.cos(a) * r * 0.85} y2={y + Math.sin(a) * r * 0.85} />
+          <circle cx={x + Math.cos(a) * r} cy={y + Math.sin(a) * r} r={r * 0.09 + 0.4} fill={CREAM} stroke="none" />
+        </g>
+      );
+    })}
+  </g>
+);
+const shinai = (angle: number): ReactNode => (
+  <g transform={`rotate(${angle})`}>
+    <line x1="0" y1="-21" x2="0" y2="15" strokeWidth="2.6" />
+    <line x1="-2.5" y1="-8" x2="2.5" y2="-8" />
+    <line x1="-2.5" y1="-15" x2="2.5" y2="-15" />
+    <ellipse cx="0" cy="9" rx="4.5" ry="1.6" fill={CREAM} />
+    <line x1="0" y1="10" x2="0" y2="21" strokeWidth="3.4" />
+  </g>
+);
+const star = (x: number, y: number, r: number) =>
+  `M${Array.from({ length: 10 }, (_, i) => {
+    const a = (i / 10) * Math.PI * 2 - Math.PI / 2;
+    const rr = i % 2 ? r * 0.45 : r;
+    return `${(x + Math.cos(a) * rr).toFixed(2)} ${(y + Math.sin(a) * rr).toFixed(2)}`;
+  }).join(" L")}Z`;
+const text = (t: string, y: number, size: number, weight = 900) => (
+  <text x="0" y={y} textAnchor="middle" fontSize={size} fontWeight={weight} fill={CREAM} stroke="none" style={{ fontFamily: "system-ui, 'Hiragino Sans', 'Yu Gothic', sans-serif" }}>
+    {t}
+  </text>
+);
+
+const MOTIFS: Record<string, (hue: string) => ReactNode> = {
+  hook: () => (
+    <>
+      <path d="M2 -22 L2 -8 Q2 -1 8 -1 Q13 -1 13 -6 L10 -4" />
+      {fish(-3, 10, 1.05, true)}
+      <path d="M-18 18 Q-12 15 -6 18 T6 18 T18 18" strokeWidth="1.6" opacity="0.7" />
+    </>
+  ),
+  slipper: (hue) => (
+    <g transform="rotate(-18)">
+      <path d="M-4 -21 C7 -22 11 -12 9 -2 C7 8 9 14 5 20 C1 24 -8 23 -9 16 C-10 8 -12 0 -12 -8 C-12 -16 -9 -20 -4 -21 Z" fill={CREAM} />
+      <path d="M-2 -13 L-11 1 M-2 -13 L8 0" stroke={hue} strokeWidth="3.4" />
+      <circle cx="-2" cy="-13" r="2" fill={hue} stroke="none" />
+      <path d="M-6 8 Q-2 10 3 8" stroke={hue} strokeWidth="1" opacity="0.6" />
+    </g>
+  ),
+  ruler: () => (
+    <>
+      {fish(0, -6, 1.25, true)}
+      <rect x="-21" y="8" width="42" height="9" rx="1.5" />
+      {Array.from({ length: 9 }, (_, i) => (
+        <line key={i} x1={-17 + i * 4.25} y1="8" x2={-17 + i * 4.25} y2={i % 2 ? 11 : 13} strokeWidth="1.2" />
+      ))}
+    </>
+  ),
+  splash: () => (
+    <>
+      <path d="M-6 -20 L2 -6 L10 -20 Q2 -14 -6 -20 Z" fill={CREAM} />
+      <path d="M2 -6 L2 2" />
+      <path d="M-20 8 Q-14 3 -8 8 T4 8 T16 8 T22 6" />
+      <path d="M-14 16 Q-8 12 -2 16 T10 16" strokeWidth="1.6" opacity="0.7" />
+      <circle cx="-12" cy="-4" r="1.8" fill={CREAM} stroke="none" />
+      <circle cx="14" cy="-6" r="1.4" fill={CREAM} stroke="none" />
+      <circle cx="-16" cy="-12" r="1.1" fill={CREAM} stroke="none" />
+    </>
+  ),
+  hundred: () => (
+    <>
+      {text("100", 4, 19)}
+      {fish(0, 15, 0.75)}
+      <path d="M-18 -14 L-12 -18 M18 -14 L12 -18" strokeWidth="1.6" />
+    </>
+  ),
+  marlin: () => (
+    <>
+      <path d="M-14 2 Q0 -8 14 0 Q0 8 -14 2 Z" fill={CREAM} />
+      <path d="M-13 1 L-25 -3" strokeWidth="2" />
+      <path d="M-7 -3 Q-2 -17 9 -3" />
+      <path d="M14 0 L22 -10 M14 0 L22 10" strokeWidth="2.8" />
+      <circle cx="-9" cy="0" r="1.2" fill="#0b0b12" stroke="none" />
+      <path d="M-20 16 Q-10 10 0 16 T20 16" strokeWidth="1.6" opacity="0.7" />
+    </>
+  ),
+  school: () => (
+    <>
+      {fish(-2, -12, 0.8, true)}
+      {fish(-9, 4, 0.8)}
+      {fish(8, 10, 0.8, true)}
+      <circle cx="0" cy="0" r="22" strokeWidth="1" strokeDasharray="2 3" opacity="0.6" />
+    </>
+  ),
+  wheel: () => (
+    <>
+      <circle r="17" strokeWidth="3.4" />
+      <circle r="3.2" fill={CREAM} />
+      {Array.from({ length: 12 }, (_, i) => {
+        const a = (i / 12) * Math.PI * 2;
+        return <line key={i} x1={Math.cos(a) * 3} y1={Math.sin(a) * 3} x2={Math.cos(a + 0.4) * 16} y2={Math.sin(a + 0.4) * 16} strokeWidth="1" />;
+      })}
+      <path d="M-22 -18 L-17 -18 M-23 -13 L-19 -13" strokeWidth="1.6" opacity="0.7" />
+    </>
+  ),
+  moped: () => (
+    <>
+      <circle cx="-12" cy="11" r="6" />
+      <circle cx="13" cy="11" r="6" />
+      <circle cx="-12" cy="11" r="1.4" fill={CREAM} />
+      <circle cx="13" cy="11" r="1.4" fill={CREAM} />
+      <path d="M-12 11 L-7 -3 L6 -3 Q13 -3 15 5 L13 11" />
+      <path d="M2 -6 L13 -6" strokeWidth="3.2" />
+      <path d="M-7 -3 L-11 -15 L-5 -17" />
+      <circle cx="-12" cy="-13" r="1.8" fill={CREAM} stroke="none" />
+      <path d="M20 -8 L24 -8 M19 -3 L23 -3" strokeWidth="1.4" opacity="0.7" />
+    </>
+  ),
+  road: () => (
+    <>
+      <path d="M-5 -16 L5 -16 L20 20 L-20 20 Z" fill={CREAM} fillOpacity="0.18" />
+      <path d="M0 -14 L0 -9 M0 -4 L0 3 M0 9 L0 18" strokeWidth="2.6" />
+      <path d="M-5 -16 L-20 20 M5 -16 L20 20" strokeWidth="1.6" />
+      <path d="M8 -24 L8 -12 M8 -24 L17 -21 L8 -18" fill={CREAM} />
+    </>
+  ),
+  garage: () => (
+    <>
+      <path d="M-21 -2 L0 -19 L21 -2" />
+      <path d="M-17 -4 L-17 19 L17 19 L17 -4" />
+      {[2, 7, 12].map((y) => (
+        <line key={y} x1="-11" y1={y} x2="11" y2={y} strokeWidth="1.2" opacity="0.6" />
+      ))}
+      <circle cx="0" cy="-6" r="4.5" strokeWidth="1.6" />
+      <circle cx="0" cy="-6" r="1" fill={CREAM} />
+    </>
+  ),
+  chairlift: () => (
+    <>
+      <path d="M-25 -16 L25 -6" strokeWidth="1.8" />
+      <path d="M0 -11 L0 2" />
+      <path d="M-9 2 L9 2 M-9 2 L-9 11 L9 11 M9 2 L9 11" fill={CREAM} fillOpacity="0.25" />
+      <path d="M-4 11 L-6 20 M4 11 L5 20" strokeWidth="2.6" />
+      <circle cx="-17" cy="16" r="1.4" fill={CREAM} stroke="none" />
+      <path d="M14 20 L18 12 L22 20" strokeWidth="1.4" opacity="0.7" />
+    </>
+  ),
+  rover: () => (
+    <>
+      <path d="M14 -18 A9 9 0 1 0 22 -6 A7 7 0 1 1 14 -18 Z" fill={CREAM} />
+      <rect x="-17" y="-2" width="26" height="9" rx="2" fill={CREAM} fillOpacity="0.25" />
+      {[-13, -4, 5].map((x) => (
+        <circle key={x} cx={x} cy="12" r="3.6" />
+      ))}
+      <path d="M-10 -2 L-10 -10 M-14 -13 Q-10 -9 -6 -13" />
+      <path d="M-22 18 L22 18" strokeWidth="1.4" opacity="0.6" />
+    </>
+  ),
+  torii: () => (
+    <>
+      <path d="M-23 -15 Q0 -21 23 -15" strokeWidth="4.2" />
+      <path d="M-19 -8 L19 -8" strokeWidth="3" />
+      <path d="M-12 -15 L-13 20 M12 -15 L13 20" strokeWidth="4" />
+      <path d="M0 -17 L0 -8" strokeWidth="2.6" />
+      <path d="M-17 20 L-9 20 M9 20 L17 20" strokeWidth="2.4" />
+    </>
+  ),
+  ladle: () => (
+    <>
+      <path d="M-20 -18 L6 4" strokeWidth="2.4" />
+      <rect x="2" y="0" width="13" height="10" rx="1.5" transform="rotate(-12 8 5)" fill={CREAM} fillOpacity="0.25" />
+      <path d="M12 14 Q13 18 12 21 M7 15 Q8 19 7 22" strokeWidth="1.6" />
+      <path d="M-20 18 Q-12 14 -4 18 T12 18" strokeWidth="1.4" opacity="0.6" />
+    </>
+  ),
+  omikuji: () => (
+    <>
+      <rect x="-9" y="-21" width="18" height="40" rx="2" fill={CREAM} fillOpacity="0.15" />
+      {text("吉", 4, 15, 800)}
+      <path d="M-9 -12 L9 -12 M-9 12 L9 12" strokeWidth="1.2" />
+      <path d="M-14 -21 Q0 -27 14 -21" strokeWidth="1.6" opacity="0.7" />
+    </>
+  ),
+  pagoda: () => (
+    <>
+      {[
+        [-18, 12, 18],
+        [-14, 2, 14],
+        [-10, -8, 10],
+      ].map(([x0, y, x1], i) => (
+        <g key={i}>
+          <path d={`M${x0} ${y} Q0 ${y - 7} ${x1} ${y}`} strokeWidth="2.4" />
+          <rect x={x0 + 5} y={y} width={(x1 - x0) - 10} height="5" strokeWidth="1.4" />
+        </g>
+      ))}
+      <path d="M0 -15 L0 -23" />
+      <circle cx="0" cy="-17" r="1.4" fill={CREAM} />
+      <path d="M-20 20 L20 20" strokeWidth="2" />
+    </>
+  ),
+  stamp: (hue) => (
+    <>
+      <circle r="19" fill="#d8443a" fillOpacity="0.9" stroke={CREAM} strokeWidth="1.6" />
+      <circle r="15.5" stroke={CREAM} strokeWidth="1" strokeDasharray="2 1.6" />
+      {text("参", 6, 17, 800)}
+      <path d="M-24 -20 L-18 -14 M24 -20 L18 -14" strokeWidth="1.4" opacity="0.6" stroke={hue === "#000" ? CREAM : CREAM} />
+    </>
+  ),
+  zzz: () => (
+    <>
+      <rect x="-19" y="10" width="38" height="9" rx="4" fill={CREAM} fillOpacity="0.25" />
+      <path d="M-11 10 Q-11 -2 0 -2 Q11 -2 11 10" />
+      <circle cx="0" cy="-8" r="4.5" />
+      {text("Z", -12, 9)}
+      <g transform="translate(9 -6)">{text("z", -12, 7)}</g>
+      <g transform="translate(15 -12)">{text("z", -12, 6)}</g>
+    </>
+  ),
+  legs: () => (
+    <>
+      <path d="M-16 14 Q-16 2 -4 2 L12 2 Q18 2 18 8 L18 14 Z" fill={CREAM} fillOpacity="0.22" />
+      <path d="M-6 -20 L-12 -8 L-6 -8 L-11 2" strokeWidth="2.2" />
+      <path d="M8 -22 L3 -11 L8 -11 L4 -2" strokeWidth="2.2" />
+      <path d="M20 -12 L16 -5 L20 -5 L17 1" strokeWidth="1.6" />
+      <path d="M-20 -14 L-24 -8" strokeWidth="1.4" opacity="0.7" />
+    </>
+  ),
+  burst: () => (
+    <>
+      {burst(0, -3, 17, 14)}
+      <circle cx="0" cy="-3" r="2.4" fill={CREAM} stroke="none" />
+      <path d="M0 22 L0 15" strokeWidth="1.4" strokeDasharray="1.5 2" />
+    </>
+  ),
+  bursts: () => (
+    <>
+      {burst(-9, -8, 10, 10)}
+      {burst(10, -12, 7, 8)}
+      {burst(7, 9, 8, 9)}
+    </>
+  ),
+  cone: () => (
+    <>
+      <path d="M-8 4 L0 23 L8 4 Z" fill="#d9a45a" stroke={CREAM} />
+      <path d="M-5 9 L3 17 M-2 6 L5 13 M5 9 L-3 17" stroke="#8a5a2a" strokeWidth="0.9" />
+      <circle cx="-4" cy="-1" r="6" fill="#8a5ac8" stroke={CREAM} strokeWidth="1.4" />
+      <circle cx="5" cy="-2" r="5.6" fill="#f2d36a" stroke={CREAM} strokeWidth="1.4" />
+      <circle cx="0" cy="-10" r="6" fill="#7a4a2a" stroke={CREAM} strokeWidth="1.4" />
+      <circle cx="-2" cy="-12" r="1.2" fill={CREAM} stroke="none" />
+    </>
+  ),
+  stool: () => (
+    <>
+      <ellipse cx="-4" cy="-6" rx="11" ry="3.5" fill={CREAM} fillOpacity="0.3" />
+      <path d="M-12 -5 L-15 20 M4 -5 L7 20 M-4 -3 L-4 20" />
+      <path d="M-13 10 Q-4 13 5 10" strokeWidth="1.6" />
+      <circle cx="14" cy="-10" r="6" fill="#8a5a2a" stroke={CREAM} strokeWidth="1.6" />
+      <path d="M15 -16 L19 -23" strokeWidth="1.6" />
+      <path d="M11 -12 Q14 -8 17 -12" strokeWidth="1" />
+    </>
+  ),
+  lifeguard: () => (
+    <>
+      <path d="M-12 20 L-5 -6 M12 20 L5 -6" />
+      <path d="M-9 8 L9 8 M-11 14 L11 14" strokeWidth="1.6" />
+      <path d="M-8 -6 L8 -6 L8 -14" strokeWidth="2.4" />
+      <path d="M-8 -6 L-8 -14" strokeWidth="1.6" />
+      <path d="M8 -14 L8 -24 L16 -21 L8 -18" fill={CREAM} />
+      <circle cx="-17" cy="-8" r="5.5" strokeWidth="2.8" />
+      <circle cx="-17" cy="-8" r="2" strokeWidth="1" />
+    </>
+  ),
+  shinai: () => (
+    <>
+      {shinai(-38)}
+      {shinai(38)}
+    </>
+  ),
+  "shinai-star": () => (
+    <>
+      <g transform="translate(0 4)">
+        {shinai(-38)}
+        {shinai(38)}
+      </g>
+      <path d={star(0, -14, 6.5)} fill={CREAM} stroke="none" />
+    </>
+  ),
+  bag: () => (
+    <>
+      <path d="M-14 -6 L14 -6 L17 20 L-17 20 Z" fill={CREAM} fillOpacity="0.2" />
+      <path d="M-7 -6 Q-7 -18 0 -18 Q7 -18 7 -6" />
+      <circle cx="11" cy="6" r="6.5" fill={CREAM} />
+      {text("¥", 9.5, 9, 900)}
+    </>
+  ),
+  book: () => (
+    <>
+      <path d="M0 -12 Q-10 -18 -21 -14 L-21 16 Q-10 12 0 18 Q10 12 21 16 L21 -14 Q10 -18 0 -12 Z" fill={CREAM} fillOpacity="0.18" />
+      <path d="M0 -12 L0 18" />
+      {[-6, 0, 6].map((y) => (
+        <g key={y} strokeWidth="1.1" opacity="0.75">
+          <path d={`M-17 ${y - 3} Q-10 ${y - 6} -4 ${y - 2}`} />
+          <path d={`M4 ${y - 2} Q10 ${y - 6} 17 ${y - 3}`} />
+        </g>
+      ))}
+    </>
+  ),
+  guitar: () => (
+    <g transform="rotate(35)">
+      <path d="M0 2 C-9 2 -11 9 -8 13 C-12 17 -9 24 0 24 C9 24 12 17 8 13 C11 9 9 2 0 2 Z" fill={CREAM} fillOpacity="0.22" />
+      <circle cx="0" cy="13" r="3" />
+      <path d="M0 2 L0 -18" strokeWidth="3" />
+      <rect x="-3" y="-25" width="6" height="7" rx="1" fill={CREAM} />
+      <path d="M-1 20 L-1 -18 M1 20 L1 -18" strokeWidth="0.5" />
+    </g>
+  ),
+  moon: () => (
+    <>
+      <path d="M-4 -19 A18 18 0 1 0 14 10 A14 14 0 1 1 -4 -19 Z" fill={CREAM} />
+      <circle cx="14" cy="-12" r="5" strokeWidth="1.6" />
+      <path d="M10 -13 Q14 -10 18 -13" strokeWidth="1" />
+      <path d={star(-17, 14, 3)} fill={CREAM} stroke="none" />
+      <path d={star(19, 15, 2)} fill={CREAM} stroke="none" />
+    </>
+  ),
+  globe: () => (
+    <>
+      <circle r="15" />
+      <ellipse rx="6" ry="15" strokeWidth="1.4" />
+      <path d="M-15 0 L15 0 M-13 -7 L13 -7 M-13 7 L13 7" strokeWidth="1.2" />
+      <path d="M-22 12 Q-4 -30 22 -10" strokeWidth="1.4" strokeDasharray="2 2.4" />
+      <path d="M22 -10 L17 -11 M22 -10 L19 -6" strokeWidth="1.6" />
+    </>
+  ),
+  crown: () => (
+    <>
+      <path d="M-17 8 L-20 -12 L-9 -3 L0 -18 L9 -3 L20 -12 L17 8 Z" fill={CREAM} fillOpacity="0.25" />
+      <path d="M-17 8 L17 8 L16 14 L-16 14 Z" fill={CREAM} />
+      {[-20, 0, 20].map((x) => (
+        <circle key={x} cx={x} cy={x ? -12 : -18} r="2.4" fill={CREAM} stroke="none" />
+      ))}
+      <path d="M-22 18 Q-26 6 -20 -2 M22 18 Q26 6 20 -2" strokeWidth="1.4" />
+      {[-24, -23, -22].map((y, i) => (
+        <g key={i}>
+          <ellipse cx={-23 + i} cy={12 - i * 6} rx="2.6" ry="1.4" transform={`rotate(-50 ${-23 + i} ${12 - i * 6})`} fill={CREAM} stroke="none" />
+          <ellipse cx={23 - i} cy={12 - i * 6} rx="2.6" ry="1.4" transform={`rotate(50 ${23 - i} ${12 - i * 6})`} fill={CREAM} stroke="none" />
+        </g>
+      ))}
+    </>
+  ),
+};

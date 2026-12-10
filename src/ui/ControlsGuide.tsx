@@ -145,6 +145,7 @@ const KEYBOARD: { title: string; rows: Row[] }[] = [
     rows: [
       [["C"], "Avatar menu, and seiza reactions on or off"],
       [["V"], "First / third person"],
+      [["Y"], "Trophies: what you've done, and what's left"],
       [["G"], "Move tool (while editing)"],
       [["R"], "Rotate tool (while editing)"],
       [["Shift", "S"], "Resize tool (while editing)"],
@@ -211,6 +212,7 @@ const TOUCH: { title: string; rows: Row[] }[] = [
       [["3"], "Kneel in seiza. Stay a minute and see what happens"],
       [["C"], "Avatar menu, and seiza reactions on or off"],
       [["V"], "First / third person"],
+      [["Y"], "Trophies: what you've done, and what's left"],
       [["G"], "Move tool (while editing)"],
       [["R"], "Rotate tool (while editing)"],
       [["Shift", "S"], "Resize tool (while editing)"],

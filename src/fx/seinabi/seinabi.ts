@@ -13,6 +13,7 @@
  * on a long golden willow, as a hanabi taikai does. Drawn by Seinabi.tsx.
  */
 import { createStore } from "../../addons/store";
+import { trophyEvent } from "../../trophies/trophies";
 import { fxConnected, onFx, sendFx } from "../bus";
 import { noiseHit, toneHit, voice } from "../../addons/sound";
 import { SEINABI_QUEUE, SEINABI_SHOW_MS, SEINABI_SHOWS, type SeinabiShow } from "../../multiplayer/types";
@@ -158,6 +159,7 @@ export function launchSeinabi(show: SeinabiShow) {
   // Seventy metres ahead, from the ground under you, spread across your view.
   const at: Vec3 = [ex + (fx / len) * 70, ey - 1.6, ez + (fz / len) * 70];
   const yaw = Math.atan2(fx, fz);
+  trophyEvent(`seinabi.${show}`);
   if (fxConnected()) sendFx("fireworks", { k: "launch", at, show, yaw });
   else play(show, at, Math.floor(Math.random() * 1e9), null, 0, yaw);
 }
