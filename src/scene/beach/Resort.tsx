@@ -308,10 +308,24 @@ export function Resort({ onSit, occupiedSeatId }: { onSit?: (seat: Seat) => void
             </mesh>
           </Clickable>
         ))}
+      {/* The loungers too: the whole lounger, not its seat's pad, flat and
+          edge-on from where you stand (on a phone, a tap rarely found it). */}
+      {onSit &&
+        LOUNGE_Z.flatMap((z) =>
+          PAIR.map((dz) => (
+            <Clickable key={`${z}-${dz}`} onClick={() => onSit(seats.find((seat) => seat.id === `beach-lounger-${z}-${dz > 0 ? 1 : 0}`)!)}>
+              <mesh position={[loungeX(z) - 0.05, sandAt(loungeX(z), z) + 0.35, z + dz]} visible={false} userData={{ navIgnore: true, label: L("Lie on the lounger", "デッキチェアに寝そべる") }}>
+                <boxGeometry args={[1.8, 0.7, 0.66]} />
+                <meshBasicMaterial />
+              </mesh>
+            </Clickable>
+          ))
+        )}
+      {/* The lifeguard's chair: all of it, legs and ladder included, from the sand to its back. */}
       {onSit && (
         <Clickable onClick={() => onSit(seats.find((seat) => seat.id === "beach-lifeguard")!)}>
-          <mesh position={[LIFEGUARD[0] - 0.05, sandAt(...LIFEGUARD) + LIFEGUARD_SEAT + 0.3, LIFEGUARD[1]]} visible={false} userData={{ navIgnore: true, label: L("Sit in the lifeguard's chair", "監視台に座る") }}>
-            <boxGeometry args={[0.95, 0.8, 0.95]} />
+          <mesh position={[LIFEGUARD[0], sandAt(...LIFEGUARD) + (LIFEGUARD_SEAT + 0.75) / 2, LIFEGUARD[1]]} visible={false} userData={{ navIgnore: true, label: L("Sit in the lifeguard's chair", "監視台に座る") }}>
+            <boxGeometry args={[1.3, LIFEGUARD_SEAT + 0.75, 1.3]} />
             <meshBasicMaterial />
           </mesh>
         </Clickable>

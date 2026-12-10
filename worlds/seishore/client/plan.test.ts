@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import world from "../world/world.json";
 import { facingVector, type Obstacle } from "../../../src/scene/layout";
-import { ARRIVE, EDGES, FENCE, NODES, PLATFORM, seishoreObstacles, seishoreSeats, STATIONS } from "./plan";
+import { ARRIVE, BOATS, EDGES, FENCE, NODES, PLATFORM, seishoreObstacles, seishoreSeats, STATIONS } from "./plan";
+import { resortFootprints } from "../../../src/scene/beach/resortPlan";
 import { CARS, TRAIN_DOORS } from "./cabins";
 import { PEOPLE } from "./people";
 import { seishoreKnowledge } from "./knowledge";
@@ -63,6 +64,24 @@ describe("Seishore's plan", () => {
         const t = i / steps;
         expect(blocked(ax + (bx - ax) * t, az + (bz - az) * t, 0.05), `${a} → ${b}`).toBe(false);
       }
+    }
+  });
+
+  it("keeps its boats, and the paths across the sand, off the beach resort", () => {
+    // The resort (loungers, torches, the lifeguard's chair, the cart) is on this sand too.
+    const resort = resortFootprints();
+    const onResort = (x: number, z: number, pad = 0) => resort.some((r) => x > r.minX - pad && x < r.maxX + pad && z > r.minZ - pad && z < r.maxZ + pad);
+    for (const b of BOATS) {
+      for (const [lx, lz] of [[-0.9, -2.7], [0.9, -2.7], [-0.9, 2.7], [0.9, 2.7], [0, 0]]) {
+        const x = b.x + lx * Math.cos(b.yaw) + lz * Math.sin(b.yaw);
+        const z = b.z - lx * Math.sin(b.yaw) + lz * Math.cos(b.yaw);
+        expect(onResort(x, z, 0.3), `a boat at ${b.x}, ${b.z}`).toBe(false);
+      }
+    }
+    for (const [a, b] of EDGES) {
+      const [ax, az] = NODES[a];
+      const [bx, bz] = NODES[b];
+      for (let k = 0; k <= 40; k++) expect(onResort(ax + ((bx - ax) * k) / 40, az + ((bz - az) * k) / 40), `${a} to ${b}`).toBe(false);
     }
   });
 

@@ -162,10 +162,12 @@ export const PROMENADE_BENCHES: [number, number][] = [
   [30.5, 62.5],
   [30.5, 46.2],
 ];
-/** Fishing boats pulled up on the sand. */
+/** Fishing boats pulled up on the sand: south of the beach resort's
+ *  lifeguard's chair, clear of its loungers and torches (it's on this sand
+ *  too: src/scene/beach/resortPlan.ts's resortFootprints). */
 export const BOATS = [
-  { x: 38.6, z: 48.4, yaw: 0.12, color: "#f2f2ee", trim: "#2f6fd0" },
-  { x: 41.6, z: 49.6, yaw: -0.08, color: "#f2f2ee", trim: "#c8402f" },
+  { x: 38.6, z: 34.0, yaw: 0.12, color: "#f2f2ee", trim: "#2f6fd0" },
+  { x: 43.2, z: 31.0, yaw: -0.08, color: "#f2f2ee", trim: "#c8402f" },
 ];
 /** The shrine, up the meadow by the campsite: its torii, the shrine, its
  *  offering box (where you pray), and the fortune box beside it. */
@@ -437,9 +439,13 @@ export const NODES = {
   gapLand: [29.85, LANE_Z],
   wallGap: [SEAWALL.x, LANE_Z],
   beach: [37.5, LANE_Z],
-  boats: [36.5, 49.0],
-  /** Down by the water, where Genji-san looks out to sea (apart from where Kaito waits). */
-  shoreline: [40.2, LANE_Z + 1.8],
+  /** Round the sorbetes cart on its landward side, then down the top of
+   *  the sand inside the torches, to the boats. */
+  beachWest: [35.0, 54.2],
+  beachSouth: [37.0, 42.3],
+  boats: [38.2, 38.6],
+  /** Down by the water past the boats, where Genji-san looks out to sea (apart from where Kaito waits). */
+  shoreline: [45.0, 35.5],
   platform2: [22.3, stationMid(1)],
   platform2Exit: [22.3, (FENCE.gaps[1][0] + FENCE.gaps[1][1]) / 2],
   templeGate: [TEMPLE.gateX + 1.0, TEMPLE.z],
@@ -489,9 +495,10 @@ export const EDGES: [Node, Node][] = [
   ["gapLand", "promenadeSouth"],
   ["gapLand", "promenadeNorth"],
   ["wallGap", "beach"],
-  ["beach", "boats"],
+  ["beach", "beachWest"],
+  ["beachWest", "beachSouth"],
+  ["beachSouth", "boats"],
   ["boats", "shoreline"],
-  ["beach", "shoreline"],
   ["platform2", "platform2Exit"],
   ["platform2Exit", "templeGate"],
   ["templeGate", "templeStair"],
