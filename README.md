@@ -211,11 +211,12 @@ avatar follows your head and hands, and turning your left palm toward you
 opens a menu for voice and gestures (in a phone viewer, look at Menu and
 tap, or keep looking).
 
-It installs as an app too, with its own icon and window, where your browser
-offers it: **Install** in Chrome or Edge's address bar or menu, **Add to Home
-screen** on Android, and **Share → Add to Home Screen** on an iPhone or iPad.
-Each world installs under its own name and icon. Nothing is downloaded
-ahead: it's the same site, a tap away.
+It installs as an app too, with its own icon and window, straight from the
+browser and with no app store: the **Install** button on the join screen, or
+**Install** in Chrome or Edge's address bar, **Add to Home screen** on
+Android, and **Share → Add to Home Screen** on an iPhone or iPad. Each world
+installs under its own name and icon. Nothing is downloaded ahead: it's the
+same site, a tap away.
 
 ## 🔒 Why run it yourself
 

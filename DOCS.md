@@ -418,7 +418,10 @@ guarantee yet.
 - **Installable as an app.** Each deployment has a web app manifest, so a
   browser that offers it can install Seiza with its own icon and window:
   Install in Chrome or Edge, Add to Home screen on Android, Share → Add to
-  Home Screen on an iPhone or iPad. A world's build gives it that world's
+  Home Screen on an iPhone or iPad. Where the browser allows it, an
+  **Install** pill on the join screen does the same in one tap, and on an
+  iPhone or iPad it says how (`src/ui/install.ts`); elsewhere it doesn't
+  show. No app store is involved. A world's build gives it that world's
   name and icon. There's no service worker, so an installed app is always
   the deployed site, never a stale copy. The icons are drawn from each
   `favicon.svg` by `node scripts/app-icons.mjs` and committed; run it again

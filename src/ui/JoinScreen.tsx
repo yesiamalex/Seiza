@@ -13,6 +13,8 @@ import { prepareArrival } from "../loading/Arrival";
 import { AvatarChooser, avatarUrlForChoice, initialAvatarChoice, type AvatarSelection } from "./AvatarChooser";
 import { ACCENT_COLOR, inputStyle, primaryButtonStyle } from "./styles";
 import { Credit } from "./Credit";
+import { InstallButton } from "./InstallButton";
+import { useMediaQuery } from "./useMediaQuery";
 import { unlockAudio } from "../media/audioContext";
 import { warmAvatar, warmWorld } from "../loading/warm";
 import { L, useLang } from "../i18n/lang";
@@ -61,6 +63,8 @@ const STAR_DOTS_NEAR = [
  * re-uploaded if the deployment's copy has expired.
  */
 export function JoinScreen({ world, onJoin, initialName }: JoinScreenProps) {
+  // The narrowest phones: the graphics pill's short label, so the pills fit one row.
+  const narrow = useMediaQuery("(max-width: 340px)");
   const lang = useLang();
   const [loaded, setLoaded] = useState(false);
   const [returning, setReturning] = useState(false);
@@ -165,21 +169,29 @@ export function JoinScreen({ world, onJoin, initialName }: JoinScreenProps) {
         }
         .seiza-join-col { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
         .seiza-join-pills { position: absolute; top: 16px; right: 16px; z-index: 2; display: flex; gap: 8px; }
-        @media (max-width: 720px) {
+        /* On a phone, or a screen too short for the corner (a phone held
+           sideways), the pills get a row of their own above the form, ending
+           where it ends, instead of sitting over it. */
+        @media (max-width: 720px), (max-height: 560px) {
           .seiza-join-screen { place-items: start center; align-content: start; gap: 12px; }
-          /* On a phone, a row of their own above the form, not over it. */
-          .seiza-join-pills { position: static; justify-self: end; flex-wrap: wrap; justify-content: flex-end; }
+          .seiza-join-pills { position: static; width: min(860px, 100%); justify-content: flex-end; flex-wrap: wrap; }
+        }
+        @media (max-width: 720px) {
           .seiza-join-form { grid-template-columns: 1fr; padding: 18px; gap: 18px; }
           .seiza-join-title { font-size: 21px !important; }
         }
         @media (max-width: 420px) { .seiza-join-form { padding: 14px; } }
+        /* Narrow phones: Install by its icon alone, so the row stays one row. */
+        .seiza-install-hint { width: 210px; }
+        @media (max-width: 379px) { .seiza-install-label { display: none; } .seiza-install-hint { width: 180px; } }
       `}</style>
 
       <div aria-hidden style={{ position: "absolute", inset: 0, backgroundImage: STAR_DOTS_FAR, opacity: 0.9, pointerEvents: "none" }} />
       <div aria-hidden style={{ position: "absolute", inset: 0, backgroundImage: STAR_DOTS_NEAR, pointerEvents: "none" }} />
 
       <div className="seiza-join-pills">
-        <GraphicsToggle />
+        <InstallButton />
+        <GraphicsToggle compact={narrow} />
         <LangToggle />
       </div>
       <form onSubmit={handleSubmit} className="seiza-join-form seiza-rise-in">

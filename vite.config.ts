@@ -47,9 +47,10 @@ function serveWorldFolders(): Plugin {
 }
 
 /**
- * Makes Seiza installable as an app (a phone's home screen, a computer's
- * apps, a headset's library where its browser offers that): a web app
- * manifest, named and drawn for the world being built.
+ * Makes Seiza installable as an app, straight from the browser (a phone's
+ * home screen, a computer's apps; the join screen's Install button, in
+ * src/ui/install.ts): a web app manifest, named and drawn for the world
+ * being built.
  *
  * A world's build (worlds/<id>/build.mjs) runs this build with
  * VITE_SEIZA_WORLD_ID set, so installing Seizora gives "Seizora" with its
