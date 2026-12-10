@@ -13,11 +13,31 @@ import { cast, fishing, fishLog, KINDS, kindsCaught, openLog, reelIn, strike, to
 import { FISH, RARITY_LABEL, type FishKind } from "./fish";
 import { FishPicture } from "./FishPicture";
 import type { XrHudSection } from "../../xr/hud/hudPanel";
+import { showXrCard } from "../../xr/XrCard";
 
 export { FishPicture };
 import { BookIcon, FishingRodIcon, ReelIcon, StrikeIcon } from "../../ui/icons";
 import { motion, usePresence } from "../../ui/motion";
 import { JUMP_COLUMN_HEIGHT_CSS, TOUCH_WRAPPER_BOTTOM_OFFSET_PX } from "../../player/touchControlsMetrics";
+
+/** The Seisda log as a card in the world (XrCard): each kind caught, how
+ *  many and the biggest; the rest as question marks. */
+function showLogInHeadset() {
+  const log = fishLog.get();
+  showXrCard({
+    key: "seisda",
+    kicker: `${kindsCaught(log)}/${KINDS} ${L("kinds", "種")} · ${totalCaught(log)} ${L("caught", "匹")}`,
+    title: L("Seisda · Fish log", "セイスダ · 釣りの記録"),
+    paragraphs: [
+      FISH.map((f) => {
+        const e = log[f.id];
+        if (!e) return `??? (${L(...RARITY_LABEL[f.rarity])})`;
+        return `${f.fil} ×${e.count}${f.junk ? "" : ` · ${e.best.toFixed(1)} cm`}`;
+      }).join("   ·   "),
+    ],
+    onClose: () => showXrCard(null),
+  });
+}
 
 /** The headset's menu: the same one button (cast, strike, reel in), and the
  *  log's count. The throw itself works too (FishingRig.tsx): right hand up
@@ -37,7 +57,7 @@ export function useFishingXrSections(): XrHudSection[] {
       note: out
         ? L("Float dips: tug your right hand up.", "ウキが沈んだら右手を上へ。")
         : L("Right hand over your head, then throw.", "右手を頭上に、そして前へ投げる。"),
-      columns: 2,
+      columns: out ? 2 : 3,
       choices: out
         ? [
             { id: "strike", label: biting ? L("Strike!", "合わせる!") : L("Strike", "合わせる"), active: biting, onPress: strike },
@@ -45,6 +65,7 @@ export function useFishingXrSections(): XrHudSection[] {
           ]
         : [
             { id: "cast", label: L("Cast", "投げる"), active: false, onPress: cast },
+            { id: "log", label: L("Fish log", "釣りの記録"), active: false, onPress: showLogInHeadset },
             { id: "done", label: L("Done", "やめる"), active: false, onPress: reelIn },
           ],
     },

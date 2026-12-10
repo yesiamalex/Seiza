@@ -18,8 +18,10 @@ import { CloseIcon, ShareIcon, TrophyIcon } from "../ui/icons";
 import { motion, usePresence } from "../ui/motion";
 import type { XrHudSection } from "../xr/hud/hudPanel";
 import { createStore } from "../addons/store";
+import { sayInHeadset } from "../xr/notice";
+import { wrapLines } from "../ui/wrapLines";
 import { TrophyArt } from "./TrophyArt";
-import { GROUP_LABELS, openTrophies, progressOf, TIER_LABELS, TROPHIES, trophies, trophyById, type Tier, type Trophy, type TrophyGroup } from "./trophies";
+import { GROUP_LABELS, onTrophyEarned, openTrophies, progressOf, TIER_LABELS, TROPHIES, trophies, trophyById, type Tier, type Trophy, type TrophyGroup } from "./trophies";
 
 const TIER_COLOR: Record<Tier, string> = { bronze: "#e0a070", silver: "#d6dde6", gold: "#ffd75e", platinum: "#c9d6ff" };
 const GROUPS = Object.keys(GROUP_LABELS) as TrophyGroup[];
@@ -227,6 +229,12 @@ export function TrophyButton() {
   );
 }
 
+// In a headset the toast can't be seen: each one's said in view instead, with a buzz.
+onTrophyEarned((id) => {
+  const t = trophyById(id);
+  if (t) sayInHeadset({ kicker: `${L("Trophy earned", "トロフィー獲得")} · ${L(...TIER_LABELS[t.tier])}`, title: L(...t.name), accent: TIER_COLOR[t.tier], wash: t.hue, buzz: true });
+});
+
 // --- in the headset ---------------------------------------------------------------------
 
 /** The headset's Trophies tab: which group is open, and which trophy was last pressed. */
@@ -431,18 +439,7 @@ async function trophyPicture(t: Trophy, earnedAt: number): Promise<Blob | null> 
 
 function wrap(g: CanvasRenderingContext2D, text: string, font: string, width: number): string[] {
   g.font = font;
-  // Japanese has no spaces: break between characters there.
-  const words = /\s/.test(text) ? text.split(/(\s+)/) : [...text];
-  const lines: string[] = [];
-  let line = "";
-  for (const w of words) {
-    if (line && g.measureText(line + w).width > width) {
-      lines.push(line.trim());
-      line = w.trimStart();
-    } else line += w;
-  }
-  if (line.trim()) lines.push(line.trim());
-  return lines.slice(0, 3);
+  return wrapLines(g, text, width).slice(0, 3);
 }
 
 /** Share it if this device can share a picture; otherwise save it and copy a caption. */

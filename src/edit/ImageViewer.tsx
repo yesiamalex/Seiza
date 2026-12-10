@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import type { WorldObject } from "../multiplayer/types";
 import { panelStyle, pillButtonStyle, primaryButtonStyle } from "../ui/styles";
 import { L, useLang } from "../i18n/lang";
+import { closeXrCard, showXrCard } from "../xr/XrCard";
 
 /**
  * A placed picture, large: what anyone sees when they click one. If an
@@ -24,6 +25,19 @@ export function ImageViewer({ object, onClose }: { object: WorldObject; onClose:
   } catch {
     host = "";
   }
+  // In a headset, the same picture as a card in the world (a link can't be
+  // followed from inside one: it says where it goes, for after).
+  useEffect(() => {
+    const key = `image:${object.id}`;
+    showXrCard({
+      key,
+      title: object.text || L("A picture placed in this room", "この部屋に飾られた写真"),
+      picture: object.src ? { url: object.src } : null,
+      paragraphs: host ? [L(`Links to ${host}. Take off the headset (Exit VR) to open it.`, `リンク先:${host}。開くにはVRを終了してください。`)] : [],
+      onClose,
+    });
+    return () => closeXrCard(key);
+  }, [object.id, object.src, object.text, host, onClose]);
   return (
     <div
       role="dialog"

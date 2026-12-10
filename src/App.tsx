@@ -55,6 +55,7 @@ import { SelfView } from "./xr/body/SelfView";
 import { selfViewStore } from "./xr/body/selfViewStore";
 import { LOCAL_TRACKING_SOURCE } from "./xr/body/trackingStore";
 import { XrHud, type XrHudModel } from "./xr/hud/XrHud";
+import { XrCardHost } from "./xr/XrCard";
 import { setXrControls, useXrControls } from "./xr/controls";
 import { ComfortVignette, setComfortVignette, useComfortVignette } from "./xr/ComfortVignette";
 import {
@@ -118,6 +119,7 @@ import { deliverWorldMessage, hasWorldModule, unwrapWorldMessage, WorldExtension
 import { addonSeats } from "./addons/avatars";
 import { connectTrack } from "./analytics/track";
 import { openTrophies, trophies, trophyEvent } from "./trophies/trophies";
+import { sayInHeadset } from "./xr/notice";
 import { TrophiesPanel, TrophyButton, TrophyToast, useTrophyXrSections } from "./trophies/TrophiesPanel";
 import { useFishingXrSections } from "./scene/beach/FishingHud";
 import { useSorbetesXrSections } from "./scene/beach/SorbetesMenu";
@@ -153,6 +155,10 @@ const xrStore = createXRStore({
   // a full room can't hold, so frames drop and the view judders. 72 Hz is
   // the Quest's own default and holds; a headset without it keeps its own.
   frameRate: (rates) => (Array.from(rates).includes(72) ? 72 : false),
+  // The browser's own "Enter VR" (Quest Browser offers it in its address
+  // bar when a page asks): VR, not passthrough AR, which the library would
+  // offer first wherever AR is supported. Seiza's worlds have their own sky.
+  offerSession: "immersive-vr",
   ...(xrEmulateGaze ? { emulate: { type: "metaQuest3" as const, stereoEnabled: true, syntheticEnvironment: false } } : {}),
 });
 if (xrEmulateGaze) {
@@ -694,6 +700,27 @@ export default function App() {
     const inputs = ["pointerdown", "keydown", "wheel", "touchstart"] as const;
     for (const type of inputs) window.addEventListener(type, wake, { passive: true });
     document.addEventListener("visibilitychange", onVisibility);
+    // In a headset the page stays "visible" even with the headset off: the
+    // session says so instead (hidden, or blurred behind the system menu).
+    // Off counts as hidden, so an hour with the headset on the desk steps
+    // you out as an hour in another tab would; back on, you're back.
+    let xrSession: XRSession | null = null;
+    const onXrVisibility = () => {
+      if (!xrSession) return;
+      if (xrSession.visibilityState === "hidden") hiddenSinceRef.current ??= Date.now();
+      else if (!document.hidden) {
+        hiddenSinceRef.current = null;
+        wake();
+      }
+    };
+    const unsubscribeXr = xrStore.subscribe((state) => {
+      if (state.session === xrSession) return;
+      xrSession?.removeEventListener("visibilitychange", onXrVisibility);
+      xrSession = state.session ?? null;
+      xrSession?.addEventListener("visibilitychange", onXrVisibility);
+      // A session ending with the headset off isn't "still hidden".
+      if (!xrSession && !document.hidden) hiddenSinceRef.current = null;
+    });
     // Background timers are throttled to about once a minute anyway.
     const check = window.setInterval(() => {
       const step = shouldStepAway({
@@ -707,6 +734,8 @@ export default function App() {
     return () => {
       for (const type of inputs) window.removeEventListener(type, wake);
       document.removeEventListener("visibilitychange", onVisibility);
+      unsubscribeXr();
+      xrSession?.removeEventListener("visibilitychange", onXrVisibility);
       window.clearInterval(check);
     };
   }, []);
@@ -992,6 +1021,10 @@ export default function App() {
   // --- boards, notes and screens --------------------------------------------
   const [editingText, setEditingText] = useState<WorldObject | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  // The same words in view in a headset, where the toast can't be seen.
+  useEffect(() => {
+    if (notice) sayInHeadset({ title: notice, seconds: Math.min(10, 4 + notice.length / 40) });
+  }, [notice]);
   // A world that keeps research counts (worker/stats.ts) says so, once a visit.
   const statsOn = worldState["stats.on"] === true;
   useEffect(() => {
@@ -1905,6 +1938,7 @@ export default function App() {
           </PlayerRig>
           <XrBodyTracker positionRef={positionRef} rotationRef={rotationRef} onSend={(pose) => send({ type: "tracking", pose })} />
           <XrHud model={xrHudModel} />
+          <XrCardHost />
           <ComfortVignette />
           <RemotePlayers
             players={players}

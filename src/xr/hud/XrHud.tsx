@@ -11,7 +11,8 @@ import { gazeMode, LazyYaw, registerGazeTarget } from "./gaze";
 import { GazeCursor } from "./GazeCursor";
 import { getLang, L, useLang } from "../../i18n/lang";
 import { onFrameError } from "../frameGuard";
-import { onTrophyEarned, TIER_LABELS, trophyById } from "../../trophies/trophies";
+import { useHeadsetNote, type HeadsetNote } from "../notice";
+import { wrapLines } from "../../ui/wrapLines";
 
 export type { XrHudModel } from "./hudPanel";
 
@@ -264,35 +265,32 @@ function XrHudPanel({ model, session }: { model: XrHudModel; session: XRSession 
   // in view, so it can be reported: in a headset there's no console to see.
   const [problem, setProblem] = useState<string | null>(null);
   useEffect(() => onFrameError(setProblem), []);
-  // A trophy earned: said in view (the flat screen's toast can't be seen
-  // in a headset), with a buzz in both hands.
-  const [trophy, setTrophy] = useState<string | null>(null);
-  useEffect(
-    () =>
-      onTrophyEarned((id) => {
-        setTrophy(id);
-        if (gl.xr.isPresenting) {
-          buzz(gl, "left", 0.5, 90);
-          buzz(gl, "right", 0.5, 90);
-          window.setTimeout(() => (buzz(gl, "left", 0.8, 140), buzz(gl, "right", 0.8, 140)), 180);
-        }
-      }),
-    [gl]
-  );
-  const notice = useMemo(() => (problem ? makeProblemTexture(problem) : trophy ? makeTrophyTexture(trophy) : nearbyName ? makeNoticeTexture(nearbyName, gaze) : null), [problem, trophy, nearbyName, gaze, lang]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Anything said for a headset (notice.ts): the page's notices, a world's
+  // captions, a trophy earned. Shown for its seconds, then let go.
+  const said = useHeadsetNote();
+  const [note, setNote] = useState<HeadsetNote | null>(null);
+  useEffect(() => {
+    setNote(said);
+    if (!said) return;
+    if (said.buzz && gl.xr.isPresenting) {
+      buzz(gl, "left", 0.5, 90);
+      buzz(gl, "right", 0.5, 90);
+      window.setTimeout(() => (buzz(gl, "left", 0.8, 140), buzz(gl, "right", 0.8, 140)), 180);
+    }
+    noticeUntilRef.current = elapsedRef.current + (said.seconds ?? NOTICE_SECONDS);
+    noticePlacedRef.current = false;
+    const clear = window.setTimeout(() => setNote(null), (said.seconds ?? NOTICE_SECONDS) * 1000);
+    return () => window.clearTimeout(clear);
+  }, [said, gl]);
+  const notice = useMemo(() => (problem ? makeProblemTexture(problem) : note ? makeNoteTexture(note) : nearbyName ? makeNoticeTexture(nearbyName, gaze) : null), [problem, note, nearbyName, gaze, lang]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Its height follows its lines.
+  const noticeAspect = notice ? (notice.image as HTMLCanvasElement).height / (notice.image as HTMLCanvasElement).width : HINT_HEIGHT / HINT_WIDTH;
   useEffect(() => () => notice?.dispose(), [notice]);
   useEffect(() => {
     if (!nearbyName || openRef.current) return;
     noticeUntilRef.current = elapsedRef.current + NOTICE_SECONDS;
     noticePlacedRef.current = false;
   }, [nearbyName]);
-  useEffect(() => {
-    if (!trophy) return;
-    noticeUntilRef.current = elapsedRef.current + NOTICE_SECONDS;
-    noticePlacedRef.current = false;
-    const clear = window.setTimeout(() => setTrophy(null), NOTICE_SECONDS * 1000);
-    return () => window.clearTimeout(clear);
-  }, [trophy]);
   useEffect(() => {
     if (!problem) return;
     noticeUntilRef.current = elapsedRef.current + NOTICE_SECONDS * 2;
@@ -575,9 +573,9 @@ function XrHudPanel({ model, session }: { model: XrHudModel; session: XRSession 
         <planeGeometry args={[1, 1]} />
         <meshBasicMaterial map={hint} transparent depthTest={false} depthWrite={false} toneMapped={false} />
       </mesh>
-      <mesh ref={noticeRef} visible={false} scale={[0.42, 0.42 * (HINT_HEIGHT / HINT_WIDTH), 1]} renderOrder={1000} raycast={() => null}>
+      <mesh ref={noticeRef} visible={false} scale={[0.42, 0.42 * noticeAspect, 1]} renderOrder={1000} raycast={() => null}>
         <planeGeometry args={[1, 1]} />
-        <meshBasicMaterial map={notice} transparent depthTest={false} depthWrite={false} toneMapped={false} />
+        <meshBasicMaterial key={notice?.uuid ?? "none"} map={notice} transparent depthTest={false} depthWrite={false} toneMapped={false} />
       </mesh>
       <GazeCursor session={session} />
       {/* Gaze mode's Menu button (see the comment at the top). */}
@@ -679,32 +677,51 @@ function makeNoticeTexture(name: string, gaze: boolean): THREE.CanvasTexture {
   return texture;
 }
 
-/** "Trophy earned", its tier and name. */
-function makeTrophyTexture(id: string): THREE.CanvasTexture {
-  const t = trophyById(id);
+/** Something said for a headset (notice.ts): a kicker, up to three lines, a quieter line under. */
+function makeNoteTexture(note: HeadsetNote): THREE.CanvasTexture {
   const canvas = document.createElement("canvas");
   canvas.width = HINT_WIDTH;
-  canvas.height = HINT_HEIGHT;
   const ctx = canvas.getContext("2d");
-  if (ctx && t) {
-    const metal = { bronze: "#e0a070", silver: "#d6dde6", gold: "#ffd75e", platinum: "#c9d6ff" }[t.tier];
-    const fill = ctx.createLinearGradient(0, 0, HINT_WIDTH, 0);
-    fill.addColorStop(0, t.hue);
-    fill.addColorStop(0.6, "rgba(18,18,22,0.92)");
+  const room = HINT_WIDTH - 90;
+  const FONT_STACK = "system-ui, -apple-system, Segoe UI, Roboto, sans-serif";
+  let lines: string[] = [];
+  let subLines: string[] = [];
+  if (ctx) {
+    ctx.font = `600 40px ${FONT_STACK}`;
+    lines = wrapLines(ctx, note.title, room).slice(0, 3);
+    ctx.font = `400 30px ${FONT_STACK}`;
+    subLines = note.sub ? wrapLines(ctx, note.sub, room).slice(0, 2) : [];
+  }
+  const top = note.kicker ? 72 : 48;
+  canvas.height = Math.max(HINT_HEIGHT, top + lines.length * 50 + subLines.length * 40 + 30);
+  if (ctx) {
+    const accent = note.accent ?? "rgba(232,195,122,0.75)";
+    let fill: string | CanvasGradient = "rgba(18,18,22,0.9)";
+    if (note.wash) {
+      const g = ctx.createLinearGradient(0, 0, HINT_WIDTH, 0);
+      g.addColorStop(0, note.wash);
+      g.addColorStop(0.6, "rgba(18,18,22,0.92)");
+      fill = g;
+    }
     ctx.fillStyle = fill;
     ctx.beginPath();
-    ctx.roundRect(3, 3, HINT_WIDTH - 6, HINT_HEIGHT - 6, 40);
+    ctx.roundRect(3, 3, HINT_WIDTH - 6, canvas.height - 6, 40);
     ctx.fill();
-    ctx.strokeStyle = metal;
+    ctx.strokeStyle = accent;
     ctx.lineWidth = 4;
     ctx.stroke();
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    const room = HINT_WIDTH - 90;
-    ctx.fillStyle = metal;
-    fitText(ctx, `${L("Trophy earned", "トロフィー獲得")} · ${L(...TIER_LABELS[t.tier])}`, HINT_WIDTH / 2, 62, room, "700", 32);
+    if (note.kicker) {
+      ctx.fillStyle = accent;
+      fitText(ctx, note.kicker, HINT_WIDTH / 2, 44, room, "700", 30);
+    }
     ctx.fillStyle = "#ffffff";
-    fitText(ctx, L(...t.name), HINT_WIDTH / 2, 122, room, "700", 44);
+    ctx.font = `600 40px ${FONT_STACK}`;
+    lines.forEach((line, k) => ctx.fillText(line, HINT_WIDTH / 2, top + 20 + k * 50));
+    ctx.fillStyle = "rgba(255,255,255,0.65)";
+    ctx.font = `400 30px ${FONT_STACK}`;
+    subLines.forEach((line, k) => ctx.fillText(line, HINT_WIDTH / 2, top + 20 + lines.length * 50 + k * 40));
   }
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;

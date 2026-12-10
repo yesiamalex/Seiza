@@ -3,7 +3,8 @@ import { track } from "../../../src/analytics/track";
 // campus solar works, and what the campus uses. They share the world's one
 // overlay slot with the guides' chat (Hud.tsx), so they go through this
 // small store.
-import { useSyncExternalStore } from "react";
+import { useEffect, useSyncExternalStore } from "react";
+import { closeXrCard, showXrCard } from "../../../src/xr/XrCard";
 import { L, useLang } from "../../../src/i18n/lang";
 import { panelStyle, pillButtonStyle } from "../../../src/ui/styles";
 import solar from "../world/solar.json";
@@ -164,8 +165,16 @@ function body(key: CardKey): { title: string; paragraphs: string[] } {
 
 /** The open card, if any (mounted by Hud.tsx). */
 export function CardHost() {
-  useLang();
+  const lang = useLang();
   const key = useOpenCard();
+  // In a headset, the card in the world (XrCard), the same words and link on.
+  useEffect(() => {
+    if (!key) return;
+    const { title, paragraphs } = body(key);
+    const id = `seinag:${key}`;
+    showXrCard({ key: id, kicker: "Seinag", title, paragraphs, actions: key === "solar" ? [{ label: L("What the campus uses →", "キャンパスの使用量 →"), onPress: () => openCard("load") }] : [], onClose: () => openCard(null) });
+    return () => closeXrCard(id);
+  }, [key, lang]);
   if (!key) return null;
   const { title, paragraphs } = body(key);
   const close = () => openCard(null);

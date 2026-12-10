@@ -3,6 +3,7 @@
 // one spread at a time. Nothing to download: the pages are drawn here.
 import { useEffect, useMemo, useSyncExternalStore } from "react";
 import { L, useLang } from "../../../src/i18n/lang";
+import { closeXrCard, showXrCard } from "../../../src/xr/XrCard";
 
 export interface Book {
   ja: string;
@@ -66,6 +67,18 @@ function scribbles(seed: number, width: number, top: number, lines: number): str
   return d;
 }
 
+/** A spread as one SVG, for the headset's card (XrCard), which can't show the page's. */
+function spreadSvg(book: Book, spread: number): string {
+  const seed = [...book.en].reduce((a, c) => a + c.charCodeAt(0), 0) + spread * 2;
+  const esc = (t: string) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;");
+  const page = (x: number, s: number, first: boolean, folio: number) =>
+    `<g transform="translate(${x} 0)"><rect width="248" height="330" fill="#f8f1e0"/>` +
+    (first ? `<text x="124" y="40" text-anchor="middle" font-family="sans-serif" font-weight="700" font-size="17" fill="#3a2c22">${esc(book.ja)}</text><line x1="84" y1="56" x2="164" y2="56" stroke="#8a6545"/>` : "") +
+    `<path d="${scribbles(s, 220, first ? 92 : 26, first ? 15 : 19)}" fill="none" stroke="#3a3330" stroke-width="0.9" stroke-linecap="round" opacity="0.72"/>` +
+    `<text x="124" y="320" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#8a7a66">${folio}</text></g>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-6 -6 508 342" width="1016" height="684"><rect x="-6" y="-6" width="508" height="342" fill="#5a3a22"/>${page(0, seed, spread === 0, spread * 2 + 1)}${page(248, seed + 1, false, spread * 2 + 2)}<rect x="247" y="0" width="2" height="330" fill="#a8977c"/></svg>`;
+}
+
 function Page({ seed, title, line, folio }: { seed: number; title?: string; line?: string; folio: number }) {
   const path = useMemo(() => scribbles(seed, 220, title ? 92 : 26, title ? 15 : 19), [seed, title]);
   return (
@@ -108,6 +121,25 @@ export function BookReader() {
     };
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
+  }, [state]);
+  // In a headset, the spread on a card in the world, with the same buttons.
+  useEffect(() => {
+    if (!state) return;
+    const { book, spread } = state;
+    const key = `book:${book.en}`;
+    showXrCard({
+      key,
+      kicker: `${spread + 1} / ${SPREADS}`,
+      title: L(book.en, book.ja),
+      paragraphs: spread === 0 ? [book.line] : [],
+      picture: { svg: spreadSvg(book, spread) },
+      actions: [
+        { label: `‹ ${L("Back", "前へ")}`, onPress: () => turn(-1) },
+        { label: `${L("Turn the page", "めくる")} ›`, onPress: () => turn(1) },
+      ],
+      onClose: () => openBook(null),
+    });
+    return () => closeXrCard(key);
   }, [state]);
   if (!state) return null;
   const { book, spread } = state;

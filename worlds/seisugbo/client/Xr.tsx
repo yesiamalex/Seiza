@@ -19,6 +19,8 @@ import { FONT, loadPicture, wrapText } from "./kit";
 import { openPiece, step, useViewer } from "./viewer";
 import { L, useLang } from "../../../src/i18n/lang";
 
+const TO_PANEL = new THREE.Vector3();
+
 export function XrViewer() {
   const session = useXR((s) => s.session);
   // ?seisugboXrPreview draws the headset panel on a flat screen too.
@@ -173,7 +175,7 @@ function Panel() {
       g.position.copy(goal);
       placed.current = true;
     } else {
-      const toPanel = g.position.clone().sub(head).setY(0).normalize();
+      const toPanel = TO_PANEL.copy(g.position).sub(head).setY(0).normalize();
       if (toPanel.dot(forward) < 0.5) g.position.lerp(goal, 1 - Math.exp(-delta * 2.5));
     }
     g.lookAt(head.x, g.position.y, head.z);
@@ -206,7 +208,7 @@ function Panel() {
       {piece && (
         <mesh position={[0, top - imageH / 2, 0]} renderOrder={20}>
           <planeGeometry args={[imageW, imageH]} />
-          <meshBasicMaterial map={picture} color={picture ? "#ffffff" : "#333"} toneMapped={false} transparent={!!piece.cutout} alphaTest={piece.cutout ? 0.5 : 0} />
+          <meshBasicMaterial key={picture?.uuid ?? "none"} map={picture} color={picture ? "#ffffff" : "#333"} toneMapped={false} transparent={!!piece.cutout} alphaTest={piece.cutout ? 0.5 : 0} />
         </mesh>
       )}
       <mesh

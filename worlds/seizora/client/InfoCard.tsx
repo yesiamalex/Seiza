@@ -6,6 +6,7 @@ import { L, useLang } from "../../../src/i18n/lang";
 import { INFO, type InfoKey, type LiveContext, type Trend } from "../sim/info";
 import { REFERENCES } from "../sim/references";
 import { dayTotals, live, rotorRpm, SAMPLE_MINUTES } from "./live";
+import { closeXrCard, showXrCard } from "../../../src/xr/XrCard";
 
 // Which card is open. Seizora's HUD (ilaw/Hud.tsx) holds the world's one
 // overlay slot for Ilaw-san's chat too, so cards go through this small store
@@ -31,7 +32,6 @@ export function InfoCardHost() {
 }
 
 function InfoCard({ infoKey }: { infoKey: InfoKey }) {
-  useLang();
   const card = INFO[infoKey];
   const close = () => openInfo(null);
   // A card with live parts redraws them once a second while it's open, and
@@ -44,6 +44,23 @@ function InfoCard({ infoKey }: { infoKey: InfoKey }) {
   }, [card]);
   const ctx = liveContext();
   const art = card.liveArt && ctx ? card.liveArt(ctx) : card.art;
+  // In a headset, the card in the world: its picture, its words, and what
+  // to try (the live figures as they were when it opened).
+  const lang = useLang();
+  useEffect(() => {
+    const key = `info:${infoKey}`;
+    const opened = liveContext();
+    const figures = card.liveStats && opened ? card.liveStats(opened).map(([label, value]) => `${label}: ${value}`).join(" · ") : "";
+    showXrCard({
+      key,
+      title: card.title,
+      picture: { svg: card.liveArt && opened ? card.liveArt(opened) : card.art },
+      paragraphs: [...(figures ? [figures] : []), ...card.body, ...(card.try ? [`${L("Try this:", "やってみよう:")} ${card.try}`] : [])],
+      onClose: close,
+    });
+    return () => closeXrCard(key);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [infoKey, lang]);
   const stats = card.liveStats && ctx ? card.liveStats(ctx) : null;
   const trend = card.liveTrend && ctx && ctx.history.length > 1 ? <Sparkline trend={card.liveTrend} live={ctx} /> : null;
   return (
