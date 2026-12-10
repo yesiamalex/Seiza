@@ -11,47 +11,12 @@ import { useStore } from "../../addons/store";
 import { panelStyle, pillButtonStyle } from "../../ui/styles";
 import { cast, fishing, fishLog, KINDS, kindsCaught, openLog, reelIn, strike, totalCaught } from "./fishing";
 import { FISH, RARITY_LABEL, type FishKind } from "./fish";
+import { FishPicture } from "./FishPicture";
+
+export { FishPicture };
 import { BookIcon, FishingRodIcon, ReelIcon, StrikeIcon } from "../../ui/icons";
 import { motion, usePresence } from "../../ui/motion";
 import { JUMP_COLUMN_HEIGHT_CSS, TOUCH_WRAPPER_BOTTOM_OFFSET_PX } from "../../player/touchControlsMetrics";
-
-/** A fish, drawn: its body (slim, deep or long), its tail and fins, its pattern, an eye. */
-export function FishPicture({ kind, width = 140, dark = false }: { kind: FishKind; width?: number; dark?: boolean }) {
-  const [back, belly, fin] = dark ? ["#2a2d33", "#2a2d33", "#2a2d33"] : kind.colors;
-  const h = kind.shape === "deep" ? 34 : kind.shape === "long" ? 18 : 24;
-  const id = `fish-${kind.id}-${dark ? "d" : "l"}`;
-  if (kind.junk)
-    return (
-      <svg viewBox="0 0 120 60" width={width} height={(width * 60) / 120} aria-hidden>
-        <ellipse cx="60" cy="30" rx="44" ry="18" fill={back} />
-        <ellipse cx="60" cy="30" rx="38" ry="13" fill={dark ? back : "#e8e4da"} />
-        <path d="M42 30 Q55 14 70 22 M70 22 Q74 30 66 36" stroke={dark ? back : "#2f6fd0"} strokeWidth="4" fill="none" />
-      </svg>
-    );
-  return (
-    <svg viewBox="0 0 120 60" width={width} height={(width * 60) / 120} aria-hidden>
-      <defs>
-        <linearGradient id={id} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor={back} />
-          <stop offset="55%" stopColor={back} />
-          <stop offset="100%" stopColor={belly} />
-        </linearGradient>
-      </defs>
-      {/* Tail, then the fins, then the body over them. */}
-      <path d={`M92 30 L114 ${30 - h * 0.7} L108 30 L114 ${30 + h * 0.7} Z`} fill={fin} />
-      <path d={`M48 ${30 - h * 0.95} Q62 ${30 - h * 1.5} 76 ${30 - h * 0.85} Z`} fill={fin} />
-      <path d={`M56 ${30 + h * 0.9} Q64 ${30 + h * 1.3} 72 ${30 + h * 0.85} Z`} fill={fin} />
-      <path d={`M${kind.shape === "long" ? 2 : 10} 30 Q 30 ${30 - h * 1.1} 60 ${30 - h} Q 88 ${30 - h * 0.8} 96 30 Q 88 ${30 + h * 0.8} 60 ${30 + h} Q 30 ${30 + h * 1.1} ${kind.shape === "long" ? 2 : 10} 30 Z`} fill={`url(#${id})`} />
-      {kind.id === "malasugi" && <path d="M10 29 L-2 28.5 L10 31 Z" fill={back} />}
-      {!dark && kind.pattern === "stripes" && [0, 1, 2].map((k) => <path key={k} d={`M28 ${24 + k * 5} Q60 ${22 + k * 5} 90 ${27 + k * 3}`} stroke={fin} strokeWidth="1.6" fill="none" opacity="0.8" />)}
-      {!dark && kind.pattern === "spots" && [[40, 24], [52, 30], [64, 24], [74, 32], [46, 36], [60, 37]].map(([x, y], k) => <circle key={k} cx={x} cy={y} r="2.2" fill={fin} opacity="0.75" />)}
-      {!dark && kind.pattern === "band" && <path d={`M40 ${30 - h * 0.9} L44 ${30 + h * 0.9}`} stroke={fin} strokeWidth="3" opacity="0.6" />}
-      <circle cx={kind.shape === "long" ? 18 : 24} cy={28} r={dark ? 0 : 3.2} fill="#f8f6f0" />
-      <circle cx={kind.shape === "long" ? 18 : 24} cy={28} r={dark ? 0 : 1.8} fill="#141416" />
-      <path d={`M${kind.shape === "long" ? 26 : 32} ${30 - h * 0.6} Q${kind.shape === "long" ? 30 : 36} 30 ${kind.shape === "long" ? 26 : 32} ${30 + h * 0.6}`} stroke={dark ? back : "rgba(0,0,0,0.25)"} strokeWidth="1.4" fill="none" />
-    </svg>
-  );
-}
 
 const stars = (n: number) => "★".repeat(n) + "☆".repeat(4 - n);
 const RARITY_COLOR = ["", "#b9c2cc", "#7cd992", "#6fb6ff", "#ffcf5a"];
