@@ -262,10 +262,12 @@ export function decodeAvatarSpec(url: string): AvatarSpec | null {
   }
 }
 
-export function randomAvatarSpec(): AvatarSpec {
-  const any = <T>(list: readonly T[]) => list[Math.floor(Math.random() * list.length)];
+/** Every part drawn on its own, from the designer's own palettes: the Dice
+ *  button, and a first visit's look (initialAvatarChoice). */
+export function randomAvatarSpec(random: () => number = Math.random): AvatarSpec {
+  const any = <T>(list: readonly T[]) => list[Math.min(list.length - 1, Math.floor(random() * list.length))];
   // A hat at most: a cap or a beanie, not both. No mustache: that's chosen.
-  const accessories = ACCESSORIES.filter((a) => a !== "mustache" && Math.random() < 0.18).filter((a, _, all) => !(a === "beanie" && all.includes("cap")));
+  const accessories = ACCESSORIES.filter((a) => a !== "mustache" && random() < 0.18).filter((a, _, all) => !(a === "beanie" && all.includes("cap")));
   return sanitizeAvatarSpec({
     skin: any(SKIN_TONES),
     hairStyle: any(HAIR_STYLES),
@@ -278,9 +280,9 @@ export function randomAvatarSpec(): AvatarSpec {
     shoeColor: any(CLOTHING_COLORS),
     accessories,
     accessoryColor: any(CLOTHING_COLORS),
-    height: 0.92 + Math.random() * 0.16,
-    build: 0.88 + Math.random() * 0.24,
-    shoulders: 0.86 + Math.random() * 0.34,
-    waist: 0.78 + Math.random() * 0.4,
+    height: 0.92 + random() * 0.16,
+    build: 0.88 + random() * 0.24,
+    shoulders: 0.86 + random() * 0.34,
+    waist: 0.78 + random() * 0.4,
   });
 }

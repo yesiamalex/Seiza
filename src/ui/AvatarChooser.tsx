@@ -3,7 +3,7 @@ import type { WorldConfig } from "../config/worldConfig";
 import { optimizeVrmAvatar } from "../avatar/optimizeVrm";
 import { validateVrmFile } from "../avatar/validateVrm";
 import { AvatarDesignerDialog, presetLabel } from "../avatar/designer/AvatarDesigner";
-import { AVATAR_DESIGN_PRESETS, DEFAULT_AVATAR_SPEC, encodeAvatarSpec } from "../avatar/designer/avatarSpec";
+import { AVATAR_DESIGN_PRESETS, DEFAULT_AVATAR_SPEC, encodeAvatarSpec, randomAvatarSpec } from "../avatar/designer/avatarSpec";
 import {
   ensureUploadedAvatarAvailable,
   loadUploadedAvatarFile,
@@ -84,13 +84,12 @@ async function findPreviousUpload(worldId: string): Promise<PreviousUpload | nul
 
 /** First-visit avatar: the deployer's configured default if there is one,
  *  otherwise the designer's default look. Never an empty placeholder. */
-/** A first visit's look. Unless the deployment names one, it is drawn at
- *  random from the designer's built-in looks, so no one character becomes
+/** A first visit's look. Unless the deployment names one, every part of it
+ *  is drawn at random (the designer's Dice), so no one character becomes
  *  "the newcomer" everyone arrives as (and the one ill will collects on). */
 export function initialAvatarChoice(world: WorldConfig, random = Math.random): StoredAvatarChoice {
   if (world.defaultAvatarUrl) return { kind: "preset", url: world.defaultAvatarUrl };
-  const looks = [DEFAULT_AVATAR_SPEC, ...AVATAR_DESIGN_PRESETS.map((p) => p.spec)];
-  return { kind: "designer", spec: looks[Math.min(looks.length - 1, Math.floor(random() * looks.length))] };
+  return { kind: "designer", spec: randomAvatarSpec(random) };
 }
 
 type Tab = "design" | "presets" | "upload" | "avaturn";
