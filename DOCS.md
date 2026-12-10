@@ -2216,8 +2216,8 @@ room's memory only; one lost when a room sleeps simply expires.
 
 On the client, `src/interactions/together.ts` holds requests, prompts, and
 the "Others may ask me" setting (kept on the device);
-`src/interactions/TogetherPrompt.tsx` shows the prompt above the control bar
-(at the top on a phone); the Gestures menu has a Together section listing
+`src/interactions/TogetherPrompt.tsx` shows the prompt as a card in the
+status strip at the top, with the other status chips; the Gestures menu has a Together section listing
 people in reach. Who's in reach is rechecked a few times a second, so the
 list is right the moment you walk up to someone. With no prompt showing, the
 same place offers a small "Bea is close" chip that opens into the gestures

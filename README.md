@@ -173,7 +173,7 @@ For the full guide, see [DOCS.md](DOCS.md).
     <td align="center"><sub>Or bring a full VRM, like this fan-made model<sup>*</sup></sub></td>
   </tr>
   <tr>
-    <td width="50%"><img src="docs/media/together-consent.gif" alt="Bea asks for a hug; a prompt reads 'Bea would like a hug' with Yes and No thanks. After Yes, the two step close, face each other, and hug."></td>
+    <td width="50%"><img src="docs/media/together-consent.gif" alt="In the hall, a chip at the top reads 'Bea is close' with Gesture together. Bea asks for a hug, and a card there reads 'Bea would like a hug' with Yes and No thanks. After Yes, the two step close, face each other, and hug."></td>
     <td width="50%"><img src="docs/media/together-menu.jpg" alt="The Gestures menu, with a Together section offering a handshake, high five, hug, or slow dance to a nearby person, an 'Others may ask me' switch, and the built-in gestures including Dance."></td>
   </tr>
   <tr>
