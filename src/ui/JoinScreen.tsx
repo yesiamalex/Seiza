@@ -20,6 +20,7 @@ import { warmAvatar, warmWorld } from "../loading/warm";
 import { L, useLang } from "../i18n/lang";
 import { LangToggle } from "../i18n/LangToggle";
 import { GraphicsToggle } from "./GraphicsToggle";
+import { DeparturesButton } from "../worlds/Departures";
 
 export interface JoinedIdentity extends AvatarSelection {
   displayName: string;
@@ -242,6 +243,8 @@ export function JoinScreen({ world, onJoin, initialName }: JoinScreenProps) {
           <button type="submit" style={{ ...primaryButtonStyle, opacity: canSubmit ? 1 : 0.6 }} disabled={!canSubmit}>
             {joining ? L("Joining…", "参加中…") : L("Enter world", "ワールドに入る")}
           </button>
+          {/* The line's other worlds, from this app (worlds/Departures.tsx). */}
+          <DeparturesButton config={world.portals} here={world.id} traveller={displayName.trim() ? { name: displayName.trim(), ...(selection.url ? { avatar: selection.url } : {}) } : null} />
           <Credit />
         </div>
       </form>
