@@ -203,57 +203,45 @@ export function launchSound(distance: number, rise: number, whistle: boolean) {
   else noiseHit(v, { frequency: 5000, duration: rise * 0.85, gain: 0.035, q: 0.6, type: "highpass", attack: 0.1, delay: 0.05 });
 }
 
-/** A whistling shell's climb: not a slide whistle's clean sweep but a
- *  shriek, held at full voice the whole way up. Its pitch leaps up and
- *  levels off as the whistle burns down, then sags a little as it climbs
- *  away from you; it flutters, and it's breathy (noise through a narrow
- *  band riding the same pitch), with a quieter octave over it. */
+/** A whistling shell's climb: a thin, clean tone well above any voice,
+ *  gliding up as the whistle burns down. It swells in as the shell leaves
+ *  the tube and thins away as it climbs, with a faint airy hiss under it
+ *  (wide and high, so it never sounds like breath). A slow, shallow drift
+ *  rather than a flutter keeps it from sounding like a voice. */
 function whistleUp(v: Voice, rise: number) {
   const { ctx } = v;
   const t = v.t + 0.06;
   const end = t + rise * 0.9;
-  const from = 900 + Math.random() * 400;
-  const to = from * (2.3 + Math.random() * 0.6);
-  const sagAt = end - rise * 0.22;
-  const pitch = (param: AudioParam, k: number) => {
-    param.setValueAtTime(from * k, t);
-    param.setTargetAtTime(to * k, t, rise * 0.3);
-    param.setTargetAtTime(to * k * 0.93, sagAt, rise * 0.12);
-  };
+  const from = 1900 + Math.random() * 500;
+  const to = from * (1.7 + Math.random() * 0.3);
   const out = ctx.createGain();
   out.gain.setValueAtTime(0.0001, t);
-  out.gain.linearRampToValueAtTime(1, t + 0.12);
-  out.gain.setValueAtTime(1, sagAt);
-  out.gain.linearRampToValueAtTime(0.55, end - 0.04);
+  out.gain.linearRampToValueAtTime(1, t + 0.25);
+  out.gain.setValueAtTime(1, t + rise * 0.35);
+  out.gain.exponentialRampToValueAtTime(0.12, end - 0.05);
   out.gain.linearRampToValueAtTime(0.0001, end);
   out.connect(v.out);
-  const layer = (gain: number) => {
-    const g = ctx.createGain();
-    g.gain.value = gain;
-    g.connect(out);
-    return g;
-  };
   const tone = ctx.createOscillator();
-  pitch(tone.frequency, 1);
-  const octave = ctx.createOscillator();
-  pitch(octave.frequency, 2);
-  const flutter = ctx.createOscillator();
-  flutter.frequency.value = 22 + Math.random() * 10;
+  tone.frequency.setValueAtTime(from, t);
+  tone.frequency.exponentialRampToValueAtTime(to, end);
+  const drift = ctx.createOscillator();
+  drift.frequency.value = 5 + Math.random() * 2;
   const depth = ctx.createGain();
-  depth.gain.value = from * 0.018;
-  flutter.connect(depth);
-  depth.connect(tone.frequency);
-  tone.connect(layer(0.032));
-  octave.connect(layer(0.006));
-  const breath = ctx.createBufferSource();
-  breath.buffer = noiseBuffer(ctx);
-  breath.loop = true;
-  const band = ctx.createBiquadFilter();
-  band.type = "bandpass";
-  band.Q.value = 7;
-  pitch(band.frequency, 1);
-  breath.connect(band).connect(layer(0.09));
-  for (const source of [tone, octave, flutter, breath]) {
+  depth.gain.value = from * 0.004;
+  drift.connect(depth).connect(tone.frequency);
+  const toneGain = ctx.createGain();
+  toneGain.gain.value = 0.018;
+  tone.connect(toneGain).connect(out);
+  const air = ctx.createBufferSource();
+  air.buffer = noiseBuffer(ctx);
+  air.loop = true;
+  const high = ctx.createBiquadFilter();
+  high.type = "highpass";
+  high.frequency.value = 6000;
+  const airGain = ctx.createGain();
+  airGain.gain.value = 0.012;
+  air.connect(high).connect(airGain).connect(out);
+  for (const source of [tone, drift, air]) {
     source.start(t);
     source.stop(end + 0.05);
   }
