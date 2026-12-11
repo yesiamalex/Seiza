@@ -1,5 +1,6 @@
 import { createStore } from "../store";
 import { WEAPONS, type Weapon } from "./weapons";
+import { trophyEvent } from "../../trophies/trophies";
 
 /**
  * This visitor's record in Fantasy mode, kept on this device the way the
@@ -16,6 +17,8 @@ export interface WeaponRecord {
 }
 
 const KEY = "seiza-fantasy-record";
+/** The combo that earns its trophy (trophies.ts). */
+export const COMBO_TROPHY = 10;
 /** How long a hit still counts toward an assist. */
 export const ASSIST_SECONDS = 10;
 
@@ -53,10 +56,13 @@ function update(weapon: Weapon, change: (r: WeaponRecord) => WeaponRecord | null
 /** A knockout, a time knocked out, or an assist, with `weapon` in hand. */
 export function tally(weapon: Weapon, what: "k" | "d" | "a") {
   update(weapon, (r) => ({ ...r, [what]: r[what] + 1 }));
+  trophyEvent(`fantasy.${what}`, { id: weapon });
 }
 
 /** A combo of `chain` hits: the weapon's best, if it's longer. */
 export function comboReached(weapon: Weapon, chain: number) {
+  // Only the one combo trophy's length is worth telling (not every hit).
+  if (chain === COMBO_TROPHY) trophyEvent("fantasy.combo", { n: chain });
   update(weapon, (r) => (chain > r.combo ? { ...r, combo: chain } : null));
 }
 

@@ -54,6 +54,7 @@ import { buzz } from "../../xr/controls";
 import { WristStatus } from "./WristStatus";
 import { buildWeapon, ELEMENT_COLORS, elementPulse, isBladed, MAX_HP, SABER_HALO, setBowString, weaponGlow, WEAPON_SPECS, type Element, type Weapon } from "./weapons";
 import { floorHeightAt, getGround } from "../../scene/layout";
+import { trophyEvent } from "../../trophies/trophies";
 
 /** A practice partner's id among the fighters (combat.ts's practiceTargets). */
 const PRACTICE = "practice:";
@@ -315,7 +316,11 @@ export function FantasyLayer({ selfId, players, getSelfPosition, editMode, selfS
     // A practice partner's hit stays on this screen; everyone else's goes to the room.
     const others = ids.filter((id) => !id.startsWith(PRACTICE));
     if (others.length) sendAddonEvent("fantasy", { k: "hit", t: others, d: damage, ...(special ? { s: 1 } : {}) });
-    for (const id of ids) if (id.startsWith(PRACTICE)) practiceTargets.get(id.slice(PRACTICE.length))?.onHit(special);
+    for (const id of ids)
+      if (id.startsWith(PRACTICE)) {
+        practiceTargets.get(id.slice(PRACTICE.length))?.onHit(special);
+        trophyEvent("fantasy.practice");
+      }
     ids.forEach((id, i) => {
       const point = at?.[i] ?? chestOf(id);
       if (point) effects.sparksAt(point, special ? "#ffffff" : "#ffe3a3");
@@ -542,6 +547,7 @@ export function FantasyLayer({ selfId, players, getSelfPosition, editMode, selfS
       return [p.x, p.z];
     });
     ownPack.current?.sink(seconds());
+    trophyEvent("fantasy.summon");
     const pack = new Pack(element, at, seconds());
     effects.group.add(pack.group);
     ownPack.current = pack;
@@ -578,7 +584,10 @@ export function FantasyLayer({ selfId, players, getSelfPosition, editMode, selfS
     // The body goes with the blow: a step in on a cut, a long lunge on a
     // blade's special, a step back off a bow's.
     const at = (share: number) => timing.duration * share;
-    if (action.kind === "special") windUp(element, LOCAL_AVATAR, at(timing.impact));
+    if (action.kind === "special") {
+      windUp(element, LOCAL_AVATAR, at(timing.impact));
+      trophyEvent("fantasy.special", { id: element });
+    }
     if (weapon === "bow") {
       if (action.kind === "special") step(-0.18, 0.15, at(timing.impact));
     } else if (weapon === "rod") {

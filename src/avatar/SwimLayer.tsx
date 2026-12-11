@@ -13,6 +13,7 @@ import { LOCAL_TRACKING_SOURCE, trackingStore } from "../xr/body/trackingStore";
 import { TRACKING_STALE_MS } from "../xr/body/trackingWire";
 import { noiseHit, voice } from "../addons/sound";
 import { passenger, passengers, remoteRiders, ride, setVehicle } from "../addons/exer/ride";
+import { trophyEvent } from "../trophies/trophies";
 
 /**
  * Swimming at the beach: out past the shallows, where the sea is deeper
@@ -135,6 +136,7 @@ export function SwimLayer({ selfId, players }: { selfId: string | null; players:
     drive.swim = me ? SWIM_SPEED : 1;
     if (me && !wasSwimming.current) {
       splash();
+      trophyEvent("swim");
       // No riding out to sea.
       if (ride.get().vehicle) setVehicle(null);
     }

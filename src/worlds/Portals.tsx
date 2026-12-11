@@ -22,6 +22,7 @@ import { floorHeightAt, makeObstacle, setPortalObstacles } from "../scene/layout
 import { pillButtonStyle } from "../ui/styles";
 import { boardingUrl, type Traveller } from "./handoff";
 import { standalone } from "../ui/install";
+import { trophyEvent } from "../trophies/trophies";
 
 const FONT = "system-ui, -apple-system, 'Segoe UI', 'Hiragino Sans', 'Noto Sans CJK JP', sans-serif";
 /** The board's size, and how high its middle is. */
@@ -255,7 +256,7 @@ export function PortalCard({ config, inXr, traveller = null }: { config: PortalC
               {L("Stay here", "ここに残る")}
             </button>
             {url && !inXr && (
-              <a href={boardingUrl(url, traveller)} target={inApp ? undefined : "_blank"} rel="noopener noreferrer" onClick={close} style={{ ...pillButtonStyle, textDecoration: "none", fontWeight: 800, background: color, color: "#10131a" }}>
+              <a href={boardingUrl(url, traveller)} target={inApp ? undefined : "_blank"} rel="noopener noreferrer" onClick={() => { trophyEvent("board"); close(); }} style={{ ...pillButtonStyle, textDecoration: "none", fontWeight: 800, background: color, color: "#10131a" }}>
                 {L(`Board for ${name}`, `${name}行きに乗る`)}
               </a>
             )}

@@ -85,8 +85,10 @@ For the full guide, see [DOCS.md](DOCS.md).
   from a bangka, strike when the float dips, and reel in one of fifteen
   Philippine fish, from galunggong to a blue marlin (or someone's lost
   tsinelas), each drawn from its own field marks, with a card for every
-  catch and a log of all of them. Forty-two trophies, with names of their
-  own, mark what you've done around Seiza's worlds. They're kept on your
+  catch and a log of all of them. A hundred and seventeen trophies, with
+  names of their own, mark what you've done around Seiza's worlds: fishing,
+  rides, the mountain, shrines, food, the town, fights, the band, and the
+  people you do things with. They're kept on your
   device, shared by every world on it, and nobody sees them unless you share
   one as a picture.
 - **Reflect and throw.** Every world has a mirror near arrival, and
@@ -142,7 +144,7 @@ For the full guide, see [DOCS.md](DOCS.md).
   </tr>
   <tr>
     <td width="50%"><img src="docs/media/fishing.gif" alt="On a sunny afternoon an avatar stands at the end of the beach's pier beside a bangka and casts; the float lands out on the sea, bobs, dips, and with a strike a galunggong flies up on the line as a card comes up: New! Round scad, Galunggong, 22.8 cm, 130 g, common, the everyday fish of Filipino tables, fried crisp."></td>
-    <td width="50%"><img src="docs/media/trophies.jpg" alt="The trophies page, 6 of 33, kept on this device only: the fishing trophies as medals on ribbons, three earned (Hook, Line and Beginner's Luck and One Slipper Short of a Pair in bronze, We're Gonna Need a Bigger Bangka in silver), each with its date and a Share button, and It Was THIS Big, I Swear greyed out with a progress bar, 0 of 5."></td>
+    <td width="50%"><img src="docs/media/trophies.jpg" alt="The trophies page, 41 of 117, open at Food and drink: medals on ribbons, One-Drink Minimum, Maximum Vibes (a mug), Konbini Gourmet (an onigiri) and Itadakimasu (a bowl and chopsticks) earned in bronze, each with its date, its line and a Share button; Free Refills Is a Lifestyle greyed out at 3 of 5; and below, Hydration Station's water drop in silver, a cream soda, and two still to earn."></td>
   </tr>
   <tr>
     <td align="center"><sub>Fishing off the pier: a galunggong, and its card</sub></td>

@@ -21,6 +21,7 @@ import { SEIKANSEN, stopId } from "./seikansen";
 import { useExclusiveMenu } from "../ui/exclusiveMenu";
 import { motion, usePresence } from "../ui/motion";
 import { standalone } from "../ui/install";
+import { trophyEvent } from "../trophies/trophies";
 
 const BAND = "#1d2433";
 const AMBER = "#ffc35a";
@@ -183,7 +184,10 @@ function Board({ stops, here, traveller, onClose, closing = false }: { stops: St
                 // (a new tab would leave the app for the browser).
                 target={inApp ? undefined : "_blank"}
                 rel="noopener noreferrer"
-                onClick={onClose}
+                onClick={() => {
+                  trophyEvent("board", { id: picked.world.id });
+                  onClose();
+                }}
                 className="seiza-departures-board"
                 style={{ background: picked.color }}
               >

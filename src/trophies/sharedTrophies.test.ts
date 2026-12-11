@@ -17,7 +17,7 @@ describe("trophies shared between worlds", () => {
 
   it("stays small: everything earned fits, and only progress is dropped past the limit", () => {
     const earned = Object.fromEntries(TROPHIES.map((t) => [t.id, 20_400 * DAY]));
-    expect(encodeShared({ earned, progress: {} }).length).toBeLessThan(1000);
+    expect(encodeShared({ earned, progress: {} }).length).toBeLessThan(1300);
     const big = encodeShared({ earned: { moped: DAY }, progress: { x: Array.from({ length: 400 }, (_, i) => `item-${i}`) } });
     expect(big.length).toBeLessThanOrEqual(MAX_SHARED);
     expect(decodeShared(big)!.earned.moped).toBe(DAY);
@@ -30,6 +30,10 @@ describe("trophies shared between worlds", () => {
     expect(m.earned).toEqual({ moped: 20_405 * DAY + 123, rover: 20_406 * DAY });
     expect(m.progress).toEqual({ hundred: 9, jam: ["kit", "keys"], drinkbar: 4 });
     expect(mergeShared(local, { earned: { moped: 20_300 * DAY }, progress: {} }).earned.moped).toBe(20_300 * DAY);
+  });
+
+  it("still reads the first version's cookie, one date per trophy", () => {
+    expect(decodeShared("e!moped~g1q!first-catch~g1r|p!hundred~3")).toEqual({ earned: { moped: parseInt("g1q", 36) * DAY, "first-catch": parseInt("g1r", 36) * DAY }, progress: { hundred: 3 } });
   });
 
   it("ignores a cookie that isn't ours, and changes nothing when there's nothing new", () => {

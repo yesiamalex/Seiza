@@ -65,6 +65,7 @@ import { registerCrewAvatar, SeilterNights, useCrewOrders } from "./SeilterBand"
 import { useLocalFirst } from "./localFirst";
 import { liveHouseCeilings, liveHouseClearings, liveHouseFloors, liveHouseHoles, liveHouseObstacles, liveHouseRoomAt, liveHouseSeats, liveHouseSoundWalls } from "./livehouse";
 import { track } from "../../../src/analytics/track";
+import { trophyEvent } from "../../../src/trophies/trophies";
 
 function Hud() {
   useLang();
@@ -347,6 +348,8 @@ export function Scene({ warp, getSelfPosition, sit, occupiedSeatId, playGesture,
     const [x, , z] = getSelfPosition();
     omikujiShake(Math.hypot(x - OMIKUJI_AT[0], z - OMIKUJI_AT[1]));
     const f = FORTUNES[Math.floor(Math.random() * FORTUNES.length)];
+    // Which it was, for the trophies: a great blessing, or bad luck to tie up.
+    trophyEvent(f.ja.startsWith("大吉") ? "omikuji.daikichi" : f.ja.startsWith("凶") ? "omikuji.kyo" : "omikuji.kichi");
     later(1.1, () => showCaption(f.ja, f.en, 7));
   };
 

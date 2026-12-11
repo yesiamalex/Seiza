@@ -71,6 +71,7 @@ export function ringBell() {
     if (localHorn) return;
     localHorn = startHorn();
     sendAddonEvent("exer", { k: "bell" });
+    trophyEvent("bell.ring");
     return;
   }
   const now = performance.now();
@@ -78,6 +79,7 @@ export function ringBell() {
   lastBell = now;
   playBell();
   sendAddonEvent("exer", { k: "bell" });
+  trophyEvent("bell.ring");
 }
 
 /** Lets go of the horn (the bell rings out on its own). */
@@ -565,6 +567,7 @@ export function rideBehind(driver: string, kind: Vehicle) {
   passenger.set({ driver, kind, seat });
   addonSeats.sit(seat);
   sendAddonEvent("exer", { k: "pa", v: driver });
+  trophyEvent("ride.behind");
 }
 
 /** Gets off a ride you're behind (or are let off it). */

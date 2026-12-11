@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from "react";
 import { skyState } from "../sky/skyState";
 import { ambientTemperature, SITES } from "../sky/weather";
+import { trophyEvent } from "../trophies/trophies";
 
 /**
  * Heat reactions: a long walk in the midday sun tells on an avatar, the
@@ -127,6 +128,7 @@ export function drinkWater(): boolean {
   drinkers.set("local", now);
   consuming.set("local", "water");
   tellRoom?.("water");
+  trophyEvent("eat.water");
   return true;
 }
 
@@ -158,6 +160,7 @@ export function consume(item: Consumable): boolean {
   drinkers.set("local", now);
   consuming.set("local", item);
   tellRoom?.(item);
+  trophyEvent(`eat.${item}`);
   return true;
 }
 
@@ -204,6 +207,7 @@ export const faintPhase = () => faint;
 export function setFaint(next: FaintPhase) {
   if (faint === next) return;
   faint = next;
+  if (next === "dark") trophyEvent("heat.faint");
   for (const f of faintListeners) f();
 }
 export function onFaintChange(f: () => void) {

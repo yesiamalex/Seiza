@@ -1,6 +1,7 @@
 import { createStore } from "../store";
 import { oneOf, readNumber, sendAddonEvent, type AddonEvent } from "../bus";
 import { holdNote, holds, INSTRUMENTS, isWorn, KEYS_RANGE, LIGHT_COLORS, noteCount, pickable, pickedMidi, pickNote, PICK_BASE, playNote, preloadViolin, unpick, type Instrument } from "./instruments";
+import { trophyEvent } from "../../trophies/trophies";
 
 /**
  * Band mode's state. Notes are events, played by every client from its own
@@ -72,6 +73,7 @@ export function setLightColor(color: number) {
 
 export function setWaving(waving: boolean) {
   band.set((s) => ({ ...s, waving }));
+  if (waving) trophyEvent("band.lightstick");
   announceBand();
 }
 
@@ -136,6 +138,9 @@ const held = new Map<number, () => void>();
  * ringing until release(note), so a chord's notes ring together; any
  * number can be down at once.
  */
+/** Instruments played this visit (trophies are told once each). */
+const played = new Set<Instrument>();
+
 export function play(note: number, hold = false) {
   const { instrument } = band.get();
   if (!instrument || instrument === "lightstick" || !validNote(instrument, note)) return;
@@ -146,6 +151,11 @@ export function play(note: number, hold = false) {
     if (!held.has(note) && held.size >= atOnce(instrument)) release(held.keys().next().value!);
     held.set(note, holdNote(instrument, note));
   } else playNote(instrument, note, undefined, instrument === "bass" && band.get().slap);
+  // Trophies hear of each instrument once a visit, not every note.
+  if (!played.has(instrument)) {
+    played.add(instrument);
+    trophyEvent(`band.${instrument}`);
+  }
   // A strum is the fret hand moving to that chord: picks play from it.
   if (isWorn(instrument) && note < PICK_BASE && pickable(instrument, note) && band.get().chord !== note) band.set((s) => ({ ...s, chord: note }));
   localNote.prev = localNote.note;

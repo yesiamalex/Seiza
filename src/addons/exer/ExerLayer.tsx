@@ -20,6 +20,7 @@ import { disposeTree, feetAndEye, newTrackedHand, poseHands, rigFor, toTrackedHa
 import { latestReading, sendGradient } from "../sport";
 import { skidSound } from "./ride";
 import { setFaceCue, type FaceCue } from "../../avatar/useFacialExpressions";
+import { trophyEvent } from "../../trophies/trophies";
 
 /** Riders' faces (useFacialExpressions' cues). */
 const TRICK_FACE: FaceCue = { happy: 0.8, surprised: 0.3 };
@@ -427,7 +428,10 @@ export function ExerLayer({ selfId, players, getSelfPosition, selfSeated }: { se
       }
       const { started, result } = combo.step(step, airborne, manual);
       if (started) begin(started);
-      if (result?.kind === "landed" && result.best) saveBest(result.score);
+      if (result?.kind === "landed") {
+        if (result.best) saveBest(result.score);
+        trophyEvent("skate.landed", { n: result.score });
+      }
       // To the HUD only when something it shows has changed.
       const shownNow = [combo.tricks.join(","), combo.current, combo.manuals, Math.round(combo.manualSeconds * 4), result?.kind ?? ""].join("|");
       if (shownNow !== comboShownRef.current || result) {

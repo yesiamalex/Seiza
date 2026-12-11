@@ -7,11 +7,13 @@
  * in Seishore's trophy page, and the Moon's rover in everyone's.
  *
  * Kept small, since a cookie goes along with every request to those sites:
- * no JSON, no base64. Each earned trophy is its id and the day it was
- * earned (base 36); each one under way, its id and a count or the set so
- * far. "everything" is left out: it's worked out from the rest.
+ * no JSON, no base64. Earned trophies go by the day they were earned (base
+ * 36), each day once with its trophies after it; each one under way is its
+ * id and a count or the set so far. "everything" is left out: it's worked
+ * out from the rest. A typical visitor's is a few hundred bytes; every
+ * trophy earned, about a kilobyte.
  *
- *   e!first-catch~k3f!moped~k3g|p!hundred~12!all-fish~*sardinas*galunggong
+ *   v2|e!k3f~first-catch*moped!k3g~rover|p!hundred~12!all-fish~*sardinas*galunggong
  */
 
 /** Days since 1970, in base 36: four characters for a long while yet. */
@@ -41,25 +43,33 @@ export interface SharedTrophies {
 export const MAX_SHARED = 2500;
 
 export function encodeShared(s: SharedTrophies, skip: (id: string) => boolean = () => false): string {
-  const earned = Object.entries(s.earned)
-    .filter(([id]) => !skip(id))
-    .map(([id, at]) => `${esc(id)}~${Math.floor(at / DAY).toString(36)}`);
+  const days = new Map<string, string[]>();
+  for (const [id, at] of Object.entries(s.earned)) {
+    if (skip(id)) continue;
+    const day = Math.floor(at / DAY).toString(36);
+    days.set(day, [...(days.get(day) ?? []), esc(id)]);
+  }
+  const earned = [...days].map(([day, ids]) => `${day}~${ids.join("*")}`);
   const progress = Object.entries(s.progress)
     .filter(([id, v]) => !skip(id) && !s.earned[id] && (Array.isArray(v) ? v.length > 0 : v > 0))
     .map(([id, v]) => `${esc(id)}~${Array.isArray(v) ? v.map((x) => `*${esc(x)}`).join("") : Math.floor(v)}`);
-  const full = `e!${earned.join("!")}|p!${progress.join("!")}`;
-  return full.length <= MAX_SHARED ? full : `e!${earned.join("!")}|p!`;
+  const full = `v2|e!${earned.join("!")}|p!${progress.join("!")}`;
+  return full.length <= MAX_SHARED ? full : `v2|e!${earned.join("!")}|p!`;
 }
 
 export function decodeShared(text: string | null): SharedTrophies | null {
   if (!text) return null;
-  const [e, p] = text.split("|");
+  // v2 groups earned trophies by day; the first version had each trophy's own.
+  const v2 = text.startsWith("v2|");
+  const [e, p] = (v2 ? text.slice(3) : text).split("|");
   if (!e?.startsWith("e!") || !p?.startsWith("p!")) return null;
   const earned: Record<string, number> = {};
   for (const item of e.slice(2).split("!")) {
-    const [id, day] = item.split("~");
-    const n = parseInt(day ?? "", 36);
-    if (id && Number.isFinite(n) && n > 0) earned[unesc(id)] = n * DAY;
+    const [a, b] = item.split("~");
+    if (!a || !b) continue;
+    const n = parseInt(v2 ? a : b, 36);
+    if (!Number.isFinite(n) || n <= 0) continue;
+    for (const id of v2 ? b.split("*") : [a]) if (id) earned[unesc(id)] = n * DAY;
   }
   const progress: Record<string, number | string[]> = {};
   for (const item of p.slice(2).split("!")) {

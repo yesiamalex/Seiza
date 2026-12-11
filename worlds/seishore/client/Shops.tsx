@@ -22,6 +22,7 @@ import { clearServed, serveNearYou, setPlaces, setSelf, takeServed, useServed, t
 import { atm, cardBeep, coinClink, register, steamWand, vendingDrop } from "./sounds";
 import { Steam } from "./Extras";
 import { track } from "../../../src/analytics/track";
+import { trophyEvent } from "../../../src/trophies/trophies";
 import { chipButtonStyle, chipStyle } from "../../../src/ui/styles";
 import { Docked } from "../../../src/ui/StatusDock";
 
@@ -637,7 +638,7 @@ export function ShopsScene() {
       return;
     }
     if (consume("cup")) {
-      track("drinkbar.refill", "Drink bar: a refill");
+      trophyEvent("drinkbar.refill");
       showCaption("ドリンクバー — おかわり自由", "Drink bar: help yourself");
     }
   };

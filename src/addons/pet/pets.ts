@@ -5,6 +5,7 @@ import { oneOf, sendAddonEvent, type AddonEvent } from "../bus";
 import { hasProfanity } from "../../moderation/profanity";
 import { noiseHit, voice, type Voice } from "../sound";
 import { loadSamples, readySamples, warmSamples } from "../samples";
+import { trophyEvent } from "../../trophies/trophies";
 
 /**
  * Pets: a dog (aso), a cat (pusa), or a capybara that follows you. Each is
@@ -380,6 +381,7 @@ export function setPet(kind: Pet | null) {
   if (kind === "dog") preloadBarks();
   pet.set({ kind, look: kind ? { ...defaultLook(kind), ...remembered(kind) } : null });
   announcePet();
+  if (kind) trophyEvent("pet.adopt", { id: kind });
 }
 
 /** Changes how your pet looks, for you and the room, and remembers it. */
@@ -427,7 +429,10 @@ function readLook(data: Record<string, unknown>): PetLook | null {
 export const patted = createStore<{ owner: string; by: string; at: number }>({ owner: "", by: "", at: 0 });
 export function patPet(owner: string, by = "") {
   patted.set({ owner, by, at: performance.now() });
-  if (by === "") sendAddonEvent("pet", { k: "pat", v: owner });
+  if (by === "") {
+    sendAddonEvent("pet", { k: "pat", v: owner });
+    trophyEvent("pet.pat");
+  }
 }
 
 /** The pet nearest you, close enough to pat (PetLayer keeps it current). */

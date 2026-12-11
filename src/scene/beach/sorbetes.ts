@@ -95,7 +95,8 @@ export function buy(flavors: string[], holder: "cone" | "bun"): boolean {
   if (!flavors.length || busyConsuming()) return false;
   sorbetes.set({ menu: false, scoop: { flavors: flavors.slice(0, 3), holder, at: performance.now() } });
   bell();
-  trophyEvent("sorbetes.buy");
+  trophyEvent("sorbetes.buy", { id: holder, n: Math.min(3, flavors.length) });
+  for (const f of flavors.slice(0, 3)) trophyEvent("sorbetes.flavour", { id: f });
   return consume("sorbetes");
 }
 

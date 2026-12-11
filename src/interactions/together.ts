@@ -10,6 +10,7 @@ import { useSyncExternalStore } from "react";
 import { isPlayerBlocked } from "../multiplayer/playerFilter";
 import { isTogetherGesture, TOGETHER, type ClientMessage, type ServerMessage, type TogetherGesture } from "../multiplayer/types";
 import { L } from "../i18n/lang";
+import { trophyEvent } from "../trophies/trophies";
 
 export interface TogetherRequest {
   /** Server-assigned; empty until the server has confirmed an ask. */
@@ -245,6 +246,7 @@ export function receiveTogether(message: ServerMessage): boolean {
       emit();
       const role = message.role === "follow" ? "follow" : "lead";
       for (const handler of startHandlers) handler({ gesture: message.gesture, partner: message.partner, role });
+      trophyEvent(`together.${message.gesture}`);
       return true;
     }
     case "togetherEnded": {

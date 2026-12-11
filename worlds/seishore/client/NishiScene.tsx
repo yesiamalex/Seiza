@@ -1234,11 +1234,11 @@ export function NishiScene({
   const [out, setOut] = useState<Record<number, number>>({});
   const riding = useRef<number | null>(null);
   const takeBike = (i: number) => {
-    track("bike", "Borrowed a bike");
     if (!modeOn("exer")) {
       showCaption("レンタサイクル", "Free bikes: an editor can turn ride mode on to ride one", 4);
       return;
     }
+    track("bike", "Borrowed a bike");
     setVehicle("bike");
     riding.current = i;
     setOut((o) => ({ ...o, [i]: Infinity }));

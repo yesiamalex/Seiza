@@ -26,6 +26,7 @@ import { buildKeyboard, buildKit, buildOnDisplay } from "../../../src/addons/ban
 import { holdNote, KIT, playNote, type Instrument } from "../../../src/addons/band/instruments";
 import { setInstrument } from "../../../src/addons/band/band";
 import { track } from "../../../src/analytics/track";
+import { trophyEvent } from "../../../src/trophies/trophies";
 import { playDoorSwing } from "../../../src/audio/sfx";
 import { PooledLight } from "../../../src/scene/LightPool";
 import { LightSwitch } from "../../../src/scene/LightSwitch";
@@ -4278,7 +4279,7 @@ export function LiveHouseScene({
         onClick={() => {
           if (showLeft() > 0) return;
           const next = ((lastShow?.song ?? -1) + 1) % SONGS.length;
-          track(`seilter.request.${SONGS[next].id}`, `Asked Seisoku Band for "${SONGS[next].title}"`);
+          trophyEvent(`seilter.request.${SONGS[next].id}`);
           setWorldState?.(SHOW_KEY, showValue(next, Date.now()));
         }}
         label={playingNow ? ["演奏中", "Seisoku Band is playing"] : ["リクエスト", "Ask Seisoku Band for a song"]}

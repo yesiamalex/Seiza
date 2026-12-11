@@ -862,6 +862,7 @@ export default function App() {
     (name: string) => {
       const gesture = findGesture(gestures, name);
       if (!gesture) return;
+      trophyEvent("gesture", { id: gesture.name });
       // A held full-body pose (seiza) is a posture, and its key toggles it:
       // press once to kneel, again to stand. Moving stands up too.
       if (gesture.hold && gesture.fullBody) {

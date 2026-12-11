@@ -405,10 +405,18 @@ guarantee yet.
   with counts and your best of each (`src/scene/beach/fishing.ts`, `fish.ts`,
   `FishPicture.tsx`). In a headset, swing your arm forward to cast and give
   a sharp tug upward to strike, or use the menu's buttons.
-- **Trophies.** Forty-two, in bronze, silver, gold, and platinum, for
-  fishing, rides, seiza, the worlds you visit, Seishore's shops, bar, band,
-  bookshop and music shop, and more, each with a name of its own and a line
-  under it. They're kept on this device, and every Seiza world on it shares
+- **Trophies.** A hundred and seventeen, in bronze, silver, gold, and
+  platinum, in thirteen groups: fishing, rides, the outdoors (the summit,
+  the campfire, the tent, the sea), shrines, seiza, the festival, the town
+  (Seishore's shops, bar, band, bookshop, dojo, train and bus), food and
+  drink, things done together (gestures, hugs, pets), Fantasy mode, Band
+  mode, and the worlds, each with a name of its own and a line under it.
+  Things this device already kept count toward them the first time the page
+  loads: the fish log, the ride log, the longest seiza, the skateboard's
+  best, and Fantasy mode's record. They cost the experience nothing: each
+  event runs a hundred-odd one-line checks (microseconds), busy ones (a
+  note, a hit) are told only what can still matter, progress is saved in
+  one write every couple of seconds at most, and nothing goes to a server. They're kept on this device, and every Seiza world on it shares
   them: one small cookie for the domain the worlds sit under, as your name
   and avatar are, merged in when a world loads and when its tab comes back
   into view, so a fish caught in Seiza counts in Seishore's page
@@ -416,9 +424,8 @@ guarantee yet.
   trophy button (or Y) for the page, where the ones still to earn are
   greyed out with their progress. Nobody else sees them unless you share
   one, which makes a picture to post (or, where sharing isn't offered,
-  downloads it and copies a caption). Things done before trophies existed,
-  such as fish already in your log, count the first time the page loads
-  (`src/trophies/`). In a headset they have their own menu page.
+  downloads it and copies a caption) (`src/trophies/`). In a headset they
+  have their own menu page.
 - **Seinabi.** A summer festival's fireworks over any world, launched by
   anyone from the Edit panel and seen by everyone in the room at once. Shows
   queue rather than overlap, and each ends on a golden willow

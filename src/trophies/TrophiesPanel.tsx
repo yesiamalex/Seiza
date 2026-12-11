@@ -238,7 +238,7 @@ onTrophyEarned((id) => {
 // --- in the headset ---------------------------------------------------------------------
 
 /** The headset's Trophies tab: which group is open, and which trophy was last pressed. */
-const XR_GROUP: Record<TrophyGroup, [string, string]> = { fishing: ["Fish", "釣り"], rides: ["Rides", "乗りもの"], shrines: ["Shrines", "神社"], seiza: ["Seiza", "正座"], festival: ["Festival", "祭り"], town: ["Town", "町"], worlds: ["Worlds", "世界"], meta: ["All", "全部"] };
+const XR_GROUP: Record<TrophyGroup, [string, string]> = { fishing: ["Fish", "釣り"], rides: ["Rides", "乗りもの"], outdoors: ["Outdoors", "野外"], shrines: ["Shrines", "神社"], seiza: ["Seiza", "正座"], festival: ["Festival", "祭り"], town: ["Town", "町"], food: ["Food", "食"], together: ["Together", "いっしょ"], fantasy: ["Fantasy", "戦い"], band: ["Band", "バンド"], worlds: ["Worlds", "世界"], meta: ["All", "全部"] };
 const xrPicked = createStore<{ group: TrophyGroup; id: string | null }>({ group: "fishing", id: null });
 
 /** The headset's Trophies tab, kept to a page's height (the menu is one

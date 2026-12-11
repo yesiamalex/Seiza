@@ -3,7 +3,7 @@ import { FISH } from "../scene/beach/fish";
 import { mergeHistory, TROPHIES, type History, type TrophyState } from "./trophies";
 
 const empty = (): TrophyState => ({ earned: {}, progress: {}, latest: null, open: false, restored: 0 });
-const none: History = { fish: {}, rides: [], seizaBest: 0, skateBest: 0 };
+const none: History = { fish: {}, rides: [], seizaBest: 0, skateBest: 0, fantasy: {} };
 
 describe("trophies from before they existed", () => {
   it("credits a full fish log: every fish, the marlin, the slipper", () => {
@@ -35,7 +35,7 @@ describe("trophies from before they existed", () => {
       { vehicle: "rover", distance: 400, world: "moon" },
     ];
     const s = mergeHistory(empty(), { ...none, rides, seizaBest: 200, skateBest: 12 }, 1);
-    for (const id of ["first-ride", "moped", "rover", "long-ride", "seiza-doze", "seiza-agony"]) expect(s.earned[id], id).toBe(1);
+    for (const id of ["first-ride", "moped", "rover", "long-ride", "seiza-first", "seiza-doze", "seiza-numb", "seiza-agony"]) expect(s.earned[id], id).toBe(1);
     expect(s.progress["all-rides"]).toEqual(["moped", "rover", "skateboard"]);
     expect(s.progress.everything).toContain("moped");
   });
