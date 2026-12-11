@@ -23,7 +23,7 @@ const listeners = new Set<() => void>();
 const changed = () => listeners.forEach((l) => l());
 
 /** Opened as an installed app (or from an iPhone's home screen). */
-function standalone(): boolean {
+export function standalone(): boolean {
   if (typeof window === "undefined") return false;
   return window.matchMedia?.("(display-mode: standalone)").matches || (navigator as Navigator & { standalone?: boolean }).standalone === true;
 }

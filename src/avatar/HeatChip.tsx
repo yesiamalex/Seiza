@@ -40,13 +40,20 @@ export function HeatChip() {
       )}
       <style>{"@keyframes seiza-heat-throb { 50% { opacity: 0.7; } } @media (prefers-reduced-motion: reduce) { [style*='seiza-heat-throb'] { animation: none !important; } }"}</style>
       <Docked order={2}>
-        <div role="status" style={{ ...chipStyle(color), flexWrap: "wrap", justifyContent: "center" }}>
-          <span>{L(`Heat index ${Math.round(state.hi)} °C`, `暑さ指数 ${Math.round(state.hi)} °C`)}</span>
+        <div role="status" aria-label={L(`Heat index ${Math.round(state.hi)} °C, ${HEAT_LEVEL_LABELS[level][0]}`, `暑さ指数 ${Math.round(state.hi)} °C、${HEAT_LEVEL_LABELS[level][1]}`)} style={{ ...chipStyle(color), flexWrap: "wrap", justifyContent: "center" }}>
+          <span>
+            <span className="seiza-wide-only">{L("Heat index ", "暑さ指数 ")}</span>
+            {Math.round(state.hi)} °C
+          </span>
           <strong style={{ color }}>{L(...HEAT_LEVEL_LABELS[level])}</strong>
           <span aria-hidden style={{ width: 54, height: 6, borderRadius: 3, background: "rgba(255,255,255,0.15)", overflow: "hidden" }}>
             <span style={{ display: "block", width: `${Math.round(state.load * 100)}%`, height: "100%", background: edge > 0 ? "#ff3b45" : color, transition: "width 500ms" }} />
           </span>
-          {state.load >= 0.55 && <span style={{ opacity: 0.8 }}>{L("Rest in the shade", "日陰で休もう")}</span>}
+          {state.load >= 0.55 && (
+            <span className="seiza-wide-only" style={{ opacity: 0.8 }}>
+              {L("Rest in the shade", "日陰で休もう")}
+            </span>
+          )}
           <button
             type="button"
             onClick={drink}
@@ -54,7 +61,16 @@ export function HeatChip() {
             title={state.wait > 0 ? L(`Again in ${Math.ceil(state.wait / 1000)} s`, `あと${Math.ceil(state.wait / 1000)}秒`) : L("Drink some water", "水を飲む")}
             style={{ ...chipButtonStyle, opacity: state.wait > 0 ? 0.5 : 1 }}
           >
-            {Date.now() - sip < 1500 ? L("Ahh", "ふう") : state.wait > 0 ? `${Math.ceil(state.wait / 1000)} s` : L("Drink water", "水を飲む")}
+            {Date.now() - sip < 1500 ? (
+              L("Ahh", "ふう")
+            ) : state.wait > 0 ? (
+              `${Math.ceil(state.wait / 1000)} s`
+            ) : (
+              <>
+                <span className="seiza-wide-only">{L("Drink water", "水を飲む")}</span>
+                <span className="seiza-narrow-only">{L("💧 Drink", "💧 飲む")}</span>
+              </>
+            )}
           </button>
         </div>
       </Docked>

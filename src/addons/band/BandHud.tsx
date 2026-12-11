@@ -407,6 +407,10 @@ const stageStyle: CSSProperties = {
   transform: "translateX(-50%)",
   bottom: "calc(var(--seiza-popover-bottom, 96px) + 8px)",
   width: "min(440px, calc(100vw - 24px))",
+  // Never up past the top bar on a short screen: it scrolls instead.
+  maxHeight: "calc(100dvh - var(--seiza-popover-bottom, 96px) - 72px - env(safe-area-inset-top, 0px))",
+  overflowY: "auto",
+  overscrollBehavior: "contain",
   boxSizing: "border-box",
   display: "flex",
   flexDirection: "column",

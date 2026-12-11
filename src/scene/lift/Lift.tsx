@@ -220,9 +220,11 @@ function buildLine() {
       b.box([2 * HALF + 0.08, 0.04, 0.05], at(s + h + 0.01, side, d + y), DARK, r);
       b.box([0.05, 0.04, 2 * HALF + 0.08], at(s, side + h + 0.01, d + y), DARK, r);
     }
+    // The sides stand a centimetre into the opening: flush with the wall's
+    // edge, the two faces shared a plane and flickered against each other.
     for (const k of [-1, 0, 1]) {
-      b.box([k ? 0.04 : 0.03, HIGH - LOW, 0.05], at(s + h + 0.01, side + k * (HALF + 0.02), d + (LOW + HIGH) / 2), DARK, r);
-      b.box([0.05, HIGH - LOW, k ? 0.04 : 0.03], at(s + k * (HALF + 0.02), side + h + 0.01, d + (LOW + HIGH) / 2), DARK, r);
+      b.box([k ? 0.05 : 0.03, HIGH - LOW, 0.05], at(s + h + 0.01, side + k * (HALF + 0.015), d + (LOW + HIGH) / 2), DARK, r);
+      b.box([0.05, HIGH - LOW, k ? 0.05 : 0.03], at(s + k * (HALF + 0.015), side + h + 0.01, d + (LOW + HIGH) / 2), DARK, r);
     }
     b.box([2 * HALF + 0.12, 0.05, 0.1], at(s + h + 0.04, side, d + LOW - 0.07), CONCRETE, r);
     b.box([0.1, 0.05, 2 * HALF + 0.12], at(s, side + h + 0.04, d + LOW - 0.07), CONCRETE, r);

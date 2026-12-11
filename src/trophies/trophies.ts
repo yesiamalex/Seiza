@@ -1,7 +1,9 @@
 /**
  * Trophies: small things done around Seiza's worlds, kept on this device
- * (localStorage, like the fish log and your ride log). No account, nothing
- * sent anywhere: clear the browser's storage and they're gone.
+ * (localStorage, like the fish log and your ride log) and shared by every
+ * Seiza world on it through one small cookie, as your name and avatar are
+ * (sharedTrophies.ts). No account, nothing read by any server: clear the
+ * browser's storage and cookies and they're gone.
  *
  * The rest of the app says what happened with `trophyEvent(key, detail)`:
  * "fish.catch" with the fish's id and length, "ride.moped", "sit" with a
@@ -13,6 +15,8 @@
 import { createStore } from "../addons/store";
 import { noiseHit, toneHit, voice } from "../addons/sound";
 import { FISH } from "../scene/beach/fish";
+import { readSharedCookie, writeSharedCookie } from "../profile/sharedProfile";
+import { decodeShared, encodeShared, mergeShared } from "./sharedTrophies";
 
 export type Tier = "bronze" | "silver" | "gold" | "platinum";
 export type TrophyGroup = "fishing" | "rides" | "shrines" | "seiza" | "festival" | "town" | "worlds" | "meta";
@@ -49,6 +53,14 @@ const is = (key: string) => (e: TrophyEvent) => (e.key === key ? true : null);
 const starts = (prefix: string) => (e: TrophyEvent) => (e.key.startsWith(prefix) ? true : null);
 const SHRINE_RITES = ["pray.shrine", "pray.temple", "shrine.temizuya", "omikuji"];
 const RIDES = ["bike", "skateboard", "moped", "rover", "boat"];
+/** Seishore's counters (worlds/seishore/client/shop.ts), its bookshop's
+ *  books and its music shop's instruments (NishiScene.tsx), and Seisoku
+ *  Band's songs (seilterSongs.ts): how many make a full set. */
+const SHOP_COUNT = 7;
+const BOOK_COUNT = 7;
+const INSTRUMENT_COUNT = 7;
+const SONG_COUNT = 3;
+const after = (prefix: string) => (e: TrophyEvent) => (e.key.startsWith(prefix) && e.key.length > prefix.length ? e.key.slice(prefix.length) : null);
 
 export const TROPHIES: Trophy[] = [
   // --- fishing ---
@@ -85,8 +97,17 @@ export const TROPHIES: Trophy[] = [
   { id: "dojo-bout", group: "town", tier: "bronze", motif: "shinai", hue: "#5a4a3a", name: ["Sensei Was Being Gentle", "先生は手加減していた"], how: ["Spar with the sensei at the dojo.", "道場で先生と手合わせする。"], quip: ["'Again,' said the sensei. Ominously.", "「もう一度」と先生。不穏に。"], rule: is("dojo.bout") },
   { id: "dojo-won", group: "town", tier: "gold", motif: "shinai-star", hue: "#7a5a2a", name: ["The Student Has Become… Lucky", "弟子は…運がよかった"], how: ["Win a bout against the sensei.", "先生との手合わせに勝つ。"], quip: ["The sensei has asked for a rematch. Please hide.", "先生が再戦を希望。隠れてください。"], rule: is("dojo.won") },
   { id: "shopper", group: "town", tier: "bronze", motif: "bag", hue: "#3a7a5a", name: ["Retail Therapy Arc", "買い物セラピー編"], how: ["Buy something in one of Seishore's shops.", "シーショアの店で何か買う。"], quip: ["Receipts: kept. Regrets: none.", "レシート保管、後悔なし。"], rule: starts("buy.") },
-  { id: "bookworm", group: "town", tier: "bronze", motif: "book", hue: "#5a3a7a", name: ["Read the Room (Literally)", "文字どおり空気を読む"], how: ["Read a book in the music shop.", "楽器店で本を読む。"], quip: ["Chapter one: someone tunes a guitar for nine pages.", "第一章:9ページかけてギターを調律。"], rule: starts("book.") },
+  { id: "bookworm", group: "town", tier: "bronze", motif: "book", hue: "#5a3a7a", name: ["Read the Room (Literally)", "文字どおり空気を読む"], how: ["Read a book at Hon-no-Mori, the secondhand bookshop.", "古本屋「本の森」で本を読む。"], quip: ["Chapter one: someone tunes a guitar for nine pages.", "第一章:9ページかけてギターを調律。"], rule: starts("book.") },
   { id: "livehouse", group: "town", tier: "silver", motif: "guitar", hue: "#6a2a5a", name: ["Local Legend (Tuesday Night)", "地元の伝説(火曜の夜)"], how: ["Play on Seilter's stage.", "Seilterのステージで演奏する。"], quip: ["The crowd: one fan and a light stick. Legendary.", "観客はファン1人とペンライト。伝説だ。"], rule: starts("livehouse.") },
+  { id: "request", group: "town", tier: "bronze", motif: "note", hue: "#7a2a6a", name: ["Play the One Everyone Knows", "あの曲やって!"], how: ["Ask Seisoku Band for a song at Seilter.", "Seilterで星束バンドに曲をリクエストする。"], quip: ["They played a different one. It was better.", "違う曲だった。そっちの方がよかった。"], rule: starts("seilter.request") },
+  { id: "setlist", group: "town", tier: "silver", motif: "setlist", hue: "#5a2a7a", goal: SONG_COUNT, name: ["Setlist Curator (Unpaid)", "セトリ担当(無給)"], how: ["Hear every song in Seisoku Band's set by asking for each.", "星束バンドの全曲をリクエストする。"], quip: ["The band has started taking requests from you personally.", "バンドはあなた専用のリクエスト窓口を作った。"], rule: after("seilter.request.") },
+  { id: "drink-ticket", group: "town", tier: "bronze", motif: "glass", hue: "#a8642a", name: ["One-Drink Minimum, Maximum Vibes", "ワンドリンク制、気分は無制限"], how: ["Buy a drink at Seilter's bar.", "Seilterのバーでドリンクを買う。"], quip: ["The ticket was the real souvenir.", "本当のお土産はドリンクチケット。"], rule: starts("buy.seilter.") },
+  { id: "drinkbar", group: "town", tier: "silver", motif: "refill", hue: "#2a7a8a", goal: 5, name: ["Free Refills Is a Lifestyle", "おかわり自由という生き方"], how: ["Help yourself at Hama Kitchen's drink bar five times.", "はまキッチンのドリンクバーで5回おかわりする。"], quip: ["Melon soda, cola, oolong, repeat. The famiresu way.", "メロンソーダ、コーラ、ウーロン茶、繰り返し。"], rule: (e) => (e.key === "drinkbar.refill" ? "+" : null) },
+  { id: "konbini", group: "town", tier: "bronze", motif: "onigiri", hue: "#2a6a9a", name: ["Konbini Gourmet", "コンビニグルメ"], how: ["Buy something at Umi Mart, the konbini.", "コンビニ「うみマート」で何か買う。"], quip: ["You opened the onigiri wrapper right on the first try. Legend.", "おにぎりの包装を一発で開けた。伝説。"], rule: starts("buy.konbini.") },
+  { id: "atm", group: "town", tier: "bronze", motif: "coins", hue: "#3a6a4a", name: ["Cash Is Still King Here", "ここではまだ現金が王様"], how: ["Take out cash at the konbini's ATM.", "コンビニのATMでお金を下ろす。"], quip: ["Fee: zero. Feelings: rich.", "手数料ゼロ、気分はお金持ち。"], rule: is("atm") },
+  { id: "all-shops", group: "town", tier: "gold", motif: "receipt", hue: "#4a5a2a", goal: SHOP_COUNT, name: ["Shopping District Regular", "商店街の常連"], how: ["Buy something at every counter in Seishore: the vending machine, Umi Mart, Shiosai, Hama Kitchen, SeaBurger, Kissa Namioto and Seilter's bar.", "シーショアのすべての店で買う:自販機、うみマート、潮騒、はまキッチン、シーバーガー、波音、Seilterのバー。"], quip: ["The shopkeepers now know your order. And your name. And your business.", "店の人はもう注文も名前も事情も知っている。"], rule: (e) => (e.key.startsWith("buy.") ? (e.key.split(".")[1] || null) : null) },
+  { id: "bibliophile", group: "town", tier: "silver", motif: "books", hue: "#4a2a5a", goal: BOOK_COUNT, name: ["Standing Reader, Professional", "プロの立ち読み"], how: ["Read every book on Hon-no-Mori's shelves.", "「本の森」の本をすべて読む。"], quip: ["Fumiko-san has stopped saying 'Can I help you?'", "文子さんは「何かお探しですか」と言わなくなった。"], rule: after("book.") },
+  { id: "jam", group: "town", tier: "silver", motif: "drum", hue: "#8a3a2a", goal: INSTRUMENT_COUNT, name: ["Try Before You Buy (Never Buy)", "試奏だけして買わない人"], how: ["Try every instrument in the music shop.", "楽器店のすべての楽器を試奏する。"], quip: ["The staff have heard the same riff seven ways today.", "店員さんは今日、同じリフを7通り聴いた。"], rule: after("try.") },
   // --- the worlds ---
   { id: "moon", group: "worlds", tier: "silver", motif: "moon", hue: "#1a1a3a", name: ["One Sixth of a Commute", "通勤の6分の1"], how: ["Visit Seiza Moon.", "Seiza Moonを訪れる。"], quip: ["Jumping is mandatory now.", "ジャンプが義務になった。"], rule: (e) => (e.key === "world" && e.id === "moon" ? true : null) },
   { id: "hopper", group: "worlds", tier: "gold", motif: "globe", hue: "#2a5a7a", goal: 5, name: ["Frequent Flyer, Infrequent Sleeper", "旅好き、寝不足"], how: ["Visit five different worlds.", "5つの違うワールドを訪れる。"], quip: ["Your passport needs a passport.", "パスポートにパスポートが要る。"], rule: (e) => (e.key === "world" && e.id ? e.id : null) },
@@ -124,6 +145,10 @@ export interface TrophyState {
 }
 
 const KEY = "seiza.trophies.v1";
+/** The cookie every world on this domain reads (sharedTrophies.ts). */
+const SHARED = "seiza_trophies";
+/** What this page last wrote there, so an unchanged save doesn't rewrite it. */
+let lastShared: string | null = null;
 function load(): TrophyState {
   try {
     const raw = JSON.parse(localStorage.getItem(KEY) ?? "null") as Partial<TrophyState> | null;
@@ -133,7 +158,35 @@ function load(): TrophyState {
   }
   return { earned: {}, progress: {}, latest: null, open: false, restored: 0 };
 }
-export const trophies = createStore<TrophyState>(typeof localStorage === "undefined" ? { earned: {}, progress: {}, latest: null, open: false, restored: 0 } : withHistory(load()));
+
+/** "everything": its set is the others earned, and it's earned with the last of them. */
+function settleEverything(earned: Record<string, number>, progress: Record<string, number | string[]>, now = Date.now()) {
+  const others = TROPHIES.filter((t) => t.id !== "everything" && earned[t.id]).map((t) => t.id);
+  if (earned.everything) delete progress.everything;
+  else if (others.length >= TROPHIES.length - 1) {
+    earned.everything = now;
+    delete progress.everything;
+  } else if (others.length) progress.everything = others;
+}
+
+/** What the other worlds have earned, merged in quietly: no toast for a
+ *  trophy won somewhere else. Pure, for the tests. */
+export function mergeOthers(s: TrophyState, cookie: string | null): TrophyState {
+  const remote = decodeShared(cookie);
+  if (!remote) return s;
+  const merged = mergeShared({ earned: s.earned, progress: s.progress }, remote);
+  settleEverything(merged.earned, merged.progress);
+  if (JSON.stringify([merged.earned, merged.progress]) === JSON.stringify([s.earned, s.progress])) return s;
+  return { ...s, earned: merged.earned, progress: merged.progress };
+}
+
+export const trophies = createStore<TrophyState>(typeof localStorage === "undefined" ? { earned: {}, progress: {}, latest: null, open: false, restored: 0 } : startUp());
+
+function startUp(): TrophyState {
+  const s = withHistory(mergeOthers(load(), readSharedCookie(SHARED)));
+  save(s);
+  return s;
+}
 
 function save(s: TrophyState) {
   try {
@@ -141,6 +194,24 @@ function save(s: TrophyState) {
   } catch {
     // Private window: for this visit.
   }
+  // And for the other worlds, when it's changed.
+  const shared = encodeShared(s, (id) => id === "everything");
+  if (shared !== lastShared) {
+    lastShared = shared;
+    writeSharedCookie(SHARED, shared);
+  }
+}
+
+// Back from another world's tab (or the installed app's): what's been earned there.
+if (typeof document !== "undefined") {
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState !== "visible") return;
+    const s = trophies.get();
+    const next = mergeOthers(s, readSharedCookie(SHARED));
+    if (next === s) return;
+    trophies.set(next);
+    save(next);
+  });
 }
 
 export function trophyById(id: string) {
@@ -250,19 +321,15 @@ export function mergeHistory(s: TrophyState, h: History, now = Date.now()): Trop
     }
   }
   // And the one for all the others.
-  const others = TROPHIES.filter((t) => t.id !== "everything" && earned[t.id]).map((t) => t.id);
-  if (!earned.everything) {
-    if (others.length >= TROPHIES.length - 1) earn("everything");
-    else if (others.length) progress.everything = others;
-  }
+  const before = Boolean(earned.everything);
+  settleEverything(earned, progress, now);
+  if (!before && earned.everything) restored++;
   if (JSON.stringify([earned, progress]) === JSON.stringify([s.earned, s.progress])) return s;
   return { ...s, earned, progress, restored };
 }
 
 function withHistory(s: TrophyState): TrophyState {
-  const next = mergeHistory(s, readHistory());
-  if (next !== s) save(next);
-  return next;
+  return mergeHistory(s, readHistory());
 }
 
 /** How far along: done, out of. */

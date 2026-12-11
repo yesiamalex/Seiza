@@ -144,11 +144,18 @@ const CSS = `
   @media (max-width: 600px) and (min-height: 481px) {
     [data-seiza-guidecard] { max-height: min(52svh, 460px) !important; }
   }
-  /* A phone on its side has width to spare and little height: the statuses
-     sit side by side, wrapping if they must, rather than stacking down over
-     the view. */
-  @media (max-height: 480px) {
-    #seiza-status-dock { flex-direction: row !important; flex-wrap: wrap; justify-content: center; align-items: flex-start !important; }
+  /* On a phone either way round, the statuses sit side by side, wrapping
+     if they must, rather than stacking down over the view (a ride's speed
+     beside the heat, not a column reaching the middle of the screen). Their
+     wordier parts go (.seiza-wide-only), the numbers and buttons stay. */
+  @media (max-height: 480px), (max-width: 600px) {
+    #seiza-status-dock { flex-direction: row !important; flex-wrap: wrap; justify-content: center; align-items: flex-start !important; gap: 5px !important; }
+  }
+  @media (max-width: 600px) {
+    #seiza-status-dock .seiza-wide-only { display: none !important; }
+  }
+  @media (min-width: 601px) {
+    #seiza-status-dock .seiza-narrow-only { display: none !important; }
   }
 
   @media (prefers-reduced-motion: reduce) {

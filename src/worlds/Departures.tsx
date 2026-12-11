@@ -20,6 +20,7 @@ import { boardingUrl, type Traveller } from "./handoff";
 import { SEIKANSEN, stopId } from "./seikansen";
 import { useExclusiveMenu } from "../ui/exclusiveMenu";
 import { motion, usePresence } from "../ui/motion";
+import { standalone } from "../ui/install";
 
 const BAND = "#1d2433";
 const AMBER = "#ffc35a";
@@ -84,6 +85,7 @@ function useClock() {
 
 function Board({ stops, here, traveller, onClose, closing = false }: { stops: Stop[]; here: string; traveller: Traveller | null; onClose: () => void; closing?: boolean }) {
   const lang = useLang();
+  const inApp = standalone();
   const clock = useClock();
   const [picked, setPicked] = useState<Stop | null>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
@@ -177,18 +179,22 @@ function Board({ stops, here, traveller, onClose, closing = false }: { stops: St
               </div>
               <a
                 href={boardingUrl(picked.url, traveller)}
-                target="_blank"
+                // In the installed app, the next world opens in this window
+                // (a new tab would leave the app for the browser).
+                target={inApp ? undefined : "_blank"}
                 rel="noopener noreferrer"
                 onClick={onClose}
                 className="seiza-departures-board"
                 style={{ background: picked.color }}
               >
-                {L("Board", "乗車")} ↗
+                {L("Board", "乗車")} {inApp ? "→" : "↗"}
               </a>
             </>
           ) : (
             <span style={{ fontSize: 12.5, opacity: 0.7, lineHeight: 1.45 }}>
-              {L("Pick a world to see where its train goes. It opens in a new tab, with your name, and this world stays open here.", "ワールドを選ぶと行き先が見られます。新しいタブで、あなたの名前のまま開き、このワールドはここに開いたままです。")}
+              {inApp
+                ? L("Pick a world to see where its train goes. It opens here, in the app, with your name.", "ワールドを選ぶと行き先が見られます。このアプリの中で、あなたの名前のまま開きます。")
+                : L("Pick a world to see where its train goes. It opens in a new tab, with your name, and this world stays open here.", "ワールドを選ぶと行き先が見られます。新しいタブで、あなたの名前のまま開き、このワールドはここに開いたままです。")}
             </span>
           )}
         </div>

@@ -405,9 +405,14 @@ guarantee yet.
   with counts and your best of each (`src/scene/beach/fishing.ts`, `fish.ts`,
   `FishPicture.tsx`). In a headset, swing your arm forward to cast and give
   a sharp tug upward to strike, or use the menu's buttons.
-- **Trophies.** Thirty-three, in bronze, silver, gold, and platinum, for
-  fishing, rides, seiza, the worlds you visit, and more, each with a name of
-  its own and a line under it. They're kept on this device only: press the
+- **Trophies.** Forty-two, in bronze, silver, gold, and platinum, for
+  fishing, rides, seiza, the worlds you visit, Seishore's shops, bar, band,
+  bookshop and music shop, and more, each with a name of its own and a line
+  under it. They're kept on this device, and every Seiza world on it shares
+  them: one small cookie for the domain the worlds sit under, as your name
+  and avatar are, merged in when a world loads and when its tab comes back
+  into view, so a fish caught in Seiza counts in Seishore's page
+  (`src/trophies/sharedTrophies.ts`; no server reads it). Press the
   trophy button (or Y) for the page, where the ones still to earn are
   greyed out with their progress. Nobody else sees them unless you share
   one, which makes a picture to post (or, where sharing isn't offered,
@@ -649,7 +654,8 @@ visitors who've chosen Japanese; without it, they see `displayName`.
 #### Portals to other worlds
 
 `portals` puts a row of portals in the world, each a ring that opens
-another site in a new tab after a card says where it goes. The default
+another site in a new tab after a card says where it goes (in the
+installed app, in the same window, so you stay in the app). The default
 world has one on the meadow, to each of the other worlds:
 
 ```json
@@ -679,7 +685,8 @@ The same line runs as a departures board, the Seikansen, in every world:
 **Other worlds** under **Enter world** on the join screen, and again at the
 foot of the people panel once you're in. It lists every world with its icon
 and blurb and marks the one you're in; **Board** opens the next in a new
-tab, taking your name and a designed avatar along, and this one stays open. Its stops are the default world's
+tab, taking your name and a designed avatar along, and this one stays open
+(in the installed app, it opens in the app's own window instead). Its stops are the default world's
 `portals` with Seiza first (`src/worlds/seikansen.ts`), so adding a world
 there adds it to every board; a test checks that each world under
 `worlds/` is on the line.

@@ -809,9 +809,16 @@ function addKonbini(h: Building, b: Builder, glass: Builder, inside: Builder, li
   b.box([0.2, H, d], [h.x1 - 0.1, Y + H / 2, zc], h.wall);
   b.box([w, H, 0.2], [xc, Y + H / 2, back + 0.1], h.wall);
   b.box([w + 0.3, 0.3, d + 0.3], [xc, Y + H + 0.15, zc], "#dcdedb");
-  b.box([w, 0.6, 0.22], [xc, Y + H - 0.3, front - 0.1], h.wall);
-  b.box([w, 0.25, 0.22], [xc, Y + 0.12, front - 0.1], "#9a9c9a");
-  for (let x = h.x0 + 0.1; x <= h.x1 - 0.05; x += w / 6) b.box([0.08, H - 0.6, 0.12], [x, Y + (H - 0.6) / 2, front - 0.06], "#f4f5f2");
+  // The fascia and the grey plinth under the glass run a centimetre past
+  // the side walls (flush, their ends and the walls' faces flickered).
+  b.box([w + 0.02, 0.6, 0.22], [xc, Y + H - 0.3, front - 0.1], h.wall);
+  b.box([w + 0.02, 0.25, 0.22], [xc, Y + 0.12, front - 0.1], "#9a9c9a");
+  // The mullions, but none standing in the open doorway: a post at each of its edges instead.
+  for (let x = h.x0 + 0.1; x <= h.x1 - 0.05; x += w / 6) {
+    if (x > KONBINI_DOOR.x0 - 0.05 && x < KONBINI_DOOR.x1 + 0.05) continue;
+    b.box([0.08, H - 0.6, 0.12], [x, Y + (H - 0.6) / 2, front - 0.06], "#f4f5f2");
+  }
+  for (const x of [KONBINI_DOOR.x0 - 0.04, KONBINI_DOOR.x1 + 0.04]) b.box([0.08, H - 0.6, 0.12], [x, Y + (H - 0.6) / 2, front - 0.06], "#f4f5f2");
   // The panes, either side of the door (the door's own two leaves, open).
   panes.plane(KONBINI_DOOR.x0 - h.x0 - 0.2, H - 0.85, [(h.x0 + 0.1 + KONBINI_DOOR.x0) / 2, Y + 0.25 + (H - 0.85) / 2, front - 0.08], "#ffffff");
   panes.plane(h.x1 - 0.1 - KONBINI_DOOR.x1, H - 0.85, [(KONBINI_DOOR.x1 + h.x1 - 0.1) / 2, Y + 0.25 + (H - 0.85) / 2, front - 0.08], "#ffffff");
@@ -837,6 +844,7 @@ function addKonbini(h: Building, b: Builder, glass: Builder, inside: Builder, li
   // The counter, its register, the hot case.
   inside.box([COUNTER.x1 - COUNTER.x0, 1.0, COUNTER.z1 - COUNTER.z0], [(COUNTER.x0 + COUNTER.x1) / 2, Y + 0.5, (COUNTER.z0 + COUNTER.z1) / 2], "#f3f1ec");
   inside.box([COUNTER.x1 - COUNTER.x0 + 0.06, 0.05, COUNTER.z1 - COUNTER.z0 + 0.06], [(COUNTER.x0 + COUNTER.x1) / 2, Y + 1.02, (COUNTER.z0 + COUNTER.z1) / 2], "#b88c5d");
+  konbiniCounter(inside);
   glass.box([0.5, 0.32, 0.6], [COUNTER.x0 + 0.3, Y + 1.21, COUNTER.z0 + 0.7], "#ffffff");
   // Beside the hot case, the nikuman steamer and the oden pot, as at any konbini till in winter.
   nikumanSteamer(inside, glass, COUNTER.x0 + 0.3, Y + 1.045, COUNTER.z0 + 1.35);
@@ -848,6 +856,48 @@ function addKonbini(h: Building, b: Builder, glass: Builder, inside: Builder, li
   b.cylinder(0.22, 0.22, 1.0, [h.x0 + 0.6, Y + 0.5, front + 0.45], "#d1302b", undefined, 14);
   b.cylinder(0.25, 0.25, 0.08, [h.x0 + 0.6, Y + 1.03, front + 0.45], "#a8231f", undefined, 14);
   bicycle(b, h.x0 + 1.8, front + 0.5, 0, "#2f6fd0");
+}
+
+/** The konbini's till, dressed: a dark kick plate, the brand's bands along
+ *  the customer's side, a donation box past the register, a little rack of gum and sweets at the end, and
+ *  behind the clerk the wall of small boxes every konbini has (tidy rows on
+ *  shelves). Each sits a centimetre clear of what it's on, so nothing shares
+ *  a face. */
+function konbiniCounter(inside: Builder) {
+  const c = COUNTER;
+  const zc = (c.z0 + c.z1) / 2;
+  const len = c.z1 - c.z0;
+  const top = Y + 1.045;
+  const face = c.x0 - 0.006;
+  inside.box([c.x1 - c.x0 + 0.02, 0.09, len + 0.02], [(c.x0 + c.x1) / 2, Y + 0.045, zc], "#3f444b");
+  for (const [y, hh, color] of [
+    [0.86, 0.07, "#2f6fd0"],
+    [0.8, 0.035, "#57b36a"],
+    [0.765, 0.025, "#f08a3c"],
+  ] as const)
+    inside.box([0.01, hh, len - 0.04], [face, Y + y, zc], color);
+  // Past the register (its own cash tray and card reader, Shops.tsx), the donation box.
+  inside.box([0.11, 0.15, 0.09], [c.x0 + 0.1, top + 0.076, c.z1 - 0.12], "#f4f1ea");
+  inside.box([0.112, 0.04, 0.092], [c.x0 + 0.1, top + 0.11, c.z1 - 0.12], "#d1302b");
+  // The sweets rack, at the counter's far end: two steps, rows of little boxes.
+  const rz = c.z0 + 0.2;
+  inside.box([0.2, 0.05, 0.3], [c.x0 + 0.12, top + 0.026, rz], "#d9dbd8");
+  inside.box([0.1, 0.05, 0.3], [c.x0 + 0.17, top + 0.076, rz], "#d9dbd8");
+  const sweets = ["#e94f3d", "#f2c14e", "#3d8fd9", "#57b36a", "#9b59b6", "#f08a3c"];
+  for (let i = 0; i < 5; i++) {
+    inside.box([0.06, 0.035, 0.045], [c.x0 + 0.06, top + 0.07, rz - 0.12 + i * 0.06], sweets[i % sweets.length]);
+    inside.box([0.06, 0.035, 0.045], [c.x0 + 0.16, top + 0.12, rz - 0.12 + i * 0.06], sweets[(i + 3) % sweets.length]);
+  }
+  // Behind the clerk, on the east wall: a board of shelves, rows of small boxes.
+  const wall = KONBINI.x1 - 0.2;
+  const bz = zc + 0.1;
+  inside.box([0.03, 0.82, 2.2], [wall - 0.025, Y + 1.78, bz], "#e7e8e5");
+  const packs = ["#f4f1ea", "#2f6fd0", "#d1302b", "#1f1f1f", "#57b36a", "#f2c14e", "#e7e8e5", "#8c2f39"];
+  for (let row = 0; row < 4; row++) {
+    const y = Y + 1.43 + row * 0.19;
+    inside.box([0.07, 0.012, 2.16], [wall - 0.07, y, bz], "#b9bcbf");
+    for (let i = 0; i < 18; i++) inside.box([0.05, 0.095, 0.085], [wall - 0.07, y + 0.055, bz - 1.02 + i * 0.12], packs[(i * 3 + row * 5) % packs.length]);
+  }
 }
 
 function bicycle(b: Builder, x: number, z: number, yaw: number, color: string) {

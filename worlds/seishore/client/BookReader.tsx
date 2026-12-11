@@ -147,13 +147,15 @@ export function BookReader() {
   const button = { border: "none", borderRadius: 999, padding: "7px 14px", background: "rgba(255,255,255,0.14)", color: "#fff", cursor: "pointer", font: `14px ${FONT}` } as const;
   return (
     <div role="dialog" aria-label={L(`Reading ${book.en}`, `『${book.ja}』を読む`)} style={{ position: "fixed", inset: 0, zIndex: 45, display: "grid", placeItems: "center", padding: 16, background: "rgba(8,10,16,0.45)" }} onClick={() => openBook(null)}>
-      <div onClick={(e) => e.stopPropagation()} style={{ width: "min(560px, 100%)", display: "grid", gap: 10 }}>
+      {/* As wide as fits, and no wider than leaves the pages and the buttons
+          their height on a phone held sideways (the spread is about 3:2). */}
+      <div onClick={(e) => e.stopPropagation()} style={{ width: "min(560px, 100%, calc((100dvh - 110px) * 1.48))", display: "grid", gap: 10 }}>
         <div style={{ display: "flex", borderRadius: 6, overflow: "hidden", boxShadow: "0 18px 50px rgba(0,0,0,0.5), inset 0 0 0 6px #5a3a22", padding: 6, background: "#5a3a22" }}>
           <Page seed={seed + spread * 2} title={spread === 0 ? book.ja : undefined} line={spread === 0 ? `${book.en}. ${book.line}` : undefined} folio={spread * 2 + 1} />
           <div style={{ width: 2, background: "linear-gradient(90deg, #c9b896, #8a7a66, #c9b896)" }} />
           <Page seed={seed + spread * 2 + 1} folio={spread * 2 + 2} />
         </div>
-        <div style={{ display: "flex", gap: 8, justifyContent: "center", alignItems: "center", color: "#fff", font: `13px ${FONT}` }}>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 8, justifyContent: "center", alignItems: "center", color: "#fff", font: `13px ${FONT}` }}>
           <button type="button" style={{ ...button, opacity: spread === 0 ? 0.4 : 1 }} disabled={spread === 0} onClick={() => turn(-1)}>
             ‹ {L("Back", "前へ")}
           </button>

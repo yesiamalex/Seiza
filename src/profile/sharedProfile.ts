@@ -53,6 +53,29 @@ function attributes(maxAge: number): string {
   return `; Path=/; Max-Age=${maxAge}; SameSite=Lax${domain ? `; Domain=${domain}` : ""}${secure ? "; Secure" : ""}`;
 }
 
+/** Any cookie this domain's worlds share (trophies.ts keeps one too): its
+ *  raw value, or null. */
+export function readSharedCookie(name: string): string | null {
+  try {
+    if (typeof document === "undefined") return null;
+    const entry = document.cookie.split("; ").find((c) => c.startsWith(`${name}=`));
+    return entry ? entry.slice(name.length + 1) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Sets one for every world under the same domain, for a year. The value
+ *  must already be cookie-safe (no spaces, commas, semicolons or quotes). */
+export function writeSharedCookie(name: string, value: string): void {
+  try {
+    if (typeof document === "undefined") return;
+    document.cookie = `${name}=${value}${attributes(YEAR)}`;
+  } catch {
+    // Cookies blocked: each world keeps its own.
+  }
+}
+
 /** The shared profile, as stored (profileStore sanitizes it), or null. */
 export function readSharedProfile(): unknown {
   try {

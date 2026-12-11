@@ -72,15 +72,20 @@ export function SorbetesMenu() {
     <div
       role="dialog"
       aria-label={L("Sorbetes", "ソルベテス")}
-      style={{ ...panelStyle, position: "fixed", left: "50%", top: "50%", transform: "translate(-50%, -50%)", width: "min(360px, calc(100vw - 32px))", padding: 16, display: "flex", flexDirection: "column", gap: 12, zIndex: 41 }}
+      className="seiza-sorbetes"
+      // Never past the screen's edges: on a phone held sideways it widens
+      // (the flavours in one or two rows), and the flavours scroll if even
+      // that's too tall; the holder and the buttons stay in view.
+      style={{ ...panelStyle, position: "fixed", left: "50%", top: "50%", transform: "translate(-50%, -50%)", width: "min(360px, calc(100vw - 32px))", maxHeight: "calc(100dvh - 24px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px))", boxSizing: "border-box", padding: 16, display: "flex", flexDirection: "column", gap: 12, zIndex: 41 }}
     >
+      <style>{`@media (max-height: 520px) and (orientation: landscape) { .seiza-sorbetes { width: min(560px, calc(100vw - 32px)) !important; padding: 12px !important; gap: 8px !important; } }`}</style>
       <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 8 }}>
         <strong style={{ fontSize: 17, display: "inline-flex", alignItems: "center", gap: 7 }}>
           <IceCreamIcon size={18} /> {L("Sorbetes", "ソルベテス")}
         </strong>
         <span style={{ fontSize: 12.5, opacity: 0.75 }}>{L("Mang Isko · up to 3 flavours", "イスコおじさん · 3種まで")}</span>
       </div>
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 8 }}>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(96px, 1fr))", gap: 8, minHeight: 0, overflowY: "auto", overscrollBehavior: "contain", flexShrink: 1 }}>
         {FLAVORS.map((f) => {
           const on = picked.includes(f.id);
           return (

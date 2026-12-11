@@ -54,7 +54,7 @@ export function TextEditorDialog({ initialText, surface, onSave, onCancel }: Tex
     >
       <div
         className="seiza-rise-in"
-        style={{ ...panelStyle, width: "min(520px, 100%)", display: "flex", flexDirection: "column", gap: 10, padding: 16 }}
+        style={{ ...panelStyle, width: "min(520px, 100%)", maxHeight: "100%", overflowY: "auto", boxSizing: "border-box", display: "flex", flexDirection: "column", gap: 10, padding: 16 }}
       >
         <strong>{surface === "note" ? L("Note", "メモ") : L("Board", "ボード")}</strong>
         <small style={{ opacity: 0.7 }}>

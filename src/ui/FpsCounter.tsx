@@ -94,19 +94,27 @@ function PerfPanel({ report, aboveTouchControls }: { report: PerfReport | null; 
         ...(report.costly.length ? ["costly materials in view:", ...report.costly.map((c) => `  ${c}`)] : []),
       ]
     : ["measuring…"];
+  const bottom = aboveTouchControls
+    ? `(env(safe-area-inset-bottom, 0px) + ${TOUCH_WRAPPER_BOTTOM_OFFSET_PX}px + ${JUMP_COLUMN_HEIGHT_CSS} + 36px)`
+    : "(36px + env(safe-area-inset-bottom, 0px))";
   return (
     <pre
       style={{
         position: "absolute",
         right: "calc(12px + env(safe-area-inset-right, 0px))",
-        bottom: aboveTouchControls
-          ? `calc(env(safe-area-inset-bottom, 0px) + ${TOUCH_WRAPPER_BOTTOM_OFFSET_PX}px + ${JUMP_COLUMN_HEIGHT_CSS} + 36px)`
-          : "calc(36px + env(safe-area-inset-bottom, 0px))",
+        bottom: `calc${bottom}`,
         zIndex: 6,
         margin: 0,
-        maxWidth: "min(92vw, 380px)",
+        // On a phone it sits high, above the jump button: never taller than
+        // the room left above it (under the top bar), scrolling past that.
+        maxWidth: "min(calc(100vw - 24px), 380px)",
+        maxHeight: `calc(100dvh - ${bottom} - 64px - env(safe-area-inset-top, 0px))`,
+        overflowY: "auto",
+        overscrollBehavior: "contain",
+        boxSizing: "border-box",
         whiteSpace: "pre-wrap",
-        pointerEvents: "none",
+        overflowWrap: "anywhere",
+        pointerEvents: "auto",
         padding: "6px 9px",
         borderRadius: 8,
         background: "rgba(16,17,22,0.8)",

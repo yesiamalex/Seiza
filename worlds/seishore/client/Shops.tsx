@@ -636,16 +636,19 @@ export function ShopsScene() {
       shop("famiresu");
       return;
     }
-    if (consume("cup")) showCaption("ドリンクバー — おかわり自由", "Drink bar: help yourself");
+    if (consume("cup")) {
+      track("drinkbar.refill", "Drink bar: a refill");
+      showCaption("ドリンクバー — おかわり自由", "Drink bar: help yourself");
+    }
   };
   const atATM = () => {
-    track("atm", "ATM: took out cash");
     const before = getWallet();
     const after = withdraw(before);
     if (after.yen === before.yen) {
       showCaption("お財布はいっぱいです", "Your wallet's full enough");
       return;
     }
+    track("atm", "ATM: took out cash");
     atm();
     setWallet(after);
     showCaption(`${yen(after.yen - before.yen)} を引き出しました`, `Took out ${yen(after.yen - before.yen)}: you have ${yen(after.yen)}`, 4);

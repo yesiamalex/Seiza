@@ -454,6 +454,95 @@ const MOTIFS: Record<string, (hue: string) => ReactNode> = {
       <path d="M-1 20 L-1 -18 M1 20 L1 -18" strokeWidth="0.5" />
     </g>
   ),
+  note: () => (
+    <>
+      <path d="M-4 12 L-4 -16 L14 -20 L14 8" />
+      <path d="M-4 -9 L14 -13" strokeWidth="1.6" />
+      <ellipse cx="-9" cy="13" rx="5.5" ry="4" transform="rotate(-20 -9 13)" fill={CREAM} />
+      <ellipse cx="9" cy="9" rx="5.5" ry="4" transform="rotate(-20 9 9)" fill={CREAM} />
+      <path d="M-20 -14 Q-17 -20 -14 -14 M-22 -6 Q-17 -14 -12 -6" strokeWidth="1.3" opacity="0.75" />
+    </>
+  ),
+  setlist: () => (
+    <>
+      <rect x="-15" y="-21" width="30" height="40" rx="2" fill={CREAM} fillOpacity="0.15" />
+      <path d="M-3 -24 L3 -24 L3 -19 L-3 -19 Z" fill={CREAM} />
+      {[-11, -2, 7].map((y) => (
+        <path key={y} d={`M0 ${y - 1} L10 ${y - 1}`} strokeWidth="1.6" />
+      ))}
+      <path d="M-11 -11 L-8 -8 L-4 -14 M-11 -2 L-8 1 L-4 -5 M-11 7 L-8 10 L-4 4" strokeWidth="1.5" />
+    </>
+  ),
+  glass: () => (
+    <>
+      <path d="M-11 -12 L11 -12 L9 20 L-9 20 Z" fill={CREAM} fillOpacity="0.2" />
+      <path d="M-11 -12 Q-11 -20 -4 -18 Q0 -24 5 -18 Q11 -20 11 -12" fill={CREAM} />
+      <path d="M11 -4 Q19 -4 19 4 Q19 12 10 12" />
+      {[[-4, 4], [2, 10], [-2, 14]].map(([x, y]) => (
+        <circle key={`${x}${y}`} cx={x} cy={y} r="1.2" fill={CREAM} stroke="none" />
+      ))}
+    </>
+  ),
+  refill: () => (
+    <>
+      <path d="M-10 -8 L10 -8 L8 20 L-8 20 Z" fill={CREAM} fillOpacity="0.2" />
+      <path d="M-9 2 L9 2" strokeWidth="1.4" opacity="0.7" />
+      <path d="M3 -8 L8 -22 L13 -22" />
+      <path d="M-22 -2 A13 13 0 0 1 -14 -18" strokeWidth="1.6" />
+      <path d="M-14 -18 L-19 -18 M-14 -18 L-14 -13" strokeWidth="1.6" />
+      <path d="M22 6 A13 13 0 0 1 16 20" strokeWidth="1.6" />
+      <path d="M16 20 L21 20 M16 20 L16 15" strokeWidth="1.6" />
+    </>
+  ),
+  onigiri: () => (
+    <>
+      <path d="M0 -20 Q4 -20 7 -15 L18 6 Q21 16 12 17 L-12 17 Q-21 16 -18 6 L-7 -15 Q-4 -20 0 -20 Z" fill={CREAM} />
+      <path d="M-10 3 L10 3 L11 17 L-11 17 Z" fill="#1f2a24" stroke="none" />
+      <path d="M-4 -9 L-2 -6 M3 -11 L5 -8" stroke="#1f2a24" strokeWidth="1.2" opacity="0.4" />
+    </>
+  ),
+  coins: () => (
+    <>
+      <rect x="-20" y="-18" width="26" height="17" rx="2.5" fill={CREAM} fillOpacity="0.2" />
+      <path d="M-20 -12 L6 -12" strokeWidth="3" />
+      <path d="M-15 -5 L-8 -5" strokeWidth="1.4" />
+      {[14, 8, 2].map((y) => (
+        <ellipse key={y} cx="9" cy={y} rx="10" ry="3.6" fill="#3a6a4a" />
+      ))}
+      <ellipse cx="9" cy="-4" rx="10" ry="3.6" fill={CREAM} />
+      {text("¥", -1.5, 6, 900)}
+    </>
+  ),
+  receipt: () => (
+    <>
+      <path d="M-13 -22 L13 -22 L13 20 L9 17 L5 20 L1 17 L-3 20 L-7 17 L-11 20 L-13 18 Z" fill={CREAM} fillOpacity="0.15" />
+      {[-15, -9, -3, 3].map((y) => (
+        <path key={y} d={`M-8 ${y} L2 ${y} M6 ${y} L9 ${y}`} strokeWidth="1.4" />
+      ))}
+      <path d="M-8 10 L9 10" strokeWidth="2.2" />
+      <path d={star(17, -18, 4)} fill={CREAM} stroke="none" />
+    </>
+  ),
+  books: () => (
+    <>
+      <rect x="-20" y="-14" width="8" height="32" rx="1" fill={CREAM} fillOpacity="0.25" />
+      <rect x="-11" y="-20" width="9" height="38" rx="1" />
+      <rect x="-1" y="-10" width="7" height="28" rx="1" fill={CREAM} fillOpacity="0.25" />
+      <path d="M9 18 L16 -16 L22 -15 L15 19 Z" />
+      <path d="M-11 -12 L-2 -12 M-11 10 L-2 10 M-20 -6 L-12 -6" strokeWidth="1.2" />
+      <path d="M-24 18 L24 18" />
+    </>
+  ),
+  drum: () => (
+    <>
+      <ellipse cx="0" cy="-6" rx="17" ry="6" fill={CREAM} fillOpacity="0.25" />
+      <path d="M-17 -6 L-17 12 Q0 22 17 12 L17 -6" />
+      <path d="M-17 0 L-10 14 M-6 2 L0 17 M6 2 L10 16 M17 0" strokeWidth="1.2" opacity="0.7" />
+      <path d="M-10 -24 L2 -9 M12 -25 L4 -9" strokeWidth="2.6" />
+      <circle cx="-10" cy="-24" r="2" fill={CREAM} stroke="none" />
+      <circle cx="12" cy="-25" r="2" fill={CREAM} stroke="none" />
+    </>
+  ),
   moon: () => (
     <>
       <path d="M-4 -19 A18 18 0 1 0 14 10 A14 14 0 1 1 -4 -19 Z" fill={CREAM} />

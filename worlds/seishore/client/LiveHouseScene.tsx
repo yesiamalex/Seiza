@@ -4277,7 +4277,9 @@ export function LiveHouseScene({
         size={[0.5, 0.6, 1.3]}
         onClick={() => {
           if (showLeft() > 0) return;
-          setWorldState?.(SHOW_KEY, showValue(((lastShow?.song ?? -1) + 1) % SONGS.length, Date.now()));
+          const next = ((lastShow?.song ?? -1) + 1) % SONGS.length;
+          track(`seilter.request.${SONGS[next].id}`, `Asked Seisoku Band for "${SONGS[next].title}"`);
+          setWorldState?.(SHOW_KEY, showValue(next, Date.now()));
         }}
         label={playingNow ? ["演奏中", "Seisoku Band is playing"] : ["リクエスト", "Ask Seisoku Band for a song"]}
       />

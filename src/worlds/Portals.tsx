@@ -21,6 +21,7 @@ import { L, useLang } from "../i18n/lang";
 import { floorHeightAt, makeObstacle, setPortalObstacles } from "../scene/layout";
 import { pillButtonStyle } from "../ui/styles";
 import { boardingUrl, type Traveller } from "./handoff";
+import { standalone } from "../ui/install";
 
 const FONT = "system-ui, -apple-system, 'Segoe UI', 'Hiragino Sans', 'Noto Sans CJK JP', sans-serif";
 /** The board's size, and how high its middle is. */
@@ -170,6 +171,8 @@ const at = (minutes: number) => new Date(Date.now() + minutes * 60_000).toLocale
  */
 export function PortalCard({ config, inXr, traveller = null }: { config: PortalConfig; inXr: boolean; traveller?: Traveller | null }) {
   useLang();
+  // In the installed app, the next world opens in this window, not the browser.
+  const inApp = standalone();
   const world = useSyncExternalStore(
     (l) => {
       listeners.add(l);
@@ -238,7 +241,9 @@ export function PortalCard({ config, inXr, traveller = null }: { config: PortalC
             <p style={{ margin: 0, opacity: 0.75, fontSize: 13 }}>
               {inXr
                 ? L(`This train goes to ${url.replace("https://", "")}. A headset can't open another site from inside VR: exit VR, and click the station's board again.`, `この列車は ${url.replace("https://", "")} へ向かいます。VRの中からはほかのサイトを開けないので、VRを終えてからもう一度駅名標をクリックしてください。`)
-                : L(`It opens ${url.replace("https://", "")} in a new tab, and this room stays open here.`, `${url.replace("https://", "")} を新しいタブで開きます。この部屋は開いたままです。`)}
+                : inApp
+                  ? L(`It opens ${url.replace("https://", "")} here, in the app.`, `${url.replace("https://", "")} をこのアプリの中で開きます。`)
+                  : L(`It opens ${url.replace("https://", "")} in a new tab, and this room stays open here.`, `${url.replace("https://", "")} を新しいタブで開きます。この部屋は開いたままです。`)}
             </p>
           ) : (
             <p style={{ margin: 0, opacity: 0.75, fontSize: 13 }}>
@@ -250,7 +255,7 @@ export function PortalCard({ config, inXr, traveller = null }: { config: PortalC
               {L("Stay here", "ここに残る")}
             </button>
             {url && !inXr && (
-              <a href={boardingUrl(url, traveller)} target="_blank" rel="noopener noreferrer" onClick={close} style={{ ...pillButtonStyle, textDecoration: "none", fontWeight: 800, background: color, color: "#10131a" }}>
+              <a href={boardingUrl(url, traveller)} target={inApp ? undefined : "_blank"} rel="noopener noreferrer" onClick={close} style={{ ...pillButtonStyle, textDecoration: "none", fontWeight: 800, background: color, color: "#10131a" }}>
                 {L(`Board for ${name}`, `${name}行きに乗る`)}
               </a>
             )}

@@ -99,12 +99,23 @@ export function ExerButton({ everyday = true }: { everyday?: boolean }) {
 function RideStats() {
   const state = useStore(ride);
   const reading = latestReading();
-  const parts = [`${(state.speed * 3.6).toFixed(1)} km/h`, `${Math.round(state.distance)} m`, L(`slope ${(state.gradient * 100).toFixed(1)}%`, `勾配 ${(state.gradient * 100).toFixed(1)}%`)];
-  if (state.climb >= 1) parts.push(L(`climbed ${Math.round(state.climb)} m`, `上昇 ${Math.round(state.climb)} m`));
-  if (reading?.cadence !== undefined) parts.push(`${Math.round(reading.cadence)} rpm`);
-  if (reading?.power !== undefined) parts.push(`${Math.round(reading.power)} W`);
-  if (reading?.heartRate !== undefined) parts.push(`${Math.round(reading.heartRate)} bpm`);
-  return <small style={{ fontVariantNumeric: "tabular-nums" }}>{parts.join(" · ")}</small>;
+  // On a narrow phone, the speed and distance (and a trainer's numbers);
+  // the slope and climb only where there's room (GlobalStyles' .seiza-wide-only).
+  const parts: [string, boolean][] = [[`${(state.speed * 3.6).toFixed(1)} km/h`, false], [`${Math.round(state.distance)} m`, false], [L(`slope ${(state.gradient * 100).toFixed(1)}%`, `勾配 ${(state.gradient * 100).toFixed(1)}%`), true]];
+  if (state.climb >= 1) parts.push([L(`climbed ${Math.round(state.climb)} m`, `上昇 ${Math.round(state.climb)} m`), true]);
+  if (reading?.cadence !== undefined) parts.push([`${Math.round(reading.cadence)} rpm`, false]);
+  if (reading?.power !== undefined) parts.push([`${Math.round(reading.power)} W`, false]);
+  if (reading?.heartRate !== undefined) parts.push([`${Math.round(reading.heartRate)} bpm`, false]);
+  return (
+    <small style={{ fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>
+      {parts.map(([text, wide], i) => (
+        <span key={i} className={wide ? "seiza-wide-only" : undefined}>
+          {i ? " · " : ""}
+          {text}
+        </span>
+      ))}
+    </small>
+  );
 }
 
 /** Over the world while riding: the numbers; and on a computer, Get off

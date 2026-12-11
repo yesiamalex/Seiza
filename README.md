@@ -85,9 +85,10 @@ For the full guide, see [DOCS.md](DOCS.md).
   from a bangka, strike when the float dips, and reel in one of fifteen
   Philippine fish, from galunggong to a blue marlin (or someone's lost
   tsinelas), each drawn from its own field marks, with a card for every
-  catch and a log of all of them. Thirty-three trophies, with names of their
-  own, mark what you've done around Seiza. They're kept on your device, and
-  nobody sees them unless you share one as a picture.
+  catch and a log of all of them. Forty-two trophies, with names of their
+  own, mark what you've done around Seiza's worlds. They're kept on your
+  device, shared by every world on it, and nobody sees them unless you share
+  one as a picture.
 - **Reflect and throw.** Every world has a mirror near arrival, and
   editors can place more, along with balls anyone can pick up and throw.
 - **More freedom in a headset.** Teleport or walk, snap or smooth turning,

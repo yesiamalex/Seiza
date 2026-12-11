@@ -20,6 +20,8 @@ const DOCK_ID = "seiza-action-dock";
 /** A main action (attack, bell, Cast) and a lesser one beside it (guard, Get off). */
 const SIZE = { primary: "clamp(48px, 11vh, 64px)", secondary: "clamp(40px, 8.5vh, 50px)" } as const;
 
+const BOTTOM = `(env(safe-area-inset-bottom, 0px) + ${TOUCH_WRAPPER_BOTTOM_OFFSET_PX}px + ${JUMP_COLUMN_HEIGHT_CSS} + 40px)`;
+
 export function ActionDock() {
   return (
     <>
@@ -27,6 +29,11 @@ export function ActionDock() {
         #${DOCK_ID} { transition: opacity 160ms ease, visibility 160ms; }
         /* A menu panel open, or a phone's drawer of controls: out of their way. */
         body:has(.seiza-popover) #${DOCK_ID}, body[data-seiza-drawer-open] #${DOCK_ID} { opacity: 0; visibility: hidden; }
+        /* Held upright, never up over the controls' launcher (the tab at the
+           right edge's middle, HUD.tsx): on a short phone with several at
+           once (a boat's horn and fishing's Cast), the rows past it go in a
+           second column to their left instead. */
+        @media (orientation: portrait) { #${DOCK_ID} { max-height: calc(50dvh - 34px - ${BOTTOM}); } }
       `}</style>
       <div
         id={DOCK_ID}
@@ -34,9 +41,12 @@ export function ActionDock() {
           position: "fixed",
           right: "calc(16px + env(safe-area-inset-right, 0px))",
           // Over the jump column and the frame-rate readout above it.
-          bottom: `calc(env(safe-area-inset-bottom, 0px) + ${TOUCH_WRAPPER_BOTTOM_OFFSET_PX}px + ${JUMP_COLUMN_HEIGHT_CSS} + 40px)`,
+          bottom: `calc${BOTTOM}`,
           display: "flex",
           flexDirection: "column-reverse",
+          flexWrap: "wrap-reverse",
+          alignContent: "flex-start",
+          columnGap: 10,
           alignItems: "flex-end",
           gap: 10,
           zIndex: 26,
