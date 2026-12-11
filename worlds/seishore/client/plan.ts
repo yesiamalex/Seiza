@@ -51,6 +51,20 @@ export const STATIONS: Station[] = [
 ];
 /** The fence along the track's west side, open at the street and the stations' ways in. */
 export const FENCE = { x: 21.72, gaps: [[LANE.z0, 57.4] as [number, number], [107, 109.4] as [number, number]] };
+/** Gates in the fence (FenceGates.tsx), each sliding open as anyone comes
+ *  near and shut once they've gone, as the chairlift's do: halfway along
+ *  Seishore-Kaigan's platform (the way in from the chairlift), past
+ *  Yamanomae's shelter, and at the far end of the line, where the meadow
+ *  comes down level with it. Shut, each is fence. */
+export const FENCE_GATE_WIDTH = 2;
+export const FENCE_GATES: { z: number; obstacle: Obstacle }[] = [76.5, 100.5, 147].map((z) => ({
+  z,
+  obstacle: { x: FENCE.x, z, halfX: 0.05, halfZ: FENCE_GATE_WIDTH / 2, rotationY: 0 },
+}));
+/** Every opening in the fence, gaps and gates, in order along it. */
+export function fenceOpenings(): [number, number][] {
+  return [...FENCE.gaps, ...FENCE_GATES.map((g): [number, number] => [g.z - FENCE_GATE_WIDTH / 2, g.z + FENCE_GATE_WIDTH / 2])].sort((a, b) => a[0] - b[0]);
+}
 /** Where the street crosses the line: the level crossing. */
 export const CROSSING = { z0: LANE.z0, z1: LANE.z1 };
 
@@ -138,8 +152,9 @@ export const DRINK_BAR = { x0: -1.0, x1: -0.5, z0: 59.4, z1: 61.3 };
 
 /** The vending corner at the street's east end, north side. */
 export const VENDING = [
-  { x: 19.35, z: 56.95, color: "#e8edf2", accent: "#2f6fd0", brand: "SHIOKAZE WATER" },
-  { x: 20.35, z: 56.95, color: "#d23b31", accent: "#ffffff", brand: "うみかぜ COLA" },
+  // A metre's way between them and the fence, from the lane behind down to the street.
+  { x: 18.95, z: 56.95, color: "#e8edf2", accent: "#2f6fd0", brand: "SHIOKAZE WATER" },
+  { x: 19.95, z: 56.95, color: "#d23b31", accent: "#ffffff", brand: "うみかぜ COLA" },
 ];
 
 /** Concrete utility poles along the street's south edge and the promenade. */
@@ -152,7 +167,7 @@ export const POLES: [number, number][] = [
   [29.6, 72],
 ];
 /** The curved traffic mirror at the street's corner by the crossing. */
-export const MIRROR_AT: [number, number] = [21.1, 57.15];
+export const MIRROR_AT: [number, number] = [21.52, 57.15];
 /** The coast bus stop's pole, by where the bus's front door opens (z 50.8), off the promenade's walking line. */
 export const BUS_STOP = { x: 30.2, z: 49.5 };
 /** Its bench, back to the sea wall, a metre past the door, so the way on board is clear. */
@@ -340,8 +355,10 @@ export function seishoreObstacles(): Obstacle[] {
   for (const [x, z] of PROMENADE_BENCHES) list.push(o(x - 0.2, x + 0.25, z - 0.9, z + 0.9));
   for (const b of BOATS) list.push({ x: b.x, z: b.z, halfX: 0.85, halfZ: 2.4, rotationY: b.yaw });
   // The railway's fence, and the stations' benches.
-  const fenceCuts = [TRACK.z0, ...FENCE.gaps.flat(), TRACK.z1];
+  const fenceCuts = [TRACK.z0, ...fenceOpenings().flat(), TRACK.z1];
   for (let i = 0; i < fenceCuts.length; i += 2) list.push(o(FENCE.x - 0.05, FENCE.x + 0.05, fenceCuts[i], fenceCuts[i + 1]));
+  // Its gates: solid while shut (FenceGates.tsx lets them be walked through, open).
+  for (const g of FENCE_GATES) list.push(g.obstacle);
   for (const z of SHELTER_Z) list.push(o(PLATFORM.x0 + 0.1, PLATFORM.x0 + 0.5, z - 0.85, z + 0.85));
   // The shrine.
   for (const dx of [-1.25, 1.25]) list.push(o(SHRINE.x + dx - 0.18, SHRINE.x + dx + 0.18, SHRINE.toriiZ - 0.18, SHRINE.toriiZ + 0.18));

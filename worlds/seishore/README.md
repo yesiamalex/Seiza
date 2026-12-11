@@ -27,7 +27,11 @@ signs are its own; it imitates no real business.
   Seishore-Kaigan station, by the street, and Yamanomae, at the mountain's
   foot. A level crossing at the top of the street, after the famous one by
   Kamakura-Kōkōmae station, with its bell, lights and barriers, and a bench to
-  watch from. Click a seat inside to ride; stand up to get off.
+  watch from. Click a seat inside to ride; stand up to get off. Gates in the
+  railway fence slide open as you come near and shut behind you, like the
+  chairlift's: halfway along Seishore-Kaigan's platform (the way from the
+  chairlift), past Yamanomae's shelter, and at the far end of the line
+  (`client/FenceGates.tsx`).
 - **The bus:** up and down the coast road, stopping by the sea. Sit inside
   and ride it too. Both have drivers and passengers, and announce their
   stops in Japanese and English. Every visitor sees them in the same place:

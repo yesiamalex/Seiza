@@ -50,6 +50,7 @@ import {
   Y,
   type Kind,
 } from "./plan";
+import { FenceGates } from "./FenceGates";
 import { coin, doorChime, furin, gull, omikujiShake, startFridges, startKitchen, steamWand, suzu, tonbi, type Loop } from "./sounds";
 import { FURIN_AT, Town } from "./Town";
 import { busNear, crossingOn, inVehicle, Transit } from "./Transit";
@@ -367,6 +368,7 @@ export function Scene({ warp, getSelfPosition, sit, occupiedSeatId, playGesture,
   return (
     <>
       <Town onVending={buy} onShrine={atShrine} onTemple={atTemple} onOmikuji={drawFortune} />
+      <FenceGates getSelfPosition={getSelfPosition} getPlayers={getPlayers} />
       {transitShown && <Transit sit={sit} fixed={fixed} floors={floors} getSelfPosition={getSelfPosition} />}
       <TemizuyaRite warp={warp} faceToward={faceToward} players={players} getPlayers={getPlayers} selfId={selfId} sendWorldMessage={sendWorldMessage} getSelfPosition={getSelfPosition} />
       <TownSounds getSelfPosition={getSelfPosition} />

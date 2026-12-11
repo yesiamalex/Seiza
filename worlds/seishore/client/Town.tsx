@@ -27,6 +27,7 @@ import {
   DRINK_BAR,
   FAMIRESU,
   FENCE,
+  fenceOpenings,
   OFFERING_AT,
   OMIKUJI_AT,
   PASS,
@@ -487,7 +488,7 @@ function addRailway(b: Builder, roofs: Builder, marks: Builder) {
   // The meadow lies lower: a low concrete wall where the strip stands above it.
   b.box([0.25, 0.7, 34], [STRIP.x0 - 0.12, G - 0.35, 55], "#b9b6ad");
   // The fence: posts and two rails, open where you go through.
-  const cuts = [TRACK.z0, ...FENCE.gaps.flat(), TRACK.z1];
+  const cuts = [TRACK.z0, ...fenceOpenings().flat(), TRACK.z1];
   for (let i = 0; i < cuts.length; i += 2) {
     const a = cuts[i];
     const c = cuts[i + 1];
