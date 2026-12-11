@@ -9,6 +9,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { SEAT_HEIGHT, setSharedScenery, type Seat } from "../layout";
 import { PooledLight } from "../LightPool";
 import { addMovingSeats } from "../movingSeats";
@@ -513,8 +514,9 @@ interface ChairSeats {
   seats: Seat[];
 }
 
-/** One chair: its frame, its bar, and the click targets on its two seats. */
-function Chair({ index, chairGeometry, barGeometry, material, sit, register }: { index: number; chairGeometry: THREE.BufferGeometry; barGeometry: THREE.BufferGeometry; material: THREE.Material; sit?: (seat: Seat) => void; register: (index: number, group: THREE.Group, bar: THREE.Group, spots: (THREE.Mesh | null)[], seats: ChairSeats) => void }) {
+/** One chair's place on the line (its frame and bar are drawn for all the
+ *  chairs at once, instanced, by Lift), and the click targets on its two seats. */
+function Chair({ index, sit, register }: { index: number; sit?: (seat: Seat) => void; register: (index: number, group: THREE.Group, bar: THREE.Group, spots: (THREE.Mesh | null)[], seats: ChairSeats) => void }) {
   const group = useRef<THREE.Group>(null);
   const bar = useRef<THREE.Group>(null);
   const spots = useRef<(THREE.Mesh | null)[]>([]);
@@ -532,10 +534,7 @@ function Chair({ index, chairGeometry, barGeometry, material, sit, register }: {
   }, [hover]);
   return (
     <group ref={group}>
-      <mesh geometry={chairGeometry} material={material} castShadow raycast={noRaycast} userData={{ navIgnore: true }} />
-      <group ref={bar} position={PIVOT}>
-        <mesh geometry={barGeometry} material={material} raycast={noRaycast} userData={{ navIgnore: true }} />
-      </group>
+      <group ref={bar} position={PIVOT} />
       {sit &&
         SEAT_OFFSETS.map((x, k) => (
           <group key={k} position={[x, 0, 0]}>
@@ -595,7 +594,17 @@ export function Lift({ sit }: { sit?: (seat: Seat) => void }) {
     }),
     [halo, signs]
   );
-  const poolGeometry = useMemo(() => new THREE.PlaneGeometry(3.4, 3.4).rotateX(-Math.PI / 2), []);
+  // The pools of lamplight on the decks: one geometry for them all.
+  const poolGeometry = useMemo(() => {
+    const one = new THREE.PlaneGeometry(3.4, 3.4).rotateX(-Math.PI / 2);
+    const all = mergeGeometries(STATION_LAMPS.map((p) => one.clone().translate(p[0], p[1] - (SEAT_HEIGHT + HANG + 1.15 - 0.025) + 0.03, p[2])));
+    one.dispose();
+    return all;
+  }, []);
+  // The chairs and their bars, eight of each in one draw each.
+  const chairMesh = useRef<THREE.InstancedMesh>(null);
+  const barMesh = useRef<THREE.InstancedMesh>(null);
+  const scratch = useMemo(() => new THREE.Matrix4(), []);
   // Its collision, floors and clearing, while it's here.
   useEffect(() => {
     setSharedScenery({ obstacles: liftObstacles(), floors: liftFloors(), clearings: liftClearings() });
@@ -699,6 +708,10 @@ export function Lift({ sit }: { sit?: (seat: Seat) => void }) {
       c.group.position.set(p.x, p.y, p.z);
       c.group.rotation.set(0.025 * p.bar * Math.sin(sway * 1.1 + i), p.heading, 0);
       c.bar.rotation.x = RAISED * (1 - p.bar);
+      c.group.updateMatrix();
+      c.bar.updateMatrix();
+      chairMesh.current?.setMatrixAt(i, c.group.matrix);
+      barMesh.current?.setMatrixAt(i, scratch.multiplyMatrices(c.group.matrix, c.bar.matrix));
       const cos = Math.cos(p.heading);
       const sin = Math.sin(p.heading);
       const exit = exitFor(p.x, p.z);
@@ -714,6 +727,8 @@ export function Lift({ sit }: { sit?: (seat: Seat) => void }) {
       // Any chair can be clicked, like any seat that moves (a train's, a
       // ride's): you're seated in it wherever it is on the line.
     }
+    if (chairMesh.current) chairMesh.current.instanceMatrix.needsUpdate = true;
+    if (barMesh.current) barMesh.current.instanceMatrix.needsUpdate = true;
   }, -0.5);
 
   const signAt = (end: "bottom" | "top") => {
@@ -733,9 +748,7 @@ export function Lift({ sit }: { sit?: (seat: Seat) => void }) {
       {glow.points.map((g, i) => (
         <points key={i} geometry={g} material={glowMaterials.fairy[i]} raycast={noRaycast} frustumCulled={false} userData={{ navIgnore: true }} />
       ))}
-      {STATION_LAMPS.map((p, i) => (
-        <mesh key={i} geometry={poolGeometry} material={glowMaterials.pool} position={[p[0], p[1] - (SEAT_HEIGHT + HANG + 1.15 - 0.025) + 0.03, p[2]]} raycast={noRaycast} userData={{ navIgnore: true }} />
-      ))}
+      <mesh geometry={poolGeometry} material={glowMaterials.pool} raycast={noRaycast} userData={{ navIgnore: true }} />
       {STATION_LAMPS.filter((_, i) => i % 2 === 0).map((p, i) => (
         <PooledLight key={i} position={[p[0], p[1] - 0.3, p[2]]} color="#fff1d8" intensityRef={lampLevel} distance={10} />
       ))}
@@ -760,8 +773,11 @@ export function Lift({ sit }: { sit?: (seat: Seat) => void }) {
         </group>
       ))}
       {Array.from({ length: CHAIRS }, (_, i) => (
-        <Chair key={i} index={i} chairGeometry={chairGeometry} barGeometry={barGeometry} material={material} sit={sit} register={register} />
+        <Chair key={i} index={i} sit={sit} register={register} />
       ))}
+      {/* All along the line: not culled as one (the line's own draw distance hides them). */}
+      <instancedMesh ref={chairMesh} args={[chairGeometry, material, CHAIRS]} castShadow frustumCulled={false} raycast={noRaycast} userData={{ navIgnore: true }} />
+      <instancedMesh ref={barMesh} args={[barGeometry, material, CHAIRS]} frustumCulled={false} raycast={noRaycast} userData={{ navIgnore: true }} />
     </group>
   );
 }

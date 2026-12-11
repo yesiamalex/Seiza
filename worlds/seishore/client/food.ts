@@ -79,7 +79,9 @@ export function meal(b: Builder, x: number, y: number, z: number, kind: "omurice
 /** Nikuman in a steamer case: a glass box of white buns on a rack. */
 export function nikumanSteamer(b: Builder, glass: Builder, x: number, y: number, z: number) {
   b.box([0.42, 0.05, 0.34], [x, y + 0.025, z], "#c9ccd0");
-  glass.box([0.42, 0.3, 0.34], [x, y + 0.2, z], "#ffffff");
+  // The glass a few millimetres inside the base and the lid: flush, its top
+  // and bottom shared their faces and flickered.
+  glass.box([0.41, 0.296, 0.33], [x, y + 0.2, z], "#ffffff");
   b.box([0.42, 0.03, 0.34], [x, y + 0.365, z], "#c8402f");
   for (const ry of [0.06, 0.2])
     for (let i = 0; i < 3; i++)
@@ -87,12 +89,21 @@ export function nikumanSteamer(b: Builder, glass: Builder, x: number, y: number,
   b.box([0.4, 0.008, 0.32], [x, y + 0.19, z], "#9da3a8");
 }
 
-/** The oden pot: a steel tray of broth in sections, the pieces in it. */
+/** The oden pot: a steel tray of broth in sections, the pieces in it. An
+ *  open pan, its rim standing a little above the broth (the broth flush with
+ *  a solid box's top fought it for the same face). */
 export function odenPot(b: Builder, x: number, y: number, z: number) {
-  b.box([0.44, 0.14, 0.32], [x, y + 0.07, z], "#b9bec2");
-  b.box([0.4, 0.01, 0.28], [x, y + 0.135, z], "#c9a15a");
-  b.box([0.01, 0.02, 0.28], [x, y + 0.14, z], "#9da3a8");
-  b.box([0.4, 0.02, 0.01], [x, y + 0.14, z], "#9da3a8");
+  const W = 0.44;
+  const D = 0.32;
+  const T = 0.014;
+  b.box([W, 0.12, D], [x, y + 0.06, z], "#b9bec2");
+  for (const s of [-1, 1]) {
+    b.box([W, 0.032, T], [x, y + 0.136, z + s * (D / 2 - T / 2)], "#c9ced2");
+    b.box([T, 0.032, D - 2 * T], [x + s * (W / 2 - T / 2), y + 0.136, z], "#c9ced2");
+  }
+  b.box([W - 2 * T - 0.004, 0.016, D - 2 * T - 0.004], [x, y + 0.128, z], "#c9a15a");
+  b.box([0.008, 0.024, D - 2 * T - 0.006], [x, y + 0.134, z], "#9da3a8");
+  b.box([W - 2 * T - 0.006, 0.024, 0.008], [x, y + 0.134, z], "#9da3a8");
   const pieces: [number, number, string][] = [
     [-0.12, -0.07, "#f6f4ee"], // daikon
     [-0.05, -0.07, "#e8c17a"], // atsuage

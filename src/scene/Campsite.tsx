@@ -10,6 +10,7 @@ import { nightNeed } from "./roomLights";
 import { poolTexture } from "./UnderGlow";
 import { CAMP_CHAIRS, CAMP_SEAT_HEIGHT, CAMPFIRE, FIELD_Y, SLEEPING_BAG, TENT, TENT_YAW } from "./layout";
 import { viewerPosition } from "../xr/viewer";
+import { flameGeometry, flameMaterial, tickFlames, type Tongue } from "./flames";
 
 /** The viewer's eyes in the world (see viewerPosition). */
 const scratchEye = new THREE.Vector3();
@@ -259,7 +260,7 @@ const FIRE_INTENSITY = 10;
 const FIRE_REACH = 15;
 
 function Fire({ lit }: { lit: boolean }) {
-  const flames = useRef<(THREE.Mesh | null)[]>([]);
+  const flames = useRef<THREE.Mesh>(null);
   const glow = useRef<THREE.Sprite>(null);
   const intensity = useRef(0);
   const level = useRef(lit ? 1 : 0);
@@ -280,11 +281,22 @@ function Fire({ lit }: { lit: boolean }) {
   }, [lit, camera]);
 
   const parts = useMemo(() => {
-    const cone = new THREE.ConeGeometry(1, 1, 7, 1, true).translate(0, 0.5, 0);
-    const flame = (color: string) => new THREE.MeshBasicMaterial({ color, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, side: THREE.DoubleSide });
+    // The fire (flames.ts): a tall one in the middle and a pale core, five
+    // smaller ones round it leaning out over the logs, all one geometry.
+    const ring = Array.from({ length: 5 }, (_, i): Tongue => {
+      const a = (i / 5) * Math.PI * 2 + 0.4;
+      const tall = [0.62, 0.5, 0.7, 0.45, 0.56][i];
+      return { at: [Math.cos(a) * 0.15, 0, Math.sin(a) * 0.15], radius: 0.13 + 0.04 * (i % 2), height: tall, base: "#b8300a", bright: "#ff9030", lean: [Math.sin(a) * 0.25, -Math.cos(a) * 0.25], phase: i * 1.37 };
+    });
+    const tongues: Tongue[] = [
+      ...ring,
+      { at: [0, 0, 0], radius: 0.27, height: 0.95, base: "#c8380a", bright: "#ffa040", phase: 0.5 },
+      { at: [0.02, 0.02, -0.02], radius: 0.14, height: 0.58, base: "#ffb04a", bright: "#fff4c8", phase: 2.4 },
+    ];
     return {
-      cone,
-      materials: [flame("#ff6a1a"), flame("#ffae3d"), flame("#fff0a0")],
+      fire: flameGeometry(tongues),
+      // Toned down a little: where its tongues overlap they add up to white.
+      material: flameMaterial(0.78),
       embers: new THREE.MeshBasicMaterial({ color: "#ff4a14", toneMapped: false }),
       emberDisc: new THREE.CircleGeometry(0.34, 16).rotateX(-Math.PI / 2),
       glow: new THREE.SpriteMaterial({ map: makeGlowTexture(), color: "#ff8a3a", transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }),
@@ -292,9 +304,9 @@ function Fire({ lit }: { lit: boolean }) {
   }, []);
   useEffect(
     () => () => {
-      parts.cone.dispose();
+      parts.fire.dispose();
+      parts.material.dispose();
       parts.emberDisc.dispose();
-      for (const material of parts.materials) material.dispose();
       parts.embers.dispose();
       parts.glow.map?.dispose();
       parts.glow.dispose();
@@ -302,27 +314,20 @@ function Fire({ lit }: { lit: boolean }) {
     [parts]
   );
 
-  // Flame size and spread, outer to core.
-  const FLAMES = [
-    { radius: 0.3, height: 0.85, speed: 1 },
-    { radius: 0.2, height: 0.7, speed: 1.3 },
-    { radius: 0.11, height: 0.5, speed: 1.7 },
-  ];
-
   useFrame((state, delta) => {
     const t = state.clock.elapsedTime;
     // Lighting and going out take a moment, as a real fire does.
     level.current += ((litRef.current ? 1 : 0) - level.current) * (1 - Math.exp(-delta * (litRef.current ? 1.5 : 3)));
     const on = level.current;
     const flicker = 0.78 + 0.1 * Math.sin(t * 7.1) + 0.07 * Math.sin(t * 13.3 + 1.1) + 0.05 * Math.sin(t * 23.7 + 2.3);
-    FLAMES.forEach((f, i) => {
-      const mesh = flames.current[i];
-      if (!mesh) return;
-      const wobble = 0.85 + 0.15 * Math.sin(t * 9 * f.speed + i * 2.1) + 0.06 * Math.sin(t * 17 * f.speed + i);
+    // The licking and swaying is the shader's (one clock for every flame);
+    // here, only how big the whole fire is as it catches and dies down.
+    tickFlames(t);
+    const mesh = flames.current;
+    if (mesh) {
       mesh.visible = on > 0.02;
-      mesh.scale.set(f.radius * (0.9 + 0.1 * flicker) * on, f.height * wobble * flicker * on, f.radius * on);
-      mesh.rotation.y = t * 0.6 * f.speed + i;
-    });
+      mesh.scale.set(on * (0.94 + 0.06 * flicker), on * (0.8 + 0.25 * flicker), on * (0.94 + 0.06 * flicker));
+    }
     if (glow.current) {
       glow.current.material.opacity = 0.7 * on * flicker;
       glow.current.scale.setScalar(2.8 + 0.35 * flicker);
@@ -338,9 +343,7 @@ function Fire({ lit }: { lit: boolean }) {
   return (
     <group position={[x, FIELD_Y, z]}>
       <mesh geometry={parts.emberDisc} material={parts.embers} position={[0, 0.08, 0]} />
-      {FLAMES.map((_, i) => (
-        <mesh key={i} ref={(mesh) => (flames.current[i] = mesh)} geometry={parts.cone} material={parts.materials[i]} position={[0, 0.1, 0]} raycast={() => null} />
-      ))}
+      <mesh ref={flames} geometry={parts.fire} material={parts.material} position={[0, 0.1, 0]} raycast={() => null} />
       <sprite ref={glow} material={parts.glow} position={[0, 0.55, 0]} raycast={() => null} />
       <PooledLight position={[0, 0.7, 0]} color={FIRE_COLOR} intensityRef={intensity} distance={FIRE_REACH} />
     </group>

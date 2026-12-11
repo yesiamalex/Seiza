@@ -17,6 +17,7 @@ import { Builder, canvasTexture, lampNeed, noRaycast, paint, type Vec3 } from ".
 import { PIER } from "../layout";
 import { PooledLight } from "../LightPool";
 import { KUBO, LOUNGE_Z, loungeX, sandAt, TORCHES } from "./resortPlan";
+import { flameGeometry, flameMaterial, tickFlames, torchFlames, type Tongue } from "../flames";
 
 /** Warm white, amber, and now and then a blush of pink: a resort's string lights. */
 const BULB_COLORS = ["#ffe2b0", "#ffc98a", "#ffd9a8", "#ffb47a", "#ffd0dc"];
@@ -40,7 +41,7 @@ function haloTexture() {
 function build() {
   const bulbs: [Vec3[], Vec3[]] = [[], []];
   const wire = new Builder();
-  const flames = new Builder();
+  const flames: Tongue[] = [];
   const glass = new Builder();
   let n = 0;
   const bulb = (p: Vec3) => bulbs[n++ % 2].push(p);
@@ -123,8 +124,8 @@ function build() {
     wire.cylinder(0.035, 0.045, 1.55, [x, y + 0.775, z], "#b0904f", undefined, 6);
     for (const h of [0.35, 0.8, 1.25]) wire.cylinder(0.05, 0.05, 0.03, [x, y + h, z], "#7a5f33", undefined, 6);
     wire.cylinder(0.09, 0.05, 0.2, [x, y + 1.62, z], "#6a5030", undefined, 8);
-    flames.raw(new THREE.ConeGeometry(0.07, 0.26, 7).translate(x, y + 1.85, z), "#ff9a3c");
-    flames.raw(new THREE.ConeGeometry(0.04, 0.17, 6).translate(x, y + 1.82, z), "#ffe08a");
+    // Its flame (flames.ts): a few tongues from the cup's rim, each torch out of step.
+    flames.push(...torchFlames([x, y + 1.7, z], 1, x * 1.7 + z));
     bulb([x, y + 1.86, z]);
   }
 
@@ -141,7 +142,7 @@ function build() {
     g.computeBoundingSphere();
     return g;
   };
-  return { points: [cloud(bulbs[0], 0), cloud(bulbs[1], 3)], wire: wire.build(), flames: flames.build(), glass: glass.build() };
+  return { points: [cloud(bulbs[0], 0), cloud(bulbs[1], 3)], wire: wire.build(), flames: flameGeometry(flames), glass: glass.build() };
 }
 
 /** Where the shared lights go: inside the kubo, over the pier's end, and the loungers' middle. */
@@ -159,7 +160,7 @@ export function ResortLights() {
       halo,
       bulbs: [0, 1].map(() => new THREE.PointsMaterial({ size: 0.3, map: halo, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false })),
       wire: paint(),
-      flames: new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }),
+      flames: flameMaterial(),
       // Lamp glass: lit after dark, a pale pane by day.
       glass: new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }),
     };
@@ -190,6 +191,7 @@ export function ResortLights() {
     // The flames: never quite still, and dimmer by day.
     const flicker = 0.82 + 0.1 * Math.sin(t * 11.3) + 0.08 * Math.sin(t * 17.9 + 1.7);
     materials.flames.color.setScalar((0.55 + 0.45 * night) * flicker);
+    tickFlames(t);
     materials.glass.color.setScalar(0.45 + 0.55 * night);
   });
   return (
