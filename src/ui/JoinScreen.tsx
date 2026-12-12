@@ -169,6 +169,10 @@ export function JoinScreen({ world, onJoin, initialName }: JoinScreenProps) {
           border-radius: 16px; border: 1px solid rgba(255,255,255,0.08); box-shadow: 0 24px 60px rgba(0,0,0,0.5);
         }
         .seiza-join-col { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+        /* The preview fills its column, so it ends level with the form beside
+           it whatever that holds (a tab's presets, an upload): never shorter
+           than a comfortable look at the avatar. */
+        .seiza-join-stage { flex: 1 1 auto; display: flex; min-height: clamp(240px, 40svh, 400px); }
         .seiza-join-pills { position: absolute; top: 16px; right: 16px; z-index: 2; display: flex; gap: 8px; }
         /* On a phone, or a screen too short for the corner (a phone held
            sideways), the pills get a row of their own above the form, ending
@@ -179,6 +183,8 @@ export function JoinScreen({ world, onJoin, initialName }: JoinScreenProps) {
         }
         @media (max-width: 720px) {
           .seiza-join-form { grid-template-columns: 1fr; padding: 18px; gap: 18px; }
+          /* Stacked on a phone, there's nothing beside it to match: its own height. */
+          .seiza-join-stage { flex: none; height: clamp(240px, 44svh, 440px); min-height: 0; }
           .seiza-join-title { font-size: 21px !important; }
         }
         @media (max-width: 420px) { .seiza-join-form { padding: 14px; } }
@@ -205,7 +211,9 @@ export function JoinScreen({ world, onJoin, initialName }: JoinScreenProps) {
             <div style={{ width: 40, height: 2, marginTop: 10, background: `linear-gradient(90deg, ${ACCENT_COLOR}, transparent)` }} />
           </div>
           {/* Your avatar, built once here and handed to the train and the world (selfAvatar.ts, prepareArrival). */}
-          <AvatarPreview url={stagedPreview ?? selection.localUrl ?? selection.url} self={!stagedPreview} height="clamp(240px, 44svh, 440px)" />
+          <div className="seiza-join-stage">
+            <AvatarPreview url={stagedPreview ?? selection.localUrl ?? selection.url} self={!stagedPreview} height="100%" />
+          </div>
         </div>
 
         <div className="seiza-join-col">
