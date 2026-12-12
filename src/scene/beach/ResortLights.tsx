@@ -180,6 +180,12 @@ export function ResortLights() {
     [parts, materials]
   );
   const level = useRef(0);
+  // Each torch's own light: soft, warm, short (a few metres of sand round
+  // it), flickering with its flame. From Seiza's shared pool, like every
+  // lamp here, so only the nearest few are ever lit: the cost stays put
+  // however many torches there are.
+  const torchLevel = useRef(0);
+  const torchLights = useMemo(() => TORCHES.map(([x, z]): Vec3 => [x, sandAt(x, z) + 1.95, z]), []);
   useFrame(({ clock }) => {
     const night = lampNeed();
     const t = clock.elapsedTime;
@@ -192,6 +198,7 @@ export function ResortLights() {
     const flicker = 0.82 + 0.1 * Math.sin(t * 11.3) + 0.08 * Math.sin(t * 17.9 + 1.7);
     materials.flames.color.setScalar((0.55 + 0.45 * night) * flicker);
     tickFlames(t);
+    torchLevel.current = (0.25 + 1.75 * night) * flicker;
     materials.glass.color.setScalar(0.45 + 0.55 * night);
   });
   return (
@@ -202,6 +209,9 @@ export function ResortLights() {
       <mesh geometry={parts.wire} material={materials.wire} raycast={noRaycast} userData={{ navIgnore: true }} />
       <mesh geometry={parts.flames} material={materials.flames} raycast={noRaycast} userData={{ navIgnore: true }} />
       <mesh geometry={parts.glass} material={materials.glass} raycast={noRaycast} userData={{ navIgnore: true }} />
+      {torchLights.map((p, i) => (
+        <PooledLight key={`torch${i}`} position={p} color="#ff9a45" intensityRef={torchLevel} distance={5.5} />
+      ))}
       {LIGHTS.map((p, i) => (
         <PooledLight key={i} position={p} color={i === 1 ? "#ffd9a0" : "#ffc480"} intensityRef={level} distance={9} />
       ))}

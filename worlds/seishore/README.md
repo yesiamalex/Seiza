@@ -31,7 +31,10 @@ signs are its own; it imitates no real business.
   railway fence slide open as you come near and shut behind you, like the
   chairlift's: halfway along Seishore-Kaigan's platform (the way from the
   chairlift), past Yamanomae's shelter, and at the far end of the line
-  (`client/FenceGates.tsx`).
+  (`client/FenceGates.tsx`), each with a small lamp on its post. After dark
+  the platforms are lit from lamp posts behind the fence, and Seikai-ji by
+  stone lanterns before its hall, bronze lanterns under its eaves and two
+  paper lanterns under its gate, 星 and 海 (`client/LineLights.tsx`).
 - **The bus:** up and down the coast road, stopping by the sea. Sit inside
   and ride it too. Both have drivers and passengers, and announce their
   stops in Japanese and English. Every visitor sees them in the same place:

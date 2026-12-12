@@ -73,6 +73,23 @@ const at = (s: number, side: number, y: number): Vec3 => {
   return [x, y, z];
 };
 
+/** Turned to the line, then tilted about its own across axis (the podium's
+ *  panel). The Builder reads a rotation in three's default XYZ order, which
+ *  tilts about the world's x axis before turning: on a line that doesn't run
+ *  along z, that skewed the panel on a diagonal. */
+const tiltedToLine = (tilt: number): Vec3 => {
+  const e = new THREE.Euler().setFromQuaternion(new THREE.Quaternion().setFromEuler(new THREE.Euler(tilt, HEADING, 0, "YXZ")), "XYZ");
+  return [e.x, e.y, e.z];
+};
+/** A point on something so turned: `centre` plus (across, up, along) in its own frame. */
+const onTilted = (centre: Vec3, rotation: Vec3, across: number, up: number, along: number): Vec3 => {
+  const v = new THREE.Vector3(across, up, along).applyEuler(new THREE.Euler(...rotation));
+  return [centre[0] + v.x, centre[1] + v.y, centre[2] + v.z];
+};
+/** The podium's panel: how it's tilted, and where its middle is above the deck. */
+const PANEL_TILT = tiltedToLine(-0.35);
+const PANEL_Y = 1.03;
+
 /** The stations, towers, and cable: one geometry. */
 function buildLine() {
   const b = new Builder();
@@ -150,12 +167,14 @@ function buildLine() {
     // chairs, and a signal light on a pole behind it.
     for (const p of PODIUMS.filter((p) => p.end === end)) {
       b.box([0.42, 1.0, 0.36], at(p.s, p.side, deck + 0.5), "#d8d4ca", [0, HEADING, 0]);
-      b.box([0.5, 0.06, 0.44], at(p.s, p.side, deck + 1.03), DARK, [-0.35, HEADING, 0]);
+      const panel = at(p.s, p.side, deck + PANEL_Y);
+      b.box([0.5, 0.06, 0.44], panel, DARK, PANEL_TILT);
       b.box([0.46, 0.12, 0.08], at(p.s, p.side, deck + 0.06), DARK, [0, HEADING, 0]);
       // The big red stop, a green go, a key; (its screen glows: buildGlow).
-      b.cylinder(0.06, 0.06, 0.06, at(p.s - 0.1, p.side + 0.12, deck + 1.1), "#c8282a", [-0.35, HEADING, 0], 12);
-      b.cylinder(0.035, 0.035, 0.04, at(p.s + 0.02, p.side + 0.12, deck + 1.08), "#2fa84f", [-0.35, HEADING, 0], 10);
-      b.cylinder(0.025, 0.025, 0.04, at(p.s + 0.12, p.side + 0.12, deck + 1.08), YELLOW, [-0.35, HEADING, 0], 8);
+      // Each sat on the panel's face, in its frame, so they lean with it.
+      b.cylinder(0.06, 0.06, 0.06, onTilted(panel, PANEL_TILT, 0.12, 0.03 + 0.03, -0.1), "#c8282a", PANEL_TILT, 12);
+      b.cylinder(0.035, 0.035, 0.04, onTilted(panel, PANEL_TILT, 0.12, 0.03 + 0.02, 0.02), "#2fa84f", PANEL_TILT, 10);
+      b.cylinder(0.025, 0.025, 0.04, onTilted(panel, PANEL_TILT, 0.12, 0.03 + 0.02, 0.12), YELLOW, PANEL_TILT, 8);
       b.bar(at(p.s - 0.42, p.side - 0.2, deck), at(p.s - 0.42, p.side - 0.2, deck + 2.0), 0.03, STEEL);
       b.box([0.14, 0.42, 0.14], at(p.s - 0.42, p.side - 0.2, deck + 2.15), "#1b1d21", [0, HEADING, 0]);
       // A fire extinguisher at its foot.
@@ -358,7 +377,7 @@ function buildGlow() {
   // The podiums' screens, and their signal lights: green for go.
   for (const p of PODIUMS) {
     const d = DECKS[p.end];
-    lamps.box([0.16, 0.012, 0.11], at(p.s + 0.08, p.side + 0.02, d + 1.075), "#7fe0ff", [-0.35, HEADING, 0]);
+    lamps.box([0.16, 0.012, 0.11], onTilted(at(p.s, p.side, d + PANEL_Y), PANEL_TILT, -0.06, 0.03 + 0.006, 0.08), "#7fe0ff", PANEL_TILT);
     for (const [k, c] of [[0, "#3a1010"], [1, "#3a2a08"], [2, "#3dff7a"]] as const)
       lamps.box([0.15, 0.1, 0.15], at(p.s - 0.42, p.side - 0.2, d + 2.29 - k * 0.13), c, [0, HEADING, 0]);
   }

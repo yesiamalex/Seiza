@@ -119,17 +119,17 @@ export function FacadeLamps({ spots }: { spots: LampSpot[] }) {
  * nearest you cost anything. Lit at dusk, with the outdoor-lights switch,
  * as the shop-front lamps are.
  */
-export function LampLight({ at }: { at: { x: number; y: number; z: number; floor: number }[] }) {
-  const material = useMemo(() => new THREE.MeshBasicMaterial({ map: groundPool(), color: WARM, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }), []);
+export function LampLight({ at, color = "#ffe2b0", reach = 9, pool = POOL_SIZE, strength = 5 }: { at: { x: number; y: number; z: number; floor: number }[]; color?: string; reach?: number; pool?: number; strength?: number }) {
+  const material = useMemo(() => new THREE.MeshBasicMaterial({ map: groundPool(), color: new THREE.Color(color), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }), [color]);
   const pools = useMemo(() => {
     const mesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), material, at.length);
     const m = new THREE.Matrix4();
-    at.forEach((p, i) => mesh.setMatrixAt(i, m.compose(new THREE.Vector3(p.x, p.floor + POOL_LIFT, p.z), new THREE.Quaternion(), new THREE.Vector3(POOL_SIZE, 1, POOL_SIZE))));
+    at.forEach((p, i) => mesh.setMatrixAt(i, m.compose(new THREE.Vector3(p.x, p.floor + POOL_LIFT, p.z), new THREE.Quaternion(), new THREE.Vector3(pool, 1, pool))));
     mesh.frustumCulled = false;
     mesh.userData.navIgnore = true;
     mesh.raycast = noRaycast;
     return mesh;
-  }, [at, material]);
+  }, [at, material, pool]);
   useEffect(
     () => () => {
       pools.geometry.dispose();
@@ -143,13 +143,13 @@ export function LampLight({ at }: { at: { x: number; y: number; z: number; floor
     const target = roomLights.pond ? lampNeed() : 0;
     level.current += (target - level.current) * (1 - Math.exp(-delta / 0.3));
     material.opacity = 0.3 * level.current;
-    intensity.current = 5 * level.current;
+    intensity.current = strength * level.current;
   });
   return (
     <>
       <primitive object={pools} />
       {at.map((p, i) => (
-        <PooledLight key={i} position={[p.x, p.y - 0.1, p.z]} color="#ffe2b0" intensityRef={intensity} distance={9} />
+        <PooledLight key={i} position={[p.x, p.y - 0.1, p.z]} color={color} intensityRef={intensity} distance={reach} />
       ))}
     </>
   );

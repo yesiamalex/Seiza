@@ -226,6 +226,20 @@ export const CAFE_BOARD = { x: CAFE.x0 + 0.6, z: LANE.z0 + 0.55 };
  * Yamanomae from the temple's side, near its middle).
  */
 export const SHELTER_Z = STATIONS.map((s) => (s.id === "kaigan" ? s.z1 - 1.5 : s.z0 + 1.5));
+/** The platforms' lamp posts (LineLights.tsx): just behind the fence, on
+ *  the meadow side, their arms reaching over it, so the platform's whole
+ *  width stays clear (beside a standing train it's the only way to its
+ *  doors). Clear of the shelters, the signs and the gates' sliding leaves. */
+export const STATION_LAMP_X = FENCE.x - 0.14;
+export const STATION_LAMPS: number[][] = [
+  [59.5, 64, 70.5, 74.3],
+  [104.2, 111, 115.5, 119.5],
+];
+/** Seikai-ji's two stone lanterns, either side of the hall's steps. */
+export const TEMPLE_LANTERNS: [number, number][] = [
+  [TEMPLE.hallX + 2.6, TEMPLE.z - 1.5],
+  [TEMPLE.hallX + 2.6, TEMPLE.z + 1.5],
+];
 /** Where visitors arrive (world.json's spawnPoint): the street's west end, facing the sea. */
 export const ARRIVE: [number, number] = [-5.6, LANE_Z];
 
@@ -360,6 +374,7 @@ export function seishoreObstacles(): Obstacle[] {
   // Its gates: solid while shut (FenceGates.tsx lets them be walked through, open).
   for (const g of FENCE_GATES) list.push(g.obstacle);
   for (const z of SHELTER_Z) list.push(o(PLATFORM.x0 + 0.1, PLATFORM.x0 + 0.5, z - 0.85, z + 0.85));
+  for (const z of STATION_LAMPS.flat()) list.push(o(STATION_LAMP_X - 0.07, STATION_LAMP_X + 0.07, z - 0.07, z + 0.07));
   // The shrine.
   for (const dx of [-1.25, 1.25]) list.push(o(SHRINE.x + dx - 0.18, SHRINE.x + dx + 0.18, SHRINE.toriiZ - 0.18, SHRINE.toriiZ + 0.18));
   list.push(o(SHRINE.x - 1.1, SHRINE.x + 1.1, SHRINE.hokoraZ - 0.9, SHRINE.hokoraZ + 1.0));
@@ -376,6 +391,7 @@ export function seishoreObstacles(): Obstacle[] {
   list.push(o(TEMPLE_STEPS.x0, TEMPLE_STEPS.x1, TEMPLE.z - 0.8, TEMPLE.z + 0.8));
   list.push(o(TEMPLE.burnerX - 0.45, TEMPLE.burnerX + 0.45, TEMPLE.burnerZ - 0.45, TEMPLE.burnerZ + 0.45));
   list.push(o(TEMPLE_BENCH.x - 0.9, TEMPLE_BENCH.x + 0.9, TEMPLE_BENCH.z - 0.22, TEMPLE_BENCH.z + 0.22));
+  for (const [x, z] of TEMPLE_LANTERNS) list.push(o(x - 0.26, x + 0.26, z - 0.26, z + 0.26));
   // The terrace's edges, where it stands above the slope: the way up is the stair.
   const Y0 = TEMPLE_YARD;
   list.push(o(Y0.x1 - 0.1, Y0.x1 + 0.1, Y0.z0, TEMPLE_STAIR.z0), o(Y0.x1 - 0.1, Y0.x1 + 0.1, TEMPLE_STAIR.z1, Y0.z1));
