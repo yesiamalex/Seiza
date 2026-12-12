@@ -18,6 +18,8 @@ import { createScreenPlaceholder, createTextTexture } from "./textTexture";
 import { setGizmoDragging } from "./gizmoState";
 import { lightZoneAt, nightNeed, roomLights, signWashTexture } from "../scene/roomLights";
 import { viewerPosition } from "../xr/viewer";
+import { diagnoseVideo, videoProblemText, type VideoProblem } from "../media/videoLink";
+import { L, useLang } from "../i18n/lang";
 
 /** What the gizmo does: move, turn, or resize (always evenly, every way at once). */
 export type TransformMode = "translate" | "rotate" | "scale";
@@ -520,10 +522,48 @@ function ImageObject({ object }: { object: WorldObject }) {
  * cameras: a room with several of these would otherwise decode all of them
  * every frame whether or not anyone can see them.
  */
+/** A note on a video panel's face: why it can't play, or "tap to play". */
+function videoNoteTexture(title: string, body: string) {
+  const canvas = document.createElement("canvas");
+  canvas.width = 640;
+  canvas.height = 360;
+  const ctx = canvas.getContext("2d")!;
+  ctx.fillStyle = "#1d212b";
+  ctx.fillRect(0, 0, 640, 360);
+  ctx.fillStyle = "#ffd27a";
+  ctx.font = "700 34px system-ui, sans-serif";
+  ctx.textAlign = "center";
+  ctx.fillText(title, 320, 70, 600);
+  ctx.fillStyle = "#e8ecf2";
+  ctx.font = "400 22px system-ui, sans-serif";
+  // Wrapped to the panel, by words (by characters for Japanese).
+  const words = body.includes(" ") ? body.split(" ") : [...body];
+  const join = body.includes(" ") ? " " : "";
+  let line = "";
+  let y = 122;
+  for (const word of words) {
+    const next = line ? line + join + word : word;
+    if (ctx.measureText(next).width > 580 && line) {
+      ctx.fillText(line, 320, y);
+      line = word;
+      y += 30;
+      if (y > 340) break;
+    } else line = next;
+  }
+  if (y <= 340) ctx.fillText(line, 320, y);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  return texture;
+}
+
 function VideoObject({ object }: { object: WorldObject }) {
+  const lang = useLang();
   const meshRef = useRef<THREE.Mesh>(null);
   const [aspect, setAspect] = useState(16 / 9);
   const [failed, setFailed] = useState(false);
+  // Why it won't play (asked of its host: videoLink.ts), or that this
+  // browser wants a tap first (iPhone Low Power Mode refuses even muted autoplay).
+  const [problem, setProblem] = useState<VideoProblem | "tap" | null>(null);
   const elapsed = useRef(0);
   const playing = useRef(false);
   const src = object.src ?? "";
@@ -556,7 +596,10 @@ function VideoObject({ object }: { object: WorldObject }) {
     const onMetadata = () => {
       if (video.videoWidth > 0) setAspect(video.videoWidth / video.videoHeight);
     };
-    const onError = () => setFailed(true);
+    const onError = () => {
+      setFailed(true);
+      void diagnoseVideo(video.currentSrc || video.src).then(setProblem);
+    };
     video.addEventListener("loadedmetadata", onMetadata);
     video.addEventListener("error", onError);
     return () => {
@@ -578,10 +621,11 @@ function VideoObject({ object }: { object: WorldObject }) {
     elapsed.current = 0;
     const near = viewerPosition(state.camera, scratchEye).distanceTo(mesh.getWorldPosition(scratchPosition)) <= VIDEO_DISTANCE;
     mesh.visible = near && !failed;
-    if (near && !playing.current) {
+    if (near && !playing.current && problem !== "tap") {
       playing.current = true;
-      void video.play().catch(() => {
+      void video.play().catch((err: unknown) => {
         playing.current = false;
+        if ((err as DOMException)?.name === "NotAllowedError") setProblem("tap");
       });
     } else if (!near && playing.current) {
       playing.current = false;
@@ -590,6 +634,13 @@ function VideoObject({ object }: { object: WorldObject }) {
   });
 
   const width = PICTURE_HEIGHT * aspect;
+  const note = useMemo(() => {
+    if (!problem || typeof document === "undefined") return null;
+    if (problem === "tap") return videoNoteTexture(L("Tap to play", "タップして再生"), L("This browser wants a tap before it plays video (Low Power Mode on an iPhone does this).", "このブラウザは再生前にタップが必要です(iPhoneの低電力モードなど)。"));
+    return videoNoteTexture(L("This video can't play here", "この動画はここで再生できません"), L(...videoProblemText(problem)));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [problem, lang]);
+  useEffect(() => () => note?.dispose(), [note]);
 
   return (
     <group>
@@ -597,6 +648,28 @@ function VideoObject({ object }: { object: WorldObject }) {
         <boxGeometry args={[width + 0.1, PICTURE_HEIGHT + 0.1, 0.06]} />
         <meshStandardMaterial color={failed ? "#5a3838" : "#1d212b"} roughness={0.6} />
       </mesh>
+      {note && (
+        <mesh
+          position={[0, 0, 0.012]}
+          onClick={
+            problem === "tap"
+              ? (e: ThreeEvent<MouseEvent>) => {
+                  e.stopPropagation();
+                  playing.current = true;
+                  void video?.play().then(
+                    () => setProblem(null),
+                    () => {
+                      playing.current = false;
+                    }
+                  );
+                }
+              : undefined
+          }
+        >
+          <planeGeometry args={[width, PICTURE_HEIGHT]} />
+          <meshBasicMaterial map={note} toneMapped={false} />
+        </mesh>
+      )}
       {texture && (
         <mesh ref={meshRef} position={[0, 0, 0.005]} visible={false}>
           <planeGeometry args={[width, PICTURE_HEIGHT]} />

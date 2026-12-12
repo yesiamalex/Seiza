@@ -81,10 +81,27 @@ const CAMERA_CONSTRAINTS: MediaStreamConstraints = {
   video: { width: { ideal: 320 }, height: { ideal: 240 }, frameRate: { ideal: 15, max: 20 } },
 };
 // Shared screens are mostly still text, so trade frame rate for sharpness.
+/**
+ * A screen share, and its sound where the browser can share one. Sound
+ * comes with a share only in some cases (Chrome and Edge: a browser tab with
+ * "Share tab audio" on, or on Windows and ChromeOS a whole screen with
+ * "Share system audio"; Safari, Firefox and a window never), so a share
+ * without it is told so (screenNoAudio) instead of going out silent.
+ * The sound as it is, not a voice's: no echo cancelling, noise
+ * suppression or levelling, which flatten music and film. Members the
+ * browser doesn't know are ignored by it.
+ */
 const SCREEN_CONSTRAINTS = {
-  audio: true,
+  audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, suppressLocalAudioPlayback: false },
   video: { width: { max: 1280 }, height: { max: 720 }, frameRate: { ideal: 8, max: 15 } },
+  // Chrome and Edge: offer "Share system audio" for a whole screen, and
+  // leave Seiza's own tab off the list (sharing it shows the share inside itself).
+  systemAudio: "include",
+  selfBrowserSurface: "exclude",
+  surfaceSwitching: "include",
 } as MediaStreamConstraints;
+/** The picture alone, for a browser that refuses the request above. */
+const SCREEN_VIDEO_ONLY = { video: SCREEN_CONSTRAINTS.video } as MediaStreamConstraints;
 const CAMERA_MAX_BITRATE = 250_000;
 const SCREEN_MAX_BITRATE = 1_200_000;
 /**
@@ -319,6 +336,8 @@ export interface RealtimeMediaState {
   screenOn: boolean;
   /** Last thing that went wrong, for the UI to show. */
   error: string | null;
+  /** Sharing a screen without sound: the browser or what was picked didn't include any. */
+  screenNoAudio: boolean;
   /** Someone can be heard, but the browser is still holding audio back
    *  until a tap or a key (see audioContext.ts). The UI offers a button. */
   audioBlocked: boolean;
@@ -436,6 +455,8 @@ export function useRealtimeMedia({ selfId, players, sendSignal, presenters = NO_
   const [cameraOn, setCameraOn] = useState(false);
   const [screenOn, setScreenOn] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /** Sharing a screen, but the browser gave it no sound (see SCREEN_CONSTRAINTS). */
+  const [screenNoAudio, setScreenNoAudio] = useState(false);
   const [localMedia, setLocalMedia] = useState<PlayerMedia>({});
   const [localCameraStream, setLocalCameraStream] = useState<MediaStream | null>(null);
   const [localScreenStream, setLocalScreenStream] = useState<MediaStream | null>(null);
@@ -1275,6 +1296,7 @@ export function useRealtimeMedia({ selfId, players, sendSignal, presenters = NO_
     screenStreamRef.current = null;
     setLocalScreenStream(null);
     setScreenOn(false);
+    setScreenNoAudio(false);
     publishLocalMedia();
   }, [publishLocalMedia, unpublishStream]);
 
@@ -1291,9 +1313,17 @@ export function useRealtimeMedia({ selfId, players, sendSignal, presenters = NO_
       type FocusController = { setFocusBehavior?: (behavior: string) => void };
       const Controller = (window as unknown as { CaptureController?: new () => FocusController }).CaptureController;
       const controller = Controller ? new Controller() : undefined;
-      const stream = await navigator.mediaDevices.getDisplayMedia(
-        controller ? ({ ...SCREEN_CONSTRAINTS, controller } as DisplayMediaStreamOptions) : SCREEN_CONSTRAINTS
-      );
+      const withController = (options: MediaStreamConstraints) => (controller ? ({ ...options, controller } as DisplayMediaStreamOptions) : options);
+      let stream: MediaStream;
+      try {
+        stream = await navigator.mediaDevices.getDisplayMedia(withController(SCREEN_CONSTRAINTS));
+      } catch (err) {
+        // A browser that won't take the audio request at all (a TypeError
+        // or a constraint it can't meet) still shares the picture.
+        const name = (err as DOMException)?.name;
+        if (name !== "TypeError" && name !== "OverconstrainedError" && name !== "NotSupportedError") throw err;
+        stream = await navigator.mediaDevices.getDisplayMedia(withController(SCREEN_VIDEO_ONLY));
+      }
       try {
         // Must be called straight after getDisplayMedia resolves; it
         // throws for a whole-screen share, where there is nothing to focus.
@@ -1302,6 +1332,7 @@ export function useRealtimeMedia({ selfId, players, sendSignal, presenters = NO_
         // Fine: focus behaviour is a nicety, not a requirement.
       }
       screenStreamRef.current = stream;
+      setScreenNoAudio(stream.getAudioTracks().length === 0);
       for (const track of stream.getVideoTracks()) {
         // Tells the encoder to favour sharpness over frame rate, which is
         // what a shared document or slide needs.
@@ -1488,6 +1519,7 @@ export function useRealtimeMedia({ selfId, players, sendSignal, presenters = NO_
     talkingWhileMuted,
     cameraOn,
     screenOn,
+    screenNoAudio,
     error,
     audioBlocked: !audioOn && Object.values(players).some((p) => p.id !== selfId && isSending(p.media)),
     unlockAudio,

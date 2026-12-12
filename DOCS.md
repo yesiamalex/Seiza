@@ -225,6 +225,15 @@ guarantee yet.
   (`screenVolume` in `src/media/meshPolicy.ts`). The presenter's voice is
   still a voice; a host can use the megaphone to reach the whole room.
 
+  Sound comes with a share only where the browser gives it one: in Chrome
+  and Edge, a browser tab with "Share tab audio" on, or on Windows and
+  ChromeOS the whole screen with "Share system audio" on. A window never
+  carries sound, nor does Safari or Firefox at all, and on a Mac the whole
+  screen usually doesn't. A share that goes out without sound says so (a
+  chip in the status strip, and a note in the Share panel with what works
+  on that browser), instead of seeming to work. Its sound is sent as it is,
+  without the voice processing a microphone gets.
+
   Each viewer gets their own copy of the stream (there is no media server),
   so past six viewers a presenter's 8 Mbps upload budget is split between
   them, down to 200 kbps each. A slide stays sharp; the encoder lowers the
@@ -941,8 +950,23 @@ Video is linked by URL and never stored, for three reasons:
   file again.
 - Every viewer in every Cloudflare location would cost a new read.
 
-To add a video, point a video object at any `https` URL that serves an MP4 or
-WebM file with CORS allowed.
+To add a video, point a video object at a direct `https` link to the file:
+an MP4 in H.264 with AAC sound plays everywhere (an iPhone's "High
+Efficiency" HEVC and `.mov` files don't). A world video is drawn as a WebGL
+texture, which a browser allows only for a video its host lets other sites
+use, so the host must send CORS headers (`Access-Control-Allow-Origin`), and
+for Safari it must answer byte-range requests; a Cloudflare R2 or S3 bucket
+with CORS on, or a CDN, does both. Share pages (Google Drive, Dropbox,
+YouTube) are pages with a player, not the file, and never work.
+
+The edit panel tries a link before placing it, the way every visitor's
+browser will load it, and says why if it can't play: not https, a share
+page, no CORS, missing or private, or a format this browser can't play
+(`src/media/videoLink.ts`). A placed video that fails says the same on its
+panel, and where a browser refuses to start even a muted video on its own
+(an iPhone in Low Power Mode) the panel says "Tap to play". All of this runs
+in the visitor's browser against the video's own host: nothing goes
+through Seiza's servers.
 
 Image and video URLs go through the same checks as model and avatar URLs
 (`sanitizeAssetUrl` in `worker/room.ts`). Placing an object makes every other

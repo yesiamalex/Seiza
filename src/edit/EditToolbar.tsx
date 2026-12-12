@@ -12,6 +12,7 @@ import type { SkyConfig } from "../sky/skyState";
 import { BAR_LABEL_CLASS, barButtonActiveStyle, barButtonStyle, inputStyle, panelStyle, pillButtonActiveStyle, pillButtonStyle, popoverStyle } from "../ui/styles";
 import { SeinabiLauncher } from "../fx/seinabi/SeinabiHud";
 import { BallIcon, BedIcon, ChairIcon, MirrorIcon, TableIcon, CloseIcon, EditIcon, MinimizeIcon, ScreenShareIcon, SignIcon, TextBoardIcon } from "../ui/icons";
+import { checkVideoLink, isHttps, videoProblemText, type VideoProblem } from "../media/videoLink";
 
 interface EditToolbarProps {
   enabled: boolean;
@@ -122,6 +123,8 @@ export function EditToolbar({
   const authName = authLabel === "admin key" ? L("admin key", "管理キー") : L("editor password", "編集パスワード");
   const [modelUrl, setModelUrl] = useState("");
   const [videoUrl, setVideoUrl] = useState("");
+  // The link's check before it's placed (videoLink.ts): checking, or why it won't play.
+  const [videoCheck, setVideoCheck] = useState<"checking" | VideoProblem | null>(null);
   const [passwordDraft, setPasswordDraft] = useState("");
   const [assets, setAssets] = useState<Array<{ id: string; url: string; name: string; kind?: "model" | "image" | null }>>([]);
   const [assetUploading, setAssetUploading] = useState(false);
@@ -577,25 +580,43 @@ export function EditToolbar({
               <input
                 placeholder="https://…/clip.mp4"
                 value={videoUrl}
-                onChange={(event) => setVideoUrl(event.target.value)}
+                onChange={(event) => {
+                  setVideoUrl(event.target.value);
+                  setVideoCheck(null);
+                }}
                 style={{ ...inputStyle, flex: 1, minWidth: 0, padding: "6px 8px", fontSize: 13 }}
               />
               <button
                 style={pillButtonStyle}
-                disabled={!connected || !/^https?:\/\//i.test(videoUrl.trim())}
+                disabled={!connected || !isHttps(videoUrl.trim()) || videoCheck === "checking"}
                 onClick={() => {
-                  onSpawn("video", videoUrl.trim());
-                  setVideoUrl("");
+                  const url = videoUrl.trim();
+                  // Tried here first, the way every visitor's browser will load it:
+                  // a link that can't play says why now, instead of a dark panel later.
+                  setVideoCheck("checking");
+                  void checkVideoLink(url).then((result) => {
+                    if (!result.ok) return setVideoCheck(result.problem);
+                    setVideoCheck(null);
+                    onSpawn("video", url);
+                    setVideoUrl("");
+                  });
                 }}
                 title={L("Place a looping video panel", "ループ再生する動画パネルを置く")}
               >
-                {L("+ Video", "+ 動画")}
+                {videoCheck === "checking" ? L("Checking…", "確認中…") : L("+ Video", "+ 動画")}
               </button>
             </div>
+            {videoUrl.trim() && !isHttps(videoUrl.trim()) && <small style={{ color: "#ffb347" }}>{L(...videoProblemText("not-https"))}</small>}
+            {videoCheck && videoCheck !== "checking" && (
+              <small role="alert" style={{ color: "#ffb347" }}>
+                {L("Couldn't play that link here. ", "このリンクは再生できませんでした。")}
+                {L(...videoProblemText(videoCheck))}
+              </small>
+            )}
             <small style={{ opacity: 0.7 }}>
               {L(
-                "Video is placed by link, not uploaded: a clip would take a large share of this deployment's storage, and Workers KV serves whole files with no seeking. Use any https URL that serves an MP4 or WebM with CORS allowed. Plays muted and looping, and only while someone is nearby.",
-                "動画はアップロードせずリンクで置きます。動画はストレージを大きく使い、Workers KVはシークなしでファイル全体を送るためです。CORSが許可されたMP4かWebMのhttps URLを使ってください。消音・ループで、近くに人がいるときだけ再生されます。"
+                "Video is placed by link, not uploaded: a clip would take a large share of this deployment's storage, and Workers KV serves whole files with no seeking. Use a direct https link to an MP4 (H.264, the most widely playable) on a host that allows CORS and byte-range requests, such as a Cloudflare R2 or S3 bucket with CORS on. Share pages (Google Drive, Dropbox, YouTube) won't work. The link is checked before it's placed. Plays muted and looping, and only while someone is nearby.",
+                "動画はアップロードせずリンクで置きます。動画はストレージを大きく使い、Workers KVはシークなしでファイル全体を送るためです。CORSとバイト範囲リクエストに対応したホスト(CORSを有効にしたCloudflare R2やS3など)にあるMP4(最も広く再生できるH.264)への直接のhttpsリンクを使ってください。共有ページ(Google Drive、Dropbox、YouTube)は使えません。置く前にリンクを確認します。消音・ループで、近くに人がいるときだけ再生されます。"
               )}
             </small>
           </div>

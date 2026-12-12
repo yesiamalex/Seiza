@@ -29,11 +29,45 @@ interface MediaControlsProps {
  * permanently, and each capture stays off until asked for, so a visitor who
  * only wants to look around never gives up a device or an upload.
  */
+/** Which browser, for what it can share with a screen (sound or not). */
+function shareBrowser(): "safari" | "firefox" | "mac" | "other" {
+  if (typeof navigator === "undefined") return "other";
+  const ua = navigator.userAgent;
+  if (/Firefox\//.test(ua)) return "firefox";
+  if (/Safari\//.test(ua) && !/Chrome|Chromium|CriOS|Edg\//.test(ua)) return "safari";
+  if (/Macintosh|Mac OS X/.test(ua)) return "mac";
+  return "other";
+}
+
+/** How to share sound with a screen on this browser, or that it can't. */
+function screenSoundAdvice(): [string, string] {
+  switch (shareBrowser()) {
+    case "safari":
+      return ["Safari shares the picture only, never its sound. To share sound, use Chrome or Edge and share a browser tab.", "Safariは映像だけを共有し、音は共有できません。音も共有するには、ChromeかEdgeでブラウザのタブを共有してください。"];
+    case "firefox":
+      return ["Firefox shares the picture only, never its sound. To share sound, use Chrome or Edge and share a browser tab.", "Firefoxは映像だけを共有し、音は共有できません。音も共有するには、ChromeかEdgeでブラウザのタブを共有してください。"];
+    case "mac":
+      return ["On a Mac, sound comes with a browser tab: share a tab and keep \u201cAlso share tab audio\u201d on. A window, and on most Macs the whole screen, shares no sound.", "Macでは、音はブラウザのタブと一緒に共有されます。タブを選び「タブの音声も共有する」をオンのままにしてください。ウィンドウや(多くのMacでは)画面全体では音は共有されません。"];
+    default:
+      return ["Sound comes with a browser tab (keep \u201cShare tab audio\u201d on) or, on Windows, the whole screen (\u201cShare system audio\u201d on). A window shares no sound.", "音は、ブラウザのタブ(「タブの音声を共有」をオン)か、Windowsなら画面全体(「システム音声を共有」をオン)で共有されます。ウィンドウでは音は共有されません。"];
+  }
+}
+
 export function MediaControls({ media, voiceEnabled, onShareScreen, onStopScreen, canMegaphone = false }: MediaControlsProps) {
   useLang();
   const [open, setOpen] = useState(false);
   useExclusiveMenu("media", open, () => setOpen(false));
   const [shareProblem, setShareProblem] = useState<string | null>(null);
+  // A share that went out without sound: said in the status strip for a few
+  // seconds (it may have started from a screen in the world, panel closed),
+  // and in the panel for as long as it lasts.
+  const [noSoundChip, setNoSoundChip] = useState(false);
+  useEffect(() => {
+    if (!(media.screenOn && media.screenNoAudio)) return setNoSoundChip(false);
+    setNoSoundChip(true);
+    const timer = window.setTimeout(() => setNoSoundChip(false), 12000);
+    return () => window.clearTimeout(timer);
+  }, [media.screenOn, media.screenNoAudio]);
   const voiceAvailable = VOICE_ENABLED && voiceEnabled;
   const megaphoneButton = useRef<HTMLButtonElement>(null);
 
@@ -43,6 +77,14 @@ export function MediaControls({ media, voiceEnabled, onShareScreen, onStopScreen
 
   return (
     <div style={{ position: "relative", display: "flex", alignItems: "center", gap: 4 }}>
+      {noSoundChip && (
+        <Docked order={3}>
+          <div role="status" title={L(...screenSoundAdvice())} style={chipStyle("#ffb347")}>
+            <span aria-hidden>🔇</span>
+            {L("Sharing without sound: see Share (camera button) for why", "音なしで共有中:理由は共有メニュー(カメラボタン)へ")}
+          </div>
+        </Docked>
+      )}
       {voiceAvailable && !media.micEnabled && (
         <button
           type="button"
@@ -141,6 +183,14 @@ export function MediaControls({ media, voiceEnabled, onShareScreen, onStopScreen
             <ScreenShareIcon /> {media.screenOn ? L("Stop sharing", "共有を停止") : L("Share your screen", "画面を共有")}
           </button>
           <small style={{ opacity: 0.6 }}>{L("Shares onto the nearest screen. You can also click a screen in the world.", "いちばん近いスクリーンに共有します。ワールドのスクリーンをクリックしても共有できます。")}</small>
+          {media.screenOn && media.screenNoAudio ? (
+            <small role="status" style={{ color: "#ffb347" }}>
+              {L("Sharing the picture without sound. ", "音なしで映像を共有しています。")}
+              {L(...screenSoundAdvice())}
+            </small>
+          ) : (
+            !media.screenOn && <small style={{ opacity: 0.6 }}>{L(...screenSoundAdvice())}</small>
+          )}
           {/* A screen is just a surface, so it can carry a webcam as
               easily as a desktop — useful for putting a presenter's face
               up at the front of the room rather than on the small panel
