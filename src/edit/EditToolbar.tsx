@@ -613,11 +613,23 @@ export function EditToolbar({
                 {L(...videoProblemText(videoCheck))}
               </small>
             )}
+            {/* A lean guide: what to paste, and where to put a file for free. */}
             <small style={{ opacity: 0.7 }}>
               {L(
-                "Video is placed by link, not uploaded: a clip would take a large share of this deployment's storage, and Workers KV serves whole files with no seeking. Use a direct https link to an MP4 (H.264, the most widely playable) on a host that allows CORS and byte-range requests, such as a Cloudflare R2 or S3 bucket with CORS on. Share pages (Google Drive, Dropbox, YouTube) won't work. The link is checked before it's placed. Plays muted and looping, and only while someone is nearby.",
-                "動画はアップロードせずリンクで置きます。動画はストレージを大きく使い、Workers KVはシークなしでファイル全体を送るためです。CORSとバイト範囲リクエストに対応したホスト(CORSを有効にしたCloudflare R2やS3など)にあるMP4(最も広く再生できるH.264)への直接のhttpsリンクを使ってください。共有ページ(Google Drive、Dropbox、YouTube)は使えません。置く前にリンクを確認します。消音・ループで、近くに人がいるときだけ再生されます。"
+                "Paste a link to the video file itself (an MP4), not a page. Everyone sees it play together; click it to zoom in, with sound.",
+                "動画ファイル(MP4)そのもののリンクを貼ってください(ページのリンクは不可)。全員に同じ場面が流れ、クリックで音つきの拡大表示になります。"
               )}
+            </small>
+            <small style={{ opacity: 0.7 }}>
+              {L("Free places to put one: ", "無料で置ける場所:")}
+              <a href="https://cloudinary.com/" target="_blank" rel="noopener noreferrer" style={{ color: "inherit" }}>
+                Cloudinary
+              </a>
+              {L(" (upload, copy the link) or ", "(アップロードしてリンクをコピー)、")}
+              <a href="https://pages.github.com/" target="_blank" rel="noopener noreferrer" style={{ color: "inherit" }}>
+                GitHub Pages
+              </a>
+              {L(". YouTube, Google Drive and Dropbox links can't play in the world.", "。YouTube・Google Drive・Dropboxのリンクはワールド内では再生できません。")}
             </small>
           </div>
           {environmentAllowed && (

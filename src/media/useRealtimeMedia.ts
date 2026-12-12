@@ -338,6 +338,8 @@ export interface RealtimeMediaState {
   error: string | null;
   /** Sharing a screen without sound: the browser or what was picked didn't include any. */
   screenNoAudio: boolean;
+  /** Whose shared screen is zoomed in on here: its sound at full for this viewer. */
+  setZoomedScreenPeer: (peerId: string | null) => void;
   /** Someone can be heard, but the browser is still holding audio back
    *  until a tap or a key (see audioContext.ts). The UI offers a button. */
   audioBlocked: boolean;
@@ -457,6 +459,12 @@ export function useRealtimeMedia({ selfId, players, sendSignal, presenters = NO_
   const [error, setError] = useState<string | null>(null);
   /** Sharing a screen, but the browser gave it no sound (see SCREEN_CONSTRAINTS). */
   const [screenNoAudio, setScreenNoAudio] = useState(false);
+  /** Whose shared screen this viewer has zoomed in on (on a flat screen or in
+   *  a headset): its sound plays at full for them, wherever they stand. */
+  const zoomedScreenPeerRef = useRef<string | null>(null);
+  const setZoomedScreenPeer = useCallback((peerId: string | null) => {
+    zoomedScreenPeerRef.current = peerId;
+  }, []);
   const [localMedia, setLocalMedia] = useState<PlayerMedia>({});
   const [localCameraStream, setLocalCameraStream] = useState<MediaStream | null>(null);
   const [localScreenStream, setLocalScreenStream] = useState<MediaStream | null>(null);
@@ -1475,7 +1483,11 @@ export function useRealtimeMedia({ selfId, players, sendSignal, presenters = NO_
             const now = audio.gain.context.currentTime;
             let level = volume;
             let through = wall;
-            if (spot && streamId === player.media?.screen && !isPlayerBlocked(peerId)) {
+            if (streamId === player.media?.screen && zoomedScreenPeerRef.current === peerId && !isPlayerBlocked(peerId)) {
+              // Zoomed in on it: heard as if at the screen, in full, through no walls.
+              level = 1;
+              through = throughWalls(0);
+            } else if (spot && streamId === player.media?.screen && !isPlayerBlocked(peerId)) {
               level = Math.max(volume, screenVolume(spot[0] - localPosition[0], spot[2] - localPosition[2]));
               through = throughWalls(wallsBetween(soundZoneAt(spot[0], spot[2], spot[1] + 1.5), localZone));
             }
@@ -1520,6 +1532,7 @@ export function useRealtimeMedia({ selfId, players, sendSignal, presenters = NO_
     cameraOn,
     screenOn,
     screenNoAudio,
+    setZoomedScreenPeer,
     error,
     audioBlocked: !audioOn && Object.values(players).some((p) => p.id !== selfId && isSending(p.media)),
     unlockAudio,

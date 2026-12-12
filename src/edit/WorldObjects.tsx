@@ -2,7 +2,7 @@ import { Component, Suspense, useEffect, useMemo, useRef, useState, type ReactNo
 import { TransformControls, useGLTF } from "@react-three/drei";
 import { mergeStaticMeshes, tameCostlyMaterials } from "./modelTools";
 import { clone as cloneSkinned } from "three/examples/jsm/utils/SkeletonUtils.js";
-import { useFrame, type ThreeEvent } from "@react-three/fiber";
+import { createPortal, useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
 import * as THREE from "three";
 import { OBJECT_SCALE_RANGE, isTextObjectKind, type WorldObject } from "../multiplayer/types";
 import { placedBedSeat, placedChairSeat, type Seat } from "../scene/layout";
@@ -19,6 +19,8 @@ import { setGizmoDragging } from "./gizmoState";
 import { lightZoneAt, nightNeed, roomLights, signWashTexture } from "../scene/roomLights";
 import { viewerPosition } from "../xr/viewer";
 import { diagnoseVideo, videoProblemText, type VideoProblem } from "../media/videoLink";
+import { createStore, useStore } from "../addons/store";
+import { clock } from "../scene/rideClock";
 import { L, useLang } from "../i18n/lang";
 
 /** What the gizmo does: move, turn, or resize (always evenly, every way at once). */
@@ -150,7 +152,7 @@ function PlacedObject({
   const interactive =
     !editMode &&
     (object.kind === "ball" ||
-      (isTextObjectKind(object.kind) && !!onEditText) || (object.kind === "screen" && !!onPresentToggle) || (object.kind === "image" && !!onOpenImage));
+      (isTextObjectKind(object.kind) && !!onEditText) || (object.kind === "screen" && !!onPresentToggle) || (object.kind === "image" && !!onOpenImage) || object.kind === "video");
 
   useEffect(
     () => () => {
@@ -178,6 +180,10 @@ function PlacedObject({
     } else if (object.kind === "image" && onOpenImage) {
       event.stopPropagation();
       onOpenImage(object);
+    } else if (object.kind === "video") {
+      // Zoomed in, for this viewer: a big copy in front of them (VideoTheatre).
+      event.stopPropagation();
+      zoomedVideo.set(zoomedVideo.get() === object.id ? null : object.id);
     }
   };
 
@@ -511,17 +517,121 @@ function ImageObject({ object }: { object: WorldObject }) {
 }
 
 /**
- * A video playing on a panel in the world, from a URL.
- *
- * Muted and looping: it's set dressing, not a presentation — a shared screen
- * (ScreenObject) is the thing with sound and a presenter. Muted is also what
- * lets it start without a user gesture, which matters because nobody clicks
- * on wall decoration.
+ * A video playing on a panel in the world, from a URL: the room keeps the
+ * link, and every viewer plays it at the same moment (the shared wall
+ * clock), so it's one showing for the room. Muted on the wall (which is
+ * also what lets it start without a click); clicked, it's zoomed in on,
+ * with its sound, for that viewer (Theatre), on a screen or in a headset.
  *
  * Decoding is gated on distance for the same reason VideoPanel gates remote
  * cameras: a room with several of these would otherwise decode all of them
  * every frame whether or not anyone can see them.
  */
+/** The video this viewer has zoomed in on, if any (one at a time). */
+export const zoomedVideo = createStore<string | null>(null);
+/** The shared screen this viewer has zoomed in on in a headset (App sets
+ *  it; on a flat screen the zoom is ScreenZoomOverlay instead). */
+export const zoomedScreen = createStore<string | null>(null);
+
+/** How far in front of the viewer the zoomed copy hangs, and how wide. */
+const THEATRE_DISTANCE = 1.7;
+const THEATRE_WIDTH = 2.6;
+/** Walk this far from where you zoomed in and it goes back to the wall. */
+const THEATRE_LEAVE = 3.5;
+/** Off the shared clock by more than this (seconds), and it's put back in step. */
+const SYNC_SLACK = 0.6;
+
+/**
+ * Something zoomed in on (a placed video, a shared screen): the same
+ * picture (its own texture, no second download) on a big panel in the
+ * room, hung in front of you where you were looking when you clicked, so
+ * it works the same on a screen and in a headset (the scene's own, not a
+ * page over it). Click it, press Esc, or walk off, and it's gone. Hung
+ * once, not stuck to your head: comfortable in VR.
+ */
+function Theatre({ texture, aspect, onClose }: { texture: THREE.Texture; aspect: number; onClose: () => void }) {
+  const scene = useThree((state) => state.scene);
+  const gl = useThree((state) => state.gl);
+  const camera = useThree((state) => state.camera);
+  const place = useMemo(() => {
+    const eye = gl.xr.isPresenting ? gl.xr.getCamera() : camera;
+    const at = viewerPosition(eye, new THREE.Vector3());
+    const facing = new THREE.Vector3();
+    eye.getWorldDirection(facing);
+    facing.y = 0;
+    if (facing.lengthSq() < 1e-6) facing.set(0, 0, -1);
+    facing.normalize();
+    const position = at.clone().addScaledVector(facing, THEATRE_DISTANCE);
+    return { from: at, position, yaw: Math.atan2(-facing.x, -facing.z) };
+    // Placed once, where you were looking as you clicked.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => event.key === "Escape" && onClose();
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+  useFrame((state) => {
+    if (viewerPosition(state.camera, scratchEye).distanceTo(place.from) > THEATRE_LEAVE) onClose();
+  });
+  const height = THEATRE_WIDTH / aspect;
+  return createPortal(
+    <group position={place.position} rotation={[0, place.yaw, 0]}>
+      <mesh position={[0, 0, -0.02]}>
+        <planeGeometry args={[THEATRE_WIDTH + 0.08, height + 0.08]} />
+        <meshBasicMaterial color="#0b0d12" />
+      </mesh>
+      <mesh
+        onClick={(event: ThreeEvent<MouseEvent>) => {
+          event.stopPropagation();
+          onClose();
+        }}
+      >
+        <planeGeometry args={[THEATRE_WIDTH, height]} />
+        <meshBasicMaterial map={texture} toneMapped={false} />
+      </mesh>
+    </group>,
+    scene
+  );
+}
+
+/**
+ * A shared screen, zoomed in on in a headset: the stream that's already
+ * arriving for the wall panel, drawn again on the theatre's (no second
+ * subscription, nothing asked of the presenter). Its sound is the room's
+ * screen audio, which plays at full for whoever's zoomed in
+ * (useRealtimeMedia's setZoomedScreenPeer), so this element stays muted.
+ */
+function StreamTheatre({ stream, onClose }: { stream: MediaStream; onClose: () => void }) {
+  const [aspect, setAspect] = useState(16 / 9);
+  const { video, texture } = useMemo(() => {
+    const element = document.createElement("video");
+    element.muted = true;
+    element.playsInline = true;
+    element.autoplay = true;
+    element.srcObject = stream;
+    const created = new THREE.VideoTexture(element);
+    created.colorSpace = THREE.SRGBColorSpace;
+    created.minFilter = THREE.LinearFilter;
+    created.generateMipmaps = false;
+    return { video: element, texture: created };
+  }, [stream]);
+  useEffect(() => {
+    const sized = () => video.videoWidth > 0 && setAspect(video.videoWidth / video.videoHeight);
+    video.addEventListener("resize", sized);
+    video.addEventListener("loadedmetadata", sized);
+    void video.play().catch(() => {});
+    return () => {
+      video.removeEventListener("resize", sized);
+      video.removeEventListener("loadedmetadata", sized);
+      video.pause();
+      video.srcObject = null;
+      texture.dispose();
+    };
+  }, [video, texture]);
+  return <Theatre texture={texture} aspect={aspect} onClose={onClose} />;
+}
+
 /** A note on a video panel's face: why it can't play, or "tap to play". */
 function videoNoteTexture(title: string, body: string) {
   const canvas = document.createElement("canvas");
@@ -558,6 +668,7 @@ function videoNoteTexture(title: string, body: string) {
 
 function VideoObject({ object }: { object: WorldObject }) {
   const lang = useLang();
+  const zoomed = useStore(zoomedVideo) === object.id;
   const meshRef = useRef<THREE.Mesh>(null);
   const [aspect, setAspect] = useState(16 / 9);
   const [failed, setFailed] = useState(false);
@@ -619,8 +730,17 @@ function VideoObject({ object }: { object: WorldObject }) {
     elapsed.current += delta;
     if (elapsed.current < 0.25) return;
     elapsed.current = 0;
-    const near = viewerPosition(state.camera, scratchEye).distanceTo(mesh.getWorldPosition(scratchPosition)) <= VIDEO_DISTANCE;
+    const near = zoomed || viewerPosition(state.camera, scratchEye).distanceTo(mesh.getWorldPosition(scratchPosition)) <= VIDEO_DISTANCE;
     mesh.visible = near && !failed;
+    // Everyone in the room at the same moment of it: where the shared wall
+    // clock (the trains' and the chairlift's) says the loop is, put back
+    // only if it's drifted, so a looping clip is one showing for the room.
+    const length = video.duration;
+    if (playing.current && Number.isFinite(length) && length >= 1 && video.readyState >= 2) {
+      const target = clock() % length;
+      const off = Math.abs(video.currentTime - target);
+      if (Math.min(off, length - off) > SYNC_SLACK) video.currentTime = target;
+    }
     if (near && !playing.current && problem !== "tap") {
       playing.current = true;
       void video.play().catch((err: unknown) => {
@@ -634,6 +754,17 @@ function VideoObject({ object }: { object: WorldObject }) {
   });
 
   const width = PICTURE_HEIGHT * aspect;
+  const closeTheatre = useMemo(() => () => zoomedVideo.set(null), []);
+  // Zoomed in, its sound comes on for you while you watch (the click was
+  // the gesture a browser asks for); muted again on the wall, as decoration.
+  useEffect(() => {
+    if (!video || !zoomed) return;
+    video.muted = false;
+    void video.play().catch(() => {});
+    return () => {
+      video.muted = true;
+    };
+  }, [video, zoomed]);
   const note = useMemo(() => {
     if (!problem || typeof document === "undefined") return null;
     if (problem === "tap") return videoNoteTexture(L("Tap to play", "タップして再生"), L("This browser wants a tap before it plays video (Low Power Mode on an iPhone does this).", "このブラウザは再生前にタップが必要です(iPhoneの低電力モードなど)。"));
@@ -648,6 +779,7 @@ function VideoObject({ object }: { object: WorldObject }) {
         <boxGeometry args={[width + 0.1, PICTURE_HEIGHT + 0.1, 0.06]} />
         <meshStandardMaterial color={failed ? "#5a3838" : "#1d212b"} roughness={0.6} />
       </mesh>
+      {zoomed && texture && !failed && <Theatre texture={texture} aspect={aspect} onClose={closeTheatre} />}
       {note && (
         <mesh
           position={[0, 0, 0.012]}
@@ -693,6 +825,8 @@ function ScreenObject({ object, stream }: { object: WorldObject; stream: MediaSt
   const placeholder = useMemo(() => createScreenPlaceholder("Click to present here"), []);
   useEffect(() => () => placeholder?.dispose(), [placeholder]);
   const presenting = !!object.presenterId;
+  const zoomed = useStore(zoomedScreen) === object.id;
+  const closeZoom = useMemo(() => () => zoomedScreen.set(null), []);
 
   return (
     <group>
@@ -714,6 +848,7 @@ function ScreenObject({ object, stream }: { object: WorldObject; stream: MediaSt
             uploads it only while the screen is in view). */}
         <VideoPanel stream={stream} width={SCREEN_WIDTH} height={SCREEN_HEIGHT} maxDistance={SCREEN_VIEW_DISTANCE * Math.max(1, object.scale ?? 1)} />
       </group>
+      {zoomed && stream && <StreamTheatre stream={stream} onClose={closeZoom} />}
     </group>
   );
 }

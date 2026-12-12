@@ -950,6 +950,29 @@ Video is linked by URL and never stored, for three reasons:
   file again.
 - Every viewer in every Cloudflare location would cost a new read.
 
+A placed video plays for the whole room at the same moment (each viewer
+keeps it in step with the shared wall clock the trains run on: no server
+traffic). It's muted on the wall; click it and it's zoomed in on for you, a
+big copy hung in front of you in the room with its sound on, the same on a
+screen and in a headset. Click it again, press Esc or walk off to put it
+back. A shared screen zooms the same way in a headset (on a flat screen it
+opens full-window), and a zoomed screen's sound plays in full for whoever's
+watching; unzoomed, it fades with distance and through walls as before.
+
+YouTube, Google Drive and Dropbox links can't be shown in the world:
+browsers don't allow another site's player inside a 3D scene or a headset,
+and those services don't hand out the file itself. Free places to put a
+video that do work (each checked to allow other sites and byte ranges):
+
+| Host | How |
+|---|---|
+| Cloudinary (free plan) | Upload in the browser, copy the video's link. Easiest. |
+| GitHub Pages | Put the MP4 in a public repository with Pages on (files up to 100 MB). |
+| jsDelivr | A link to an MP4 in a public GitHub repository, for short clips. |
+
+The Internet Archive's files, and Google Drive's and Dropbox's download
+links, don't allow other sites, so they don't work.
+
 To add a video, point a video object at a direct `https` link to the file:
 an MP4 in H.264 with AAC sound plays everywhere (an iPhone's "High
 Efficiency" HEVC and `.mov` files don't). A world video is drawn as a WebGL

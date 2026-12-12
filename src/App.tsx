@@ -79,7 +79,7 @@ import { getLang, L, setLang, useLang } from "./i18n/lang";
 import { LangToggle } from "./i18n/LangToggle";
 import { gestureLabel } from "./i18n/gestureLabels";
 import { PresentSourceChooser } from "./media/PresentSourceChooser";
-import { type TransformMode, WorldObjects } from "./edit/WorldObjects";
+import { type TransformMode, WorldObjects, zoomedScreen as xrZoom } from "./edit/WorldObjects";
 import { EditToolbar } from "./edit/EditToolbar";
 import { TextEditorDialog } from "./edit/TextEditorDialog";
 import { GesturePanel } from "./interactions/GesturePanel";
@@ -1358,6 +1358,18 @@ export default function App() {
   useEffect(() => {
     if (zoomedScreenId && !zoomedPresenting) setZoomedScreenId(null);
   }, [zoomedScreenId, zoomedPresenting]);
+  // In a headset, the zoom is a theatre in the room (WorldObjects' zoomedScreen),
+  // not the page's overlay, which a headset can't show. Closing it there closes this.
+  const xrZoomedScreen = xrSessionActive && zoomedPresenting ? zoomedScreenId : null;
+  useEffect(() => xrZoom.set(xrZoomedScreen), [xrZoomedScreen]);
+  const inXrRef = useRef(xrSessionActive);
+  inXrRef.current = xrSessionActive;
+  useEffect(() => xrZoom.subscribe(() => {
+    if (xrZoom.get() === null && inXrRef.current) setZoomedScreenId(null);
+  }), []);
+  // Zoomed in either way, the screen's sound is heard in full.
+  const zoomedPeer = zoomedPresenting && zoomedScreen?.presenterId !== selfId ? (zoomedScreen?.presenterId ?? null) : null;
+  useEffect(() => media.setZoomedScreenPeer(zoomedPeer), [media.setZoomedScreenPeer, zoomedPeer]);
 
   // The screen awaiting a choice. Closes itself if that screen is
   // deleted, or claimed by somebody else while the prompt is open.
@@ -2039,7 +2051,7 @@ export default function App() {
         />
       )}
 
-      {zoomedScreen && zoomedPresenting && (
+      {zoomedScreen && zoomedPresenting && !xrSessionActive && (
         <ScreenZoomOverlay
           stream={zoomedStream}
           label={zoomedPresenterName}
