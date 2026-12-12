@@ -21,6 +21,9 @@ import { viewerPosition } from "../xr/viewer";
 import { diagnoseVideo, videoProblemText, type VideoProblem } from "../media/videoLink";
 import { createStore, useStore } from "../addons/store";
 import { clock } from "../scene/rideClock";
+import { voiceAudioContext } from "../media/audioContext";
+import { screenVolume } from "../media/meshPolicy";
+import { soundZoneAt, throughWalls, wallsBetween } from "../scene/layout";
 import { L, useLang } from "../i18n/lang";
 
 /** What the gizmo does: move, turn, or resize (always evenly, every way at once). */
@@ -519,9 +522,10 @@ function ImageObject({ object }: { object: WorldObject }) {
 /**
  * A video playing on a panel in the world, from a URL: the room keeps the
  * link, and every viewer plays it at the same moment (the shared wall
- * clock), so it's one showing for the room. Muted on the wall (which is
- * also what lets it start without a click); clicked, it's zoomed in on,
- * with its sound, for that viewer (Theatre), on a screen or in a headset.
+ * clock), so it's one showing for the room. Its sound is the room's, as a
+ * real one's would be: from the panel, by distance and through walls
+ * (routeVideoSound); clicked, it's zoomed in on for that viewer (Theatre),
+ * heard in full, on a screen or in a headset.
  *
  * Decoding is gated on distance for the same reason VideoPanel gates remote
  * cameras: a room with several of these would otherwise decode all of them
@@ -632,6 +636,82 @@ function StreamTheatre({ stream, onClose }: { stream: MediaStream; onClose: () =
   return <Theatre texture={texture} aspect={aspect} onClose={onClose} />;
 }
 
+/** A placed video's sound, as loud as a screen's in the room, under the voices. */
+const VIDEO_LOUDNESS = 0.8;
+
+interface VideoSound {
+  context: AudioContext;
+  gain: GainNode;
+  muffle: BiquadFilterNode;
+  walls: GainNode;
+}
+
+/**
+ * A placed video's sound in the room, as a real one's would be: from its
+ * panel, fading with distance (as a shared screen's does: screenVolume),
+ * quieter and muffled through each wall or shut door between (the walls'
+ * sound zones), and in full for whoever's zoomed in. Through the page's
+ * shared audio (audioContext.ts), so it follows the same unlocking as the
+ * voices. Made once, on first coming near (an element can feed only one).
+ */
+function routeVideoSound(video: HTMLVideoElement): VideoSound | null {
+  try {
+    const context = voiceAudioContext();
+    const source = context.createMediaElementSource(video);
+    const gain = context.createGain();
+    gain.gain.value = 0;
+    const muffle = context.createBiquadFilter();
+    muffle.type = "lowpass";
+    muffle.Q.value = Math.SQRT1_2;
+    muffle.frequency.value = 20000;
+    const walls = context.createGain();
+    source.connect(gain).connect(muffle).connect(walls).connect(context.destination);
+    return { context, gain, muffle, walls };
+  } catch {
+    // No Web Audio, or the element was already taken: it stays silent, as before.
+    return null;
+  }
+}
+
+/**
+ * Its sound on. A video may start by itself only while muted, so it starts
+ * that way and is unmuted once the page may play sound (after any click or
+ * tap in it: joining is one). Where a browser still won't (Safari, most
+ * strictly), it goes back to playing muted and tries again inside the
+ * next tap, click or key, which a browser always allows.
+ */
+function soundOn(video: HTMLVideoElement) {
+  let retrying = false;
+  const retry = () => {
+    if (retrying) return;
+    retrying = true;
+    const inGesture = () => {
+      removeEventListener("pointerdown", inGesture, true);
+      removeEventListener("keydown", inGesture, true);
+      retrying = false;
+      video.muted = false;
+      void video.play().catch(() => {
+        video.muted = true;
+        void video.play().catch(() => {});
+      });
+    };
+    addEventListener("pointerdown", inGesture, true);
+    addEventListener("keydown", inGesture, true);
+  };
+  // Unmuted without leave, some browsers pause it: back to muted, and wait.
+  const paused = () => {
+    if (!video.muted) {
+      video.muted = true;
+      void video.play().catch(() => {});
+      retry();
+    }
+  };
+  video.addEventListener("pause", paused, { once: true });
+  window.setTimeout(() => video.removeEventListener("pause", paused), 1000);
+  video.muted = false;
+  void video.play().catch(paused);
+}
+
 /** A note on a video panel's face: why it can't play, or "tap to play". */
 function videoNoteTexture(title: string, body: string) {
   const canvas = document.createElement("canvas");
@@ -675,6 +755,8 @@ function VideoObject({ object }: { object: WorldObject }) {
   // Why it won't play (asked of its host: videoLink.ts), or that this
   // browser wants a tap first (iPhone Low Power Mode refuses even muted autoplay).
   const [problem, setProblem] = useState<VideoProblem | "tap" | null>(null);
+  // Its sound in the room (routeVideoSound), once it's first been near.
+  const sound = useRef<VideoSound | null>(null);
   const elapsed = useRef(0);
   const playing = useRef(false);
   const src = object.src ?? "";
@@ -732,6 +814,27 @@ function VideoObject({ object }: { object: WorldObject }) {
     elapsed.current = 0;
     const near = zoomed || viewerPosition(state.camera, scratchEye).distanceTo(mesh.getWorldPosition(scratchPosition)) <= VIDEO_DISTANCE;
     mesh.visible = near && !failed;
+    // Its sound: from the panel, by distance and walls, in full when zoomed.
+    if (near && playing.current && !failed && !sound.current) {
+      sound.current = routeVideoSound(video);
+      if (sound.current) soundOn(video);
+    }
+    const voice = sound.current;
+    if (voice && voice.context.state !== "closed") {
+      const now = voice.context.currentTime;
+      let level = 0;
+      let through = throughWalls(0);
+      if (zoomed) level = 1;
+      else if (near) {
+        const at = mesh.getWorldPosition(scratchPosition);
+        const eye = viewerPosition(state.camera, scratchEye);
+        level = screenVolume(at.x - eye.x, at.z - eye.z);
+        through = throughWalls(wallsBetween(soundZoneAt(at.x, at.z, at.y), soundZoneAt(eye.x, eye.z, eye.y)));
+      }
+      voice.gain.gain.setTargetAtTime(level * VIDEO_LOUDNESS, now, 0.1);
+      voice.walls.gain.setTargetAtTime(through.volume, now, 0.25);
+      voice.muffle.frequency.setTargetAtTime(through.cutoff, now, 0.25);
+    }
     // Everyone in the room at the same moment of it: where the shared wall
     // clock (the trains' and the chairlift's) says the loop is, put back
     // only if it's drifted, so a looping clip is one showing for the room.
@@ -755,16 +858,20 @@ function VideoObject({ object }: { object: WorldObject }) {
 
   const width = PICTURE_HEIGHT * aspect;
   const closeTheatre = useMemo(() => () => zoomedVideo.set(null), []);
-  // Zoomed in, its sound comes on for you while you watch (the click was
-  // the gesture a browser asks for); muted again on the wall, as decoration.
-  useEffect(() => {
-    if (!video || !zoomed) return;
-    video.muted = false;
-    void video.play().catch(() => {});
-    return () => {
-      video.muted = true;
-    };
-  }, [video, zoomed]);
+  // Gone, its sound chain goes with it.
+  useEffect(
+    () => () => {
+      const voice = sound.current;
+      sound.current = null;
+      try {
+        voice?.gain.disconnect();
+        voice?.walls.disconnect();
+      } catch {
+        // Already torn down.
+      }
+    },
+    [video]
+  );
   const note = useMemo(() => {
     if (!problem || typeof document === "undefined") return null;
     if (problem === "tap") return videoNoteTexture(L("Tap to play", "タップして再生"), L("This browser wants a tap before it plays video (Low Power Mode on an iPhone does this).", "このブラウザは再生前にタップが必要です(iPhoneの低電力モードなど)。"));

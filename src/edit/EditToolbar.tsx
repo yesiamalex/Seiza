@@ -616,8 +616,8 @@ export function EditToolbar({
             {/* A lean guide: what to paste, and where to put a file for free. */}
             <small style={{ opacity: 0.7 }}>
               {L(
-                "Paste a link to the video file itself (an MP4), not a page. Everyone sees it play together; click it to zoom in, with sound.",
-                "動画ファイル(MP4)そのもののリンクを貼ってください(ページのリンクは不可)。全員に同じ場面が流れ、クリックで音つきの拡大表示になります。"
+                "Paste a link to the video file itself (an MP4), not a page. It plays for everyone together, its sound carrying in the room like a real screen's; click it to zoom in.",
+                "動画ファイル(MP4)そのもののリンクを貼ってください(ページのリンクは不可)。全員に同じ場面が流れ、音は本物のスクリーンのように部屋に響きます。クリックで拡大表示。"
               )}
             </small>
             <small style={{ opacity: 0.7 }}>

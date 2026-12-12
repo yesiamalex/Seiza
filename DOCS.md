@@ -952,10 +952,13 @@ Video is linked by URL and never stored, for three reasons:
 
 A placed video plays for the whole room at the same moment (each viewer
 keeps it in step with the shared wall clock the trains run on: no server
-traffic). It's muted on the wall; click it and it's zoomed in on for you, a
-big copy hung in front of you in the room with its sound on, the same on a
-screen and in a headset. Click it again, press Esc or walk off to put it
-back. A shared screen zooms the same way in a headset (on a flat screen it
+traffic). Its sound is the room's, as a real screen's would be: from the
+panel, fading with distance and muffled through walls and shut doors, on a
+phone, a computer or a headset alike. Click it and it's zoomed in on for
+you: a big copy hung in front of you in the room, heard in full. Click it
+again, press Esc or walk off to put it back. (A video may start by itself
+only muted, so it starts that way and its sound comes on once the page may
+play sound: after joining, or the next tap where a browser is stricter.) A shared screen zooms the same way in a headset (on a flat screen it
 opens full-window), and a zoomed screen's sound plays in full for whoever's
 watching; unzoomed, it fades with distance and through walls as before.
 
