@@ -87,6 +87,8 @@ import {
   upLightOn,
   UP_Y,
   WALL,
+  STUDIO_KIT_DRUMS,
+  STUDIO_KEYBOARD,
 } from "./livehouse";
 import { takenAway, type WorldInstrument } from "./worldInstruments";
 
@@ -879,8 +881,8 @@ export function SeilterUpstairs({ worldState, setWorldState, onTry }: { worldSta
         <LightSwitch on={lobbyOn} onToggle={flip(UP_LIGHTS.lobby)} />
       </group>
       {/* Try what's there, as on the stage. */}
-      <Spot at={[STUDIO_KIT[0] + 0.45, UP_Y + 0.7, STUDIO_KIT[1]]} size={[1.2, 1.2, 1.3]} onClick={() => onTry("kit", { id: "studio-kit", kind: "kit", at: [STUDIO_KIT[0], UP_Y, STUDIO_KIT[1]], yaw: -Math.PI / 2 })} label={["ドラム", "Drums: play a beat"]} />
-      <Spot at={[STUDIO_KEYS_MID[0], UP_Y + 0.9, STUDIO_KEYS_MID[1]]} size={[0.9, 0.4, 0.9]} onClick={() => onTry("keys", { id: "studio-keys", kind: "keys", at: [STUDIO_KEYS.at[0], UP_Y, STUDIO_KEYS.at[1]], yaw: STUDIO_KEYS.yaw })} label={["キーボード", "Keys: play a chord"]} />
+      <Spot at={[STUDIO_KIT[0] + 0.45, UP_Y + 0.7, STUDIO_KIT[1]]} size={[1.2, 1.2, 1.3]} onClick={() => onTry("kit", { id: "studio-kit", kind: "kit", at: [STUDIO_KIT[0], UP_Y, STUDIO_KIT[1]], yaw: -Math.PI / 2, obstacle: STUDIO_KIT_DRUMS })} label={["ドラム", "Drums: play a beat"]} />
+      <Spot at={[STUDIO_KEYS_MID[0], UP_Y + 0.9, STUDIO_KEYS_MID[1]]} size={[0.9, 0.4, 0.9]} onClick={() => onTry("keys", { id: "studio-keys", kind: "keys", at: [STUDIO_KEYS.at[0], UP_Y, STUDIO_KEYS.at[1]], yaw: STUDIO_KEYS.yaw, obstacle: STUDIO_KEYBOARD })} label={["キーボード", "Keys: play a chord"]} />
       <Spot at={[S.x0 + 0.6, UP_Y + 0.75, 82.4]} size={[0.45, 1.1, 0.4]} onClick={() => onTry("electric", { id: "studio-guitar", kind: "electric" })} label={["ギター", "Guitar: play a riff"]} />
       <Spot at={[S.x0 + 0.6, UP_Y + 0.8, 87.6]} size={[0.45, 1.2, 0.4]} onClick={() => onTry("bass", { id: "studio-bass", kind: "bass" })} label={["ベース", "Bass: play a line"]} />
       <Spot at={[-57.65, UP_Y + 1.5, 85.0]} size={[0.4, 0.4, 0.4]} onClick={() => onTry("mic")} label={["マイク", "Mic check"]} />

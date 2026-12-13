@@ -41,6 +41,8 @@ import {
   TEMPLE_YARD,
   TEMPLE_STAIR,
   TEMPLE_BENCH,
+  TEMPLE_SHOJI,
+  TEMPLE_ALTAR,
   PRAY_AT,
   TRACK,
   SHELTER_Z,
@@ -721,16 +723,7 @@ function addTemple(b: Builder, roofs: Builder) {
   for (const a of [0, 2.1, 4.2]) b.box([0.08, 0.6, 0.08], [TEMPLE.burnerX + Math.cos(a) * 0.3, bb + 0.3, bz + Math.sin(a) * 0.3], "#3f3b32");
   for (const a of [0.8, 2.4, 3.9, 5.5]) b.box([0.06, 0.8, 0.06], [TEMPLE.burnerX + Math.cos(a) * 0.4, bb + 1.35, bz + Math.sin(a) * 0.4], "#3f3b32");
   b.cylinder(0.0, 0.62, 0.35, [TEMPLE.burnerX, bb + 1.9, bz], "#3f3b32", undefined, 8);
-  // The main hall: a stone base, a raised floor and verandah, white walls
-  // between dark posts, the doors open, a great roof.
-  b.box([5.0, 0.6, 5.6], [TEMPLE.hallX - 0.35, base + 0.3, z], "#9d9a92");
-  // The verandah, deep enough at the front for the offering box to stand on.
-  b.box([4.6, 0.12, 4.8], [TEMPLE.hallX - 0.25, base + 0.66, z], TEMPLE_WOOD);
-  b.box([3.4, 2.4, 4.0], [TEMPLE.hallX - 0.55, base + 1.92, z], TEMPLE_WHITE);
-  for (const dz of [-2.0, -0.7, 0.7, 2.0]) b.box([0.16, 2.5, 0.16], [TEMPLE.hallX + 1.2, base + 1.95, z + dz], TEMPLE_WOOD);
-  b.box([0.08, 2.0, 1.3], [TEMPLE.hallX + 1.16, base + 1.72, z], "#2a1d15");
-  b.box([0.1, 0.2, 4.2], [TEMPLE.hallX + 1.2, base + 3.1, z], TEMPLE_WOOD);
-  roof(roofs, TEMPLE.hallX - 2.8, TEMPLE.hallX + 1.9, z - 2.9, z + 2.9, base + 3.2, "#3c3a38", TEMPLE_WHITE);
+  addHall(b, roofs, base);
   // Steps up to the verandah: solid stone from the ground, out from the base.
   const tread = (TEMPLE_STEPS.x1 - TEMPLE_STEPS.x0) / TEMPLE_STEPS.tops.length;
   TEMPLE_STEPS.tops.forEach((top, i) => b.box([tread + 0.02, top, 1.6], [TEMPLE_STEPS.x0 + (i + 0.5) * tread, base + top / 2, z], "#a8a49b"));
@@ -752,6 +745,191 @@ function addTemple(b: Builder, roofs: Builder) {
       [3.6, 0.7],
     ])
       b.cylinder(r * 0.6 * sc, r * sc, 0.45 * sc, [x + 0.35 * sc, py + h * sc, pz], "#2f4f35", undefined, 9);
+  }
+}
+
+/**
+ * Seikai-ji's main hall: a stone base, a raised floor and verandah with its
+ * railing, white walls framed in dark posts and tie-beams, shōji across its
+ * front and in its sides (their paper glows after dark: LineLights.tsx), its
+ * doors open on a lit altar, and a great roof: its eaves lined in boards and
+ * rafters, its gable framed in timber and hung with the temple's plaque.
+ * Before the doors, the purple curtain with the temple's crest, and the gong
+ * with its rope over the offering box. All in the town's one mesh.
+ */
+function addHall(b: Builder, roofs: Builder, base: number) {
+  const H = TEMPLE.hallX;
+  const z = TEMPLE.z;
+  const DARK = "#2a1d15";
+  const GOLD = "#c9a24a";
+  const PURPLE = "#4a2a6a";
+  b.box([5.0, 0.6, 5.6], [H - 0.35, base + 0.3, z], "#9d9a92");
+  // The verandah, deep enough at the front for the offering box to stand on.
+  b.box([4.6, 0.12, 4.8], [H - 0.25, base + 0.66, z], TEMPLE_WOOD);
+  // The walls: the hall behind, and either side of the doors an alcove's
+  // depth, a lintel over them; the alcove lined in dark wood.
+  b.box([2.4, 2.4, 4.0], [H - 1.05, base + 1.92, z], TEMPLE_WHITE);
+  for (const k of [-1, 1]) b.box([1.0, 2.4, 1.35], [H + 0.65, base + 1.92, z + k * 1.325], TEMPLE_WHITE);
+  b.box([1.0, 0.4, 1.32], [H + 0.65, base + 2.92, z], TEMPLE_WHITE);
+  b.box([0.02, 2.0, 1.28], [H + 0.16, base + 1.72, z], DARK);
+  for (const k of [-1, 1]) b.box([1.0, 2.0, 0.02], [H + 0.65, base + 1.72, z + k * 0.64], "#3a2618");
+  b.box([1.0, 0.02, 1.28], [H + 0.65, base + 2.71, z], "#3a2618");
+  // Over the doors, a wooden transom like those over the shōji either side.
+  b.box([0.035, 0.28, 1.3], [H + 1.168, base + 2.86, z], TEMPLE_WOOD);
+  for (let k = -3; k <= 3; k++) b.box([0.05, 0.22, 0.02], [H + 1.17, base + 2.86, z + k * 0.16], "#2a1d15");
+  // The doors, lattice leaves folded back against the alcove's sides.
+  for (const k of [-1, 1]) {
+    b.box([0.6, 1.95, 0.04], [H + 0.82, base + 1.72, z + k * 0.6], TEMPLE_WOOD);
+    for (let y = 0.95; y < 2.6; y += 0.3) b.box([0.62, 0.03, 0.05], [H + 0.82, base + y, z + k * 0.6], DARK);
+  }
+  b.box([1.0, 0.04, 1.3], [H + 0.65, base + 0.74, z], DARK);
+  // The altar: a black-lacquered dais, banded red and edged in gold; the
+  // Buddha on a lotus, a halo behind; a gilt canopy over; tall candlesticks
+  // before it (their flames: LineLights.tsx); a bowl of incense.
+  const ax = TEMPLE_ALTAR.x;
+  b.box([0.42, 0.5, 1.0], [ax, base + 0.97, z], "#1d1512");
+  b.box([0.43, 0.06, 1.01], [ax, base + 1.0, z], "#8a2a24");
+  b.box([0.48, 0.05, 1.06], [ax, base + 1.245, z], GOLD);
+  b.cylinder(0.17, 0.22, 0.12, [ax, base + 1.33, z], GOLD, undefined, 12);
+  // Seated: its lap crossed on the lotus, its body, its shoulders under the robe.
+  b.cylinder(0.19, 0.21, 0.1, [ax, base + 1.44, z], "#d4a94a", undefined, 14);
+  b.cylinder(0.1, 0.13, 0.26, [ax, base + 1.6, z], "#d4a94a", undefined, 12);
+  b.raw(new THREE.SphereGeometry(0.13, 12, 8).scale(0.8, 0.55, 1).translate(ax, base + 1.71, z), "#d4a94a");
+  b.raw(new THREE.SphereGeometry(0.085, 12, 8).translate(ax, base + 1.84, z), "#d4a94a");
+  b.raw(new THREE.SphereGeometry(0.04, 8, 6).translate(ax, base + 1.94, z), "#d4a94a");
+  b.cylinder(0.34, 0.34, 0.02, [ax - 0.12, base + 1.74, z], "#b08a35", [0, 0, Math.PI / 2], 20);
+  b.cylinder(0.26, 0.26, 0.05, [H + 0.5, base + 2.62, z], GOLD, undefined, 8);
+  for (let k = 0; k < 8; k++) {
+    const a = (k / 8) * Math.PI * 2;
+    b.box([0.015, 0.16, 0.015], [H + 0.5 + Math.cos(a) * 0.25, base + 2.5, z + Math.sin(a) * 0.25], GOLD);
+  }
+  for (const [cx, cz] of TEMPLE_ALTAR.candles) {
+    b.cylinder(0.08, 0.1, 0.04, [cx, base + 0.74, cz], "#8a6a2e", undefined, 10);
+    b.cylinder(0.015, 0.02, 0.92, [cx, base + 1.2, cz], "#8a6a2e", undefined, 8);
+    b.cylinder(0.06, 0.03, 0.03, [cx, base + 1.67, cz], "#8a6a2e", undefined, 10);
+    b.cylinder(0.022, 0.022, 0.1, [cx, base + 1.73, cz], "#f4efe2", undefined, 8);
+  }
+  b.box([0.3, 0.4, 0.45], [H + 0.8, base + 0.92, z], "#1d1512");
+  b.cylinder(0.08, 0.06, 0.07, [H + 0.8, base + 1.155, z], "#4e4a3e", undefined, 10);
+  // Posts: the front's four, and down each side and across the back, with a
+  // bracket block on each that the eaves' beam rests on.
+  const posts: [number, number][] = [
+    ...[-2.0, -0.7, 0.7, 2.0].map((dz): [number, number] => [H + 1.2, z + dz]),
+    ...[-1, 1].flatMap((k) => [-2.2, -1.05, 0.1].map((dx): [number, number] => [H + dx, z + k * 2.0])),
+    ...[-0.7, 0.7].map((dz): [number, number] => [H - 2.25, z + dz]),
+  ];
+  for (const [px, pz] of posts) {
+    b.box([0.16, 2.5, 0.16], [px, base + 1.95, pz], TEMPLE_WOOD);
+    b.box([0.2, 0.06, 0.2], [px, base + 0.75, pz], DARK);
+    b.box([0.22, 0.12, 0.22], [px, base + 3.1, pz], DARK);
+  }
+  // Tie-beams round the sides and back, low and high; a wainscot of boards under the low one.
+  for (const k of [-1, 1]) {
+    for (const y of [1.0, 2.45]) b.box([3.42, 0.1, 0.05], [H - 0.55, base + y, z + k * 2.0], TEMPLE_WOOD);
+    b.box([3.42, 0.26, 0.03], [H - 0.55, base + 0.85, z + k * 2.005], TEMPLE_WOOD);
+  }
+  for (const y of [1.0, 2.45]) b.box([0.05, 0.1, 4.02], [H - 2.25, base + y, z], TEMPLE_WOOD);
+  b.box([0.03, 0.26, 4.02], [H - 2.255, base + 0.85, z], TEMPLE_WOOD);
+  // The shōji's lattice and frames (their paper: LineLights.tsx), a wooden
+  // panel under each at the front, and a transom over.
+  for (const w of TEMPLE_SHOJI) {
+    const [a0, a1] = w.along;
+    const [y0, y1] = w.y;
+    const out = w.facing === "-z" ? -1 : 1;
+    const along = w.facing === "+x" ? "z" : "x";
+    const put = (a: number, y: number, len: number, tall: number, depth: number, color: string) => {
+      if (along === "z") b.box([depth, tall, len], [w.at + depth / 2 - 0.005, base + y, a], color);
+      else b.box([len, tall, depth], [a, base + y, w.at + out * (depth / 2 - 0.005)], color);
+    };
+    const mid = (a0 + a1) / 2;
+    const len = a1 - a0;
+    for (let i = 1; i < 5; i++) put(a0 + (len * i) / 5, (y0 + y1) / 2, 0.022, y1 - y0, 0.03, TEMPLE_WOOD);
+    const rows = Math.round((y1 - y0) / 0.3);
+    for (let i = 1; i < rows; i++) put(mid, y0 + ((y1 - y0) * i) / rows, len, 0.022, 0.03, TEMPLE_WOOD);
+    put(mid, y0 - 0.03, len + 0.08, 0.06, 0.05, DARK);
+    put(mid, y1 + 0.03, len + 0.08, 0.06, 0.05, DARK);
+    for (const a of [a0 - 0.02, a1 + 0.02]) put(a, (y0 + y1) / 2, 0.05, y1 - y0 + 0.12, 0.05, DARK);
+    if (w.facing === "+x") {
+      put(mid, (0.72 + y0 - 0.06) / 2, len, y0 - 0.06 - 0.72, 0.035, TEMPLE_WOOD);
+      put(mid, 2.79, len, 0.38, 0.035, TEMPLE_WOOD);
+      for (let i = 1; i < 8; i++) put(a0 + (len * i) / 8, 2.79, 0.02, 0.3, 0.05, DARK);
+    }
+  }
+  // The beam across the front, the purple curtain hung from it with the
+  // temple's crest, white cords at its ends.
+  b.box([0.1, 0.2, 4.2], [H + 1.2, base + 3.1, z], TEMPLE_WOOD);
+  b.box([0.02, 0.24, 4.14], [H + 1.265, base + 2.88, z], PURPLE);
+  for (let k = -5; k <= 5; k++) b.box([0.03, 0.24, 0.03], [H + 1.27, base + 2.88, z + k * 0.37], "#3a1f55");
+  for (const dz of [-1.35, 0, 1.35]) {
+    b.cylinder(0.085, 0.085, 0.012, [H + 1.282, base + 2.88, z + dz], "#f4efe2", [0, 0, Math.PI / 2], 16);
+    b.cylinder(0.05, 0.05, 0.014, [H + 1.284, base + 2.88, z + dz], PURPLE, [0, 0, Math.PI / 2], 12);
+  }
+  for (const k of [-1, 1]) b.bar([H + 1.28, base + 2.98, z + k * 2.07], [H + 1.28, base + 2.5, z + k * 2.07], 0.012, "#f4efe2", 6);
+  // The roof, and under its eaves (which were bare white): a soffit of dark
+  // boards, joists across it, and the rafters out under the eaves' slope.
+  const x0 = H - 2.8;
+  const x1 = H + 1.9;
+  const top = base + 3.2;
+  roof(roofs, x0, x1, z - 2.9, z + 2.9, top, "#3c3a38", TEMPLE_WHITE);
+  b.box([x1 - x0, 0.03, 5.8], [(x0 + x1) / 2, top - 0.015, z], "#4a3220");
+  for (let x = x0 + 0.15; x < x1; x += 0.3) b.box([0.05, 0.05, 5.7], [x, top - 0.055, z], "#3a2618");
+  const run = 2.9 + EAVE;
+  const ridge = top + 2.9 * Math.tan(PITCH) + 0.04;
+  const length = run / Math.cos(PITCH);
+  for (const s of [-1, 1]) {
+    const a = s * PITCH;
+    const cy = ridge - (run / 2) * Math.tan(PITCH) - 0.08 * Math.cos(a);
+    const cz = z + s * (run / 2) - 0.08 * Math.sin(a);
+    for (let x = x0 - 0.2; x <= x1 + 0.2 + 1e-6; x += 0.3) b.box([0.06, 0.07, length - 0.1], [x, cy, cz], "#3a2618", [a, 0, 0]);
+    // The bargeboards down each gable's edges, front and back.
+    for (const gx of [x0 - 0.27, x1 + 0.27]) b.box([0.05, 0.22, length], [gx, ridge - (run / 2) * Math.tan(PITCH) - 0.05 * Math.cos(a), z + s * (run / 2) - 0.05 * Math.sin(a)], TEMPLE_WOOD, [a, 0, 0]);
+  }
+  // The front gable's timbers: a tie-beam across its foot, a shorter one
+  // higher, struts between; the hanging board under the ridge with a gold
+  // crest; and the plaque, between the beams (its lettering: LineLights.tsx).
+  const gx = x1 + 0.025;
+  b.box([0.04, 0.14, 4.8], [gx, top + 0.07, z], TEMPLE_WOOD);
+  b.box([0.04, 0.12, 1.8], [gx, top + 0.77, z], TEMPLE_WOOD);
+  for (const dz of [-0.62, 0.62]) b.box([0.04, 0.58, 0.1], [gx, top + 0.42, z + dz], TEMPLE_WOOD);
+  b.box([0.04, 0.24, 0.4], [gx + 0.005, top + 1.02, z], TEMPLE_WOOD);
+  b.cylinder(0.07, 0.07, 0.01, [gx + 0.03, top + 1.02, z], GOLD, [0, 0, Math.PI / 2], 12);
+  // (Its gold frame stands a centimetre behind the board's face, not level with it.)
+  b.box([0.05, 0.46, 0.94], [gx, top + 0.42, z], GOLD);
+  b.box([0.04, 0.4, 0.88], [gx + 0.015, top + 0.42, z], DARK);
+  // The gong, hung from a bracket out of the eaves before the doors, and
+  // its rope in red, white and purple down over the offering box.
+  const gong: Vec3 = [H + 1.98, base + 2.78, z];
+  b.box([0.34, 0.08, 0.08], [H + 1.9, top - 0.06, z], TEMPLE_WOOD);
+  for (const dz of [-0.12, 0.12]) b.bar([gong[0], top - 0.1, z + dz], [gong[0], gong[1] + 0.14, z + dz * 0.5], 0.008, "#3a3226", 4);
+  b.cylinder(0.21, 0.21, 0.11, gong, "#7a6436", [0, 0, Math.PI / 2], 18);
+  b.cylinder(0.15, 0.15, 0.115, gong, "#5a4a2e", [0, 0, Math.PI / 2], 18);
+  b.box([0.12, 0.02, 0.3], [gong[0], gong[1] - 0.05, z], "#2a2216");
+  const colors = ["#b8302b", "#f4efe2", PURPLE];
+  for (let i = 0; i < 12; i++) {
+    const y = gong[1] - 0.24 - i * 0.12;
+    b.cylinder(0.032, 0.032, 0.12, [gong[0], y, z], colors[i % 3], undefined, 8);
+  }
+  b.cylinder(0.02, 0.07, 0.22, [gong[0], gong[1] - 0.24 - 12 * 0.12 + 0.02, z], "#b8302b", undefined, 8);
+  // The verandah's railing: down its sides and along its front either side
+  // of the steps; posts with bronze caps, a top rail and a middle one.
+  const vy = base + 0.72;
+  const railFront = H + 2.0;
+  const railBack = H - 2.5;
+  const rails: [Vec3, Vec3][] = [];
+  for (const k of [-1, 1]) {
+    rails.push([[railBack, vy, z + k * 2.35], [railFront, vy, z + k * 2.35]]);
+    rails.push([[railFront, vy, z + k * 0.85], [railFront, vy, z + k * 2.35]]);
+  }
+  for (const [p, q] of rails) {
+    for (const [h, r] of [[0.5, 0.025], [0.25, 0.015]] as const) b.bar([p[0], p[1] + h, p[2]], [q[0], q[1] + h, q[2]], r, TEMPLE_WOOD, 6);
+    const n = Math.max(1, Math.round(Math.hypot(q[0] - p[0], q[2] - p[2]) / 0.9));
+    for (let i = 0; i <= n; i++) {
+      const t = i / n;
+      const x = p[0] + (q[0] - p[0]) * t;
+      const pz = p[2] + (q[2] - p[2]) * t;
+      b.box([0.06, 0.55, 0.06], [x, vy + 0.275, pz], TEMPLE_WOOD);
+      if (i === 0 || i === n) b.raw(new THREE.SphereGeometry(0.045, 8, 6).translate(x, vy + 0.6, pz), "#7a6436");
+    }
   }
 }
 

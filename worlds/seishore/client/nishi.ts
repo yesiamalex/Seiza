@@ -185,6 +185,13 @@ export const BIKE_RACK = { x: -25.1, zs: [49.6, 50.6, 51.6] };
 const o = (x0: number, x1: number, z0: number, z1: number): Obstacle => ({ x: (x0 + x1) / 2, z: (z0 + z1) / 2, halfX: (x1 - x0) / 2, halfZ: (z1 - z0) / 2, rotationY: 0 });
 const r = (x0: number, x1: number, z0: number, z1: number): Rect => ({ minX: x0, maxX: x1, minZ: z0, maxZ: z1 });
 
+/** The music shop's kit's drums and keyboard, not their player's spot: the
+ *  kit's stool (where it stands, its drums toward the door) and the keys'
+ *  player (the keyboard 0.3 m to their west) are free, so you can sit and
+ *  stand there. Each stands aside for whoever's playing it (worldInstruments.ts). */
+export const SHOP_KIT_DRUMS: Obstacle = o(MUSIC_KIT[0] - 0.7, MUSIC_KIT[0] + 0.7, MUSIC_KIT[1] + 0.12, MUSIC_KIT[1] + 0.8);
+export const SHOP_KEYBOARD: Obstacle = o(MUSIC_KEYS[0] - 0.45, MUSIC_KEYS[0] - 0.15, MUSIC_KEYS[1] - 0.55, MUSIC_KEYS[1] + 0.55);
+
 export function nishiObstacles(): Obstacle[] {
   const list: Obstacle[] = [];
   for (const s of NISHI_SHOPS) {
@@ -196,10 +203,7 @@ export function nishiObstacles(): Obstacle[] {
   }
   const c = (x: { x0: number; x1: number; z0: number; z1: number }) => o(x.x0, x.x1, x.z0, x.z1);
   for (const [x, z] of MUSIC_STANDS) list.push(o(x - 0.2, x + 0.2, z - 0.2, z + 0.2));
-  // The kit's drums and the keyboard, not their player's spot: the kit's
-  // stool (where it stands, its drums toward the door) and the keys' player
-  // (the keyboard 0.3 m to their west) are free, so you can sit and stand there.
-  list.push(c(MUSIC_COUNTER), o(MUSIC_KIT[0] - 0.7, MUSIC_KIT[0] + 0.7, MUSIC_KIT[1] + 0.12, MUSIC_KIT[1] + 0.8), o(MUSIC_KEYS[0] - 0.45, MUSIC_KEYS[0] - 0.15, MUSIC_KEYS[1] - 0.55, MUSIC_KEYS[1] + 0.55));
+  list.push(c(MUSIC_COUNTER), SHOP_KIT_DRUMS, SHOP_KEYBOARD);
   list.push(c(BURGER.counter), c(BURGER.kitchen));
   // The stairs' open side, and the mezzanine's edge rail beside them.
   list.push(o(BURGER.stairs.x0 - 0.06, BURGER.stairs.x0, BURGER.stairs.z0, BURGER.stairs.z1 - 0.6));

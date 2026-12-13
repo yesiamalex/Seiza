@@ -46,6 +46,7 @@ import {
   stationPosts,
   TOWERS,
   WHEEL,
+  BACK,
 } from "./plan";
 import { clock, frameClock } from "../rideClock";
 import { forEachAddonAvatar, getAddonAvatar, LOCAL_AVATAR } from "../../addons/avatars";
@@ -119,7 +120,7 @@ function buildLine() {
     const roof = cable + 1.15;
     const posts = stationPosts(end);
     for (const [x, z] of posts) b.bar([x, deck, z], [x, roof, z], 0.07, STEEL);
-    const back = end === "bottom" ? -1.9 : LENGTH + 1.9;
+    const back = end === "bottom" ? -BACK : LENGTH + BACK;
     const front = end === "bottom" ? 5.0 : LENGTH - 5.0;
     const span = Math.abs(front - back);
     const mid = (back + front) / 2;
@@ -130,7 +131,8 @@ function buildLine() {
     for (const edge of [back, front]) b.box([2 * halfW + 0.16, 0.34, 0.08], at(edge + Math.sign(edge - mid) * 0.04, 0, roof + 0.04), ORANGE, [0, HEADING, 0]);
     b.box([2 * halfW - 0.06, 0.02, span - 0.06], at(mid, 0, roof - 0.01), "#ece7da", [0, HEADING, 0]);
     // A timber windbreak across the back, behind the wheel, up to the roof:
-    // boards, and battens over their joints.
+    // boards, and battens over their joints. Far enough back that a chair
+    // swinging round the wheel (its end 2.25 m out) clears it.
     const wallS = back + Math.sign(back - mid) * 0.1;
     const wallH = roof + 0.2 - deck;
     b.box([2 * halfW, wallH, 0.08], at(wallS, 0, deck + wallH / 2), "#7a5232", [0, HEADING, 0]);
@@ -183,7 +185,7 @@ function buildLine() {
     }
     // A clock on the windbreak's inner face, over the wheel.
     {
-      const face = back + Math.sign(mid - back) * 0.06;
+      const face = back + Math.sign(back - mid) * 0.1 + Math.sign(mid - back) * 0.085; // against the battens
       const cy = roof - 0.6;
       const [cx, cz] = linePoint(face);
       b.cylinder(0.3, 0.3, 0.05, [cx, cy, cz], "#f4f1ea", [Math.PI / 2, HEADING, 0], 20);
@@ -220,7 +222,7 @@ function buildLine() {
     // The walls (box x runs across the line, z along it): whole on the
     // door's side and the downhill side; round a window on the other two.
     b.box([size, 2.3, W], at(s - h + W / 2, side, d + 1.15), CREAM, r);
-    b.box([W, 2.3, size], at(s, side - h + W / 2, d + 1.15), CREAM, r);
+    b.box([W, 2.3, size - 2 * W], at(s, side - h + W / 2, d + 1.15), CREAM, r);
     const LOW = 1.15;
     const HIGH = 1.85;
     const HALF = 0.5;
@@ -228,13 +230,17 @@ function buildLine() {
     b.box([size, LOW, W], at(s + h - W / 2, side, d + LOW / 2), CREAM, r);
     b.box([size, 2.3 - HIGH, W], at(s + h - W / 2, side, d + (2.3 + HIGH) / 2), CREAM, r);
     for (const k of [-1, 1]) b.box([jamb, HIGH - LOW, W], at(s + h - W / 2, side + k * (HALF + jamb / 2), d + (LOW + HIGH) / 2), CREAM, r);
-    b.box([W, LOW, size], at(s, side + h - W / 2, d + LOW / 2), CREAM, r);
-    b.box([W, 2.3 - HIGH, size], at(s, side + h - W / 2, d + (2.3 + HIGH) / 2), CREAM, r);
-    for (const k of [-1, 1]) b.box([W, HIGH - LOW, jamb], at(s + k * (HALF + jamb / 2), side + h - W / 2, d + (LOW + HIGH) / 2), CREAM, r);
-    b.box([size, W, size], at(s, side, d + 2.3 - W / 2), CREAM, r);
+    // The two side walls stand between the end walls, and the ceiling within
+    // all four: sharing the corners, their faces had flickered at the edges.
+    b.box([W, LOW, size - 2 * W], at(s, side + h - W / 2, d + LOW / 2), CREAM, r);
+    b.box([W, 2.3 - HIGH, size - 2 * W], at(s, side + h - W / 2, d + (2.3 + HIGH) / 2), CREAM, r);
+    for (const k of [-1, 1]) b.box([W, HIGH - LOW, jamb - W], at(s + k * (HALF + (jamb - W) / 2), side + h - W / 2, d + (LOW + HIGH) / 2), CREAM, r);
+    b.box([size - 2 * W, W, size - 2 * W], at(s, side, d + 2.3 - W / 2), CREAM, r);
     b.box([size - 2 * W, 0.02, size - 2 * W], at(s, side, d + 0.17), "#5b6068", r);
     b.box([size + 0.2, 0.12, size + 0.2], at(s, side, d + 2.36), ROOF, r);
-    b.box([1.6, 0.06, 1.6], at(s, side, d + 2.28 + 0.06), ORANGE, r);
+    // An orange band round the roof's edge, standing proud of it (the
+    // same size, their sides shared a plane and flickered).
+    b.box([size + 0.24, 0.06, size + 0.24], at(s, side, d + 2.36), ORANGE, r);
     // Each window's frame and its middle bar, and a sill under it.
     for (const y of [LOW, HIGH]) {
       b.box([2 * HALF + 0.08, 0.04, 0.05], at(s + h + 0.01, side, d + y), DARK, r);
@@ -417,7 +423,7 @@ function buildGlow() {
   // Swagged along each station's eaves, all the way round.
   for (const end of ["bottom", "top"] as const) {
     const roof = DECKS[end] + SEAT_HEIGHT + HANG + 1.15 - 0.16;
-    const back = end === "bottom" ? -1.9 : LENGTH + 1.9;
+    const back = end === "bottom" ? -BACK : LENGTH + BACK;
     const front = end === "bottom" ? 5.0 : LENGTH - 5.0;
     const w = WHEEL + 1.48;
     const corners: Vec3[] = [at(back, -w, roof), at(front, -w, roof), at(front, w, roof), at(back, w, roof)];
@@ -752,7 +758,7 @@ export function Lift({ sit }: { sit?: (seat: Seat) => void }) {
 
   const signAt = (end: "bottom" | "top") => {
     // On the windbreak's outer face.
-    const s = end === "bottom" ? -2.08 : LENGTH + 2.08;
+    const s = end === "bottom" ? -(BACK + 0.18) : LENGTH + BACK + 0.18;
     const y = DECKS[end] + SEAT_HEIGHT + HANG + 1.15 - 0.5;
     const [x, z] = linePoint(s);
     // Facing out of the station's open end: down the hill at the bottom, up it at the top.

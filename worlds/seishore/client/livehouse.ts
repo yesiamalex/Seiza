@@ -269,6 +269,16 @@ const ob = (b: { x0: number; x1: number; z0: number; z1: number }) => o(b.x0, b.
 const r = (x0: number, x1: number, z0: number, z1: number): Rect => ({ minX: x0, maxX: x1, minZ: z0, maxZ: z1 });
 const around = ([x, z]: [number, number], hx: number, hz = hx) => o(x - hx, x + hx, z - hz, z + hz);
 
+/** The kits' drums and the keyboards, toward the hall or the band, not their
+ *  player's spot: the stool and the keys' player are free to stand at. Each
+ *  stands aside (`disabled`) for whoever's playing it (worldInstruments.ts),
+ *  so their own kit doesn't shove them off its stool as they play. */
+export const STAGE_KIT_DRUMS: Obstacle = o(STAGE_GEAR.kit[0] + 0.12, STAGE_GEAR.kit[0] + 0.8, STAGE_GEAR.kit[1] - 0.75, STAGE_GEAR.kit[1] + 0.75);
+export const STAGE_KEYBOARD: Obstacle = o(STAGE_GEAR.keys[0] + 0.15, STAGE_GEAR.keys[0] + 0.45, STAGE_GEAR.keys[1] - 0.6, STAGE_GEAR.keys[1] + 0.6);
+export const STUDIO_KIT_DRUMS: Obstacle = { ...o(STUDIO_KIT[0] + 0.12, STUDIO_KIT[0] + 0.95, STUDIO_KIT[1] - 0.62, STUDIO_KIT[1] + 0.62), floorY: UP_Y };
+/** Turned with the keys: their keyboard's footprint. */
+export const STUDIO_KEYBOARD: Obstacle = { x: STUDIO_KEYS_MID[0], z: STUDIO_KEYS_MID[1], halfX: 0.55, halfZ: 0.14, rotationY: STUDIO_KEYS.yaw, floorY: UP_Y };
+
 /** The hall door's leaf as it blocks you: open, along the second stair's
  *  west side; shut, across the doorway. One of the two is off at a time
  *  (the scene flips them). */
@@ -320,7 +330,6 @@ export function liveHouseObstacles(): Obstacle[] {
 function upstairsObstacles(): Obstacle[] {
   const up = (b: Obstacle) => ({ ...b, floorY: UP_Y });
   const SW = STUDIO_WALLS;
-  const [k0, k1] = STUDIO_KIT;
   const x1 = HALL.x1;
   return [
     ...[SW.south, SW.north, SW.west].map((b) => up(ob(b))),
@@ -332,13 +341,11 @@ function upstairsObstacles(): Obstacle[] {
     STUDIO_LEAF_SHUT,
     EAST_LEAF_OPEN,
     EAST_LEAF_SHUT,
-    // The kit's drums (toward +x), not its stool: that's where its drummer sits.
-    up(o(k0 + 0.12, k0 + 0.95, k1 - 0.62, k1 + 0.62)),
+    STUDIO_KIT_DRUMS,
     up(o(STUDIO.x0, STUDIO.x0 + 0.5, 82.55, 83.45)),
     up(o(STUDIO.x0, STUDIO.x0 + 0.5, 86.55, 87.45)),
     up(o(-58.4, -57.6, STUDIO.z1 - 0.55, STUDIO.z1)),
-    // The keys, turned with them: their keyboard's footprint, not their player's spot.
-    up({ x: STUDIO_KEYS_MID[0], z: STUDIO_KEYS_MID[1], halfX: 0.55, halfZ: 0.14, rotationY: STUDIO_KEYS.yaw }),
+    STUDIO_KEYBOARD,
     up(o(-54.75, -54.05, 82.7, 83.5)),
     up(ob(STUDIO_SOFA)),
     up(ob(LOBBY_SOFA)),
@@ -401,10 +408,8 @@ function downstairsObstacles(): Obstacle[] {
     o(HALL.x0 + WALL, HALL.x0 + WALL + 0.45, 89.6, 90.9),
     o(-61.3, -60.5, 91.35, BACKSTAGE.z1),
     around([PILLAR.x, PILLAR.z], PILLAR.half),
-    // The kit's drums and the keyboard, toward the hall (+x), not their
-    // player's spot: the stool and the keys' player are free to stand at.
-    o(STAGE_GEAR.kit[0] + 0.12, STAGE_GEAR.kit[0] + 0.8, STAGE_GEAR.kit[1] - 0.75, STAGE_GEAR.kit[1] + 0.75),
-    o(STAGE_GEAR.keys[0] + 0.15, STAGE_GEAR.keys[0] + 0.45, STAGE_GEAR.keys[1] - 0.6, STAGE_GEAR.keys[1] + 0.6),
+    STAGE_KIT_DRUMS,
+    STAGE_KEYBOARD,
     ...STAGE_GEAR.amps.map((a) => around(a, 0.25, 0.42)),
     // The PA stacks either side of the stage's front.
     around([STAGE.x1 + 0.4, STAGE.z0 + 0.45], 0.32),

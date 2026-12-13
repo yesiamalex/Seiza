@@ -16,12 +16,12 @@
 import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
-import { Builder, lampNeed, noRaycast, paint, type Vec3 } from "../../seisugbo/client/kit";
+import { Builder, canvasTexture, FONT, lampNeed, noRaycast, paint, type Vec3 } from "../../seisugbo/client/kit";
 import { roomLights } from "../../../src/scene/roomLights";
 import { floorHeightAt } from "../../../src/scene/layout";
 import { LampLight, LanternGlow } from "./Lamps";
 import { LANTERN_PROFILE, lanternFrame, lanternTexture } from "./PaperLantern";
-import { G, PLATFORM, SHELTER_Z, STATION_LAMP_X, STATION_LAMPS, TEMPLE, TEMPLE_LANTERNS, TEMPLE_YARD } from "./plan";
+import { G, PLATFORM, SHELTER_Z, STATION_LAMP_X, STATION_LAMPS, TEMPLE, TEMPLE_ALTAR, TEMPLE_LANTERNS, TEMPLE_SHOJI, TEMPLE_YARD } from "./plan";
 
 const STEEL = "#8a9095";
 const FITTING = "#d9dde0";
@@ -152,26 +152,62 @@ function buildTemple() {
     lanternFrame(b, p);
     b.bar([p[0], p[1] + 0.38, p[2]], [p[0], gb + 2.86, p[2]], 0.006, "#222");
   }
-  return { stone: b.build(), glow: glow.build(), stones, hung, paper, base, gb };
+  // The altar's two candles' flames, inside the hall's open doors.
+  for (const [cx, cz] of TEMPLE_ALTAR.candles) glow.raw(new THREE.ConeGeometry(0.018, 0.06, 6).translate(cx, base + TEMPLE_ALTAR.flameY + 0.02, cz), "#ffcf6a");
+  // The shōji's paper, just proud of the wall under its lattice (Town.tsx).
+  const shoji = new Builder();
+  for (const w of TEMPLE_SHOJI) {
+    const len = w.along[1] - w.along[0];
+    const mid = (w.along[0] + w.along[1]) / 2;
+    const y = base + (w.y[0] + w.y[1]) / 2;
+    const h = w.y[1] - w.y[0];
+    if (w.facing === "+x") shoji.plane(len, h, [w.at + 0.001, y, mid], "#ffe9c4", [0, Math.PI / 2, 0]);
+    else shoji.plane(len, h, [mid, y, w.at + (w.facing === "+z" ? 0.001 : -0.001)], "#ffe9c4", [0, w.facing === "+z" ? 0 : Math.PI, 0]);
+  }
+  // Inside, over the altar: its own warm light after dark.
+  const altar = [{ x: TEMPLE.hallX + 0.85, y: base + 2.3, z: TEMPLE.z, floor: base + 0.76 }];
+  return { stone: b.build(), glow: glow.build(), shoji: shoji.build(), stones, hung, paper, base, gb, altar };
+}
+
+/** The hall's plaque: 星海寺 in gold on dark wood, on its front gable (its frame: Town.tsx). */
+function plaqueTexture() {
+  return canvasTexture(512, 220, (ctx, w, h) => {
+    ctx.fillStyle = "#2a1d15";
+    ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = "#b08a35";
+    ctx.lineWidth = 6;
+    ctx.strokeRect(14, 14, w - 28, h - 28);
+    ctx.fillStyle = "#e2bf62";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.font = `900 132px ${FONT}`;
+    ctx.fillText("星海寺", w / 2, h / 2 + 6);
+  });
 }
 
 export function TempleLights() {
   const built = useMemo(buildTemple, []);
   const stone = useMemo(() => paint(), []);
   const glow = useGlow(0.3);
+  // The shōji's paper: near white by day, lit warm from inside by night.
+  const shoji = useGlow(0.72);
+  const plaque = useMemo(() => new THREE.MeshLambertMaterial({ map: plaqueTexture() }), []);
   // The gate's lanterns' paper: white, 星 and 海 in ink, the temple's name.
   const papers = useMemo(() => ["星", "海"].map((mark) => new THREE.MeshBasicMaterial({ map: lanternTexture("#f4ece0", "#2a1d15", mark), toneMapped: false })), []);
   useEffect(
     () => () => {
       built.stone.dispose();
       built.glow.dispose();
+      built.shoji.dispose();
       stone.dispose();
+      plaque.map?.dispose();
+      plaque.dispose();
       for (const m of papers) {
         m.map?.dispose();
         m.dispose();
       }
     },
-    [built, stone, papers]
+    [built, stone, papers, plaque]
   );
   // The paper glows as the rest does: by night, lit from inside.
   const paperLevel = useRef(0);
@@ -184,6 +220,11 @@ export function TempleLights() {
     <>
       <mesh geometry={built.stone} material={stone} castShadow raycast={noRaycast} userData={{ navIgnore: true }} />
       <mesh geometry={built.glow} material={glow} raycast={noRaycast} userData={{ navIgnore: true }} />
+      <mesh geometry={built.shoji} material={shoji} raycast={noRaycast} userData={{ navIgnore: true }} />
+      <mesh position={[TEMPLE.hallX + 1.9 + 0.025 + 0.038, built.base + 3.2 + 0.42, TEMPLE.z]} rotation={[0, Math.PI / 2, 0]} material={plaque} raycast={noRaycast} userData={{ navIgnore: true }}>
+        <planeGeometry args={[0.84, 0.36]} />
+      </mesh>
+      <LampLight at={built.altar} color="#ffc27a" reach={4} pool={1.6} strength={2.5} />
       {built.paper.map((p, i) => (
         <mesh key={i} position={p} material={papers[i]} raycast={noRaycast} userData={{ navIgnore: true }}>
           <latheGeometry args={[LANTERN_PROFILE, 16]} />

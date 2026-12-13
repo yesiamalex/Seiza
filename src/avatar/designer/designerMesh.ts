@@ -119,6 +119,22 @@ export function outlineColor(base: THREE.Color): THREE.Color {
 
 const outlineMaterials = new Map<string, THREE.MeshBasicMaterial>();
 
+/** An outline's material for a merged body (mergeColoured): its colours
+ *  from its vertices, already darkened (outlineColor), its width a
+ *  uniform as below. One per avatar, so letting one avatar go never
+ *  frees the program the rest are drawn with. */
+export function colouredOutlineMaterial(width: number): THREE.MeshBasicMaterial {
+  const material = new THREE.MeshBasicMaterial({ color: 0xffffff, vertexColors: true, side: THREE.BackSide, fog: true });
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.outlineWidth = { value: width };
+    shader.vertexShader = shader.vertexShader
+      .replace("#include <common>", "#include <common>\nuniform float outlineWidth;")
+      .replace("#include <begin_vertex>", "#include <begin_vertex>\n  transformed += normalize( normal ) * outlineWidth;");
+  };
+  material.customProgramCacheKey = () => "seiza-outline";
+  return material;
+}
+
 /** The inside-out, pushed-out material an outline is drawn with. */
 export function outlineMaterial(base: THREE.Color, width: number): THREE.MeshBasicMaterial {
   const color = outlineColor(base);
@@ -139,6 +155,31 @@ export function outlineMaterial(base: THREE.Color, width: number): THREE.MeshBas
     outlineMaterials.set(key, material);
   }
   return material;
+}
+
+/**
+ * Parts of many colours as one geometry, each part's colour written into its
+ * vertices (`color`, linear, as a material's colour is), for one material
+ * drawn with vertexColors: a body of a dozen colours in one draw, not a dozen.
+ * The parts are left as they were (an outline's merge reads them again).
+ */
+export function mergeColoured(parts: { geometry: THREE.BufferGeometry; color: THREE.Color }[]): THREE.BufferGeometry {
+  const coloured = parts.map(({ geometry, color }) => {
+    const g = new THREE.BufferGeometry();
+    for (const name of ["position", "normal", "skinIndex", "skinWeight"]) g.setAttribute(name, geometry.getAttribute(name));
+    const n = geometry.getAttribute("position").count;
+    const c = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) {
+      c[i * 3] = color.r;
+      c[i * 3 + 1] = color.g;
+      c[i * 3 + 2] = color.b;
+    }
+    g.setAttribute("color", new THREE.BufferAttribute(c, 3));
+    return g;
+  });
+  const merged = mergeGeometries(coloured, false);
+  if (!merged) throw new Error("Designer avatar: parts could not be merged");
+  return merged;
 }
 
 /** Merges parts that share a material into one geometry. */

@@ -142,6 +142,11 @@ export function dressInstrument(kind: string, group: THREE.Group, frame: Frame) 
     const like = built.find((o) => (o as THREE.Mesh).isMesh);
     model.traverse((o) => {
       if (like) Object.assign(o.userData, like.userData);
+      // Its geometry, materials and textures are the cached model's, shared
+      // by every copy (the stands', the shop's, each player's): disposeTree
+      // leaves them be. Disposed with one copy, they went up to the GPU
+      // again for the rest, a stall each time the band put its guitars down.
+      o.userData.sharedModel = true;
     });
     for (const b of built) b.visible = false;
     group.add(holder);

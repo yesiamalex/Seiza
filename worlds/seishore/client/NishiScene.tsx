@@ -66,6 +66,8 @@ import {
   YOKOCHO,
   YOSE,
   type NishiShop,
+  SHOP_KIT_DRUMS,
+  SHOP_KEYBOARD,
 } from "./nishi";
 import { playCaption, playWorldInstrument, takenAway, type Moves, type WorldInstrument } from "./worldInstruments";
 
@@ -1414,9 +1416,9 @@ export function NishiScene({
         <primitive key={`sword-${i}`} object={sw} />
       ))}
       <primitive object={instruments.kit} />
-      <Spot at={[MUSIC_KIT[0], G + 0.7, MUSIC_KIT[1]]} size={[1.3, 1.2, 1.1]} onClick={() => tryInstrument("kit", { id: "shop-kit", kind: "kit", at: [MUSIC_KIT[0], G, MUSIC_KIT[1]], yaw: Math.PI })} label={["ドラム", "Drum kit: try it"]} />
+      <Spot at={[MUSIC_KIT[0], G + 0.7, MUSIC_KIT[1]]} size={[1.3, 1.2, 1.1]} onClick={() => tryInstrument("kit", { id: "shop-kit", kind: "kit", at: [MUSIC_KIT[0], G, MUSIC_KIT[1]], yaw: Math.PI, obstacle: SHOP_KIT_DRUMS })} label={["ドラム", "Drum kit: try it"]} />
       <primitive object={instruments.keys} />
-      <Spot at={[MUSIC_KEYS[0], G + 0.9, MUSIC_KEYS[1]]} size={[1.1, 0.4, 0.5]} onClick={() => tryInstrument("keys", { id: "shop-keys", kind: "keys", at: [MUSIC_KEYS[0], G, MUSIC_KEYS[1]], yaw: Math.PI / 2 })} label={["キーボード", "Keyboard: try it"]} />
+      <Spot at={[MUSIC_KEYS[0], G + 0.9, MUSIC_KEYS[1]]} size={[1.1, 0.4, 0.5]} onClick={() => tryInstrument("keys", { id: "shop-keys", kind: "keys", at: [MUSIC_KEYS[0], G, MUSIC_KEYS[1]], yaw: Math.PI / 2, obstacle: SHOP_KEYBOARD })} label={["キーボード", "Keyboard: try it"]} />
       {/* SeaBurger's counter, the kissaten's, a book off the shelf, the dojo's rack. */}
       {/* SeaBurger's menu, lit over its counter. */}
       {menuBoards.map((mat, i) => (

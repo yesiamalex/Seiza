@@ -8,7 +8,7 @@ import { markForMirrors } from "../scene/Mirror";
 import type { VRM } from "@pixiv/three-vrm";
 import { avatarDetail, type AvatarDetail } from "../multiplayer/avatarDetail";
 import { leanCrowd } from "../scene/graphics";
-import { warmPrograms } from "../scene/warmPrograms";
+import { warmPrograms, warmTextures } from "../scene/warmPrograms";
 import { outOfSight } from "./outOfSight";
 import { skipMatricesWhileHidden } from "../scene/skipHidden";
 
@@ -52,6 +52,8 @@ const scratchEye = new THREE.Vector3();
  *  meshes (whose materials are shared between avatars, so the meshes). */
 /** How near an avatar casts its shadow (metres): further, in a headset or on lean graphics. */
 const SHADOW_NEAR = 18;
+/** How near an avatar's textures go up to the GPU before it's ever seen. */
+const WARM_TEXTURES_WITHIN = 30;
 const SHADOW_NEAR_TIGHT = 10;
 /** How many vertices of an uploaded avatar may cast its shadow (its biggest meshes first). */
 const CASTER_VERTEX_BUDGET = 45_000;
@@ -138,7 +140,7 @@ function VrmAvatarParts({ url, position = [0, 0, 0], rotationY = 0, onLoaded, up
   const scene = useThree((s) => s.scene);
   const [warmed, setWarmed] = useState<VRM | null>(null);
   const shown = vrm && warmed === vrm ? vrm : null;
-  const detail = useRef<{ now: AvatarDetail; checked: number; outlines: { visible: boolean }[]; outlinesShown: boolean; springsOn: boolean; casters: THREE.Object3D[]; castersOn: boolean; hidden: boolean }>({
+  const detail = useRef<{ now: AvatarDetail; checked: number; outlines: { visible: boolean }[]; outlinesShown: boolean; springsOn: boolean; casters: THREE.Object3D[]; castersOn: boolean; hidden: boolean; texturesWarmed: boolean }>({
     now: FULL,
     checked: Infinity,
     outlines: [],
@@ -147,6 +149,7 @@ function VrmAvatarParts({ url, position = [0, 0, 0], rotationY = 0, onLoaded, up
     casters: [],
     castersOn: true,
     hidden: false,
+    texturesWarmed: false,
   });
   useEffect(() => {
     if (!lod) return;
@@ -159,6 +162,7 @@ function VrmAvatarParts({ url, position = [0, 0, 0], rotationY = 0, onLoaded, up
   useEffect(() => {
     const d = detail.current;
     d.outlines = vrm ? outlinesOf(vrm) : [];
+    d.texturesWarmed = false;
     // Avatars cast no real shadow, only the blob under them (see the blob's
     // note): a body in the sun's shadow map, redrawn a few times a second
     // while it moves every frame, shaded itself from a stale copy of
@@ -283,6 +287,13 @@ function VrmAvatarParts({ url, position = [0, 0, 0], rotationY = 0, onLoaded, up
       // posed only now and then; its hair reset when it's back.
       scratchFeet.copy(scratchSphere.center).setY(scratchSphere.center.y - 0.9);
       const hidden = outOfSight(scratchEye, scratchFeet, distance);
+      // Near, seen or not yet: its textures up ahead of its first frame on
+      // screen (warmTextures), so walking into view isn't a stall. Only
+      // near: a whole town's people, uploaded, are memory a phone can't spare.
+      if (!d.texturesWarmed && distance < WARM_TEXTURES_WITHIN) {
+        d.texturesWarmed = true;
+        warmTextures(gl, vrm.scene);
+      }
       if (hidden && !d.hidden) d.springsOn = false;
       d.hidden = hidden;
       // Every check, not only on a change: the model's group only exists

@@ -173,9 +173,12 @@ export function wearOnChest(vrm: VRM, rig: BodyRig, prop: THREE.Object3D): () =>
   };
 }
 
-/** Disposes every geometry and material under an object. */
+/** Disposes every geometry and material under an object, but for a shared
+ *  model's (instrumentModels.ts: `userData.sharedModel`), which other
+ *  copies are still drawn with. */
 export function disposeTree(root: THREE.Object3D) {
   root.traverse((node) => {
+    if (node.userData.sharedModel) return;
     const mesh = node as THREE.Mesh;
     mesh.geometry?.dispose();
     const material = mesh.material as THREE.Material | THREE.Material[] | undefined;

@@ -51,7 +51,7 @@ import {
   type Kind,
 } from "./plan";
 import { FenceGates } from "./FenceGates";
-import { leaveIfAway } from "./worldInstruments";
+import { leaveIfAway, leaveWorldInstrument } from "./worldInstruments";
 import { StationLights, TempleLights } from "./LineLights";
 import { coin, doorChime, furin, gull, omikujiShake, startFridges, startKitchen, steamWand, suzu, tonbi, type Loop } from "./sounds";
 import { FURIN_AT, Town } from "./Town";
@@ -223,8 +223,51 @@ const mayStep = (x0: number, z0: number, x1: number, z1: number) =>
   (busNear(x0, z0, clock(), 0, 0) || !busNear(x1, z1, clock()));
 
 /** Lets go of a kit or keys you've walked away from (worldInstruments.ts). */
+/**
+ * The townspeople, with Seilter's night's orders for them (who's asked
+ * where, to do and say what: SeilterBand.tsx). Their own component, so a
+ * new order, every line said in a show, re-renders them and nothing else:
+ * read at the world's top, each re-drew the whole town, the train and the
+ * live house in React, and a show stuttered every few seconds.
+ */
+function Townspeople({ shown, getSelfPosition }: { shown: (typeof PEOPLE)[number][]; getSelfPosition: () => [number, number, number] }) {
+  const crew = useCrewOrders();
+  return (
+    <>
+      {shown.map((p, i) => (
+        <Guide
+          key={p.id}
+          id={p.id}
+          name={p.name}
+          role={p.role}
+          avatarUrl={p.avatar}
+          stops={p.stops}
+          speed={p.speed}
+          faceAt={p.faceAt}
+          chatter={p.chatter}
+          temperament={TEMPERAMENTS[p.id]}
+          voice={VOICES[p.id]}
+          stance={STANCES[p.id]}
+          post={crew[p.id]?.post ?? null}
+          act={crew[p.id]?.act ?? null}
+          say={crew[p.id]?.say ?? null}
+          onAvatar={(vrm) => vrm && registerCrewAvatar(p.id, vrm)}
+          speak
+          pitch={[1.25, 1.15, 0.8, 1.0, 1.1, 1.05, 0.9][i] ?? 1}
+          getSelfPosition={getSelfPosition}
+          findPath={findWay}
+          mayStep={mayStep}
+          onPlace={DOG_WALKERS.includes(p.id) ? (x, y, z, walking) => walkers.set(p.id, { x, y, z, walking }) : undefined}
+        />
+      ))}
+    </>
+  );
+}
+
 function InstrumentWatch({ getSelfPosition }: { getSelfPosition: () => [number, number, number] }) {
   useFrame(() => leaveIfAway(getSelfPosition()));
+  // Leaving the world: whatever kit or keys you were at is solid again for your next visit.
+  useEffect(() => () => leaveWorldInstrument(), []);
   return null;
 }
 
@@ -369,8 +412,6 @@ export function Scene({ warp, getSelfPosition, sit, occupiedSeatId, playGesture,
   }, []);
   const incense = useMemo<[number, number, number][]>(() => [[TEMPLE.burnerX, floorHeightAt(TEMPLE.burnerX, TEMPLE.burnerZ) + 1.0, TEMPLE.burnerZ]], []);
 
-  // Seilter's night: who's asked where, to do and say what (SeilterBand.tsx).
-  const crew = useCrewOrders();
   // How a world instrument takes you to it (a kit's stool, the keys): worldInstruments.ts.
   const moves = useMemo(() => ({ warp, faceToward }), [warp, faceToward]);
   // Seilter's doors, switches and requests answer your click at once (localFirst.ts).
@@ -395,32 +436,7 @@ export function Scene({ warp, getSelfPosition, sit, occupiedSeatId, playGesture,
       {customers.slice(0, lean ? Math.min(2, shownCustomers) : shownCustomers).map((seat) => (
         <Sitter key={seat.id} avatar={CUSTOMERS[seat.id].avatar} position={seat.position} rotationY={seat.rotationY} chatter={CUSTOMERS[seat.id].chatter} near={near(seat.position[0], seat.position[2])} />
       ))}
-      {people.slice(0, shownPeople).map((p, i) => (
-        <Guide
-          key={p.id}
-          id={p.id}
-          name={p.name}
-          role={p.role}
-          avatarUrl={p.avatar}
-          stops={p.stops}
-          speed={p.speed}
-          faceAt={p.faceAt}
-          chatter={p.chatter}
-          temperament={TEMPERAMENTS[p.id]}
-          voice={VOICES[p.id]}
-          stance={STANCES[p.id]}
-          post={crew[p.id]?.post ?? null}
-          act={crew[p.id]?.act ?? null}
-          say={crew[p.id]?.say ?? null}
-          onAvatar={(vrm) => vrm && registerCrewAvatar(p.id, vrm)}
-          speak
-          pitch={[1.25, 1.15, 0.8, 1.0, 1.1, 1.05, 0.9][i] ?? 1}
-          getSelfPosition={getSelfPosition}
-          findPath={findWay}
-          mayStep={mayStep}
-          onPlace={DOG_WALKERS.includes(p.id) ? (x, y, z, walking) => walkers.set(p.id, { x, y, z, walking }) : undefined}
-        />
-      ))}
+      <Townspeople shown={people.slice(0, shownPeople)} getSelfPosition={getSelfPosition} />
     </>
   );
 }

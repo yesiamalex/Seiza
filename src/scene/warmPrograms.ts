@@ -148,3 +148,56 @@ export async function warmPrograms(gl: THREE.WebGLRenderer, object: THREE.Object
 }
 
 const nextFrame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+
+/**
+ * Its textures handed to the GPU ahead of its first frame on screen, a few
+ * a frame. Compiled shaders aren't all a first frame needs: three uploads a
+ * texture the first time it's drawn with, so someone who'd been out of
+ * sight (people you can't see aren't drawn) arrived with every texture of
+ * theirs at once. When Seilter's show began, its audience and staff came
+ * down the stairs and their faces' three dozen canvases went up in one
+ * frame: a 50 to 100 ms stall, the hall's worst. Queued here as an avatar is
+ * made, they go up in the background long before. One that's disposed
+ * meanwhile is skipped (uploaded then, it would never be freed).
+ */
+const textureQueue: THREE.Texture[] = [];
+const dropped = new WeakSet<THREE.Texture>();
+const queued = new WeakSet<THREE.Texture>();
+let pumping = false;
+/** Most texels uploaded in one frame (about four 256² textures; a bigger one goes up alone). */
+const TEXELS_PER_FRAME = 1 << 18;
+
+export function warmTextures(gl: THREE.WebGLRenderer, object: THREE.Object3D) {
+  const seen = new Set<THREE.Texture>();
+  object.traverse((node) => {
+    const material = (node as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined;
+    if (!material) return;
+    for (const m of Array.isArray(material) ? material : [material])
+      for (const value of Object.values(m)) {
+        const t = value as THREE.Texture;
+        if (t?.isTexture && !seen.has(t) && !(t as THREE.CubeTexture).isCubeTexture) seen.add(t);
+      }
+  });
+  for (const t of seen) {
+    if (queued.has(t) || (gl.properties.get(t) as { __webglInit?: boolean }).__webglInit) continue;
+    queued.add(t);
+    t.addEventListener("dispose", () => dropped.add(t));
+    textureQueue.push(t);
+  }
+  if (pumping || !textureQueue.length) return;
+  pumping = true;
+  const pump = () => {
+    let budget = TEXELS_PER_FRAME;
+    while (textureQueue.length && budget > 0) {
+      const t = textureQueue.shift()!;
+      const init = (gl.properties.get(t) as { __webglInit?: boolean }).__webglInit;
+      const image = t.image as { width?: number; height?: number } | null;
+      if (dropped.has(t) || init || !image?.width) continue;
+      gl.initTexture(t);
+      budget -= image.width * (image.height ?? 1);
+    }
+    if (textureQueue.length) requestAnimationFrame(pump);
+    else pumping = false;
+  };
+  requestAnimationFrame(pump);
+}

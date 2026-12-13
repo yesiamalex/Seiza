@@ -6,7 +6,7 @@ import { chainWeights, sampleProfile, sweepGeometry, type ProfileKey } from "./d
 import { decalMaterial, faceDecalGeometry, paintBlush, paintBrow, paintClosedEye, paintEye, paintMouth, paintMustache, headFaceSurface, sculptedHeadGeometry } from "./designerFace";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { HEAD_OFFSET, hairLock, SCALP, scalpLock, scalpPoint } from "./designerHair";
-import { mergeParts, OUTLINE_WIDTH, outlineMaterial, rigidPart, torsoPanel } from "./designerMesh";
+import { colouredOutlineMaterial, mergeColoured, mergeParts, OUTLINE_WIDTH, outlineColor, outlineMaterial, prepareForMerge, rigidPart, torsoPanel } from "./designerMesh";
 
 /**
  * Builds a real three-vrm `VRM` object from an AvatarSpec, entirely in code.
@@ -893,6 +893,50 @@ export function buildDesignerVrm(spec: AvatarSpec): VRM {
   // pose built above, each with its outline (designerMesh.ts).
   const rig = new THREE.Skeleton(boneList);
   const outlineWidth = OUTLINE_WIDTH * h;
+  // The opaque toon surfaces, a dozen colours or so, drawn as one per kind
+  // of shading (the body's ramp, the face's, the hair's two sides), each
+  // part's colour in its vertices; and one outline for each. Per colour,
+  // a designed avatar was ~40 draws, and a band and its regulars were most
+  // of Seilter's (src/avatar/designer/designerMesh.ts: mergeColoured).
+  const kinds = new Map<string, { material: THREE.MeshToonMaterial; surfaces: { geometry: THREE.BufferGeometry; color: THREE.Color }[]; outlines: { geometry: THREE.BufferGeometry; color: THREE.Color }[] }>();
+  const merged = new Set<THREE.Material>();
+  for (const [bucketKey, bucket] of [...buckets]) {
+    const m = bucket.material;
+    if (!(m instanceof THREE.MeshToonMaterial) || m.transparent || m.vertexColors || m.map) continue;
+    const key = `${m.gradientMap?.uuid}:${m.side}`;
+    let kind = kinds.get(key);
+    if (!kind) kinds.set(key, (kind = { material: new THREE.MeshToonMaterial({ color: 0xffffff, gradientMap: m.gradientMap, side: m.side, vertexColors: true }), surfaces: [], outlines: [] }));
+    const line = outlineColor(m.color);
+    for (const part of bucket.parts) {
+      const geometry = prepareForMerge(part);
+      kind.surfaces.push({ geometry, color: m.color });
+      if (bucket.outline) kind.outlines.push({ geometry, color: line });
+    }
+    merged.add(m);
+    buckets.delete(bucketKey);
+  }
+  for (const { material, surfaces, outlines } of kinds.values()) {
+    const surface = new THREE.SkinnedMesh(mergeColoured(surfaces), material);
+    surface.castShadow = true;
+    surface.receiveShadow = true;
+    surface.frustumCulled = false;
+    scene.add(surface);
+    surface.bind(rig);
+    if (outlines.length) {
+      const line = new THREE.SkinnedMesh(mergeColoured(outlines), colouredOutlineMaterial(outlineWidth));
+      line.frustumCulled = false;
+      line.name = "SeizaDesignerOutline";
+      scene.add(line);
+      line.bind(rig);
+    }
+    for (const { geometry } of surfaces) geometry.dispose();
+  }
+  for (const [key, m] of materials) if (merged.has(m)) {
+    materials.delete(key);
+    m.dispose();
+  }
+  for (const { material } of kinds.values()) materials.set(`merged:${material.uuid}`, material);
+  // Anything else (see-through, or textured) as before: one per material.
   for (const { material, outline, parts } of buckets.values()) {
     const geometry = mergeParts(parts);
     const surface = new THREE.SkinnedMesh(geometry, material);

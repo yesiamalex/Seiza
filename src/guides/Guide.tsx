@@ -25,6 +25,7 @@ import type { VRM } from "@pixiv/three-vrm";
 import { AvatarAnimator } from "../avatar/AvatarAnimator";
 import { buildGestureRegistry, findGesture, type GestureDefinition } from "../avatar/gestures";
 import { VrmAvatar } from "../avatar/VrmAvatar";
+import { warmTextures } from "../scene/warmPrograms";
 import { NameTag } from "../multiplayer/NameTag";
 import { floorHeightAt, getGround, soundZoneAt, wallsBetween } from "../scene/layout";
 import { registerGazeTarget } from "../xr/hud/gaze";
@@ -119,10 +120,18 @@ export function bubbleTexture(line: Chatter) {
   ctx.fill();
   ctx.textAlign = "center";
   ctx.fillStyle = "#1d2230";
+  // As big as fits 470 px: measured once at full size and scaled to fit
+  // (text's width goes with its size), then checked. Shrunk a pixel and
+  // measured again each time, a long line set a dozen fonts: a show's first
+  // lines, said all at once, were a frame's worth of it.
+  const font = (s: number, weight: number) => `${weight} ${s}px system-ui, 'Hiragino Sans', 'Noto Sans CJK JP', 'Yu Gothic', sans-serif`;
   const fit = (text: string, size: number, weight: number) => {
-    let s = size;
-    do ctx.font = `${weight} ${s}px system-ui, 'Hiragino Sans', 'Noto Sans CJK JP', 'Yu Gothic', sans-serif`;
-    while (ctx.measureText(text).width > 470 && --s > 12);
+    ctx.font = font(size, weight);
+    const width = ctx.measureText(text).width;
+    if (width <= 470) return;
+    let s = Math.max(12, Math.floor((size * 470) / width));
+    ctx.font = font(s, weight);
+    while (s > 12 && ctx.measureText(text).width > 470) ctx.font = font(--s, weight);
   };
   fit(line.ja, 34, 700);
   ctx.fillText(line.ja, 256, 50);
@@ -221,6 +230,10 @@ function keepClear(sprite: THREE.Sprite | null, height: number, camera: THREE.Ca
   sprite.position.copy(local);
 }
 
+/** A post this near the camera has its townsperson's textures sent ahead. */
+const WARM_POST_WITHIN = 30;
+const scratchPost = new THREE.Vector3();
+
 export function Guide({ id, name, avatarUrl, stops, speed = 1, pathsOnPatrol = false, getSelfPosition, findPath, faceAt, role = "guide", chatter, speak: aloud = false, pitch = 1, temperament = "neutral", voice, onOpen, post = null, act = null, say = null, onPlace, mayStep, onAvatar, stance }: GuideProps) {
   const bubble = useRef<THREE.Sprite>(null);
   // Drawn over everything: they only show within a few metres, and the
@@ -237,6 +250,7 @@ export function Guide({ id, name, avatarUrl, stops, speed = 1, pathsOnPatrol = f
   const root = useRef<THREE.Group>(null);
   const hit = useRef<THREE.Mesh>(null);
   const camera = useThree((s) => s.camera);
+  const gl = useThree((s) => s.gl);
   const presenting = useXR((s) => s.session != null);
   const { open, threads, leading } = useGuides();
   const talking = open === id;
@@ -349,6 +363,10 @@ export function Guide({ id, name, avatarUrl, stops, speed = 1, pathsOnPatrol = f
     postRef.current = post;
     setAtPost(false);
     if (post) {
+      // Sent somewhere near you (Seilter's audience, called down from all
+      // over town for a show): their textures up now, while they're on
+      // their way, not all at once as they walk into view (warmTextures).
+      if (vrm && camera.position.distanceTo(scratchPost.set(...post.at)) < WARM_POST_WITHIN) warmTextures(gl, vrm.scene);
       if (post.arrive) {
         pos.set(...post.at);
         placed.current = true;

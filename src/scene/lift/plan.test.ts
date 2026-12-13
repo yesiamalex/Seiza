@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { SEAT_HEIGHT } from "../layout";
-import { chairAt, CHAIRS, DECKS, exitFor, groundAt, HANG, LENGTH, linePoint, LOOP, poseAtDistance, ROUND, seatHeight, STATION, WHEEL } from "./plan";
+import { BACK, chairAt, CHAIRS, DIR, DECKS, exitFor, groundAt, HANG, LENGTH, linePoint, LOOP, poseAtDistance, ROUND, seatHeight, STATION, WHEEL } from "./plan";
 
 describe("the chairlift", () => {
   it("climbs from the meadow's end to near the summit", () => {
@@ -47,6 +47,22 @@ describe("the chairlift", () => {
       const poses = Array.from({ length: CHAIRS }, (_, i) => chairAt(i, t));
       for (let i = 0; i < CHAIRS; i++)
         for (let j = i + 1; j < CHAIRS; j++) expect(Math.hypot(poses[i].x - poses[j].x, poses[i].y - poses[j].y, poses[i].z - poses[j].z)).toBeGreaterThan(2.4);
+    }
+  });
+
+  it("swings every chair round each wheel clear of the windbreak behind it", () => {
+    const [bx, bz] = linePoint(0);
+    // A chair's ends: half its 1.26 m width either side of its middle, across its heading.
+    for (let d = 0; d < LOOP; d += 0.05) {
+      const p = poseAtDistance(d);
+      for (const k of [-0.65, 0.65]) {
+        const x = p.x + Math.cos(p.heading) * k;
+        const z = p.z - Math.sin(p.heading) * k;
+        const s = (x - bx) * DIR[0] + (z - bz) * DIR[1];
+        // The windbreak's inner face is 0.1 m behind BACK, less its battens' half-depth.
+        expect(s).toBeGreaterThan(-(BACK + 0.1 - 0.06));
+        expect(s).toBeLessThan(LENGTH + BACK + 0.1 - 0.06);
+      }
     }
   });
 

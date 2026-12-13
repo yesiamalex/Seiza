@@ -539,9 +539,16 @@ function pluck(ctx: AudioContext, midi: number, { sustain = 0, soft = 0 }: Pluck
   // Every note as loud as every other, however its burst came out, dying
   // away as a string does (low notes barely decay in the loop alone) and
   // faded right out before the buffer ends, so it never clicks off.
+  // (The decay as a running product, not an exp() a sample: the same
+  // curve, a fraction of the time, for a note made while a song plays.)
   const tau = (0.7 + sustain * 0.7) * rate;
   const fade = Math.floor(rate * 0.12);
-  if (peak > 0) for (let i = 0; i < length; i++) out[i] *= (Math.exp(-i / tau) * Math.min(1, (length - i) / fade)) / peak;
+  if (peak > 0) {
+    const step = Math.exp(-1 / tau);
+    let env = 1 / peak;
+    const tail = length - fade;
+    for (let i = 0; i < length; i++, env *= step) out[i] *= i < tail ? env : (env * (length - i)) / fade;
+  }
   plucks.set(key, buffer);
   return buffer;
 }

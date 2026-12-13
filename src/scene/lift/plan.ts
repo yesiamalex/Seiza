@@ -207,6 +207,12 @@ export function stationPosts(end: "bottom" | "top"): [number, number][] {
   return [back, front].flatMap((s) => [linePoint(s, out), linePoint(s, -out)]);
 }
 
+/** How far behind each wheel its station's roof reaches; the timber
+ *  windbreak stands 0.1 m further back. A chair swinging round the wheel
+ *  reaches 2.25 m behind it (the wheel's 1.6 m and half the chair's width):
+ *  at 2.0 it swung through the boards. */
+export const BACK = 2.4;
+
 /** The decks, along the line from behind each wheel to the station's end, a little wider than the chairs' path. */
 export const DECK_HALF = WHEEL + 1.9;
 export const DECK_SPANS = { bottom: [-2.6, STATION + 0.6] as [number, number], top: [LENGTH - STATION - 0.6, LENGTH + 2.6] as [number, number] };
@@ -277,8 +283,8 @@ export function liftObstacles(): Obstacle[] {
     along(KIOSK.s, KIOSK.side, KIOSK.across / 2, KIOSK.along / 2),
     along(XMAS_TREE.s, XMAS_TREE.side, 0.55, 0.55),
     // The stations' timber windbreaks, across the back behind each wheel.
-    along(-2.0, 0, WHEEL + 1.4, 0.07),
-    along(LENGTH + 2.0, 0, WHEEL + 1.4, 0.07),
+    along(-(BACK + 0.1), 0, WHEEL + 1.4, 0.07),
+    along(LENGTH + BACK + 0.1, 0, WHEEL + 1.4, 0.07),
     box(...linePoint(0), 0.32),
     box(...linePoint(LENGTH), 0.32),
     ...stationPosts("bottom").map(([x, z]) => box(x, z, 0.12)),

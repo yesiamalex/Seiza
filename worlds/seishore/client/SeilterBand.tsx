@@ -246,6 +246,9 @@ const SEE_RANGE = 24;
  *  hands. A whole band at that, every note, drowned the room out. */
 const BAND_LEVEL = 0.5;
 
+/** How long a frame may spend making the song's string sounds ahead (ms). */
+const WARM_MS_PER_FRAME = 2;
+
 /** How far ahead notes are scheduled on the audio clock (seconds): more
  *  than a hitch, not just a slow frame. At 0.18, a page held up for longer
  *  (an avatar arriving, a reconnect on a poor connection) bunched up or
@@ -406,8 +409,10 @@ export function SeilterNights({ worldState }: { worldState: Record<string, World
     const playing = !!(live && moment && (moment.phase === "play" || moment.phase === "count"));
     bandOnStage.current = !!(live && moment && moment.phase !== "gather");
     setShowLights(!!(live && moment && moment.phase !== "gather" && moment.phase !== "done"));
-    // Warm the song's strings while the band walks on, a few a frame, so
-    // the first chorus doesn't stall a frame making them.
+    // Warm the song's strings while the band walks on, a couple of
+    // milliseconds' worth a frame (at least one), so the first chorus
+    // doesn't stall a frame making them. Three a frame, whatever they
+    // took, was ten milliseconds and more in each of a song's first frames.
     if (live && song && arrangement) {
       const key = `${sh!.song}`;
       if (s.warmed !== key) {
@@ -415,7 +420,8 @@ export function SeilterNights({ worldState }: { worldState: Record<string, World
         s.warmAt = 0;
       }
       const notes = warmList(sh!.song, arrangement);
-      for (let k = 0; k < 3 && s.warmAt < notes.length; k++, s.warmAt++) warmNote(notes[s.warmAt].instrument, notes[s.warmAt].note);
+      const until = performance.now() + WARM_MS_PER_FRAME;
+      for (let k = 0; s.warmAt < notes.length && (k === 0 || performance.now() < until); k++, s.warmAt++) warmNote(notes[s.warmAt].instrument, notes[s.warmAt].note);
     }
     const t = performance.now() / 1000;
     if (playing && away < HEAR_RANGE) {

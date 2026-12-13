@@ -12,6 +12,7 @@
 // One of these played by someone else is theirs till they're done.
 import { band, instrumentsInUse, setInstrument } from "../../../src/addons/band/band";
 import type { Instrument } from "../../../src/addons/band/instruments";
+import type { Obstacle } from "../../../src/scene/layout";
 
 export interface WorldInstrument {
   /** Its id on the room's wire (lower-case, digits, dashes). */
@@ -20,6 +21,11 @@ export interface WorldInstrument {
   /** A kit or keys: where their player is (feet) and faces (an avatar's yaw: (−sin, −cos)). */
   at?: [number, number, number];
   yaw?: number;
+  /** A kit's drums or a keyboard's collision: out of its own player's way
+   *  while they play it (a player's 0.4 m reach overlaps it from the stool),
+   *  solid again once they've let go. Only on their own device: everyone
+   *  else still walks round it. */
+  obstacle?: Obstacle;
 }
 
 export interface Moves {
@@ -34,22 +40,30 @@ let at: WorldInstrument | null = null;
 
 export type PlayResult = "playing" | "put-back" | "busy";
 
+/** Done at a kit or keys: its collision back where it was. */
+function letGo() {
+  if (at?.obstacle) at.obstacle.disabled = false;
+  at = null;
+}
+
 /** Clicked: go to it and play it, take it, put it back, or find it's in use. */
 export function playWorldInstrument(target: WorldInstrument, moves: Moves): PlayResult {
   const holder = instrumentsInUse().get(target.id);
   if (holder === "local") {
     setInstrument(null);
-    at = null;
+    letGo();
     return "put-back";
   }
   if (holder) return "busy";
+  letGo();
   if (target.at) {
+    if (target.obstacle) target.obstacle.disabled = true;
     const [x, y, z] = target.at;
     const yaw = target.yaw ?? 0;
     moves.warp([x, y, z]);
     moves.faceToward(x - Math.sin(yaw), z - Math.cos(yaw));
     at = target;
-  } else at = null;
+  }
   setInstrument(target.kind, target.id);
   return "playing";
 }
@@ -59,14 +73,19 @@ export function leaveIfAway(self: readonly [number, number, number]) {
   if (!at) return;
   const me = band.get();
   if (me.from !== at.id) {
-    at = null;
+    letGo();
     return;
   }
   const [x, , z] = at.at!;
   if (Math.hypot(self[0] - x, self[2] - z) > LEAVE) {
     setInstrument(null);
-    at = null;
+    letGo();
   }
+}
+
+/** Leaving the world: done with any kit or keys. */
+export function leaveWorldInstrument() {
+  letGo();
 }
 
 /** Whether a world instrument's own copy is out of the room just now (a guitar in someone's hands). */

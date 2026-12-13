@@ -213,6 +213,27 @@ export const TEMPLE_BENCH = { x: 13.2, z: TEMPLE.z - 2.6 };
 export const TEMPLE_STEPS = { x0: TEMPLE.hallX + 2.15, x1: TEMPLE.hallX + 3.05, tops: [0.45, 0.3, 0.15] };
 /** The offering box up on the verandah, before the open doors. */
 export const TEMPLE_OFFERING: [number, number] = [TEMPLE.hallX + 1.55, TEMPLE.z];
+/**
+ * The hall's shōji, paper in a wooden lattice, lit from inside after dark
+ * (Town.tsx draws their lattice, LineLights.tsx their glowing paper): two
+ * across its front either side of the open doors, a window in each bay of
+ * its sides. Each on the wall's outer face (`at`, across `along` [from, to]),
+ * facing `facing`; heights above the hall's ground.
+ */
+export interface Shoji {
+  facing: "+x" | "+z" | "-z";
+  at: number;
+  along: [number, number];
+  y: [number, number];
+}
+export const TEMPLE_SHOJI: Shoji[] = [
+  ...[-1, 1].map((k): Shoji => ({ facing: "+x", at: TEMPLE.hallX + 1.155, along: k < 0 ? [TEMPLE.z - 1.92, TEMPLE.z - 0.78] : [TEMPLE.z + 0.78, TEMPLE.z + 1.92], y: [1.0, 2.55] })),
+  ...([-1, 1] as const).flatMap((k) =>
+    [[-2.12, -1.13], [-0.97, 0.02], [0.18, 1.12]].map(([a, b]): Shoji => ({ facing: k < 0 ? "-z" : "+z", at: TEMPLE.z + k * 2.005, along: [TEMPLE.hallX + a, TEMPLE.hallX + b], y: [1.3, 2.3] }))
+  ),
+];
+/** Inside the hall's open doors: the altar's Buddha (its middle, x and z), and its two tall candlesticks' flames. */
+export const TEMPLE_ALTAR = { x: TEMPLE.hallX + 0.4, z: TEMPLE.z, candles: [-0.4, 0.4].map((dz): [number, number] => [TEMPLE.hallX + 0.78, TEMPLE.z + dz]), flameY: 1.79 };
 /** Where you stand to pray: at the foot of the steps. */
 export const TEMPLE_PRAY: [number, number] = [TEMPLE_STEPS.x1 + 0.5, TEMPLE.z];
 /** The café's bench in front of it, the A-frame board beside. */

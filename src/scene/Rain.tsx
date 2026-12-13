@@ -57,7 +57,10 @@ function cellKey(x: number, y: number, z: number): number {
 }
 function shelteredCell(x: number, y: number, z: number): boolean {
   // A train or a bus moves under the cells, so it's asked fresh.
-  if (movingSheltered(x, y, z)) return true;
+  return movingSheltered(x, y, z) || coveredCell(x, y, z);
+}
+/** Under a roof that stays put: remembered per cell (shelterCache). */
+function coveredCell(x: number, y: number, z: number): boolean {
   const cx = Math.floor(x / CELL) + 32768;
   const cz = Math.floor(z / CELL) + 32768;
   const key = cellKey(x, y, z);
@@ -68,6 +71,22 @@ function shelteredCell(x: number, y: number, z: number): boolean {
     shelterCache.set(key, covered);
   }
   return covered;
+}
+
+/**
+ * Whether drop or flake `i` has come in under cover, asked of every one,
+ * every frame: its cell's roof, looked up only when it drifts into a new
+ * cell (`cell`, `covered`: its last cell and that cell's answer), and a
+ * train's or a bus's, which moves, asked fresh. Hundreds of them on a
+ * snowy night, each a map lookup a frame, were a third of a millisecond.
+ */
+function cameUnder(i: number, x: number, y: number, z: number, cell: Float64Array, covered: Uint8Array): boolean {
+  const key = cellKey(x, y, z);
+  if (cell[i] !== key) {
+    cell[i] = key;
+    covered[i] = coveredCell(x, y, z) ? 1 : 0;
+  }
+  return covered[i] === 1 || movingSheltered(x, y, z);
 }
 
 /** The ground's height, remembered the same way, for the splashes. */
@@ -190,7 +209,7 @@ const FLAKE_FALL = 1.1;
 function Snow({ eye }: { eye: THREE.Vector3 }) {
   const points = useRef<THREE.Points>(null);
   const flakes = useMemo(
-    () => ({ x: new Float32Array(MAX_FLAKES), y: new Float32Array(MAX_FLAKES), z: new Float32Array(MAX_FLAKES), phase: new Float32Array(MAX_FLAKES), live: new Uint8Array(MAX_FLAKES), time: 0 }),
+    () => ({ x: new Float32Array(MAX_FLAKES), y: new Float32Array(MAX_FLAKES), z: new Float32Array(MAX_FLAKES), phase: new Float32Array(MAX_FLAKES), live: new Uint8Array(MAX_FLAKES), cell: new Float64Array(MAX_FLAKES).fill(NaN), covered: new Uint8Array(MAX_FLAKES), time: 0 }),
     []
   );
   const geometry = useMemo(() => {
@@ -243,7 +262,7 @@ function Snow({ eye }: { eye: THREE.Vector3 }) {
         flakes.x[i] += drift * dt;
         if (flakes.y[i] < cy - BOTTOM || far) respawn(i, !far);
       }
-      if (flakes.live[i] && shelteredCell(flakes.x[i], cy, flakes.z[i])) flakes.live[i] = 0;
+      if (flakes.live[i] && cameUnder(i, flakes.x[i], cy, flakes.z[i], flakes.cell, flakes.covered)) flakes.live[i] = 0;
       const o = i * 3;
       if (!flakes.live[i]) {
         p[o] = p[o + 1] = p[o + 2] = 0;
@@ -266,7 +285,7 @@ export function Rain() {
   const lines = useRef<THREE.LineSegments>(null);
   const drops = useMemo(() => {
     const x = new Float32Array(MAX_DROPS), y = new Float32Array(MAX_DROPS), z = new Float32Array(MAX_DROPS);
-    return { x, y, z, live: new Uint8Array(MAX_DROPS) };
+    return { x, y, z, live: new Uint8Array(MAX_DROPS), cell: new Float64Array(MAX_DROPS).fill(NaN), covered: new Uint8Array(MAX_DROPS) };
   }, []);
   const geometry = useMemo(() => {
     const g = new THREE.BufferGeometry();
@@ -341,7 +360,7 @@ export function Rain() {
         if (drops.y[i] < cy - BOTTOM || far) respawn(i, !far);
       }
       // Once it's under a roof it's gone, until it starts again up top.
-      if (drops.live[i] && shelteredCell(drops.x[i], cy, drops.z[i])) drops.live[i] = 0;
+      if (drops.live[i] && cameUnder(i, drops.x[i], cy, drops.z[i], drops.cell, drops.covered)) drops.live[i] = 0;
       const o = i * 6;
       if (!drops.live[i]) {
         p.fill(0, o, o + 6);
