@@ -7,6 +7,12 @@ export const REPO_URL = "https://github.com/yesiamalex/Seiza";
 export const DEVELOPER_URL = "https://github.com/yesiamalex";
 /** Seiza's homepage: what it is, every world, and what's new. */
 export const HOME_URL = "https://home.seiza.cc";
+/** Seiza's world engine: its own runtime (the lamps' shared lights, shaders
+ *  made before they're needed, avatars, mirrors, worlds, rooms, the headset
+ *  menu, the instruments), drawn by three.js. The name is for that layer,
+ *  not for a renderer of its own: three.js draws, and is credited. */
+export const ENGINE_NAME = "Seizengine™";
+export const THREE_URL = "https://threejs.org";
 
 export function Credit() {
   useLang();
@@ -24,6 +30,14 @@ export function Credit() {
       <a href={DEVELOPER_URL} target="_blank" rel="noopener noreferrer" style={link}>
         yesiamalex
       </a>
+      <br />
+      {L("Runs on ", "")}
+      {ENGINE_NAME}
+      {L(", built on ", "(")}
+      <a href={THREE_URL} target="_blank" rel="noopener noreferrer" style={link}>
+        three.js
+      </a>
+      {L("", "ベース)で動いています")}
     </small>
   );
 }

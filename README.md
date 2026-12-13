@@ -28,6 +28,10 @@ else can shut down, re-price, or take your data out of.
   <a href="DONATE.md#in-the-philippines"><img src="docs/media/buttons/bpi.png" height="40" alt="Send via BPI InstaPay"></a>
 </p>
 
+Seiza runs on **Seizengine™**, its own world engine, built on
+[three.js](https://threejs.org). See [ARCHITECTURE.md](ARCHITECTURE.md#the-parts)
+for what that covers.
+
 For the full guide, see [DOCS.md](DOCS.md).
 
 ## 🏯 What you can do in a room

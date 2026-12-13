@@ -36,6 +36,14 @@ Seiza has three parts:
 Every world runs the same client and the same server. A world changes
 what's in the room, not how the room works.
 
+The client's own layer is called **Seizengine™**: Seiza's world engine.
+It is the runtime that three.js does the drawing for: the lamps' shared
+lights, shaders and textures made before they're needed, avatars and their
+levels of detail, mirrors, the world plug-ins, rooms and their sync, the
+headset menu and body tracking, and the synthesized instruments and sounds.
+It is not a renderer of its own, and isn't described as one: three.js
+draws, through React Three Fiber, and is credited wherever the engine is.
+
 ```
  browser (src/)                         Cloudflare (worker/)
  ┌───────────────────────────────┐      ┌──────────────────────────────┐
