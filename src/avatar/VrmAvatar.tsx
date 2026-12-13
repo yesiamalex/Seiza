@@ -12,6 +12,12 @@ import { warmPrograms, warmTextures } from "../scene/warmPrograms";
 import { outOfSight } from "./outOfSight";
 import { skipMatricesWhileHidden } from "../scene/skipHidden";
 
+/** The stand-in capsule, onto the mirrors' layer: once, when it mounts (one
+ *  function for every avatar, so a re-render doesn't walk it again). */
+const markStandIn = (g: THREE.Group | null) => {
+  if (g) markForMirrors(g);
+};
+
 export interface VrmAvatarProps {
   url: string;
   position?: [number, number, number];
@@ -357,7 +363,7 @@ function VrmAvatarParts({ url, position = [0, 0, 0], rotationY = 0, onLoaded, up
     // left out of its still of the room (unmarked, the still kept the
     // capsule you arrived as, standing in the mirror after you'd loaded).
     return (
-      <group position={position} rotation={[0, rotationY, 0]} ref={(g) => g && markForMirrors(g)}>
+      <group position={position} rotation={[0, rotationY, 0]} ref={markStandIn}>
         <mesh position={[0, 0.9, 0]} castShadow>
           <capsuleGeometry args={[0.28, 1.0, 6, 12]} />
           <meshStandardMaterial color="#9aa0aa" roughness={0.7} />

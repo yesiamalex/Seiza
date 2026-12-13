@@ -4,7 +4,8 @@ import { pinRemote, placePinned, unpinRemote } from "../../multiplayer/remotePin
 import { boardTurn, Combo, getSkateView, loadBest, manualIsHeld, publishSkate, saveBest, SKATE_TRICK_SECONDS, SKATE_TRICKS, takeAsked, type SkateTrick } from "./skeitza";
 import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
-import { compileQuietly } from "../../scene/warmPrograms";
+import { warmPrograms } from "../../scene/warmPrograms";
+import { addPooledLight, type PooledLightHandle } from "../../scene/LightPool";
 import type { VRM } from "@pixiv/three-vrm";
 import { sharedOverlay, type PoseOverlay } from "../../xr/body/bodyIk";
 import { LOCAL_TRACKING_SOURCE, trackingStore } from "../../xr/body/trackingStore";
@@ -61,7 +62,8 @@ interface Holder {
   grow: number;
   base: number;
   beam: THREE.Mesh | null;
-  lamp: THREE.SpotLight | null;
+  /** Your own moped's headlight: a light of the lamps' pool (LightPool). */
+  lamp: PooledLightHandle | null;
   engine: Engine | null;
   engineAt: number;
   /** A bike's or a board's wheels rolling (startRoll), and when last set. */
@@ -122,30 +124,11 @@ export function ExerLayer({ selfId, players, getSelfPosition, selfSeated }: { se
   const local = useRef({ last: null as [number, number, number] | null, heading: new THREE.Vector3(0, 0, -1), aWas: false, sentGradientAt: 0, storeAt: 0, speed: 0, gradient: 0, distance: 0, climb: 0, vehicle: null as Vehicle | null, braking: false, bWas: false, vrSpeed: 0, triggerWas: false, triggerOnMenu: false });
 
   useEffect(() => sendAddonEvent("exer", { k: "hi" }), []);
-  // The first moped used to stall a frame: its paint, and its headlight (a
-  // light more in the scene, which every lit material's shader changes
-  // for), compiled on the spot. Warmed up here as soon as ExerSeiza is on,
-  // in the background: compiled with a spare moped and an unlit lamp in the
-  // scene, both hidden at once so no frame waits for them, then removed.
-  // Programs are cached by what they are, so the real ones reuse these.
+  // The first moped stalled a frame while its paint compiled: made here
+  // in the background as soon as ExerSeiza is on. (Its headlight is one of
+  // the lamps' pooled lights, which needs nothing compiled.)
   useEffect(() => {
-    const warm = buildVehicle("moped").root;
-    const lamp = new THREE.SpotLight("#fff2d0", 0, 24, 0.5, 0.6, 1.2);
-    warm.add(lamp, lamp.target);
-    scene.add(warm);
-    // Not three's compileAsync: it throws, never to finish, if a material is
-    // disposed while it waits (warmPrograms.ts).
-    const done = compileQuietly(gl, scene, camera);
-    warm.visible = false;
-    let gone = false;
-    const drop = () => {
-      if (gone) return;
-      gone = true;
-      // Not disposed: that would let its compiled programs go too.
-      scene.remove(warm);
-    };
-    void done.then(drop);
-    return drop;
+    void warmPrograms(gl, buildVehicle("moped").root, camera, scene);
   }, [gl, scene, camera]);
   useEffect(
     () =>
@@ -490,14 +473,16 @@ export function ExerLayer({ selfId, players, getSelfPosition, selfSeated }: { se
           h.prop = built.root;
           h.wheels = built.wheels;
           h.beam = (built.root.getObjectByName("beam") as THREE.Mesh | undefined) ?? null;
-          // Your own moped's headlight is a real light (no shadows): the
-          // only one, and only while you ride one.
+          // Your own moped's headlight: one of the lamps' pooled lights
+          // (LightPool), not a light of its own (a light more in the scene
+          // recompiled every lit material's shader, over a second's stall
+          // as you got on). Low and a few steps ahead, where its beam meets
+          // the road; only yours, and only while you ride.
           if (key === LOCAL_AVATAR && vehicle === "moped") {
-            const lamp = new THREE.SpotLight("#fff2d0", 0, 24, 0.5, 0.6, 1.2);
-            lamp.position.set(0, 0.9, -0.56);
-            lamp.target.position.set(0, 0.1, -6);
-            built.root.add(lamp, lamp.target);
-            h.lamp = lamp;
+            const at = new THREE.Object3D();
+            at.position.set(0, 1.1, -2.6);
+            built.root.add(at);
+            h.lamp = addPooledLight(at, "#fff2d0", 12);
           }
           const root = built.root;
           h.detach = () => anchor.remove(root);
@@ -507,7 +492,7 @@ export function ExerLayer({ selfId, players, getSelfPosition, selfSeated }: { se
       if (h.prop) h.prop.scale.setScalar(h.base * Math.max(0.001, shown));
       const night = skyState.night ?? 0;
       if (h.beam) (h.beam.material as THREE.MeshBasicMaterial).opacity = (0.04 + 0.22 * night) * shown;
-      if (h.lamp) h.lamp.intensity = (2 + 28 * night) * shown;
+      if (h.lamp) h.lamp.intensity = (1.5 + 10.5 * night) * shown;
       // A moped's engine, heard nearby, putting along faster as it goes.
       const distance = camera.getWorldPosition(v1).distanceTo(vrm.scene.getWorldPosition(v2));
       if ((h.vehicle === "moped" || h.vehicle === "rover" || h.vehicle === "boat") && distance < ENGINE_RANGE) {
@@ -653,7 +638,7 @@ function dropProp(h: Holder) {
   h.prop = null;
   h.wheels = [];
   h.beam = null;
-  h.lamp?.dispose();
+  h.lamp?.remove();
   h.lamp = null;
   h.detach = () => {};
 }

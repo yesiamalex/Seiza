@@ -40,12 +40,18 @@ const PIN_BUTTON = 4;
 const HINT_SECONDS = 12;
 /** How long "Bea is close" stays in view. */
 const NOTICE_SECONDS = 6;
+/** Gaze mode (a phone in a viewer) puts the menu, and its Menu button, this
+ *  much farther off than a headset's pinned menu, and as much bigger, so
+ *  each looks the same size and in the same place. A viewer's lenses are
+ *  fixed, and it has no way to set the lenses to your eyes: things within
+ *  arm's length are the first to double or strain, so at 0.6 m they did. */
+const GAZE_FARTHER = 1 / 0.6;
 /** Gaze mode's menu button: this wide, this far ahead, this far below the
  *  eyes and to the right, following the view. */
-const GAZE_BUTTON_WIDTH = 0.11;
-const GAZE_BUTTON_DISTANCE = 0.62;
-const GAZE_BUTTON_DROP = 0.3;
-const GAZE_BUTTON_SIDE = 0.16;
+const GAZE_BUTTON_WIDTH = 0.11 * GAZE_FARTHER;
+const GAZE_BUTTON_DISTANCE = 0.62 * GAZE_FARTHER;
+const GAZE_BUTTON_DROP = 0.3 * GAZE_FARTHER;
+const GAZE_BUTTON_SIDE = 0.16 * GAZE_FARTHER;
 /** Gaze mode opens the menu this far below eye level: high enough that it
  *  clears the Menu button beneath it. */
 const GAZE_PIN_DROP = 0.0;
@@ -216,11 +222,11 @@ function XrHudPanel({ model, session }: { model: XrHudModel; session: XRSession 
 
   /** Opens the menu pinned in front of you, or closes it: gaze mode's
    *  button, and the X button on a controller. */
-  const placePinned = (panel: THREE.Object3D, head: THREE.Vector3, headQuaternion: THREE.Quaternion, drop = PIN_DROP) => {
+  const placePinned = (panel: THREE.Object3D, head: THREE.Vector3, headQuaternion: THREE.Quaternion, drop = PIN_DROP, distance = PIN_DISTANCE) => {
     flatForward.set(0, 0, -1).applyQuaternion(headQuaternion).setY(0);
     if (flatForward.lengthSq() < 1e-6) flatForward.set(0, 0, -1);
     flatForward.normalize();
-    panel.position.copy(head).addScaledVector(flatForward, PIN_DISTANCE).addScaledVector(up, -drop);
+    panel.position.copy(head).addScaledVector(flatForward, distance).addScaledVector(up, -drop);
     panel.lookAt(head);
   };
   const toggleFromGaze = () => {
@@ -230,7 +236,7 @@ function XrHudPanel({ model, session }: { model: XrHudModel; session: XRSession 
     // At eye level, above the Menu button, so the menu never covers the
     // button that closes it (with gaze, whatever is nearest under the
     // centre of view is what gets selected).
-    if (pinnedRef.current && world && panel) placePinned(panel, world.head.position, world.head.quaternion, GAZE_PIN_DROP);
+    if (pinnedRef.current && world && panel) placePinned(panel, world.head.position, world.head.quaternion, GAZE_PIN_DROP, PIN_DISTANCE * GAZE_FARTHER);
   };
 
   // A request ("Bea would like a hug") can't wait for you to think of
@@ -246,7 +252,8 @@ function XrHudPanel({ model, session }: { model: XrHudModel; session: XRSession 
       if (pinnedRef.current || !world || !panel) return;
       pinnedRef.current = true;
       autoPinnedRef.current = true;
-      placePinned(panel, world.head.position, world.head.quaternion, gazeRef.current ? GAZE_PIN_DROP : PIN_DROP);
+      if (gazeRef.current) placePinned(panel, world.head.position, world.head.quaternion, GAZE_PIN_DROP, PIN_DISTANCE * GAZE_FARTHER);
+      else placePinned(panel, world.head.position, world.head.quaternion);
     } else if (autoPinnedRef.current) {
       autoPinnedRef.current = false;
       pinnedRef.current = false;
@@ -542,7 +549,8 @@ function XrHudPanel({ model, session }: { model: XrHudModel; session: XRSession 
   };
 
   const aspect = layout.height / layout.width;
-  const panelWidth = Math.min(PANEL_WIDTH, PANEL_MAX_HEIGHT / aspect);
+  // In gaze mode it's always pinned, farther off, and as much bigger.
+  const panelWidth = Math.min(PANEL_WIDTH, PANEL_MAX_HEIGHT / aspect) * (gaze ? GAZE_FARTHER : 1);
   return (
     <>
       <mesh

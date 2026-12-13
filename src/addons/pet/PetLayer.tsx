@@ -7,6 +7,8 @@ import { clone as cloneSkinned } from "three/examples/jsm/utils/SkeletonUtils.js
 import type { PlayerState } from "../../multiplayer/types";
 import { floorHeightAt, SHORE, swimmingAt } from "../../scene/layout";
 import { markForMirrors } from "../../scene/Mirror";
+import { warmPrograms } from "../../scene/warmPrograms";
+import { worldShowing } from "../../loading/WarmUp";
 import { sharedOverlay } from "../../xr/body/bodyIk";
 import { LOCAL_TRACKING_SOURCE, trackingStore } from "../../xr/body/trackingStore";
 import { TRACKING_STALE_MS } from "../../xr/body/trackingWire";
@@ -17,7 +19,7 @@ import { feetAndEye, newTrackedHand, poseHands, rigFor, toTrackedHand, type Hand
 import { useStore } from "../store";
 import { setFaceCue, type FaceCue } from "../../avatar/useFacialExpressions";
 import { L } from "../../i18n/lang";
-import { announcePet, preloadBarks, BODY, buildPet, disposePets, HEAD, LEGS, nearPet, parsePetEvent, pet, PET_LABELS, patPet, patted, petName, petSound, remotePets, SHAPES, TAIL, type BuiltPet, type PetLook, petHeads } from "./pets";
+import { announcePet, preloadBarks, BODY, buildPet, disposePets, HEAD, LEGS, nearPet, parsePetEvent, pet, PET_LABELS, patPet, patted, PETS, petName, petSound, remotePets, SHAPES, TAIL, type BuiltPet, type PetLook, petHeads } from "./pets";
 
 /**
  * Every pet in the room, each following its owner: along the trail the
@@ -180,6 +182,24 @@ export function PetLayer({ selfId, players, selfSeated }: { selfId: string | nul
   useEffect(() => sendAddonEvent("pet", { k: "hi" }), []);
   // The dog's recorded barks, fetched now, so its very first bark is real.
   useEffect(() => preloadBarks(), []);
+  // The first pet out stalled a frame (130 ms and more) while its coat's
+  // shaders compiled, and its shadow's and a mirror's: made here in the
+  // background once Pets is on and the world's showing (before that, its
+  // sun, and so its shadows, may not be there to compile for), with a
+  // spare of each kind. Let go after, not disposed: that would let the
+  // compiled programs go too.
+  useEffect(() => {
+    let timer = 0;
+    const warm = () => {
+      if (!worldShowing()) {
+        timer = window.setTimeout(warm, 500);
+        return;
+      }
+      for (const kind of PETS) void warmPrograms(gl, buildPet(kind).mesh, camera, scene);
+    };
+    warm();
+    return () => window.clearTimeout(timer);
+  }, [gl, camera, scene]);
   useEffect(() => {
     if (mine.kind) petSound(mine.kind);
   }, [mine.kind]);

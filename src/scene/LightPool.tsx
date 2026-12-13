@@ -141,6 +141,42 @@ export function PooledLight({ position, color, intensity = 0, intensityRef, colo
   return <object3D ref={anchor} position={position} />;
 }
 
+/**
+ * A fixture for something made outside React that moves (a moped's
+ * headlight): `anchor` is where its light goes, wherever that is each
+ * frame. Set `intensity` as it changes (0 is off); `remove()` when done.
+ * A light of the pool's, not one of its own: a light more in the scene
+ * would change every lit material's shader, and compiling them all held
+ * the page for over a second as you got on the moped.
+ */
+export function addPooledLight(anchor: THREE.Object3D, color: THREE.ColorRepresentation, distance: number, decay = 2) {
+  const fixture: Fixture = {
+    anchor,
+    color: new THREE.Color(color),
+    intensity: 0,
+    distance,
+    decay,
+    weight: 0,
+    slot: -1,
+    lastSeen: -Infinity,
+    heldSince: -Infinity,
+    smoothed: -1,
+    position: new THREE.Vector3(),
+    placed: false,
+  };
+  fixtures.add(fixture);
+  return {
+    set intensity(value: number) {
+      fixture.intensity = value;
+    },
+    remove() {
+      fixtures.delete(fixture);
+      fixture.anchor = null;
+    },
+  };
+}
+export type PooledLightHandle = ReturnType<typeof addPooledLight>;
+
 const frustum = new THREE.Frustum();
 const viewProjection = new THREE.Matrix4();
 const sphere = new THREE.Sphere();
