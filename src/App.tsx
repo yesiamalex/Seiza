@@ -133,6 +133,7 @@ import { PortalCard, Portals } from "./worlds/Portals";
 import { BAR_LABEL_CLASS, barButtonActiveStyle, barButtonStyle, inputStyle, panelStyle, pillButtonStyle, primaryButtonStyle, TOP_MENU_Z } from "./ui/styles";
 import { CloseIcon, LockIcon, PersonIcon, VrHeadsetIcon } from "./ui/icons";
 import { isTextObjectKind, type PresentSource, type WorldObject, type WorldObjectKind } from "./multiplayer/types";
+import { SEIKANSEN, stopId } from "./worlds/seikansen";
 
 // Keep baseline immersive VR compatible with headsets that do not implement
 // optional scene-understanding or DOM-overlay features. These are not needed
@@ -231,6 +232,14 @@ const isTypingTarget = (target: EventTarget | null) =>
   target instanceof HTMLTextAreaElement ||
   target instanceof HTMLSelectElement ||
   (target instanceof HTMLElement && target.isContentEditable);
+
+/** A world's station names, Japanese and English, as the line (and every
+ *  board on it) has them; a world not on the line, its own title's. */
+function stationNames(world: WorldConfig): { en: string; ja: string } {
+  const stop = SEIKANSEN.worlds.find((w) => w.id === stopId(world.id));
+  const en = stop?.label ?? world.displayName.split(" — ")[0];
+  return { en, ja: stop?.labelJa ?? (world.displayNameJa ?? world.displayName).split(" — ")[0] };
+}
 
 export default function App() {
   // Everything in the HUD redraws in the visitor's language (src/i18n/).
@@ -2031,8 +2040,9 @@ export default function App() {
           worldId={currentWorld.id === "default" ? "default" : currentWorld.id}
           avatarUrl={joined.localUrl ?? joined.url}
           worldName={L(currentWorld.displayName, currentWorld.displayNameJa ?? currentWorld.displayName).split(" — ")[0]}
-          nameEn={currentWorld.displayName.split(" — ")[0]}
-          nameJa={(currentWorld.displayNameJa ?? currentWorld.displayName).split(" — ")[0]}
+          // The station's board: its name on the line in Japanese and in English (seikansen.ts).
+          nameEn={stationNames(currentWorld).en}
+          nameJa={stationNames(currentWorld).ja}
           tagline={currentWorld.tagline ? L(currentWorld.tagline, currentWorld.taglineJa ?? currentWorld.tagline) : undefined}
           onDone={() => setArrived(true)}
           onEnterVr={headsetVr ? () => void enterVR() : undefined}

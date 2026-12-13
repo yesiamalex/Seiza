@@ -67,6 +67,7 @@ import {
   YOSE,
   type NishiShop,
 } from "./nishi";
+import { playCaption, playWorldInstrument, takenAway, type Moves, type WorldInstrument } from "./worldInstruments";
 
 const WOOD = "#8a6545";
 const WOOD_DARK = "#3a2c22";
@@ -1077,12 +1078,15 @@ export function NishiScene({
   players,
   selfId,
   playGesture,
+  moves,
 }: {
   worldState: Record<string, WorldStateValue>;
   getSelfPosition: () => [number, number, number];
   players: Record<string, { posture?: string | null }>;
   selfId: string | null;
   playGesture: (name: string) => void;
+  /** How a world instrument takes you to it (worldInstruments.ts). */
+  moves?: Moves;
 }) {
   const geometry = useMemo(buildQuarter, []);
   // The whole quarter, only when you're anywhere near it.
@@ -1140,6 +1144,11 @@ export function NishiScene({
     keys.rotation.y = Math.PI / 2;
     return { worn, stands, kit, keys };
   }, []);
+  // A guitar in someone's hands is off its hook or stand (worldInstruments.ts).
+  useFrame(() => {
+    instruments.worn.forEach(({ g }, i) => (g.visible = !takenAway(`shop-wall-${i}`)));
+    instruments.stands.forEach(({ g }, i) => (g.visible = !takenAway(`shop-stand-${i}`)));
+  });
   // The dojo's practice swords, standing in their rack: the katana, without its glow.
   const swords = useMemo(
     () =>
@@ -1199,9 +1208,14 @@ export function NishiScene({
     return () => setPlaces("nishi", null);
   }, []);
 
-  // Trying an instrument: a strum, a chord, a beat, and (band mode on) it's yours.
-  const tryInstrument = (instrument: Instrument) => {
+  // Trying an instrument: a strum, a chord, a beat, and (band mode on) the
+  // one you clicked is yours to play, where it is (worldInstruments.ts).
+  const tryInstrument = (instrument: Instrument, target?: WorldInstrument) => {
     track(`try.${instrument}`, `Tried the ${instrument} (music shop)`);
+    if (target && moves && modeOn("band")) {
+      showCaption(...playCaption(playWorldInstrument(target, moves), target.kind));
+      return;
+    }
     if (instrument === "kit") [KIT.kick, KIT.hat, KIT.snare, KIT.hat].forEach((n, i) => window.setTimeout(() => playNote("kit", n), i * 230));
     else if (instrument === "keys") {
       const stop = [60, 64, 67].map((n) => holdNote("keys", n));
@@ -1382,16 +1396,16 @@ export function NishiScene({
         );
       })}
       {/* The music shop's instruments, to try. */}
-      {instruments.worn.map(({ g, w }) => (
+      {instruments.worn.map(({ g, w }, i) => (
         <group key={w.instrument}>
           <primitive object={g} />
-          <Spot at={[w.x + Math.sin(w.facing) * 0.15, G + 1.5, w.z + Math.cos(w.facing) * 0.15]} size={[0.4, 1.1, 0.6]} onClick={() => tryInstrument(w.instrument)} label={INSTRUMENT_NAMES[w.instrument]} />
+          <Spot at={[w.x + Math.sin(w.facing) * 0.15, G + 1.5, w.z + Math.cos(w.facing) * 0.15]} size={[0.4, 1.1, 0.6]} onClick={() => tryInstrument(w.instrument, { id: `shop-wall-${i}`, kind: w.instrument })} label={INSTRUMENT_NAMES[w.instrument]} />
         </group>
       ))}
-      {instruments.stands.map(({ g, x, z, kind }) => (
+      {instruments.stands.map(({ g, x, z, kind }, i) => (
         <group key={`stand-${x}`}>
           <primitive object={g} />
-          <Spot at={[x, G + 0.85, z]} size={[0.4, 1.2, 0.4]} onClick={() => tryInstrument(kind)} label={INSTRUMENT_NAMES[kind]} />
+          <Spot at={[x, G + 0.85, z]} size={[0.4, 1.2, 0.4]} onClick={() => tryInstrument(kind, { id: `shop-stand-${i}`, kind })} label={INSTRUMENT_NAMES[kind]} />
         </group>
       ))}
       <Register position={[MUSIC_COUNTER.x0 + 0.5, G + 0.99, (MUSIC_COUNTER.z0 + MUSIC_COUNTER.z1) / 2]} />
@@ -1400,9 +1414,9 @@ export function NishiScene({
         <primitive key={`sword-${i}`} object={sw} />
       ))}
       <primitive object={instruments.kit} />
-      <Spot at={[MUSIC_KIT[0], G + 0.7, MUSIC_KIT[1]]} size={[1.3, 1.2, 1.1]} onClick={() => tryInstrument("kit")} label={["ドラム", "Drum kit: try it"]} />
+      <Spot at={[MUSIC_KIT[0], G + 0.7, MUSIC_KIT[1]]} size={[1.3, 1.2, 1.1]} onClick={() => tryInstrument("kit", { id: "shop-kit", kind: "kit", at: [MUSIC_KIT[0], G, MUSIC_KIT[1]], yaw: Math.PI })} label={["ドラム", "Drum kit: try it"]} />
       <primitive object={instruments.keys} />
-      <Spot at={[MUSIC_KEYS[0], G + 0.9, MUSIC_KEYS[1]]} size={[1.1, 0.4, 0.5]} onClick={() => tryInstrument("keys")} label={["キーボード", "Keyboard: try it"]} />
+      <Spot at={[MUSIC_KEYS[0], G + 0.9, MUSIC_KEYS[1]]} size={[1.1, 0.4, 0.5]} onClick={() => tryInstrument("keys", { id: "shop-keys", kind: "keys", at: [MUSIC_KEYS[0], G, MUSIC_KEYS[1]], yaw: Math.PI / 2 })} label={["キーボード", "Keyboard: try it"]} />
       {/* SeaBurger's counter, the kissaten's, a book off the shelf, the dojo's rack. */}
       {/* SeaBurger's menu, lit over its counter. */}
       {menuBoards.map((mat, i) => (

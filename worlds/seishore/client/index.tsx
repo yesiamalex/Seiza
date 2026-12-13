@@ -51,6 +51,7 @@ import {
   type Kind,
 } from "./plan";
 import { FenceGates } from "./FenceGates";
+import { leaveIfAway } from "./worldInstruments";
 import { StationLights, TempleLights } from "./LineLights";
 import { coin, doorChime, furin, gull, omikujiShake, startFridges, startKitchen, steamWand, suzu, tonbi, type Loop } from "./sounds";
 import { FURIN_AT, Town } from "./Town";
@@ -221,6 +222,12 @@ const mayStep = (x0: number, z0: number, x1: number, z1: number) =>
   // Nor into a bus's way: they wait at the kerb for it to pass (they walked through it).
   (busNear(x0, z0, clock(), 0, 0) || !busNear(x1, z1, clock()));
 
+/** Lets go of a kit or keys you've walked away from (worldInstruments.ts). */
+function InstrumentWatch({ getSelfPosition }: { getSelfPosition: () => [number, number, number] }) {
+  useFrame(() => leaveIfAway(getSelfPosition()));
+  return null;
+}
+
 export function Scene({ warp, getSelfPosition, sit, occupiedSeatId, playGesture, faceToward, worldState, setWorldState, players, getPlayers, selfId, sendWorldMessage }: WorldSceneProps) {
   useLang();
   // The ground the railway needs, before anything is drawn on it; and Nishi-machi's, out west.
@@ -364,6 +371,8 @@ export function Scene({ warp, getSelfPosition, sit, occupiedSeatId, playGesture,
 
   // Seilter's night: who's asked where, to do and say what (SeilterBand.tsx).
   const crew = useCrewOrders();
+  // How a world instrument takes you to it (a kit's stool, the keys): worldInstruments.ts.
+  const moves = useMemo(() => ({ warp, faceToward }), [warp, faceToward]);
   // Seilter's doors, switches and requests answer your click at once (localFirst.ts).
   const [seilterState, setSeilterState] = useLocalFirst(worldState, setWorldState);
   return (
@@ -376,9 +385,10 @@ export function Scene({ warp, getSelfPosition, sit, occupiedSeatId, playGesture,
       <TemizuyaRite warp={warp} faceToward={faceToward} players={players} getPlayers={getPlayers} selfId={selfId} sendWorldMessage={sendWorldMessage} getSelfPosition={getSelfPosition} />
       <TownSounds getSelfPosition={getSelfPosition} />
       <ShopsScene />
-      <LiveHouseScene worldState={seilterState} setWorldState={setSeilterState} getSelfPosition={getSelfPosition} />
+      <LiveHouseScene worldState={seilterState} setWorldState={setSeilterState} getSelfPosition={getSelfPosition} moves={moves} />
       <SeilterNights worldState={seilterState} />
-      <NishiScene worldState={worldState} getSelfPosition={getSelfPosition} players={players} selfId={selfId} playGesture={playGesture} />
+      <NishiScene worldState={worldState} getSelfPosition={getSelfPosition} players={players} selfId={selfId} playGesture={playGesture} moves={moves} />
+      <InstrumentWatch getSelfPosition={getSelfPosition} />
       <Steam at={kitchenSteam} rise={0.7} size={0.14} opacity={0.3} />
       <Steam at={incense} rise={1.6} size={0.22} color="#d9dcd6" opacity={0.28} rate={0.6} />
       {sit && seats.map((seat) => <SeatPad key={seat.id} seat={seat} onSit={sit} occupied={occupiedSeatId === seat.id} />)}

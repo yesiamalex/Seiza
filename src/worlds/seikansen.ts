@@ -13,7 +13,7 @@ import type { PortalConfig, PortalWorld } from "../config/worldConfig";
 export const SEIZA_STOP: PortalWorld = {
   id: "seiza",
   label: "Seiza",
-  labelJa: "Seiza",
+  labelJa: "星座",
   color: "#f2d16b",
   blurb: "Where the family began: the hall, the classroom, the garden, and the beach, through Japan's seasons.",
   blurbJa: "すべての始まり。ホール、教室、庭、浜辺を日本の四季とともに。",

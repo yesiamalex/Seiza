@@ -38,4 +38,12 @@ describe("the Seikansen line", () => {
     expect(stopId("default")).toBe("seiza");
     expect(departures(SEIKANSEN).length).toBe(ids.length);
   });
+
+  it("names every station in both languages, its Japanese name in Japanese", async () => {
+    const { SEIKANSEN } = await import("./seikansen");
+    for (const stop of SEIKANSEN.worlds) {
+      expect(stop.label, stop.id).toBeTruthy();
+      expect(stop.labelJa, stop.id).toMatch(/[\u3040-\u30ff\u4e00-\u9fff]/);
+    }
+  });
 });

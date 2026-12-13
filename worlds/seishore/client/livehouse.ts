@@ -171,6 +171,13 @@ export const OUT_STAIR = { x0: -49.8, x1: -48.7, z0: 79.1, z1: 83.7, landingZ1: 
 export const outStairHeight = (z: number) => G + (UP_Y - G) * Math.max(0, Math.min(1, (z - OUT_STAIR.z0) / (OUT_STAIR.z1 - OUT_STAIR.z0)));
 /** The rehearsal room's kit (its throne; the drums before it, to +x), facing the room. */
 export const STUDIO_KIT: [number, number] = [-59.9, 85.0];
+/** The studio's keys: where their player stands, and which way they face
+ *  (an avatar's yaw: (−sin, −cos)). Into the room, toward the mic and the
+ *  kit, as a band rehearses facing each other, not the wall. The keyboard is
+ *  built 0.3 m in front of its player (band mode's buildKeyboard). */
+export const STUDIO_KEYS = { at: [-57.0, 82.7] as [number, number], yaw: 2.7 };
+/** The keyboard's middle, 0.3 m in front of its player. */
+export const STUDIO_KEYS_MID: [number, number] = [STUDIO_KEYS.at[0] - Math.sin(STUDIO_KEYS.yaw) * 0.3, STUDIO_KEYS.at[1] - Math.cos(STUDIO_KEYS.yaw) * 0.3];
 /** Its sofa along the north wall, the lobby's along the south. */
 export const STUDIO_SOFA = { x0: -56.6, x1: -54.6, z0: STUDIO.z1 - 0.7, z1: STUDIO.z1 };
 export const LOBBY_SOFA = { x0: -53.35, x1: -51.55, z0: LOBBY2.z0, z1: LOBBY2.z0 + 0.7 };
@@ -325,11 +332,13 @@ function upstairsObstacles(): Obstacle[] {
     STUDIO_LEAF_SHUT,
     EAST_LEAF_OPEN,
     EAST_LEAF_SHUT,
-    up(o(k0 - 0.2, k0 + 0.95, k1 - 0.62, k1 + 0.62)),
+    // The kit's drums (toward +x), not its stool: that's where its drummer sits.
+    up(o(k0 + 0.12, k0 + 0.95, k1 - 0.62, k1 + 0.62)),
     up(o(STUDIO.x0, STUDIO.x0 + 0.5, 82.55, 83.45)),
     up(o(STUDIO.x0, STUDIO.x0 + 0.5, 86.55, 87.45)),
     up(o(-58.4, -57.6, STUDIO.z1 - 0.55, STUDIO.z1)),
-    up(o(-57.7, -56.3, STUDIO.z0, STUDIO.z0 + 0.5)),
+    // The keys, turned with them: their keyboard's footprint, not their player's spot.
+    up({ x: STUDIO_KEYS_MID[0], z: STUDIO_KEYS_MID[1], halfX: 0.55, halfZ: 0.14, rotationY: STUDIO_KEYS.yaw }),
     up(o(-54.75, -54.05, 82.7, 83.5)),
     up(ob(STUDIO_SOFA)),
     up(ob(LOBBY_SOFA)),
@@ -392,8 +401,10 @@ function downstairsObstacles(): Obstacle[] {
     o(HALL.x0 + WALL, HALL.x0 + WALL + 0.45, 89.6, 90.9),
     o(-61.3, -60.5, 91.35, BACKSTAGE.z1),
     around([PILLAR.x, PILLAR.z], PILLAR.half),
-    around(STAGE_GEAR.kit, 0.6, 0.75),
-    around(STAGE_GEAR.keys, 0.3, 0.6),
+    // The kit's drums and the keyboard, toward the hall (+x), not their
+    // player's spot: the stool and the keys' player are free to stand at.
+    o(STAGE_GEAR.kit[0] + 0.12, STAGE_GEAR.kit[0] + 0.8, STAGE_GEAR.kit[1] - 0.75, STAGE_GEAR.kit[1] + 0.75),
+    o(STAGE_GEAR.keys[0] + 0.15, STAGE_GEAR.keys[0] + 0.45, STAGE_GEAR.keys[1] - 0.6, STAGE_GEAR.keys[1] + 0.6),
     ...STAGE_GEAR.amps.map((a) => around(a, 0.25, 0.42)),
     // The PA stacks either side of the stage's front.
     around([STAGE.x1 + 0.4, STAGE.z0 + 0.45], 0.32),

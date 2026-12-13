@@ -125,7 +125,11 @@ signs are its own; it imitates no real business.
   from in front of it; a few regulars come down the stairs with light
   sticks. Everyone has a line or two along the way, and Akane's lyrics show
   as she sings. Everyone in the world sees the same show. Click anything on the stage to try it; with band mode on, it's
-  yours to play. Inspired by Shimokitazawa's basement live houses, with its
+  yours to play, where it is: at the kit you sit on its stool, at the keys
+  you stand at them, and a guitar or bass comes off its stand into your
+  hands, the stand left empty for everyone till you put it down, as the
+  music shop's and the rehearsal studio's do too
+  (`client/worldInstruments.ts`). Inspired by Shimokitazawa's basement live houses, with its
   own name (a pun on "Sei"), signs, bands and people.
 - **The chairlift** (the base world's now, `src/scene/lift/`, in every built-in world the mountain stands in): from past the
   meadow's north end up Mt. Makiling, nearly to the summit, over three

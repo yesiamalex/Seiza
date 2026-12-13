@@ -976,6 +976,7 @@ export function BandLayer({ selfId, players, editMode, selfSeated }: BandLayerPr
         m.color = event.color;
         m.waving = event.waving;
         m.pair = event.pair;
+        m.from = event.from;
         return;
       }
       const heldKey = `${from}:${event.note}`;
@@ -1086,7 +1087,7 @@ export function BandLayer({ selfId, players, editMode, selfSeated }: BandLayerPr
     const me = band.get();
     const seen = new Set<string>();
 
-    const tend = (key: string, instrument: Instrument | null, color: number, waving: boolean, pair: boolean, note: Note, prev: Note) => {
+    const tend = (key: string, instrument: Instrument | null, color: number, waving: boolean, pair: boolean, note: Note, prev: Note, from: string | null = null) => {
       const vrm = getAddonAvatar(key);
       if (!vrm) return;
       const rig = rigFor(vrm);
@@ -1201,6 +1202,14 @@ export function BandLayer({ selfId, players, editMode, selfSeated }: BandLayerPr
         }
       }
 
+      // Played at one in the world (a kit, keys, anything on a stand): its
+      // copy in front of them stays (its layout's what the hands play) but
+      // unseen, so the one in the room is the one they're playing. A worn
+      // one taken off a stand is still drawn: it's in their hands now.
+      if (holder.prop && instrument && !isWorn(instrument) && instrument !== "violin" && instrument !== "lightstick" && instrument !== "shaker") {
+        holder.prop.visible = !from;
+      }
+
       // Light up what was just played.
       const octave = key === LOCAL_AVATAR ? me.octave : 0;
       if (holder.flash && instrument && note) {
@@ -1271,8 +1280,8 @@ export function BandLayer({ selfId, players, editMode, selfSeated }: BandLayerPr
       poseHands(rig, holder.overlay, draw("right"), both ? draw("left") : null, holder.weight);
     };
 
-    tend(LOCAL_AVATAR, me.instrument, me.color, me.waving, me.pair, localNote.note, localNote.prev);
-    for (const [id, m] of remoteMusicians) if (m.instrument || holders.has(id)) tend(id, m.instrument, m.color, m.waving, m.pair, m.note, m.prev);
+    tend(LOCAL_AVATAR, me.instrument, me.color, me.waving, me.pair, localNote.note, localNote.prev, me.from);
+    for (const [id, m] of remoteMusicians) if (m.instrument || holders.has(id)) tend(id, m.instrument, m.color, m.waving, m.pair, m.note, m.prev, m.from);
     for (const [key, holder] of holders) {
       if (seen.has(key)) continue;
       release(holder);

@@ -1,5 +1,7 @@
 # 🌸 [Seiza](https://home.seiza.cc)
 
+English · [日本語](README.ja.md)
+
 [Seiza](https://home.seiza.cc) is a small 3D world that people can walk around in together from a web
 browser. It runs entirely on your own Cloudflare account, not on a server
 that someone else operates.

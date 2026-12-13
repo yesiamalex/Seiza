@@ -75,6 +75,8 @@ import {
   STUDIO_DOOR_HEIGHT,
   STUDIO_DOOR_KEY,
   STUDIO_KIT,
+  STUDIO_KEYS,
+  STUDIO_KEYS_MID,
   STUDIO_LEAF_OPEN,
   STUDIO_LEAF_SHUT,
   STUDIO_SOFA,
@@ -86,6 +88,7 @@ import {
   UP_Y,
   WALL,
 } from "./livehouse";
+import { takenAway, type WorldInstrument } from "./worldInstruments";
 
 const CHARCOAL = "#2b2725";
 const OXIDE = "#6e2f25";
@@ -268,7 +271,13 @@ function buildUpstairs() {
   // (Under the keys themselves: they sit 0.3 m in front of where their player stands.)
   // Its X tops out just under the keyboard's underside (0.58 m: band mode's
   // keyboard sits at 0.6); up to 0.72 it ran through the keys.
-  for (const s of [-1, 1]) room.bar([-57.0 + s * 0.35, UP_Y, S.z0 + 0.2], [-57.0 - s * 0.35, UP_Y + 0.565, S.z0 + 0.2], 0.015, STEEL);
+  {
+    // Its X along the keyboard, turned with it (STUDIO_KEYS).
+    const [cx, cz] = STUDIO_KEYS_MID;
+    const wx = Math.cos(STUDIO_KEYS.yaw);
+    const wz = -Math.sin(STUDIO_KEYS.yaw);
+    for (const s of [-1, 1]) room.bar([cx + s * 0.35 * wx, UP_Y, cz + s * 0.35 * wz], [cx - s * 0.35 * wx, UP_Y + 0.565, cz - s * 0.35 * wz], 0.015, STEEL);
+  }
   // Mic stands round the room, their booms toward the kit.
   for (const [x, z] of [
     [-57.4, 85.0],
@@ -616,7 +625,7 @@ function setAmbient(map: THREE.DataTexture, color: THREE.Color) {
   map.needsUpdate = true;
 }
 
-export function SeilterUpstairs({ worldState, setWorldState, onTry }: { worldState: Record<string, WorldStateValue>; setWorldState?: (key: string, value: WorldStateValue) => void; onTry: (instrument: Instrument | "mic") => void }) {
+export function SeilterUpstairs({ worldState, setWorldState, onTry }: { worldState: Record<string, WorldStateValue>; setWorldState?: (key: string, value: WorldStateValue) => void; onTry: (instrument: Instrument | "mic", target?: WorldInstrument) => void }) {
   const practice = studioShut(worldState);
   const outShut = eastShut(worldState);
   const ceilingOn = upLightOn(worldState, UP_LIGHTS.studio);
@@ -787,9 +796,10 @@ export function SeilterUpstairs({ worldState, setWorldState, onTry }: { worldSta
     kit.position.set(STUDIO_KIT[0], UP_Y, STUDIO_KIT[1]);
     kit.rotation.y = -Math.PI / 2;
     const keys = buildKeyboard();
-    // Their player stands here; the keys are built 0.3 m in front (−z), so
-    // this keeps them 0.2 m off the wall (at 0.3 they were in it).
-    keys.position.set(-57.0, UP_Y, STUDIO.z0 + 0.5);
+    // Their player stands here, facing the band (STUDIO_KEYS); the keys
+    // are built 0.3 m in front of them.
+    keys.position.set(STUDIO_KEYS.at[0], UP_Y, STUDIO_KEYS.at[1]);
+    keys.rotation.y = STUDIO_KEYS.yaw;
     const guitar = buildOnDisplay("electric", "stand");
     guitar.position.set(STUDIO.x0 + 0.6, UP_Y, 82.4);
     guitar.rotation.y = Math.PI / 2;
@@ -805,6 +815,11 @@ export function SeilterUpstairs({ worldState, setWorldState, onTry }: { worldSta
     for (const g of all) g.traverse((o) => (o.userData.navIgnore = true));
     return all;
   }, []);
+  // A guitar or bass in someone's hands is off its stand (worldInstruments.ts).
+  useFrame(() => {
+    gear[2].visible = !takenAway("studio-guitar");
+    gear[3].visible = !takenAway("studio-bass");
+  });
 
   const nav = { navIgnore: true };
   const S = STUDIO;
@@ -864,10 +879,10 @@ export function SeilterUpstairs({ worldState, setWorldState, onTry }: { worldSta
         <LightSwitch on={lobbyOn} onToggle={flip(UP_LIGHTS.lobby)} />
       </group>
       {/* Try what's there, as on the stage. */}
-      <Spot at={[STUDIO_KIT[0] + 0.45, UP_Y + 0.7, STUDIO_KIT[1]]} size={[1.2, 1.2, 1.3]} onClick={() => onTry("kit")} label={["ドラム", "Drums: play a beat"]} />
-      <Spot at={[-57.0, UP_Y + 0.9, S.z0 + 0.25]} size={[1.1, 0.4, 0.5]} onClick={() => onTry("keys")} label={["キーボード", "Keys: play a chord"]} />
-      <Spot at={[S.x0 + 0.6, UP_Y + 0.75, 82.4]} size={[0.45, 1.1, 0.4]} onClick={() => onTry("electric")} label={["ギター", "Guitar: play a riff"]} />
-      <Spot at={[S.x0 + 0.6, UP_Y + 0.8, 87.6]} size={[0.45, 1.2, 0.4]} onClick={() => onTry("bass")} label={["ベース", "Bass: play a line"]} />
+      <Spot at={[STUDIO_KIT[0] + 0.45, UP_Y + 0.7, STUDIO_KIT[1]]} size={[1.2, 1.2, 1.3]} onClick={() => onTry("kit", { id: "studio-kit", kind: "kit", at: [STUDIO_KIT[0], UP_Y, STUDIO_KIT[1]], yaw: -Math.PI / 2 })} label={["ドラム", "Drums: play a beat"]} />
+      <Spot at={[STUDIO_KEYS_MID[0], UP_Y + 0.9, STUDIO_KEYS_MID[1]]} size={[0.9, 0.4, 0.9]} onClick={() => onTry("keys", { id: "studio-keys", kind: "keys", at: [STUDIO_KEYS.at[0], UP_Y, STUDIO_KEYS.at[1]], yaw: STUDIO_KEYS.yaw })} label={["キーボード", "Keys: play a chord"]} />
+      <Spot at={[S.x0 + 0.6, UP_Y + 0.75, 82.4]} size={[0.45, 1.1, 0.4]} onClick={() => onTry("electric", { id: "studio-guitar", kind: "electric" })} label={["ギター", "Guitar: play a riff"]} />
+      <Spot at={[S.x0 + 0.6, UP_Y + 0.8, 87.6]} size={[0.45, 1.2, 0.4]} onClick={() => onTry("bass", { id: "studio-bass", kind: "bass" })} label={["ベース", "Bass: play a line"]} />
       <Spot at={[-57.65, UP_Y + 1.5, 85.0]} size={[0.4, 0.4, 0.4]} onClick={() => onTry("mic")} label={["マイク", "Mic check"]} />
       {/* The doors: the rehearsal room's (soundproof), the stair's. */}
       <SoundDoor hinge={[(STUDIO_WALLS.between.x0 + STUDIO_WALLS.between.x1) / 2, UP_Y, STUDIO_DOOR[0]]} width={STUDIO_DOOR[1] - STUDIO_DOOR[0]} height={STUDIO_DOOR_HEIGHT} turn={-Math.PI / 2} swing={1} shut={practice} stickers={71} onToggle={() => setWorldState?.(STUDIO_DOOR_KEY, practice ? "open" : "shut")} />

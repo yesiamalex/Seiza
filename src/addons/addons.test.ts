@@ -228,8 +228,11 @@ describe("band events", () => {
   });
 
   it("reads only well-formed events", () => {
-    expect(parseBandEvent({ k: "lo", i: "guitar", c: 2, wv: 0 })).toEqual({ k: "lo", instrument: "guitar", color: 2, waving: false, pair: false });
-    expect(parseBandEvent({ k: "lo", i: "lightstick", c: 1, wv: 1, p2: 1 })).toEqual({ k: "lo", instrument: "lightstick", color: 1, waving: true, pair: true });
+    expect(parseBandEvent({ k: "lo", i: "guitar", c: 2, wv: 0 })).toEqual({ k: "lo", instrument: "guitar", color: 2, waving: false, pair: false, from: null });
+    expect(parseBandEvent({ k: "lo", i: "lightstick", c: 1, wv: 1, p2: 1 })).toEqual({ k: "lo", instrument: "lightstick", color: 1, waving: true, pair: true, from: null });
+    // Played at one in the world: its id, if it's a plain one.
+    expect(parseBandEvent({ k: "lo", i: "kit", c: 0, fr: "studio-kit" })).toMatchObject({ instrument: "kit", from: "studio-kit" });
+    expect(parseBandEvent({ k: "lo", i: "kit", c: 0, fr: "<script>" })).toMatchObject({ instrument: "kit", from: null });
     expect(parseBandEvent({ k: "lo", i: "theremin", c: 2 })).toBeNull();
     expect(parseBandEvent({ k: "n", n: "C" })).toBeNull();
     expect(parseBandEvent({ k: "n", n: 61.4 })).toEqual({ k: "n", note: 61, hold: false });

@@ -28,9 +28,17 @@ export interface LocalMusician {
   chord: number;
   /** The bass slapped and popped, not plucked. */
   slap: boolean;
+  /** Where it came from, when it's one in the world (a world's id for it:
+   *  "studio-kit", "shop-wall-2"): a kit or keys played where they stand,
+   *  so no copy is drawn in front of their player; a guitar taken off its
+   *  stand, so the stand stands empty till it's put down. */
+  from: string | null;
 }
 
-export const band = createStore<LocalMusician>({ instrument: null, color: 0, waving: false, pair: false, playing: false, octave: 0, menuOpen: false, chord: 0, slap: false });
+export const band = createStore<LocalMusician>({ instrument: null, color: 0, waving: false, pair: false, playing: false, octave: 0, menuOpen: false, chord: 0, slap: false, from: null });
+
+/** A world instrument's id: lower-case letters, digits and dashes. */
+const SOURCE_ID = /^[a-z0-9-]{1,40}$/;
 /** Slap (and pop) the bass, or pluck it. */
 export function setSlap(slap: boolean) {
   band.set((s) => ({ ...s, slap }));
@@ -45,6 +53,8 @@ export interface RemoteMusician {
    *  at once take a hand each). */
   note: { n: number; at: number } | null;
   prev: { n: number; at: number } | null;
+  /** The world instrument it is (LocalMusician's from). */
+  from: string | null;
 }
 export const remoteMusicians = new Map<string, RemoteMusician>();
 /** This visitor's own last note, for their hands. */
@@ -54,15 +64,28 @@ export const localNote = { note: null as { n: number; at: number } | null, prev:
 export const tapped = { at: -Infinity };
 
 export function announceBand() {
-  const { instrument, color, waving, pair } = band.get();
-  sendAddonEvent("band", { k: "lo", i: instrument ?? "", c: color, wv: waving ? 1 : 0, ...(pair ? { p2: 1 } : {}) });
+  const { instrument, color, waving, pair, from } = band.get();
+  sendAddonEvent("band", { k: "lo", i: instrument ?? "", c: color, wv: waving ? 1 : 0, ...(pair ? { p2: 1 } : {}), ...(instrument && from ? { fr: from } : {}) });
 }
 
-export function setInstrument(instrument: Instrument | null) {
+/**
+ * The world instruments in use, and by whom ("local" for this visitor):
+ * a stand left empty while its guitar is held, a kit or keys someone's at.
+ * Read each frame by a world that has them; a few map lookups.
+ */
+export function instrumentsInUse(): Map<string, string> {
+  const used = new Map<string, string>();
+  const me = band.get();
+  if (me.instrument && me.from) used.set(me.from, "local");
+  for (const [id, m] of remoteMusicians) if (m.instrument && m.from) used.set(m.from, id);
+  return used;
+}
+
+export function setInstrument(instrument: Instrument | null, from: string | null = null) {
   releaseAll();
   // The violin's recorded notes, fetched once it's picked, so the first bow sounds real.
   if (instrument === "violin") preloadViolin();
-  band.set((s) => ({ ...s, instrument, chord: 0, playing: instrument !== null && instrument !== "lightstick" ? s.playing : false, waving: instrument === "lightstick" && s.waving }));
+  band.set((s) => ({ ...s, instrument, from: instrument && from && SOURCE_ID.test(from) ? from : null, chord: 0, playing: instrument !== null && instrument !== "lightstick" ? s.playing : false, waving: instrument === "lightstick" && s.waving }));
   announceBand();
 }
 
@@ -89,7 +112,7 @@ export function setPlaying(playing: boolean) {
 
 export function resetBand() {
   releaseAll();
-  band.set((s) => ({ ...s, instrument: null, waving: false, playing: false }));
+  band.set((s) => ({ ...s, instrument: null, from: null, waving: false, playing: false }));
   remoteMusicians.clear();
   localNote.note = null;
   localNote.prev = null;
@@ -192,7 +215,7 @@ export function validNote(instrument: Instrument, note: number) {
 
 export type BandEvent =
   | { k: "hi" }
-  | { k: "lo"; instrument: Instrument | null; color: number; waving: boolean; pair: boolean }
+  | { k: "lo"; instrument: Instrument | null; color: number; waving: boolean; pair: boolean; from: string | null }
   | { k: "n"; note: number; hold: boolean; slap?: boolean }
   | { k: "f"; note: number };
 
@@ -202,7 +225,8 @@ export function parseBandEvent(data: AddonEvent): BandEvent | null {
     const instrument = data.i === "" ? null : oneOf(data.i, INSTRUMENTS);
     const color = readNumber(data.c, 0, LIGHT_COLORS.length - 1);
     if ((instrument === null && data.i !== "") || color === null) return null;
-    return { k: "lo", instrument, color: Math.round(color), waving: data.wv === 1, pair: data.p2 === 1 };
+    const from = typeof data.fr === "string" && SOURCE_ID.test(data.fr) ? data.fr : null;
+    return { k: "lo", instrument, color: Math.round(color), waving: data.wv === 1, pair: data.p2 === 1, from };
   }
   if (data.k === "n" || data.k === "f") {
     const note = readNumber(data.n, 0, 127);
@@ -214,6 +238,6 @@ export function parseBandEvent(data: AddonEvent): BandEvent | null {
 
 export function musicianOf(id: string): RemoteMusician {
   let m = remoteMusicians.get(id);
-  if (!m) remoteMusicians.set(id, (m = { instrument: null, color: 0, waving: false, pair: false, note: null, prev: null }));
+  if (!m) remoteMusicians.set(id, (m = { instrument: null, color: 0, waving: false, pair: false, note: null, prev: null, from: null }));
   return m;
 }

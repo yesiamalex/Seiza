@@ -122,6 +122,7 @@ import {
   WALL,
   type LightGroup,
 } from "./livehouse";
+import { playCaption, playWorldInstrument, takenAway, type Moves, type WorldInstrument } from "./worldInstruments";
 
 /** The house's palette: walls a warm charcoal (flat black swallowed every
  *  edge), the slab over them near black, steel a gunmetal; oxide red and
@@ -3740,10 +3741,13 @@ export function LiveHouseScene({
   worldState,
   setWorldState,
   getSelfPosition,
+  moves,
 }: {
   worldState: Record<string, WorldStateValue>;
   setWorldState?: (key: string, value: WorldStateValue) => void;
   getSelfPosition?: () => [number, number, number];
+  /** How a world instrument takes you to it (worldInstruments.ts). */
+  moves?: Moves;
 }) {
   const area = useRef<THREE.Group>(null);
   useDrawDistance(area, [(HALL.x0 + HALL.x1) / 2, (HALL.z0 + HALL.z1) / 2], 70);
@@ -4015,7 +4019,10 @@ export function LiveHouseScene({
   useFrame(() => {
     // While the band's up there, they've their own instruments: the stage's stand aside.
     const taken = bandOnStage.current;
-    gear.kit.visible = gear.guitar.visible = gear.bass.visible = !taken;
+    gear.kit.visible = !taken;
+    // A guitar or bass in someone's hands is off its stand (worldInstruments.ts).
+    gear.guitar.visible = !taken && !takenAway("stage-guitar");
+    gear.bass.visible = !taken && !takenAway("stage-bass");
     const night = lampNeed();
     lampLevel.current = (outsideOn ? 4 : 0) * night;
     const day = 0.75 + 0.25 * night;
@@ -4048,7 +4055,19 @@ export function LiveHouseScene({
   });
 
   // Trying what's on the stage: a beat, a chord, a riff, a mic check.
-  const tryOnStage = (instrument: Instrument | "mic") => {
+  // With band mode on, `target` is played where it is (worldInstruments.ts).
+  const tryOnStage = (instrument: Instrument | "mic", target?: WorldInstrument) => {
+    if (target && worldState["mode.band"] === true && instrument !== "mic") {
+      if (target.id.startsWith("stage-") && bandOnStage.current) {
+        showCaption("演奏中です", "The band's playing: after the song", 4);
+        return;
+      }
+      if (moves) {
+        track(`livehouse.${instrument}`, `Played the ${instrument} at Seilter`);
+        showCaption(...playCaption(playWorldInstrument(target, moves), target.kind));
+        return;
+      }
+    }
     track(`livehouse.${instrument}`, instrument === "mic" ? "Checked the mic on Seilter's stage" : `Played the ${instrument} on Seilter's stage`);
     if (instrument === "mic") {
       showCaption("マイクチェック、ワン、ツー", "Mic check, one, two");
@@ -4301,10 +4320,10 @@ export function LiveHouseScene({
         <MirrorBall map={materials.textures.mirror} on={stageOn} />
         <Haze on={stageOn} />
       </group>
-      <Spot at={[STAGE_GEAR.kit[0], STAGE_Y + 0.7, STAGE_GEAR.kit[1]]} size={[1.1, 1.2, 1.3]} onClick={() => tryOnStage("kit")} label={["ドラム", "Drums: play a beat"]} />
-      <Spot at={[STAGE_GEAR.keys[0], STAGE_Y + 0.9, STAGE_GEAR.keys[1]]} size={[0.5, 0.4, 1.1]} onClick={() => tryOnStage("keys")} label={["キーボード", "Keys: play a chord"]} />
-      <Spot at={[STAGE_GEAR.guitar[0], STAGE_Y + 0.75, STAGE_GEAR.guitar[1]]} size={[0.4, 1.1, 0.45]} onClick={() => tryOnStage("electric")} label={["ギター", "Guitar: play a riff"]} />
-      <Spot at={[STAGE_GEAR.bass[0], STAGE_Y + 0.8, STAGE_GEAR.bass[1]]} size={[0.4, 1.2, 0.45]} onClick={() => tryOnStage("bass")} label={["ベース", "Bass: play a line"]} />
+      <Spot at={[STAGE_GEAR.kit[0], STAGE_Y + 0.7, STAGE_GEAR.kit[1]]} size={[1.1, 1.2, 1.3]} onClick={() => tryOnStage("kit", { id: "stage-kit", kind: "kit", at: [STAGE_GEAR.kit[0], STAGE_Y, STAGE_GEAR.kit[1]], yaw: -Math.PI / 2 })} label={["ドラム", "Drums: play a beat"]} />
+      <Spot at={[STAGE_GEAR.keys[0], STAGE_Y + 0.9, STAGE_GEAR.keys[1]]} size={[0.5, 0.4, 1.1]} onClick={() => tryOnStage("keys", { id: "stage-keys", kind: "keys", at: [STAGE_GEAR.keys[0], STAGE_Y, STAGE_GEAR.keys[1]], yaw: -Math.PI / 2 })} label={["キーボード", "Keys: play a chord"]} />
+      <Spot at={[STAGE_GEAR.guitar[0], STAGE_Y + 0.75, STAGE_GEAR.guitar[1]]} size={[0.4, 1.1, 0.45]} onClick={() => tryOnStage("electric", { id: "stage-guitar", kind: "electric" })} label={["ギター", "Guitar: play a riff"]} />
+      <Spot at={[STAGE_GEAR.bass[0], STAGE_Y + 0.8, STAGE_GEAR.bass[1]]} size={[0.4, 1.2, 0.45]} onClick={() => tryOnStage("bass", { id: "stage-bass", kind: "bass" })} label={["ベース", "Bass: play a line"]} />
       <Spot at={[STAGE_GEAR.mics[1][0] - 0.3, STAGE_Y + 1.5, STAGE_GEAR.mics[1][1]]} size={[0.4, 0.4, 0.4]} onClick={() => tryOnStage("mic")} label={["マイク", "Mic check"]} />
 
       {/* Real light where it counts, beside the ones above: the stair's tubes, and the door at night. */}
