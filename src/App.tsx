@@ -1587,7 +1587,7 @@ export default function App() {
   // The room modes' choices (weapons, elements, instruments), for the
   // headset menu: what their buttons on the flat control bar offer.
   // Editors and admins also get the switches that turn the modes on.
-  const addonXrSections = useAddonXrSections(worldState, { allowed: (canEditWorld || isAdmin) && connected, setWorldState });
+  const addonXrSections = useAddonXrSections(worldState, { allowed: (canEditWorld || isAdmin) && connected, setWorldState }, xrSessionActive);
   const fishingXrSections = useFishingXrSections();
   const sorbetesXrSections = useSorbetesXrSections();
   const seinabiXrSections = useSeinabiXrSections(canEditWorld && connected);

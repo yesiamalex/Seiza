@@ -32,3 +32,14 @@ export function createStore<T>(initial: T): Store<T> {
 export function useStore<T>(store: Store<T>): T {
   return useSyncExternalStore(store.subscribe, store.get, store.get);
 }
+
+/**
+ * One field of a store, re-rendering only when that field changes. For a
+ * component high up (App itself): a chord changing on a guitar, or a ride's
+ * speed five times a second, would otherwise re-render the whole page.
+ * `select` must return a primitive (compared with Object.is).
+ */
+export function useStoreField<T, S extends string | number | boolean | null | undefined>(store: Store<T>, select: (value: T) => S): S {
+  const read = () => select(store.get());
+  return useSyncExternalStore(store.subscribe, read, read);
+}

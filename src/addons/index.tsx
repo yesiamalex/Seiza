@@ -8,7 +8,7 @@ import { fantasy, setElement, setWeapon } from "./fantasy/combat";
 import { record } from "./fantasy/record";
 import { ELEMENT_LABELS, ELEMENTS, WEAPON_SPECS, WEAPONS } from "./fantasy/weapons";
 import { INSTRUMENT_LABELS, INSTRUMENTS, isStand, LIGHT_COLORS } from "./band/instruments";
-import { useStore } from "./store";
+import { useStore, useStoreField } from "./store";
 import type { XrHudSection } from "../xr/hud/hudPanel";
 import { band, setInstrument, setLightColor, setPair, setSlap, tapped } from "./band/band";
 import { MODE_ACCENTS, ModeSwitch } from "./ui";
@@ -216,13 +216,13 @@ export function RoomModes({ worldState, setWorldState, disabled }: { worldState:
 /** Whether this visitor has a stand out (a drum pad, keys, a kit): it
  *  stands where they set it up, so they stay at it (PlayerRig's rooted). */
 export function useAddonRooted(worldState: WorldState) {
-  const { instrument } = useStore(band);
+  const instrument = useStoreField(band, (b) => b.instrument);
   return on(worldState, "band") && isStand(instrument);
 }
 
 /** On a ride: how many times walking pace the thumbstick goes (PlayerRig). */
 export function useAddonRideScale(worldState: WorldState) {
-  const { vehicle } = useStore(ride);
+  const vehicle = useStoreField(ride, (r) => r.vehicle);
   return on(worldState, "exer") && vehicle ? VEHICLE_SPECS[vehicle].speed : 1;
 }
 
@@ -254,20 +254,37 @@ export interface XrModeSwitches {
  * The room modes in a headset's menu (src/xr/hud): what the flat screen's
  * Fantasy and Band buttons offer, as the menu's own sections, and for an
  * editor or admin the switches that turn the modes on, so nobody has to
- * take the headset off to start a fight or a band. Re-renders with either
- * mode's state, so the chosen one stays lit.
+ * take the headset off to start a fight or a band. Re-renders with what
+ * the menu shows (the chosen one stays lit), and only that: App holds this,
+ * so a guitar's chord changing, a sword's charge filling, or a ride's speed
+ * would otherwise re-render the whole page each time. The ride's speed and
+ * distance only count with a headset on (`inHeadset`), where they're read.
  */
-export function useAddonXrSections(worldState: WorldState, switches?: XrModeSwitches): XrHudSection[] {
+export function useAddonXrSections(worldState: WorldState, switches?: XrModeSwitches, inHeadset = true): XrHudSection[] {
   useLang();
-  const fighter = useStore(fantasy);
-  const musician = useStore(band);
+  const fighter = {
+    weapon: useStoreField(fantasy, (f) => f.weapon),
+    element: useStoreField(fantasy, (f) => f.element),
+  };
+  const musician = {
+    instrument: useStoreField(band, (b) => b.instrument),
+    pair: useStoreField(band, (b) => b.pair),
+    color: useStoreField(band, (b) => b.color),
+    slap: useStoreField(band, (b) => b.slap),
+    octave: useStoreField(band, (b) => b.octave),
+  };
   const rows = useStore(record);
   const sections: XrHudSection[] = [];
   const fantasyOn = on(worldState, "fantasy");
   const bandOn = on(worldState, "band");
   const exerOn = on(worldState, "exer");
   const petOn = on(worldState, "pet");
-  const rider = useStore(ride);
+  // Speed in whole km/h and distance in whole metres, as shown.
+  const rider = {
+    vehicle: useStoreField(ride, (r) => r.vehicle),
+    speed: useStoreField(ride, (r) => (inHeadset ? Math.round(r.speed * 3.6) / 3.6 : 0)),
+    distance: useStoreField(ride, (r) => (inHeadset ? Math.round(r.distance) : 0)),
+  };
   const owner = useStore(pet);
   if (switches?.allowed) {
     const toggle = (mode: AddonMode, now: boolean) => () => switches.setWorldState(addonModeKey(mode), !now);

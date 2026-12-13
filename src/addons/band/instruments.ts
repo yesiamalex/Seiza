@@ -850,21 +850,45 @@ export function warmNote(instrument: Instrument, note: number) {
   }
 }
 
-/** Warms the strings, so the first strum doesn't stall a frame. */
+/** How long a frame may spend warming the strings (ms). */
+const WARM_MS_PER_FRAME = 2;
+/** The strings still to warm, while prepareGuitar's at it. */
+let warming: (() => void)[] | null = null;
+
+/**
+ * Warms the strings, so the first strum doesn't stall a frame: a couple of
+ * milliseconds' worth a frame (at least one string), over a second or two.
+ * All at once was 150 ms and more in the frame Band mode came on, for
+ * everyone in the room together (and for each who joined a room with it
+ * on). A string struck before its turn is made then, and kept, as before.
+ */
 export function prepareGuitar() {
   const output = sfxOutput();
-  if (!output) return;
+  if (!output || warming) return;
+  const ctx = output.ctx;
+  const jobs: (() => void)[] = [];
+  const add = (midi: number, options?: Pluck) => jobs.push(() => pluck(ctx, midi, options));
   for (const chord of CHORDS) {
-    for (const midi of chord.notes) pluck(output.ctx, midi);
-    pluck(output.ctx, chord.root, { sustain: 0.8, soft: 0.6 });
+    for (const midi of chord.notes) add(midi);
+    add(chord.root, { sustain: 0.8, soft: 0.6 });
   }
-  for (const e of ELECTRIC) for (const midi of e.notes) pluck(output.ctx, midi, { sustain: e.notes.length === 1 ? 1.2 : 0.4 });
-  for (const chord of UKULELE) for (const midi of chord) pluck(output.ctx, midi, NYLON);
+  for (const e of ELECTRIC) for (const midi of e.notes) add(midi, { sustain: e.notes.length === 1 ? 1.2 : 0.4 });
+  for (const chord of UKULELE) for (const midi of chord) add(midi, NYLON);
   // And every string a pick can sound, each the way its instrument plucks.
   for (const kind of WORN)
     for (let chord = 0; chord < CHORDS.length; chord++)
       for (let string = 0; string < STRINGS[kind]; string++) {
         const midi = pickedMidi(kind, chord, string);
-        if (midi !== null) pluck(output.ctx, midi, kind === "bass" ? { sustain: 0.8, soft: 0.6 } : kind === "electric" ? { sustain: 1.2 } : kind === "ukulele" ? NYLON : {});
+        if (midi !== null) add(midi, kind === "bass" ? { sustain: 0.8, soft: 0.6 } : kind === "electric" ? { sustain: 1.2 } : kind === "ukulele" ? NYLON : {});
       }
+  warming = jobs;
+  let next = 0;
+  const later = typeof requestAnimationFrame === "function" ? requestAnimationFrame : (f: () => void) => setTimeout(f, 16);
+  const step = () => {
+    const until = performance.now() + WARM_MS_PER_FRAME;
+    for (let k = 0; next < jobs.length && (k === 0 || performance.now() < until); k++) jobs[next++]();
+    if (next < jobs.length) later(step);
+    else warming = null;
+  };
+  later(step);
 }
