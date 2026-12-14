@@ -93,7 +93,9 @@ const CAMERA_CONSTRAINTS: MediaStreamConstraints = {
  */
 const SCREEN_CONSTRAINTS = {
   audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, suppressLocalAudioPlayback: false },
-  video: { width: { max: 1280 }, height: { max: 720 }, frameRate: { ideal: 8, max: 15 } },
+  // Up to 20 a second for something moving (see screenFramerate): a still
+  // screen gives a frame only when it changes, so this costs nothing then.
+  video: { width: { max: 1280 }, height: { max: 720 }, frameRate: { ideal: 15, max: 20 } },
   // Chrome and Edge: offer "Share system audio" for a whole screen, and
   // leave Seiza's own tab off the list (sharing it shows the share inside itself).
   systemAudio: "include",
@@ -136,6 +138,45 @@ const RELAYED_SCREEN_MAX_BITRATE = 600_000;
 // dropped, voice and the room too, the share itself last.
 const SCREEN_UPLOAD_BUDGET = 3_500_000;
 const SCREEN_MIN_BITRATE = 150_000;
+
+/**
+ * What a share is showing, as the encoder should treat it. "detail" (slides,
+ * a document, code): sharp, and frames dropped first when the connection is
+ * tight. "motion" (a video, a demo, scrolling, a game): smooth, and
+ * sharpness given up first. Every share was "detail" at 8 frames a second,
+ * so anything moving came out as a slideshow. Told apart by how many new
+ * frames the capture gives (a still screen gives next to none): see
+ * nextScreenMode.
+ */
+export type ScreenMode = "detail" | "motion";
+/** New frames a second, captured, that mean it's moving, and that mean it's
+ *  still; and how many readings (2 s apart) in a row it takes to switch,
+ *  so a slide change or a moment's pause doesn't flip it. */
+const MOVING_FPS = 8;
+const STILL_FPS = 3;
+const TO_MOTION_READINGS = 2;
+const TO_DETAIL_READINGS = 3;
+/** The share's mode after this reading (`recent`: the latest readings,
+ *  newest last). */
+export function nextScreenMode(mode: ScreenMode, recent: readonly number[]): ScreenMode {
+  if (mode === "detail") {
+    const last = recent.slice(-TO_MOTION_READINGS);
+    return last.length === TO_MOTION_READINGS && last.every((fps) => fps >= MOVING_FPS) ? "motion" : "detail";
+  }
+  const last = recent.slice(-TO_DETAIL_READINGS);
+  return last.length === TO_DETAIL_READINGS && last.every((fps) => fps <= STILL_FPS) ? "detail" : "motion";
+}
+/**
+ * The most frames a second a share sends each viewer. Moving, as smooth as
+ * a few viewers can take, less as more watch: each viewer's device puts
+ * every frame onto the wall (a 720p frame is 3.7 MB to the GPU), and the
+ * presenter's upload is split between them (SCREEN_UPLOAD_BUDGET). Still,
+ * 15 is plenty: it only sends a frame when something changes.
+ */
+export function screenFramerate(mode: ScreenMode, viewers: number): number {
+  if (mode === "detail") return 15;
+  return viewers <= 3 ? 20 : viewers <= 8 ? 15 : 10;
+}
 const CAMERA_UPLOAD_BUDGET = 1_500_000;
 const CAMERA_MIN_BITRATE = 60_000;
 
@@ -451,6 +492,13 @@ export function useRealtimeMedia({ selfId, players, sendSignal, presenters = NO_
   const megaphoneRef = useRef(false);
   const [devices, setDevices] = useState<MediaDeviceInfo[]>([]);
   const [selectedDeviceId, setSelectedDeviceId] = useState<string | null>(null);
+  /** Bumped whenever the mic's track is swapped, for what listens to it. */
+  const [micTrackVersion, setMicTrackVersion] = useState(0);
+  /** A mic swap underway, so two (a device change fires several events)
+   *  don't run at once and leave the second's track unsent. */
+  const swapRef = useRef<Promise<void>>(Promise.resolve());
+  /** Asked for by the microphone list (an id), or the system's default (""). */
+  const chosenDeviceRef = useRef("");
   const [speakingLevels, setSpeakingLevels] = useState<Record<string, number>>({});
   const [localSpeakingLevel, setLocalSpeakingLevel] = useState(0);
   const [localSpeaking, setLocalSpeaking] = useState(false);
@@ -473,6 +521,8 @@ export function useRealtimeMedia({ selfId, players, sendSignal, presenters = NO_
   const micStreamRef = useRef<MediaStream | null>(null);
   const cameraStreamRef = useRef<MediaStream | null>(null);
   const screenStreamRef = useRef<MediaStream | null>(null);
+  /** What the share is showing (ScreenMode), as last read. */
+  const screenModeRef = useRef<ScreenMode>("detail");
   const audioContextRef = useRef<AudioContext | null>(null);
   const localAnalyserRef = useRef<AnalyserNode | null>(null);
   /** What feeds it, let go when the mic changes or goes. */
@@ -598,10 +648,19 @@ export function useRealtimeMedia({ selfId, players, sendSignal, presenters = NO_
       };
       track.addEventListener("mute", () => mark(true));
       track.addEventListener("unmute", () => mark(false));
-      track.addEventListener("ended", () => mark(true));
+      track.addEventListener("ended", () => {
+        mark(true);
+        // Ended by something else (unplugged, a Bluetooth headset gone, the
+        // system switching): the mic's taken again (stopping it ourselves,
+        // to swap it, fires nothing).
+        if (kind === "mic" && micStreamRef.current?.getAudioTracks().includes(track)) recoverMicRef.current();
+      });
     },
     [publishLocalMedia]
   );
+  /** Takes the mic again after its device went (see the devicechange
+   *  effect, which fills this in). */
+  const recoverMicRef = useRef<() => void>(() => {});
 
   /**
    * Adds our tracks to a connection, holding the mic back while muted.
@@ -684,6 +743,7 @@ export function useRealtimeMedia({ selfId, players, sendSignal, presenters = NO_
       parameters.encodings[0].maxBitrate = isScreen
         ? shareOf(relayed ? RELAYED_SCREEN_MAX_BITRATE : SCREEN_MAX_BITRATE, SCREEN_UPLOAD_BUDGET, SCREEN_MIN_BITRATE, peers)
         : shareOf(relayed ? RELAYED_CAMERA_MAX_BITRATE : CAMERA_MAX_BITRATE, CAMERA_UPLOAD_BUDGET, CAMERA_MIN_BITRATE, peers);
+      if (isScreen) parameters.encodings[0].maxFramerate = screenFramerate(screenModeRef.current, peers);
       prioritise(parameters.encodings[0], isScreen ? "low" : "very-low");
       setSendParameters(sender, parameters, parameters.encodings[0].maxBitrate);
     }
@@ -1120,7 +1180,7 @@ export function useRealtimeMedia({ selfId, players, sendSignal, presenters = NO_
       copy.stop();
       setTalkingWhileMuted(false);
     };
-  }, [muted, micEnabled, selectedDeviceId, ensureAudioContext]);
+  }, [muted, micEnabled, selectedDeviceId, micTrackVersion, ensureAudioContext]);
 
   const readMicLevel = useCallback(() => (localAnalyserRef.current ? rmsLevel(localAnalyserRef.current) : 0), []);
 
@@ -1131,6 +1191,7 @@ export function useRealtimeMedia({ selfId, players, sendSignal, presenters = NO_
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       micStreamRef.current = stream;
+      chosenDeviceRef.current = "";
       const context = ensureAudioContext();
       await context.resume();
       listenTo(context, stream);
@@ -1167,6 +1228,8 @@ export function useRealtimeMedia({ selfId, players, sendSignal, presenters = NO_
     setLocalSpeaking(false);
     publishLocalMedia();
   }, [publishLocalMedia, unpublishStream]);
+  const disableMicRef = useRef(disableMic);
+  disableMicRef.current = disableMic;
 
   const toggleMute = useCallback(() => {
     const next = !mutedRef.current;
@@ -1191,31 +1254,108 @@ export function useRealtimeMedia({ selfId, players, sendSignal, presenters = NO_
     publishLocalMedia();
   }, [syncMicSending, publishLocalMedia]);
 
-  const selectDevice = useCallback(
-    async (deviceId: string) => {
-      if (!micStreamRef.current) return;
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: { deviceId: { exact: deviceId } } });
-      const track = stream.getAudioTracks()[0];
-      if (!track) return;
-      track.enabled = !mutedRef.current;
-      watchTrack(track, "mic");
-      // replaceTrack swaps the microphone without renegotiating.
-      const previous = micStreamRef.current;
-      // The mic's own sender, not whichever audio sender comes first: a
-      // shared tab's audio is an audio sender too. While muted it stays
-      // empty and picks the new track up on unmute.
-      if (!mutedRef.current) {
-        for (const peer of peersRef.current.values()) void peer.micSender?.replaceTrack(track);
-      }
-      previous.getAudioTracks().forEach((old) => old.stop());
-      micStreamRef.current = stream;
-      listenTo(ensureAudioContext(), stream);
-      setSelectedDeviceId(deviceId);
-      pausedRef.current = { ...pausedRef.current, mic: false };
-      publishLocalMedia();
+  /**
+   * Swaps the microphone for another (`deviceId`), or the system's default
+   * (""), in place: replaceTrack, so nobody's connection renegotiates and
+   * everyone hears the new one at once. One at a time. Throws if the
+   * browser won't give it, leaving the old one going.
+   */
+  const swapMic = useCallback(
+    (deviceId: string): Promise<void> => {
+      const run = async () => {
+        if (!micStreamRef.current) return;
+        // The system's default: `true`, since only Chrome names it "default".
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: deviceId && deviceId !== "default" ? { deviceId: { exact: deviceId } } : true });
+        const track = stream.getAudioTracks()[0];
+        const previous = micStreamRef.current;
+        if (!track || !previous) {
+          stream.getTracks().forEach((t) => t.stop());
+          return;
+        }
+        track.enabled = !mutedRef.current;
+        watchTrack(track, "mic");
+        // The mic's own sender, not whichever audio sender comes first: a
+        // shared tab's audio is an audio sender too. While muted it stays
+        // empty and picks the new track up on unmute.
+        if (!mutedRef.current) {
+          for (const peer of peersRef.current.values()) void peer.micSender?.replaceTrack(track).catch(() => {});
+        }
+        micStreamRef.current = stream;
+        previous.getAudioTracks().forEach((old) => old.stop());
+        listenTo(ensureAudioContext(), stream);
+        setSelectedDeviceId(track.getSettings().deviceId ?? (deviceId || null));
+        setMicTrackVersion((n) => n + 1);
+        pausedRef.current = { ...pausedRef.current, mic: track.muted };
+        publishLocalMedia();
+      };
+      const next = swapRef.current.then(run, run);
+      swapRef.current = next.catch(() => {});
+      return next;
     },
     [ensureAudioContext, listenTo, publishLocalMedia, watchTrack]
   );
+
+  /** The microphone list: that one, from now on (and after it's unplugged
+   *  and plugged back in). */
+  const selectDevice = useCallback(
+    async (deviceId: string) => {
+      chosenDeviceRef.current = deviceId;
+      try {
+        await swapMic(deviceId);
+      } catch (err) {
+        console.warn("Could not switch the microphone:", err);
+        setError("Could not switch to that microphone. It may be in use by another app.");
+      }
+    },
+    [swapMic]
+  );
+
+  // Microphones come and go (a headset plugged in or out, Bluetooth
+  // connecting, the system's default changing). The list is kept current,
+  // and if the one in use is gone, or the default was asked for and the
+  // default is now another, the mic's taken again from the right one.
+  // Before, its track just ended: the room was told it was muted, and
+  // nobody heard it again until it was turned off and on.
+  useEffect(() => {
+    const devicesApi = navigator.mediaDevices;
+    if (!devicesApi?.addEventListener) return;
+    let timer = 0;
+    const recover = async () => {
+      const stream = micStreamRef.current;
+      if (!stream) return;
+      const list = (await devicesApi.enumerateDevices().catch(() => [])).filter((d) => d.kind === "audioinput");
+      if (list.length) setDevices(list);
+      const track = stream.getAudioTracks()[0];
+      const using = track?.getSettings().deviceId ?? "";
+      const chosen = chosenDeviceRef.current;
+      const chosenThere = chosen !== "" && chosen !== "default" && list.some((d) => d.deviceId === chosen);
+      // Following the default: is it still the device in use? Chrome lists
+      // "default" with the same groupId as the device it stands for.
+      const def = list.find((d) => d.deviceId === "default");
+      const usingGroup = track?.getSettings().groupId;
+      const defaultMoved = !chosenThere && def !== undefined && usingGroup !== undefined && def.groupId !== usingGroup && using !== "default";
+      const gone = !track || track.readyState === "ended" || (using !== "" && using !== "default" && list.length > 0 && !list.some((d) => d.deviceId === using));
+      if (!gone && !defaultMoved) return;
+      try {
+        await swapMic(chosenThere ? chosen : "");
+      } catch (err) {
+        console.warn("Could not take the microphone again:", err);
+        disableMicRef.current();
+        setError("Your microphone was disconnected. Turn it on again to keep talking.");
+      }
+    };
+    const soon = () => {
+      // A plug fires several events in a row: once, after they settle.
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => void recover(), 400);
+    };
+    recoverMicRef.current = soon;
+    devicesApi.addEventListener("devicechange", soon);
+    return () => {
+      window.clearTimeout(timer);
+      devicesApi.removeEventListener("devicechange", soon);
+    };
+  }, [swapMic]);
 
   const stopCamera = useCallback(() => {
     const stream = cameraStreamRef.current;
@@ -1229,22 +1369,59 @@ export function useRealtimeMedia({ selfId, players, sendSignal, presenters = NO_
     publishLocalMedia();
   }, [publishLocalMedia, unpublishStream]);
 
+  /**
+   * The camera's picture ended while it was on. In the background (a phone
+   * stopping it): off, and back on with the page. Otherwise (unplugged,
+   * another app took it, the system swapped it): a camera is taken again
+   * and swapped in place, as the mic is, so everyone's picture comes back
+   * without anyone renegotiating; off only if none can be had.
+   */
+  const cameraEndedRef = useRef<(track: MediaStreamTrack) => void>(() => {});
+  const adoptCameraTrack = useCallback(
+    (track: MediaStreamTrack) => {
+      track.contentHint = "motion";
+      watchTrack(track, "camera");
+      track.addEventListener("ended", () => cameraEndedRef.current(track));
+    },
+    [watchTrack]
+  );
+  const swapCamera = useCallback(async () => {
+    const old = cameraStreamRef.current;
+    if (!old) return;
+    const stream = await navigator.mediaDevices.getUserMedia(CAMERA_CONSTRAINTS);
+    const track = stream.getVideoTracks()[0];
+    if (!track || cameraStreamRef.current !== old) {
+      stream.getTracks().forEach((t) => t.stop());
+      if (!track) throw new Error("No camera");
+      return;
+    }
+    adoptCameraTrack(track);
+    const before = new Set(old.getVideoTracks());
+    for (const peer of peersRef.current.values())
+      for (const sender of peer.connection.getSenders()) if (sender.track && before.has(sender.track)) void sender.replaceTrack(track).catch(() => {});
+    cameraStreamRef.current = stream;
+    old.getTracks().forEach((t) => t.stop());
+    setLocalCameraStream(stream);
+    pausedRef.current = { ...pausedRef.current, camera: false };
+    publishLocalMedia();
+  }, [adoptCameraTrack, publishLocalMedia]);
+  cameraEndedRef.current = (track) => {
+    if (!cameraStreamRef.current?.getVideoTracks().includes(track)) return;
+    if (document.hidden) {
+      resumeCameraRef.current = true;
+      stopCamera();
+      return;
+    }
+    void swapCamera().catch(() => stopCamera());
+  };
+
   const startCamera = useCallback(async (): Promise<boolean> => {
     if (cameraStreamRef.current) return true;
     setError(null);
     try {
       const stream = await navigator.mediaDevices.getUserMedia(CAMERA_CONSTRAINTS);
       cameraStreamRef.current = stream;
-      for (const track of stream.getVideoTracks()) {
-        track.contentHint = "motion";
-        watchTrack(track, "camera");
-        // Ended by the phone in the background: back on when the page is.
-        // Ended any other way (unplugged, permission withdrawn): off.
-        track.addEventListener("ended", () => {
-          if (document.hidden) resumeCameraRef.current = true;
-          stopCamera();
-        });
-      }
+      for (const track of stream.getVideoTracks()) adoptCameraTrack(track);
       pausedRef.current = { ...pausedRef.current, camera: false };
       publishStream(stream);
       setLocalCameraStream(stream);
@@ -1256,7 +1433,7 @@ export function useRealtimeMedia({ selfId, players, sendSignal, presenters = NO_
       setError("Could not use the camera. Check the browser's permission for this site.");
       return false;
     }
-  }, [publishLocalMedia, publishStream, stopCamera, watchTrack]);
+  }, [publishLocalMedia, publishStream, adoptCameraTrack]);
 
   // Back from the background: a moment for the phone to give the tracks
   // back by itself, then anything still stopped is started again (the mic
@@ -1269,7 +1446,7 @@ export function useRealtimeMedia({ selfId, players, sendSignal, presenters = NO_
     const mic = micStreamRef.current?.getAudioTracks()[0];
     if (mic && (mic.readyState === "ended" || mic.muted)) {
       try {
-        await selectDevice(mic.getSettings().deviceId ?? "default");
+        await swapMic(chosenDeviceRef.current || (mic.getSettings().deviceId ?? ""));
       } catch {
         disableMic();
         setError("Your phone stopped the microphone while Seiza was in the background. Turn it on again to keep talking.");
@@ -1342,9 +1519,10 @@ export function useRealtimeMedia({ selfId, players, sendSignal, presenters = NO_
       screenStreamRef.current = stream;
       setScreenNoAudio(stream.getAudioTracks().length === 0);
       for (const track of stream.getVideoTracks()) {
-        // Tells the encoder to favour sharpness over frame rate, which is
-        // what a shared document or slide needs.
+        // Sharpness over frame rate to start, which a slide or a document
+        // needs; motion's taken up if it turns out to be moving (below).
         track.contentHint = "detail";
+        screenModeRef.current = "detail";
         // The browser's own "Stop sharing" button ends the track, and the
         // app has to notice that rather than pretend it's still sharing.
         track.addEventListener("ended", () => stopScreen());
@@ -1363,6 +1541,47 @@ export function useRealtimeMedia({ selfId, players, sendSignal, presenters = NO_
       return false;
     }
   }, [publishLocalMedia, publishStream, stopScreen]);
+
+  // What the share's showing, read every 2 s from how many new frames its
+  // capture gives (the browser's own count, before encoding; a still screen
+  // gives next to none), and the encoder told: smooth for something moving,
+  // sharp for something still (ScreenMode). One stats read from one
+  // connection every 2 s, and only while sharing to someone.
+  useEffect(() => {
+    if (!screenOn) return;
+    const recent: number[] = [];
+    let busy = false;
+    const timer = window.setInterval(async () => {
+      const track = screenStreamRef.current?.getVideoTracks()[0];
+      if (!track || busy) return;
+      let sender: RTCRtpSender | undefined;
+      for (const peer of peersRef.current.values()) {
+        sender = peer.connection.getSenders().find((x) => x.track === track);
+        if (sender) break;
+      }
+      if (!sender) return;
+      busy = true;
+      try {
+        let fps: number | null = null;
+        (await sender.getStats()).forEach((report) => {
+          if (report.type === "media-source" && report.kind === "video" && typeof report.framesPerSecond === "number") fps = report.framesPerSecond;
+        });
+        if (fps === null) return;
+        recent.push(fps);
+        if (recent.length > 4) recent.shift();
+        const mode = nextScreenMode(screenModeRef.current, recent);
+        if (mode === screenModeRef.current) return;
+        screenModeRef.current = mode;
+        track.contentHint = mode;
+        for (const peer of peersRef.current.values()) applySendCaps(peer);
+      } catch {
+        // Stats are best-effort: it stays as it was.
+      } finally {
+        busy = false;
+      }
+    }, 2000);
+    return () => window.clearInterval(timer);
+  }, [screenOn, applySendCaps]);
 
   // Connect to and disconnect from peers as the roster and everyone's media
   // change. A connection exists only when at least one side has something to
@@ -1431,6 +1650,30 @@ export function useRealtimeMedia({ selfId, players, sendSignal, presenters = NO_
     }, 2000);
     return () => window.clearInterval(timer);
   }, [resetPeer]);
+
+  // The network back (wifi again, out of a tunnel, a phone off mobile
+  // data): every connection not carrying is started over now, rather than
+  // after the wait its failures built up while there was no network (up
+  // to RETRY_MAX_MS), so voices, cameras, and shares come back with it.
+  useEffect(() => {
+    const back = () => {
+      failuresRef.current.clear();
+      busyUntilRef.current.clear();
+      for (const peer of peersRef.current.values()) {
+        if (peer.connection.connectionState === "connected") continue;
+        peer.restartedIce = true;
+        try {
+          peer.connection.setConfiguration({ iceServers: iceServersRef.current });
+          peer.connection.restartIce();
+        } catch {
+          // Left to the watchdog.
+        }
+      }
+      replan();
+    };
+    window.addEventListener("online", back);
+    return () => window.removeEventListener("online", back);
+  }, [replan]);
 
   useEffect(
     () => () => {
