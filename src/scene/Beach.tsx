@@ -123,6 +123,29 @@ const COAST_GLSL = /* glsl */ `
   }
 `;
 
+// The waves' slope at a point, as the vertex shader's sums give it, for the
+// fragment shader to light each pixel by (keep in step with the vertex
+// shader's). Far out the sea's triangles are 10 m by 3 m: lit by the slope at
+// their corners only, the sun's glints there took their straight edges.
+const SLOPE_GLSL = /* glsl */ `
+  vec2 waveSlope(vec2 p) {
+    float d = p.x - coastX(p.y);
+    float amp = uWave * smoothstep(${BEACH_TO_WATER.toFixed(1)}, ${(BEACH_TO_WATER + 14).toFixed(1)}, d);
+    vec3 k = vec3(0.23, 0.11, 0.57);
+    vec3 w = vec3(1.2, 0.8, 2.1);
+    vec3 a = vec3(0.55, 0.3, 0.15) * amp;
+    vec2 d1 = normalize(vec2(1.0, 0.18)), d2 = normalize(vec2(1.0, -0.4)), d3 = normalize(vec2(0.6, 1.0));
+    vec2 g = a.x * k.x * cos(dot(d1, p) * k.x + uTime * w.x) * d1
+           + a.y * k.y * cos(dot(d2, p) * k.y + uTime * w.y) * d2
+           + a.z * k.z * cos(dot(d3, p) * k.z + uTime * w.z) * d3;
+    float sw = 0.42 * d + 0.785 * uTime + 0.6 * sin(p.y * 0.045);
+    float base = 0.5 + 0.5 * sin(sw);
+    float rise = smoothstep(${(BEACH_TO_WATER + 26).toFixed(1)}, ${(BEACH_TO_WATER + 5).toFixed(1)}, d) * smoothstep(${(BEACH_TO_WATER + 0.4).toFixed(1)}, ${(BEACH_TO_WATER + 3).toFixed(1)}, d);
+    g.x += (0.05 + 1.1 * uWave) * rise * 2.5 * pow(base, 1.5) * 0.5 * cos(sw) * 0.42;
+    return g;
+  }
+`;
+
 const vertexShader = /* glsl */ `
   uniform float uTime;
   uniform float uWave;
@@ -195,6 +218,8 @@ const fragmentShader = /* glsl */ `
   varying float vHeight;
   #include <fog_pars_fragment>
 
+  ${COAST_GLSL}
+  ${SLOPE_GLSL}
   float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
   float vnoise(vec2 p) {
     vec2 i = floor(p);
@@ -204,7 +229,9 @@ const fragmentShader = /* glsl */ `
   }
 
   void main() {
-    vec3 n = normalize(vNormal);
+    // The waves' slope here, this pixel's own (see SLOPE_GLSL).
+    vec2 slope = waveSlope(vWorld.xz);
+    vec3 n = normalize(vec3(-slope.x, 1.0, -slope.y));
     vec3 v = normalize(cameraPosition - vWorld);
     float calm = 1.0 - 0.7 * uRain;
     // Ripples on the swell, two sizes drifting different ways: what makes
@@ -213,7 +240,8 @@ const fragmentShader = /* glsl */ `
     vec2 q2 = vWorld.xz * 3.7 - vec2(uTime * 0.4, -uTime * 0.3);
     float r0 = vnoise(q1), s0 = vnoise(q2);
     vec3 dn = vec3((r0 - vnoise(q1 + vec2(0.15, 0.0))) * 0.9 + (s0 - vnoise(q2 + vec2(0.15, 0.0))) * 0.5, 0.0, (r0 - vnoise(q1 + vec2(0.0, 0.15))) * 0.9 + (s0 - vnoise(q2 + vec2(0.0, 0.15))) * 0.5);
-    float near = 1.0 - smoothstep(18.0, 70.0, distance(cameraPosition, vWorld));
+    float far = distance(cameraPosition, vWorld);
+    float near = 1.0 - smoothstep(18.0, 70.0, far);
     n = normalize(n + dn * (0.35 + 0.5 * uWave) * near * calm);
     // Shallow by the shore, deep further out; greyer under cloud.
     vec3 deep = mix(vec3(0.012, 0.09, 0.16), vec3(0.06, 0.08, 0.09), uCloud * 0.7);
@@ -236,10 +264,24 @@ const fragmentShader = /* glsl */ `
     vec3 r = reflect(-v, n);
     float sun = max(dot(r, uSunDirection), 0.0);
     float moon = max(dot(r, uMoonDirection), 0.0);
-    float sparkleCell = hash(floor(vWorld.xz * 2.5) + floor(uTime * 7.0));
-    float sparkle = step(0.93, sparkleCell);
-    float glint = (pow(sun, 260.0) * 2.5 + pow(sun, 30.0) * sparkle * 1.6) * uSunVisible * calm;
-    glint += (pow(moon, 300.0) * 1.2 + pow(moon, 40.0) * sparkle * 0.6) * uMoonVisible * uNight * calm;
+    // Glitter: points of light, not squares. Each cell (of a grid turned
+    // off the world's axes, so no rows line up) holds one, at a random spot
+    // in it, round and soft-edged; it flares and fades on its own beat
+    // rather than all its neighbours' flipping together. Each cell used to
+    // light whole, seven times a second: blinking squares. Gone by the
+    // middle distance, where they'd be smaller than a pixel and shimmer.
+    vec2 gp = mat2(0.8, -0.6, 0.6, 0.8) * vWorld.xz * 2.6;
+    vec2 cell = floor(gp);
+    float h1 = hash(cell);
+    vec2 spot = vec2(hash(cell + 17.3), hash(cell + 41.7)) * 0.6 + 0.2;
+    float beat = fract(uTime * (0.5 + h1 * 0.8) + h1 * 7.0);
+    float flare = smoothstep(0.0, 0.12, beat) * (1.0 - smoothstep(0.12, 0.45, beat));
+    float point = 1.0 - smoothstep(0.05, 0.17 + 0.08 * h1, length(fract(gp) - spot));
+    float sparkle = point * flare * step(0.3, hash(cell + 3.1)) * (1.0 - smoothstep(30.0, 70.0, far));
+    // The glitter's spread wider than the sun's own glint (the ripples tip
+    // each point to catch it), and bright, being small.
+    float glint = (pow(sun, 260.0) * 2.5 + pow(sun, 16.0) * sparkle * 3.2) * uSunVisible * calm;
+    glint += (pow(moon, 300.0) * 1.2 + pow(moon, 24.0) * sparkle * 1.2) * uMoonVisible * uNight * calm;
     color += vec3(1.0, 0.95, 0.85) * glint;
     // Foam: lacy where the water runs thin over the sand, and white on the
     // crests as they break.
