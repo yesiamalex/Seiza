@@ -274,10 +274,13 @@ function labelTexture([ja, en]: [string, string]) {
 export { tapHandlers };
 
 /** Somewhere to click (or tap): a soft glow while the pointer's over it, its
- *  label near it; `plain`, neither (a door is just a door). */
-export function Spot({ at, size, onClick, label, plain = false }: { at: [number, number, number]; size: [number, number, number]; onClick: () => void; label?: [string, string]; plain?: boolean }) {
+ *  label near it; `plain`, neither (a door is just a door). `aside`: while
+ *  it says so, neither shows (the keys you're playing: their label sat over
+ *  them, and their glow lit them, for as long as you played). */
+export function Spot({ at, size, onClick, label, plain = false, aside }: { at: [number, number, number]; size: [number, number, number]; onClick: () => void; label?: [string, string]; plain?: boolean; aside?: () => boolean }) {
   const [hover, setHover] = useState(false);
   const tag = useRef<THREE.Sprite>(null);
+  const box = useRef<THREE.Mesh>(null);
   const act = useRef(onClick);
   act.current = onClick;
   const tap = useMemo(() => tapHandlers(() => act.current()), []);
@@ -287,9 +290,11 @@ export function Spot({ at, size, onClick, label, plain = false }: { at: [number,
   useEffect(() => () => material?.dispose(), [material]);
   const eye = useMemo(() => new THREE.Vector3(), []);
   useFrame(({ camera }) => {
+    const away = aside?.() ?? false;
+    if (box.current) box.current.visible = hover && !plain && !away;
     if (!tag.current) return;
     camera.getWorldPosition(eye);
-    tag.current.visible = hover || Math.hypot(eye.x - at[0], eye.z - at[2]) < LABEL_NEAR;
+    tag.current.visible = !away && (hover || Math.hypot(eye.x - at[0], eye.z - at[2]) < LABEL_NEAR);
   });
   useEffect(() => {
     if (!hover) return;
@@ -301,6 +306,7 @@ export function Spot({ at, size, onClick, label, plain = false }: { at: [number,
   return (
     <>
       <mesh
+        ref={box}
         position={at}
         visible={hover && !plain}
         userData={{ navIgnore: true }}

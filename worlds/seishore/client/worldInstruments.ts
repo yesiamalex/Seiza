@@ -38,7 +38,9 @@ const LEAVE = 1.0;
 /** The kit or keys this visitor is at. */
 let at: WorldInstrument | null = null;
 
-export type PlayResult = "playing" | "put-back" | "busy";
+/** "held": the kit or keys you're already at, clicked: that click was a
+ *  note (the band layer's), not a request to let go of it. */
+export type PlayResult = "playing" | "put-back" | "busy" | "held";
 
 /** Done at a kit or keys: its collision back where it was. */
 function letGo() {
@@ -49,6 +51,11 @@ function letGo() {
 /** Clicked: go to it and play it, take it, put it back, or find it's in use. */
 export function playWorldInstrument(target: WorldInstrument, moves: Moves): PlayResult {
   const holder = instrumentsInUse().get(target.id);
+  // At it already: its click box is over the very keys and drums you're
+  // playing, and every note you clicked put it away. You let go by walking
+  // off or taking up another instead. (A worn one's empty stand still takes
+  // it back: that's away from the instrument in your hands.)
+  if (holder === "local" && target.at) return "held";
   if (holder === "local") {
     setInstrument(null);
     letGo();
@@ -67,6 +74,10 @@ export function playWorldInstrument(target: WorldInstrument, moves: Moves): Play
   setInstrument(target.kind, target.id);
   return "playing";
 }
+
+/** Whether this visitor is playing this one, where it is: its Spot stands
+ *  aside (its label and glow were over the very keys being played). */
+export const playingHere = (id: string) => band.get().from === id;
 
 /** Once a frame: let go of a kit or keys you've walked away from. */
 export function leaveIfAway(self: readonly [number, number, number]) {
@@ -94,7 +105,8 @@ export function takenAway(id: string): boolean {
 }
 
 /** What to say after a click, English and Japanese. */
-export function playCaption(result: PlayResult, kind: Instrument): [string, string] {
+export function playCaption(result: PlayResult, kind: Instrument): [string, string] | null {
+  if (result === "held") return null;
   if (result === "busy") return ["使用中です", "Someone's playing that one"];
   if (result === "put-back") return ["元に戻しました", kind === "kit" || kind === "keys" ? "You've stepped away from it" : "Back on its stand"];
   return kind === "kit" ? ["どうぞ", "It's yours: play it from the band menu or your keys"] : kind === "keys" ? ["どうぞ", "The keys are yours: play them from the band menu or your keys"] : ["どうぞ", "Taken off its stand: put it back from the band menu, or click the stand"];

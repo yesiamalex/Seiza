@@ -1,4 +1,5 @@
 import { createStore } from "../store";
+import type { Object3D } from "three";
 import { oneOf, readNumber, sendAddonEvent, type AddonEvent } from "../bus";
 import { holdNote, holds, INSTRUMENTS, isWorn, KEYS_RANGE, LIGHT_COLORS, noteCount, pickable, pickedMidi, pickNote, PICK_BASE, playNote, preloadViolin, unpick, type Instrument } from "./instruments";
 import { trophyEvent } from "../../trophies/trophies";
@@ -34,6 +35,24 @@ export interface LocalMusician {
    *  stand, so the stand stands empty till it's put down. */
   from: string | null;
 }
+
+/**
+ * Instruments standing in a world (a kit on a stage, keys in a studio), by
+ * the id a player's `from` names when playing one where it is. Built as
+ * the band's own are (buildKit, buildKeyboard), so a note's place on them
+ * is the same: clicks are aimed at the one in the room, and a note's light
+ * shows on it (BandLayer), rather than at the unseen copy before the
+ * player, which was sized to their avatar and so missed the keys you could
+ * see.
+ */
+const placed = new Map<string, Object3D>();
+export function placeInstrument(id: string, object: Object3D): () => void {
+  placed.set(id, object);
+  return () => {
+    if (placed.get(id) === object) placed.delete(id);
+  };
+}
+export const placedInstrument = (id: string | null | undefined): Object3D | null => (id ? (placed.get(id) ?? null) : null);
 
 export const band = createStore<LocalMusician>({ instrument: null, color: 0, waving: false, pair: false, playing: false, octave: 0, menuOpen: false, chord: 0, slap: false, from: null });
 

@@ -14,6 +14,7 @@ import type { Chatter } from "../../../src/guides/Guide";
 import type { WorldStateValue } from "../../../src/multiplayer/types";
 import { floorHeightAt } from "../../../src/scene/layout";
 import { buildKeyboard, buildKit, buildOnDisplay } from "../../../src/addons/band/BandLayer";
+import { placeInstrument } from "../../../src/addons/band/band";
 import { buildWeapon } from "../../../src/addons/fantasy/weapons";
 import { holdNote, KIT, playNote, type Instrument } from "../../../src/addons/band/instruments";
 import { setInstrument } from "../../../src/addons/band/band";
@@ -69,7 +70,7 @@ import {
   SHOP_KIT_DRUMS,
   SHOP_KEYBOARD,
 } from "./nishi";
-import { playCaption, playWorldInstrument, takenAway, type Moves, type WorldInstrument } from "./worldInstruments";
+import { playCaption, playWorldInstrument, takenAway, type Moves, type WorldInstrument, playingHere } from "./worldInstruments";
 
 const WOOD = "#8a6545";
 const WOOD_DARK = "#3a2c22";
@@ -1146,6 +1147,12 @@ export function NishiScene({
     keys.rotation.y = Math.PI / 2;
     return { worn, stands, kit, keys };
   }, []);
+  // Played where they stand: clicks and a note's light land on these
+  // (band.ts's placeInstrument), by the ids their Spots play them as.
+  useEffect(() => {
+    const off = [placeInstrument("shop-kit", instruments.kit), placeInstrument("shop-keys", instruments.keys)];
+    return () => off.forEach((f) => f());
+  }, [instruments]);
   // A guitar in someone's hands is off its hook or stand (worldInstruments.ts).
   useFrame(() => {
     instruments.worn.forEach(({ g }, i) => (g.visible = !takenAway(`shop-wall-${i}`)));
@@ -1215,7 +1222,8 @@ export function NishiScene({
   const tryInstrument = (instrument: Instrument, target?: WorldInstrument) => {
     track(`try.${instrument}`, `Tried the ${instrument} (music shop)`);
     if (target && moves && modeOn("band")) {
-      showCaption(...playCaption(playWorldInstrument(target, moves), target.kind));
+      const caption = playCaption(playWorldInstrument(target, moves), target.kind);
+      if (caption) showCaption(...caption);
       return;
     }
     if (instrument === "kit") [KIT.kick, KIT.hat, KIT.snare, KIT.hat].forEach((n, i) => window.setTimeout(() => playNote("kit", n), i * 230));
@@ -1416,9 +1424,9 @@ export function NishiScene({
         <primitive key={`sword-${i}`} object={sw} />
       ))}
       <primitive object={instruments.kit} />
-      <Spot at={[MUSIC_KIT[0], G + 0.7, MUSIC_KIT[1]]} size={[1.3, 1.2, 1.1]} onClick={() => tryInstrument("kit", { id: "shop-kit", kind: "kit", at: [MUSIC_KIT[0], G, MUSIC_KIT[1]], yaw: Math.PI, obstacle: SHOP_KIT_DRUMS })} label={["ドラム", "Drum kit: try it"]} />
+      <Spot aside={() => playingHere("shop-kit")} at={[MUSIC_KIT[0], G + 0.7, MUSIC_KIT[1]]} size={[1.3, 1.2, 1.1]} onClick={() => tryInstrument("kit", { id: "shop-kit", kind: "kit", at: [MUSIC_KIT[0], G, MUSIC_KIT[1]], yaw: Math.PI, obstacle: SHOP_KIT_DRUMS })} label={["ドラム", "Drum kit: try it"]} />
       <primitive object={instruments.keys} />
-      <Spot at={[MUSIC_KEYS[0], G + 0.9, MUSIC_KEYS[1]]} size={[1.1, 0.4, 0.5]} onClick={() => tryInstrument("keys", { id: "shop-keys", kind: "keys", at: [MUSIC_KEYS[0], G, MUSIC_KEYS[1]], yaw: Math.PI / 2, obstacle: SHOP_KEYBOARD })} label={["キーボード", "Keyboard: try it"]} />
+      <Spot aside={() => playingHere("shop-keys")} at={[MUSIC_KEYS[0], G + 0.9, MUSIC_KEYS[1]]} size={[1.1, 0.4, 0.5]} onClick={() => tryInstrument("keys", { id: "shop-keys", kind: "keys", at: [MUSIC_KEYS[0], G, MUSIC_KEYS[1]], yaw: Math.PI / 2, obstacle: SHOP_KEYBOARD })} label={["キーボード", "Keyboard: try it"]} />
       {/* SeaBurger's counter, the kissaten's, a book off the shelf, the dojo's rack. */}
       {/* SeaBurger's menu, lit over its counter. */}
       {menuBoards.map((mat, i) => (

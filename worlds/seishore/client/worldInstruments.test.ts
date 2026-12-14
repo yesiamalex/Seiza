@@ -34,16 +34,20 @@ describe("Seishore's instruments, played where they are", () => {
     expect(drums.disabled).toBe(false);
   });
 
-  it("puts it back, solid again, when you click it a second time or take up another", () => {
+  it("keeps the keys through clicks on them, and puts them back, solid again, when you take up another", () => {
     const keys: Obstacle = { x: 0, z: 0, halfX: 0.15, halfZ: 0.5, rotationY: 0 };
     const { moves } = mover();
     playWorldInstrument({ id: "test-keys", kind: "keys", at: [0, 0, 0], yaw: 0, obstacle: keys }, moves);
-    expect(playWorldInstrument({ id: "test-keys", kind: "keys", at: [0, 0, 0], yaw: 0, obstacle: keys }, moves)).toBe("put-back");
-    expect(keys.disabled).toBe(false);
-    playWorldInstrument({ id: "test-keys", kind: "keys", at: [0, 0, 0], yaw: 0, obstacle: keys }, moves);
+    // A click on them while you play is a note, not letting go.
+    expect(playWorldInstrument({ id: "test-keys", kind: "keys", at: [0, 0, 0], yaw: 0, obstacle: keys }, moves)).toBe("held");
+    expect(band.get().from).toBe("test-keys");
+    expect(keys.disabled).toBe(true);
     playWorldInstrument({ id: "test-guitar", kind: "electric" }, moves);
     expect(keys.disabled).toBe(false);
     expect(takenAway("test-guitar")).toBe(true);
+    // A worn one goes back with a click on its stand.
+    expect(playWorldInstrument({ id: "test-guitar", kind: "electric" }, moves)).toBe("put-back");
+    expect(takenAway("test-guitar")).toBe(false);
   });
 
   it("gives every kit and keyboard in the world its own collision to stand aside", () => {

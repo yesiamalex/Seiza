@@ -23,6 +23,7 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 import { MirrorGlass } from "../../../src/scene/Mirror";
 import type { WorldStateValue } from "../../../src/multiplayer/types";
 import { buildKeyboard, buildKit, buildOnDisplay } from "../../../src/addons/band/BandLayer";
+import { placeInstrument } from "../../../src/addons/band/band";
 import { holdNote, KIT, playNote, type Instrument } from "../../../src/addons/band/instruments";
 import { setInstrument } from "../../../src/addons/band/band";
 import { track } from "../../../src/analytics/track";
@@ -124,7 +125,7 @@ import {
   STAGE_KIT_DRUMS,
   STAGE_KEYBOARD,
 } from "./livehouse";
-import { playCaption, playWorldInstrument, takenAway, type Moves, type WorldInstrument } from "./worldInstruments";
+import { playCaption, playWorldInstrument, takenAway, type Moves, type WorldInstrument, playingHere } from "./worldInstruments";
 
 /** The house's palette: walls a warm charcoal (flat black swallowed every
  *  edge), the slab over them near black, steel a gunmetal; oxide red and
@@ -4001,6 +4002,12 @@ export function LiveHouseScene({
     for (const g of [kit, keys, guitar, bass, spareBass]) g.traverse((o) => (o.userData.navIgnore = true));
     return { kit, keys, guitar, bass, spareBass };
   }, []);
+  // Played where they stand: clicks and a note's light land on these
+  // (band.ts's placeInstrument), by the ids their Spots play them as.
+  useEffect(() => {
+    const off = [placeInstrument("stage-kit", gear.kit), placeInstrument("stage-keys", gear.keys)];
+    return () => off.forEach((f) => f());
+  }, [gear]);
   useEffect(
     () => () => {
       for (const [k, g] of Object.entries(geometry)) {
@@ -4066,7 +4073,8 @@ export function LiveHouseScene({
       }
       if (moves) {
         track(`livehouse.${instrument}`, `Played the ${instrument} at Seilter`);
-        showCaption(...playCaption(playWorldInstrument(target, moves), target.kind));
+        const caption = playCaption(playWorldInstrument(target, moves), target.kind);
+        if (caption) showCaption(...caption);
         return;
       }
     }
@@ -4322,8 +4330,8 @@ export function LiveHouseScene({
         <MirrorBall map={materials.textures.mirror} on={stageOn} />
         <Haze on={stageOn} />
       </group>
-      <Spot at={[STAGE_GEAR.kit[0], STAGE_Y + 0.7, STAGE_GEAR.kit[1]]} size={[1.1, 1.2, 1.3]} onClick={() => tryOnStage("kit", { id: "stage-kit", kind: "kit", at: [STAGE_GEAR.kit[0], STAGE_Y, STAGE_GEAR.kit[1]], yaw: -Math.PI / 2, obstacle: STAGE_KIT_DRUMS })} label={["ドラム", "Drums: play a beat"]} />
-      <Spot at={[STAGE_GEAR.keys[0], STAGE_Y + 0.9, STAGE_GEAR.keys[1]]} size={[0.5, 0.4, 1.1]} onClick={() => tryOnStage("keys", { id: "stage-keys", kind: "keys", at: [STAGE_GEAR.keys[0], STAGE_Y, STAGE_GEAR.keys[1]], yaw: -Math.PI / 2, obstacle: STAGE_KEYBOARD })} label={["キーボード", "Keys: play a chord"]} />
+      <Spot aside={() => playingHere("stage-kit")} at={[STAGE_GEAR.kit[0], STAGE_Y + 0.7, STAGE_GEAR.kit[1]]} size={[1.1, 1.2, 1.3]} onClick={() => tryOnStage("kit", { id: "stage-kit", kind: "kit", at: [STAGE_GEAR.kit[0], STAGE_Y, STAGE_GEAR.kit[1]], yaw: -Math.PI / 2, obstacle: STAGE_KIT_DRUMS })} label={["ドラム", "Drums: play a beat"]} />
+      <Spot aside={() => playingHere("stage-keys")} at={[STAGE_GEAR.keys[0], STAGE_Y + 0.9, STAGE_GEAR.keys[1]]} size={[0.5, 0.4, 1.1]} onClick={() => tryOnStage("keys", { id: "stage-keys", kind: "keys", at: [STAGE_GEAR.keys[0], STAGE_Y, STAGE_GEAR.keys[1]], yaw: -Math.PI / 2, obstacle: STAGE_KEYBOARD })} label={["キーボード", "Keys: play a chord"]} />
       <Spot at={[STAGE_GEAR.guitar[0], STAGE_Y + 0.75, STAGE_GEAR.guitar[1]]} size={[0.4, 1.1, 0.45]} onClick={() => tryOnStage("electric", { id: "stage-guitar", kind: "electric" })} label={["ギター", "Guitar: play a riff"]} />
       <Spot at={[STAGE_GEAR.bass[0], STAGE_Y + 0.8, STAGE_GEAR.bass[1]]} size={[0.4, 1.2, 0.45]} onClick={() => tryOnStage("bass", { id: "stage-bass", kind: "bass" })} label={["ベース", "Bass: play a line"]} />
       <Spot at={[STAGE_GEAR.mics[1][0] - 0.3, STAGE_Y + 1.5, STAGE_GEAR.mics[1][1]]} size={[0.4, 0.4, 0.4]} onClick={() => tryOnStage("mic")} label={["マイク", "Mic check"]} />

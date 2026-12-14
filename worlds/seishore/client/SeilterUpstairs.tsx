@@ -29,6 +29,7 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { WorldStateValue } from "../../../src/multiplayer/types";
 import { buildKeyboard, buildKit, buildOnDisplay } from "../../../src/addons/band/BandLayer";
+import { placeInstrument } from "../../../src/addons/band/band";
 import type { Instrument } from "../../../src/addons/band/instruments";
 import { PooledLight } from "../../../src/scene/LightPool";
 import { LightSwitch } from "../../../src/scene/LightSwitch";
@@ -90,7 +91,7 @@ import {
   STUDIO_KIT_DRUMS,
   STUDIO_KEYBOARD,
 } from "./livehouse";
-import { takenAway, type WorldInstrument } from "./worldInstruments";
+import { takenAway, type WorldInstrument, playingHere } from "./worldInstruments";
 
 const CHARCOAL = "#2b2725";
 const OXIDE = "#6e2f25";
@@ -817,6 +818,12 @@ export function SeilterUpstairs({ worldState, setWorldState, onTry }: { worldSta
     for (const g of all) g.traverse((o) => (o.userData.navIgnore = true));
     return all;
   }, []);
+  // Played where they stand: clicks and a note's light land on these
+  // (band.ts's placeInstrument), by the ids their Spots play them as.
+  useEffect(() => {
+    const off = [placeInstrument("studio-kit", gear[0]), placeInstrument("studio-keys", gear[1])];
+    return () => off.forEach((f) => f());
+  }, [gear]);
   // A guitar or bass in someone's hands is off its stand (worldInstruments.ts).
   useFrame(() => {
     gear[2].visible = !takenAway("studio-guitar");
@@ -881,8 +888,8 @@ export function SeilterUpstairs({ worldState, setWorldState, onTry }: { worldSta
         <LightSwitch on={lobbyOn} onToggle={flip(UP_LIGHTS.lobby)} />
       </group>
       {/* Try what's there, as on the stage. */}
-      <Spot at={[STUDIO_KIT[0] + 0.45, UP_Y + 0.7, STUDIO_KIT[1]]} size={[1.2, 1.2, 1.3]} onClick={() => onTry("kit", { id: "studio-kit", kind: "kit", at: [STUDIO_KIT[0], UP_Y, STUDIO_KIT[1]], yaw: -Math.PI / 2, obstacle: STUDIO_KIT_DRUMS })} label={["ドラム", "Drums: play a beat"]} />
-      <Spot at={[STUDIO_KEYS_MID[0], UP_Y + 0.9, STUDIO_KEYS_MID[1]]} size={[0.9, 0.4, 0.9]} onClick={() => onTry("keys", { id: "studio-keys", kind: "keys", at: [STUDIO_KEYS.at[0], UP_Y, STUDIO_KEYS.at[1]], yaw: STUDIO_KEYS.yaw, obstacle: STUDIO_KEYBOARD })} label={["キーボード", "Keys: play a chord"]} />
+      <Spot aside={() => playingHere("studio-kit")} at={[STUDIO_KIT[0] + 0.45, UP_Y + 0.7, STUDIO_KIT[1]]} size={[1.2, 1.2, 1.3]} onClick={() => onTry("kit", { id: "studio-kit", kind: "kit", at: [STUDIO_KIT[0], UP_Y, STUDIO_KIT[1]], yaw: -Math.PI / 2, obstacle: STUDIO_KIT_DRUMS })} label={["ドラム", "Drums: play a beat"]} />
+      <Spot aside={() => playingHere("studio-keys")} at={[STUDIO_KEYS_MID[0], UP_Y + 0.9, STUDIO_KEYS_MID[1]]} size={[0.9, 0.4, 0.9]} onClick={() => onTry("keys", { id: "studio-keys", kind: "keys", at: [STUDIO_KEYS.at[0], UP_Y, STUDIO_KEYS.at[1]], yaw: STUDIO_KEYS.yaw, obstacle: STUDIO_KEYBOARD })} label={["キーボード", "Keys: play a chord"]} />
       <Spot at={[S.x0 + 0.6, UP_Y + 0.75, 82.4]} size={[0.45, 1.1, 0.4]} onClick={() => onTry("electric", { id: "studio-guitar", kind: "electric" })} label={["ギター", "Guitar: play a riff"]} />
       <Spot at={[S.x0 + 0.6, UP_Y + 0.8, 87.6]} size={[0.45, 1.2, 0.4]} onClick={() => onTry("bass", { id: "studio-bass", kind: "bass" })} label={["ベース", "Bass: play a line"]} />
       <Spot at={[-57.65, UP_Y + 1.5, 85.0]} size={[0.4, 0.4, 0.4]} onClick={() => onTry("mic")} label={["マイク", "Mic check"]} />

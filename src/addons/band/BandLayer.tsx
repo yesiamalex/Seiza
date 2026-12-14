@@ -14,7 +14,7 @@ import { blendBody, carryHand, copyBody, Gait, newBodyPose, poseBody, type BodyP
 import { onAddonEvent, sendAddonEvent } from "../bus";
 import { setFaceCue } from "../../avatar/useFacialExpressions";
 import { disposeTree, feetAndEye, holdInHand, newTrackedHand, pointHeld, poseHands, rigFor, toTrackedHand, wearOnChest, type HandTarget } from "../rig";
-import { announceBand, atOnce, band, localNote, musicianOf, NoteGate, parseBandEvent, play, release as releaseNote, remoteMusicians, resetBand, tapped, validNote } from "./band";
+import { announceBand, atOnce, band, localNote, musicianOf, NoteGate, parseBandEvent, placedInstrument, play, release as releaseNote, remoteMusicians, resetBand, tapped, validNote } from "./band";
 import { CHORDS, chordOf, ELECTRIC, GONGS, holdNote, holds, isWorn, KEY_LAYOUT, KEYS_BASE, KIT, LIGHT_COLORS, PICK_BASE, playNote, preloadViolin, prepareGuitar, TAIKO, type Instrument, type Worn } from "./instruments";
 import { bandBody, bandFace, updateGroove, type Groove } from "./moves";
 import { buzz } from "../../xr/controls";
@@ -354,6 +354,9 @@ const WORN_SPECS: Record<Worn, WornSpec> = {
   bass: { body: "#2f5fa8", neck: "#4a3020", guard: "#f2f0eb", length: 0.72, zones: CHORDS.length, solid: true },
 };
 
+/** The neck's click volume's material: never drawn, shared, never disposed. */
+const NECK_HIT = new THREE.MeshBasicMaterial({ visible: false });
+
 export function buildWorn(kind: Worn) {
   const spec = WORN_SPECS[kind];
   const group = new THREE.Group();
@@ -386,6 +389,20 @@ export function buildWorn(kind: Worn) {
     return new THREE.BoxGeometry(0.052 * hk, 0.004, 0.004).rotateZ(NECK_ANGLE).translate(at.x, at.y, at.z - 0.034);
   });
   group.add(merged(frets, material("#d8d2c4", { metalness: 0.4, roughness: 0.4 })));
+  // What a click on the neck lands on: the frets' zones, generously. The
+  // neck itself is a 5 cm box (finer still under a model), so a click a
+  // little off it strummed the last chord instead of the one meant. This
+  // runs from where the zones start to the headstock's tip, nearly twice
+  // as wide and deep enough for a click from in front (first person,
+  // looking down) or behind (the camera at your back); never drawn, but a
+  // ray still finds it (and a model laid over it leaves it be).
+  const reach = spec.length + 0.17 * hk;
+  const hitMid = b.clone().addScaledVector(NECK, NECK_FROM - 0.015 + reach / 2);
+  const neckHit = new THREE.Mesh(new THREE.BoxGeometry(0.095 * hk, reach + 0.03, 0.09).rotateZ(NECK_ANGLE).translate(hitMid.x, hitMid.y, hitMid.z - 0.02), NECK_HIT);
+  neckHit.visible = false;
+  neckHit.userData.navIgnore = true;
+  neckHit.userData.hitOnly = true;
+  group.add(neckHit);
   const face = b.z - depth / 2;
   // An acoustic's sound hole; a solid body's long scratchplate under the strings.
   const guard = spec.solid
@@ -1025,9 +1042,12 @@ export function BandLayer({ selfId, players, editMode, selfSeated }: BandLayerPr
       const rect = el.getBoundingClientRect();
       pointer.set(((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1);
       raycaster.setFromCamera(pointer, camera);
-      const hit = raycaster.intersectObject(holder.prop, true).find((h) => h.object !== holder.flash);
+      // Played where it stands in the world: that one's what you see and
+      // click (built the same, so its notes are in the same places).
+      const target = placedInstrument(band.get().from) ?? holder.prop;
+      const hit = raycaster.intersectObject(target, true).find((h) => h.object !== holder.flash);
       if (!hit) return;
-      const local = holder.prop.worldToLocal(hit.point.clone());
+      const local = target.worldToLocal(hit.point.clone());
       let note: number | null = null;
       if (isWorn(instrument)) note = zoneOnNeck(instrument, local) ?? band.get().chord;
       else if (instrument === "shaker") note = 0;
@@ -1125,6 +1145,7 @@ export function BandLayer({ selfId, players, editMode, selfSeated }: BandLayerPr
       const propKey = instrument ? `${instrument}:${instrument === "lightstick" ? `${color}:${pair}` : ""}` : "";
       if (propKey !== holder.propKey) {
         holder.detach();
+        dropFlash(holder);
         if (holder.prop) disposeTree(holder.prop);
         holder.prop = null;
         holder.flash = null;
@@ -1209,6 +1230,10 @@ export function BandLayer({ selfId, players, editMode, selfSeated }: BandLayerPr
       if (holder.prop && instrument && !isWorn(instrument) && instrument !== "violin" && instrument !== "lightstick" && instrument !== "shaker") {
         holder.prop.visible = !from;
       }
+      // A note's light on what's seen: the one in the world, when played
+      // there (it was on the unseen copy, so never showed).
+      const flashHome = placedInstrument(from) ?? holder.prop;
+      if (holder.flash && flashHome && holder.flash.parent !== flashHome) flashHome.add(holder.flash);
 
       // Light up what was just played.
       const octave = key === LOCAL_AVATAR ? me.octave : 0;
@@ -1478,5 +1503,16 @@ function release(holder: Holder) {
   holder.overlay.restore();
   setFaceCue(holder.vrm, "band", null);
   holder.detach();
+  dropFlash(holder);
   if (holder.prop) disposeTree(holder.prop);
+}
+
+/** A note's light lent to an instrument in the world: taken back off it and
+ *  let go (the copy's own goes with the copy). */
+function dropFlash(holder: Holder) {
+  const flash = holder.flash;
+  if (!flash || flash.parent === holder.prop) return;
+  flash.removeFromParent();
+  flash.geometry.dispose();
+  (flash.material as THREE.Material).dispose();
 }

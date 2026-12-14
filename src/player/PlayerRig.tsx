@@ -162,6 +162,16 @@ const MOUSE_LOOK_SENSITIVITY = 0.0025; // radians per pixel
 const TOUCH_LOOK_SENSITIVITY = 0.0042; // fingers cover fewer pixels than a mouse sweep
 const PITCH_LIMIT = Math.PI / 2 - 0.05;
 /**
+ * At an instrument that stands in front of you (a kit, keys, a drum pad),
+ * the view eases down onto it once, so its keys and drums are on screen to
+ * be clicked: level, they were below the frame (from your eyes) or behind
+ * your own back (from the camera over your shoulder). Only ever down to
+ * here, never up: looking lower already, it's left be; and you can look
+ * anywhere after.
+ */
+const AT_INSTRUMENT_PITCH = { first: -0.85, third: -0.5 };
+const AT_INSTRUMENT_EASE_SECONDS = 0.9;
+/**
  * First-person head bob.
  *
  * Driven by distance travelled rather than by a clock, so the rhythm stays
@@ -364,6 +374,10 @@ export function PlayerRig({
   postureHeldRef.current = postureHeld;
   const rootedRef = useRef(rooted);
   rootedRef.current = rooted;
+  /** Taking up an instrument that stands in front of you (rooted): seconds
+   *  left of easing the view down onto it (see AT_INSTRUMENT_PITCH). */
+  const rootedWasRef = useRef(false);
+  const lookDownLeftRef = useRef(0);
   const postureEyeHeightRef = useRef(postureEyeHeight);
   postureEyeHeightRef.current = postureEyeHeight;
   const lastPostureEyeHeightRef = useRef(SEIZA_EYE_HEIGHT);
@@ -975,6 +989,17 @@ export function PlayerRig({
       }
     }
     const running = !!(keys.ShiftLeft || keys.ShiftRight) || !!touch?.running;
+    if (rootedRef.current && !rootedWasRef.current) lookDownLeftRef.current = AT_INSTRUMENT_EASE_SECONDS;
+    rootedWasRef.current = rootedRef.current;
+    if (lookDownLeftRef.current > 0) {
+      lookDownLeftRef.current = rootedRef.current && !gl.xr.isPresenting ? lookDownLeftRef.current - delta : 0;
+      const euler = SCRATCH.lookEuler.setFromQuaternion(vcam.quaternion, "YXZ");
+      const goal = viewModeRef.current === "first" ? AT_INSTRUMENT_PITCH.first : AT_INSTRUMENT_PITCH.third;
+      if (euler.x > goal) {
+        euler.x = THREE.MathUtils.damp(euler.x, goal, 6, delta);
+        vcam.quaternion.setFromEuler(euler);
+      } else lookDownLeftRef.current = 0;
+    }
     if (rootedRef.current) {
       move.set(0, 0, 0);
       jumpPressed = false;
