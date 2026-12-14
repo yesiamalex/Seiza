@@ -4,6 +4,7 @@ import { pinRemote, placePinned, unpinRemote } from "../../multiplayer/remotePin
 import { boardTurn, Combo, getSkateView, loadBest, manualIsHeld, publishSkate, saveBest, SKATE_TRICK_SECONDS, SKATE_TRICKS, takeAsked, type SkateTrick } from "./skeitza";
 import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
+import { boatOnWaves } from "../../scene/beach/seaWaves";
 import { warmPrograms } from "../../scene/warmPrograms";
 import { addPooledLight, type PooledLightHandle } from "../../scene/LightPool";
 import type { VRM } from "@pixiv/three-vrm";
@@ -96,6 +97,8 @@ interface Holder {
   body: BodyPose;
   hands: { right: HandTarget; left: HandTarget };
   tracked: { right: ReturnType<typeof newTrackedHand>; left: ReturnType<typeof newTrackedHand> };
+  /** A boat riding the sea's waves: how far up, bow up, right side up, eased. */
+  sea: { heave: number; pitch: number; roll: number };
 }
 
 const target = (): HandTarget => ({ pos: [0, 0, 0], blade: [0, 1, 0], fingers: [0, 0, -1], curl: 0.9 });
@@ -103,6 +106,7 @@ const v1 = new THREE.Vector3();
 const v2 = new THREE.Vector3();
 const scaleV = new THREE.Vector3();
 const turnQ = new THREE.Quaternion();
+const waveGoal = { heave: 0, pitch: 0, roll: 0 };
 /** A board trick's length, seconds: inside a jump's ~0.65 s in the air. */
 const TRICK_TIME = 0.55;
 
@@ -447,7 +451,7 @@ export function ExerLayer({ selfId, players, getSelfPosition, selfSeated }: { se
         h = undefined;
       }
       if (!h) {
-        h = { vrm, overlay: sharedOverlay(vrm, frame), vehicle: null, grow: 0, base: 1, beam: null, lamp: null, engine: null, engineAt: 0, roll: null, rollAt: 0, wasAir: false, airSince: 0, rolled: 0, motion: { t: 0, speed: 0, turn: 0, air: 0, aloft: 0, stopped: 0, backing: 0, backPhase: 0 }, yaw: null, trick: 0, trickT: 0, skate: null, manual: false, skidAt: 0, prop: null, wheels: [], detach: () => {}, weight: 0, phase: 0, last: null, speed: 0, body: newBodyPose(), hands: { right: target(), left: target() }, tracked: { right: newTrackedHand(), left: newTrackedHand() } };
+        h = { vrm, overlay: sharedOverlay(vrm, frame), vehicle: null, grow: 0, base: 1, beam: null, lamp: null, engine: null, engineAt: 0, roll: null, rollAt: 0, wasAir: false, airSince: 0, rolled: 0, motion: { t: 0, speed: 0, turn: 0, air: 0, aloft: 0, stopped: 0, backing: 0, backPhase: 0 }, yaw: null, trick: 0, trickT: 0, skate: null, manual: false, skidAt: 0, prop: null, wheels: [], detach: () => {}, weight: 0, phase: 0, last: null, speed: 0, body: newBodyPose(), hands: { right: target(), left: target() }, tracked: { right: newTrackedHand(), left: newTrackedHand() }, sea: { heave: 0, pitch: 0, roll: 0 } };
         holders.set(key, h);
       }
       h.overlay = sharedOverlay(vrm, frame);
@@ -607,6 +611,32 @@ export function ExerLayer({ selfId, players, getSelfPosition, selfSeated }: { se
           h.prop.rotation.y = turn.yaw;
           h.prop.position.y = 0.06 * Math.sin(Math.PI * k);
         } else if (h.vehicle === "skateboard" && h.manual) h.prop.rotation.x = 0.22;
+        // A bangka rides the waves drawn round it (seaWaves.ts): up and down
+        // with the water under its middle, bow and stern with the slope,
+        // and a little side to side (the outriggers steady it), eased as a
+        // heavy hull is. It sat on the flat sea while the waves rose through
+        // it, and showed the sea inside. Only the boat and its rider's body
+        // move: the view (first person, a headset) stays level, so the
+        // horizon holds still and nobody's made seasick.
+        if (h.vehicle === "boat") {
+          const parent = h.prop.parent;
+          vrm.scene.getWorldPosition(v1);
+          (parent ?? vrm.scene).getWorldQuaternion(turnQ);
+          const fx = -2 * (turnQ.x * turnQ.z + turnQ.w * turnQ.y);
+          const fz = -(1 - 2 * (turnQ.x * turnQ.x + turnQ.y * turnQ.y));
+          const fl = Math.hypot(fx, fz) || 1;
+          const ax = fx / fl;
+          const az = fz / fl;
+          const goal = boatOnWaves(v1.x, v1.z, ax, az, waveGoal);
+          const ease = 1 - Math.exp(-3 * dt);
+          h.sea.heave += (goal.heave - h.sea.heave) * ease;
+          h.sea.pitch += (goal.pitch - h.sea.pitch) * ease;
+          h.sea.roll += (goal.roll - h.sea.roll) * ease;
+          const s = parent ? parent.getWorldScale(scaleV).y : 1;
+          h.prop.position.y = h.sea.heave / (s || 1);
+          h.prop.rotation.x = h.sea.pitch;
+          h.prop.rotation.z += h.sea.roll;
+        }
       }
       if (!rig || !h.vehicle || h.weight < 0.01) return;
       // Pedals turn only while moving; standing still, feet rest level.
@@ -614,6 +644,12 @@ export function ExerLayer({ selfId, players, getSelfPosition, selfSeated }: { se
       riderPose(h.vehicle, h.speed > 0.2 ? h.phase : Math.PI / 2, h.body, m, h.vehicle === "skateboard" ? (skateMove === "grab" ? "grab" : "kickflip") : TRICKS[h.trick]);
       // A manual: weight back over the tail.
       if (h.vehicle === "skateboard" && h.manual) h.body.lean -= 0.12;
+      // Sat in a boat, the body goes with it on the waves (its view doesn't).
+      if (h.vehicle === "boat") {
+        h.body.drop -= h.sea.heave;
+        h.body.tilt += h.sea.roll;
+        h.body.lean -= h.sea.pitch * 0.8;
+      }
       poseBody(rig, h.overlay, h.body, h.weight, h.weight);
       const right = gripTarget(h.vehicle, "right", h.hands.right);
       const left = gripTarget(h.vehicle, "left", h.hands.left);

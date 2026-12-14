@@ -200,7 +200,63 @@ export function launchSound(distance: number, rise: number, whistle: boolean) {
   noiseHit(v, { frequency: 150, duration: 0.3, gain: 0.45, q: 0.8, type: "lowpass" });
   toneHit(v, { frequency: 90, sweepTo: 45, duration: 0.18, gain: 0.25, type: "sine" });
   if (whistle) whistleUp(v, rise);
-  else noiseHit(v, { frequency: 5000, duration: rise * 0.85, gain: 0.035, q: 0.6, type: "highpass", attack: 0.1, delay: 0.05 });
+  else {
+    // The fuse burning as the shell climbs: a sputtering sizzle that dulls
+    // as it goes up and away (the air takes the highs first), and fades,
+    // spitting a few sparks on the way.
+    sizzle(v, { delay: 0.05, duration: rise * 0.85, from: 6800, to: 2400, gain: 0.06, attack: 0.06, sputter: 0.65 });
+    const sparks = 3 + Math.floor(Math.random() * 4);
+    for (let k = 0; k < sparks; k++) {
+      const at = 0.1 + Math.random() * rise * 0.6;
+      noiseHit(v, { frequency: 3500 + Math.random() * 3000, duration: 0.018, gain: 0.03 * (1 - at / rise), q: 3, type: "bandpass", delay: at });
+    }
+  }
+}
+
+/**
+ * A sizzle: noise in a band that glides from `from` to `to` (Hz) over its
+ * `duration`, swelling in over `attack` and dying away, its loudness
+ * flickering at random as burning sparks do (`sputter`, 0 steady to 1
+ * crackling). Not the flat, even hiss it was, which read as static.
+ */
+function sizzle(v: Voice, o: { delay: number; duration: number; from: number; to: number; gain: number; attack: number; sputter: number }) {
+  const { ctx } = v;
+  const t = v.t + o.delay;
+  const end = t + o.duration;
+  const hiss = ctx.createBufferSource();
+  hiss.buffer = noiseBuffer(ctx);
+  hiss.loop = true;
+  const band = ctx.createBiquadFilter();
+  band.type = "bandpass";
+  band.Q.value = 0.8;
+  band.frequency.setValueAtTime(o.from, t);
+  band.frequency.exponentialRampToValueAtTime(o.to, end);
+  // The flicker: the same noise, slowed and smoothed to a wander of a few
+  // tens a second, riding the loudness.
+  const flicker = ctx.createGain();
+  flicker.gain.value = 1;
+  const wander = ctx.createBufferSource();
+  wander.buffer = noiseBuffer(ctx);
+  wander.loop = true;
+  wander.playbackRate.value = 0.5;
+  const slow = ctx.createBiquadFilter();
+  slow.type = "lowpass";
+  slow.frequency.value = 38;
+  const depth = ctx.createGain();
+  depth.gain.value = o.sputter * 20;
+  wander.connect(slow).connect(depth).connect(flicker.gain);
+  const env = ctx.createGain();
+  env.gain.setValueAtTime(0.0001, t);
+  env.gain.linearRampToValueAtTime(o.gain, t + o.attack);
+  env.gain.setValueAtTime(o.gain, t + o.attack + (o.duration - o.attack) * 0.2);
+  env.gain.exponentialRampToValueAtTime(o.gain * 0.04, end);
+  env.gain.linearRampToValueAtTime(0.0001, end + 0.04);
+  hiss.connect(band).connect(flicker).connect(env).connect(v.out);
+  for (const source of [hiss, wander]) {
+    source.start(t, Math.random() * 1.5);
+    source.stop(end + 0.05);
+  }
+  lasts(v, end + 0.05);
 }
 
 /** A whistling shell's climb: a thin, clean tone well above any voice,
@@ -268,5 +324,7 @@ export function burstSound(distance: number, kind: number, radius = 14, flags = 
     const pops = flags & GLITTER ? 28 : 12;
     for (let k = 0; k < pops; k++) noiseHit(v, { frequency: 2800 + Math.random() * 3200, duration: 0.025, gain: 0.045 + Math.random() * 0.03, q: 2.5, type: "bandpass", delay: late + 0.55 + Math.random() * (kind === WILLOW ? 3.2 : 1.8) });
   }
-  if (kind === WILLOW) noiseHit(v, { frequency: 6000, duration: 3.2, gain: 0.04, q: 0.5, type: "highpass", attack: 0.6, delay: late + 0.4 });
+  // A willow's stars burning down as they fall: a long, crackling sizzle,
+  // softening as they burn out.
+  if (kind === WILLOW) sizzle(v, { delay: late + 0.4, duration: 3.4, from: 5600, to: 2800, gain: 0.05, attack: 0.5, sputter: 0.9 });
 }

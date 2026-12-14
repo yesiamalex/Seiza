@@ -37,6 +37,7 @@ import { Reef } from "./beach/Reef";
 import { FishingRig } from "./beach/FishingRig";
 import { RemoteFishing } from "./beach/RemoteFishing";
 import { BeachLife } from "./beach/BeachLife";
+import { sea as seaState } from "./beach/seaWaves";
 import { Sorbetes } from "./beach/SorbetesCart";
 import { viewerPosition } from "../xr/viewer";
 
@@ -136,6 +137,8 @@ const vertexShader = /* glsl */ `
   void main() {
     vec3 p = position;
     float d = p.x - coastX(p.z);
+    // (seaWaves.ts's seaRise is these sums again, for what floats on them:
+    // keep the two in step.)
     // Waves rolling in toward the shore (-x), smaller in the shallows.
     float amp = uWave * smoothstep(${BEACH_TO_WATER.toFixed(1)}, ${(BEACH_TO_WATER + 14).toFixed(1)}, d);
     vec2 g = vec2(0.0);
@@ -320,6 +323,9 @@ export function Beach({ onSit, occupiedSeatId }: { onSit?: (seat: Seat) => void;
     const wind = skyState.weatherState?.windSpeed() ?? 5;
     // Gentle on a calm day, rough in a typhoon.
     u.uWave.value = THREE.MathUtils.clamp(0.06 + wind * 0.012, 0.06, 0.45);
+    // For what floats on it to ride the same waves (seaWaves.ts).
+    seaState.time = u.uTime.value;
+    seaState.wave = u.uWave.value;
     if (skyState.active) {
       u.uCloud.value = skyState.cloud;
       u.uNight.value = skyState.night;

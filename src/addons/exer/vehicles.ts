@@ -960,16 +960,16 @@ export function riderPose(kind: Vehicle, phase: number, out: BodyPose, motion: R
   } else if (kind === "boat") {
     // Sat on the stern thwart, feet on the hull's floor a little ahead,
     // knees bent up from them, leaning in a touch; the swell rocking them a
-    // little all the while. (The feet were lifted level with the hips, legs
-    // held out stiff over the floor, the body tipped back to match.)
+    // little all the while (the waves themselves: ExerLayer, from the sea).
+    // (The feet were lifted level with the hips, legs held out stiff over
+    // the floor, the body tipped back to match.)
     out.lean = 0.12;
     out.drop = 0.3;
     out.shiftZ = 0.06;
     out.left = [-0.12, -0.3, 0];
     out.right = [0.12, -0.3, 0];
-    out.tilt = into * 0.25 + 0.03 * Math.sin(motion.t * 0.9);
-    out.drop += 0.012 * Math.sin(motion.t * 1.3);
-    out.nod = 0.01 * Math.sin(motion.t * 1.1);
+    out.tilt = into * 0.25;
+    out.nod = 0;
   } else if (kind === "rover") {
     // Sat back in a bucket seat, feet forward on the deck, a hand on the
     // T-handle; the ground's bumps come up through the wheels.

@@ -53,7 +53,7 @@ const PAT_TIME = 2.8;
 const PAT_FACE: FaceCue = { relaxed: 0.65, happy: 0.35 };
 /** An uploaded pet's height at size 1, metres; a person's (a VRM's). */
 const MODEL_HEIGHT = 0.55;
-const PERSON_HEIGHT = 0.75;
+const PERSON_HEIGHT = 1.0;
 
 interface Custom {
   root: THREE.Object3D;

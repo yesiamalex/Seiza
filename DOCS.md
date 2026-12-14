@@ -1457,7 +1457,7 @@ adds its own coloured button to the bar while it is on.
   model of its own (.glb or .vrm, through the same checked upload as
   avatars, and only ever loaded from this deployment): it plays that
   model's own walk and idle clips if it has them, and trots and bobs if
-  it doesn't. A .vrm (a person) becomes a small person, 75 cm at 100%,
+  it doesn't. A .vrm (a person) becomes a small person, 1 m at 100%,
   who walks and runs on the avatars' own clips, stands in their idle,
   and kneels in seiza when you rest. Any uploaded pet is drawn cheaply,
   made so as it loads (so pets uploaded before this are too): plain lit

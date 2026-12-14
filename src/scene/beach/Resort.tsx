@@ -9,6 +9,8 @@
  */
 import { useEffect, useMemo } from "react";
 import * as THREE from "three";
+import { useFrame } from "@react-three/fiber";
+import { boatOnWaves } from "./seaWaves";
 import { Builder, Clickable, canvasTexture, noRaycast, paint } from "../kit";
 import { SeatPad } from "../SeatPad";
 import { bedSeat, makeObstacle, PIER, pierHeight, SEAT_HEIGHT, setBeachObstacles, SHORE, type Obstacle, type Seat } from "../layout";
@@ -275,6 +277,20 @@ export function Resort({ onSit, occupiedSeatId }: { onSit?: (seat: Seat) => void
     },
     [parts, materials]
   );
+  // Moored, it rides the waves too (seaWaves.ts): the swell by the pier rose
+  // through its hull and showed the sea inside it. Eased, as a heavy hull is.
+  const afloat = useMemo(() => ({ heave: 0, pitch: 0, roll: 0, goal: { heave: 0, pitch: 0, roll: 0 } }), []);
+  useFrame((_, delta) => {
+    // Bow to the sea (+x).
+    const goal = boatOnWaves(MOORED[0], MOORED[1], 1, 0, afloat.goal);
+    const ease = 1 - Math.exp(-3 * Math.min(delta, 0.1));
+    afloat.heave += (goal.heave - afloat.heave) * ease;
+    afloat.pitch += (goal.pitch - afloat.pitch) * ease;
+    afloat.roll += (goal.roll - afloat.roll) * ease;
+    boat.position.y = SHORE.seaY + afloat.heave;
+    // Its own pitch and roll, under the turn that points it to sea.
+    boat.rotation.set(afloat.pitch, -Math.PI / 2, afloat.roll, "YXZ");
+  });
   const takeBoat = () => {
     // In it, just past the pier's end; the boat's yours to drive.
     warpSelf([MOORED[0] + 0.2, SHORE.seaY, MOORED[1]]);
