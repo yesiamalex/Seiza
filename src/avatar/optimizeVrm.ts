@@ -46,7 +46,10 @@ interface Json extends GltfJson {
   extensionsRequired?: string[];
 }
 
-export async function optimizeVrmAvatar(file: File): Promise<OptimizeResult> {
+/** `maxTexture`: a smaller longest side, for something drawn small (a pet,
+ *  drawn with 256 px textures: anything bigger is downloaded by everyone in
+ *  the room only to be thrown away). */
+export async function optimizeVrmAvatar(file: File, { maxTexture = TEXTURE_SIZE }: { maxTexture?: number } = {}): Promise<OptimizeResult> {
   const originalBytes = file.size;
   const keep = (reason: string): OptimizeResult => ({ blob: file, originalBytes, optimizedBytes: originalBytes, applied: false, reason });
   try {
@@ -66,7 +69,7 @@ export async function optimizeVrmAvatar(file: File): Promise<OptimizeResult> {
       if (!view || (view.buffer ?? 0) !== 0) continue;
       const start = view.byteOffset ?? 0;
       const data = bin.subarray(start, start + view.byteLength);
-      const result = await reencode(data, image.mimeType ?? "image/png", colorImages.has(index));
+      const result = await reencode(data, image.mimeType ?? "image/png", colorImages.has(index), maxTexture);
       if (result && result.bytes.byteLength < data.byteLength) replaced.set(index, result);
     }
     if (replaced.size === 0) return keep("Its textures are already small, so it's uploaded as is.");
@@ -169,14 +172,14 @@ function colorImageIndices(json: Json): Set<number> {
  * leave it. Colour: WebP at up to TEXTURE_SIZE (JPEG for an opaque one if
  * the browser can't write WebP). Data: resized only, still lossless PNG.
  */
-async function reencode(data: Uint8Array, mimeType: string, isColor: boolean): Promise<{ bytes: Uint8Array; mimeType: string } | null> {
+async function reencode(data: Uint8Array, mimeType: string, isColor: boolean, maxTexture = TEXTURE_SIZE): Promise<{ bytes: Uint8Array; mimeType: string } | null> {
   if (!/^image\/(png|jpeg|webp)$/.test(mimeType)) return null;
   // No colour management: data textures are numbers, not colours.
   const bitmap = await createImageBitmap(new Blob([data as Uint8Array<ArrayBuffer>], { type: mimeType }), {
     colorSpaceConversion: "none",
     premultiplyAlpha: "none",
   });
-  const scale = Math.min(1, TEXTURE_SIZE / Math.max(bitmap.width, bitmap.height));
+  const scale = Math.min(1, maxTexture / Math.max(bitmap.width, bitmap.height));
   if (!isColor && scale === 1) {
     bitmap.close();
     return null; // a data texture already small enough stays exactly as it is

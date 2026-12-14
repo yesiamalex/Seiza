@@ -404,17 +404,21 @@ export function PetLayer({ selfId, players, selfSeated }: { selfId: string | nul
       // --- an uploaded model: its own clips, or a trot and a bob ---------------------
       if (f.custom) {
         const c = f.custom;
-        if (c.person) c.person.update(dt, f.speed, f.rest, camera.getWorldPosition(cam).distanceTo(f.pos));
-        else if (c.mixer) {
+        // A person walks on the avatars' clips; a model with its own, on
+        // those; anything else (or a person whose clips haven't come yet)
+        // trots and bobs, which costs nothing.
+        const posed = c.person ? c.person.update(dt, f.speed, f.rest, camera.getWorldPosition(cam).distanceTo(f.pos)) : !!c.mixer;
+        if (c.mixer) {
           const moving = Math.min(1, f.speed / 1.5);
           c.walk?.setEffectiveWeight(c.idle ? moving : 1);
           c.idle?.setEffectiveWeight(1 - moving);
           if (c.walk) c.walk.timeScale = Math.max(0.4, f.speed / 1.5);
           c.mixer.update(dt);
-        } else {
+        }
+        if (!posed) {
           f.root.position.y += Math.abs(Math.sin(f.phase * Math.PI * 2)) * 0.04 * look.size * Math.min(1, f.speed);
           f.root.rotation.z = Math.sin(f.phase * Math.PI * 2) * 0.06 * Math.min(1, f.speed);
-        }
+        } else f.root.rotation.z = 0;
         return;
       }
 

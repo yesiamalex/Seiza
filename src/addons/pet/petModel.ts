@@ -15,8 +15,9 @@ import { shrinkTextures } from "../../scene/graphics";
  * cheaply as one uploaded since: nothing to re-upload or migrate.
  */
 
-/** A pet's textures, at most this many pixels across: it's knee-high. */
-const PET_TEXTURE = 256;
+/** A pet's textures, at most this many pixels across: it's knee-high. Its
+ *  upload is made this small too (PetHud), so that's all anyone downloads. */
+export const PET_TEXTURE = 256;
 /** The avatars' clips are authored for walking and running at these
  *  speeds (AvatarAnimator), for someone this tall (metres). */
 const WALK_SPEED = 3.2;
@@ -149,8 +150,10 @@ export interface PersonPet {
   root: THREE.Group;
   vrm: VRM;
   /** Poses it for this frame: how fast it's going (m/s), how far it's
-   *  settled (0 standing to 1 kneeling), and how far from the camera. */
-  update: (dt: number, speed: number, rest: number, distance: number) => void;
+   *  settled (0 standing to 1 kneeling), and how far from the camera.
+   *  False while it has no walk to pose it with (the clips still loading,
+   *  or failed): its caller bobs it along instead. */
+  update: (dt: number, speed: number, rest: number, distance: number) => boolean;
   dispose: () => void;
 }
 
@@ -206,7 +209,8 @@ export async function personPet(bytes: ArrayBuffer, url: string, height: number)
   let held = 0;
   const update = (dt: number, speed: number, rest: number, distance: number) => {
     held += dt;
-    if (distance > FAR && frame++ % 3 !== 0) return;
+    if (!actions.walk) return false;
+    if (distance > FAR && frame++ % 3 !== 0) return true;
     const step = held;
     held = 0;
     const moving = THREE.MathUtils.clamp(speed / (walkAt * 0.4), 0, 1);
@@ -232,6 +236,7 @@ export async function personPet(bytes: ArrayBuffer, url: string, height: number)
     // The clips move the normalized skeleton; this puts the pose on the
     // model (cheap: no springs, no expressions, no look-at).
     vrm.humanoid.update();
+    return true;
   };
 
   const dispose = () => {

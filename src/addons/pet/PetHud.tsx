@@ -10,6 +10,7 @@ import { optimizeVrmAvatar } from "../../avatar/optimizeVrm";
 const MAX_PET_MB = 8;
 import { useStore } from "../store";
 import { Choices, Hint, MODE_ACCENTS, ModeButton } from "../ui";
+import { PET_TEXTURE } from "./petModel";
 import { COATS, nearPet, PET_LABELS, PET_SIZE, PETS, pet, patPet, setPet, setPetLook, type Pet } from "./pets";
 
 const ACCENT = MODE_ACCENTS.pet;
@@ -29,8 +30,10 @@ export function PetButton({ selfId }: { selfId: string | null }) {
     setError("");
     setUploading(true);
     try {
-      // Made lighter first, as an avatar is (its textures), then checked.
-      const { blob } = await optimizeVrmAvatar(file);
+      // Made lighter first, as an avatar is (its textures), and smaller
+      // still: a pet's textures are drawn at 256 px (petModel.ts), so that's
+      // all anyone needs to download. Then checked.
+      const { blob } = await optimizeVrmAvatar(file, { maxTexture: PET_TEXTURE });
       if (blob.size > MAX_PET_MB * 1024 * 1024) throw new Error(L(`That model is ${(blob.size / 1048576).toFixed(1)} MB even made smaller; a pet's limit is ${MAX_PET_MB} MB.`, `小さくしても${(blob.size / 1048576).toFixed(1)} MBあります。ペットは${MAX_PET_MB} MBまでです。`));
       setPetLook({ model: await uploadAvatarFile(blob) });
     } catch (e) {
