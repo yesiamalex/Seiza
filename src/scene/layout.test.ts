@@ -83,3 +83,15 @@ describe("the grounds round the building", () => {
     expect(Math.abs(out.x - 12.05)).toBeGreaterThan(0.3);
   });
 });
+
+describe("onMovingPlatform", () => {
+  it("asks the world's vehicles, and is false with none", async () => {
+    const { onMovingPlatform, setPlatformCarry } = await import("./layout");
+    expect(onMovingPlatform(0, 0)).toBe(false);
+    setPlatformCarry(() => null, 1, (x) => x > 5);
+    expect(onMovingPlatform(6, 0)).toBe(true);
+    expect(onMovingPlatform(1, 0)).toBe(false);
+    setPlatformCarry(null);
+    expect(onMovingPlatform(6, 0)).toBe(false);
+  });
+});

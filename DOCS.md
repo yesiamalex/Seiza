@@ -1457,7 +1457,18 @@ adds its own coloured button to the bar while it is on.
   model of its own (.glb or .vrm, through the same checked upload as
   avatars, and only ever loaded from this deployment): it plays that
   model's own walk and idle clips if it has them, and trots and bobs if
-  it doesn't. A built pet is one skinned mesh made in code on a seven-bone
+  it doesn't. A .vrm (a person) becomes a small person, 75 cm at 100%,
+  who walks and runs on the avatars' own clips, stands in their idle,
+  and kneels in seiza when you rest. Any uploaded pet is drawn cheaply,
+  made so as it loads (so pets uploaded before this are too): plain lit
+  materials and 256 px textures, and a person also loses its outline,
+  face shapes, shadow, and hair physics, is joined into a few meshes, and
+  is posed every third frame when it's far off. A model is fetched again
+  a few times if it isn't there yet (an upload read straight back can
+  miss), and one that never loads shows the kind's own body. A pet can't
+  come aboard a chairlift, a train, or a bus: it sits and waits where you
+  got on, out of sight once you're far off, and is beside you again when
+  you get off. A built pet is one skinned mesh made in code on a seven-bone
   skeleton (body, head, four legs, tail), every pet of a kind sharing its
   shape, each tinted its coat: one draw call, nothing downloaded. The room
   hears only how your pet looks, and pats; everyone works out the

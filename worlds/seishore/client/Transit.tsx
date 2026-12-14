@@ -909,12 +909,23 @@ export function Transit({ sit, fixed, floors, getSelfPosition }: { sit?: (seat: 
       }
       return null;
     };
+    /** Whether a point's in the train or a bus as they are now (no
+     *  remembering: anyone may ask, as often as they like). */
+    const inside = (x: number, z: number) => {
+      sync(clock());
+      for (const b of rideBuses) {
+        const [lx, lz] = frame(b.pose, true).local(x, z);
+        if (Math.abs(lx) <= BUS.width / 2 && Math.abs(lz) <= BUS.length / 2) return true;
+      }
+      const [lx, lz] = frame(now.t, false).local(x, z);
+      return Math.abs(lx) <= CAR.width / 2 && Math.abs(lz) <= TRAIN_LENGTH / 2;
+    };
     /** Each frame: if no one asked to be carried, start from here next time. */
     const settle = () => {
       if (!asked) remember();
       asked = false;
     };
-    return { obstacles, allFloors, sync, carry, settle, now, rideBuses };
+    return { obstacles, allFloors, sync, carry, inside, settle, now, rideBuses };
   }, [fixed, floors, trainRoom, train, buses]);
 
   useEffect(() => {
@@ -937,7 +948,7 @@ export function Transit({ sit, fixed, floors, getSelfPosition }: { sit?: (seat: 
     const now = clock();
     live.sync(now);
     live.settle();
-    setPlatformCarry(live.carry, ++stamp.current);
+    setPlatformCarry(live.carry, ++stamp.current, live.inside);
     const s = state.current;
     const t = live.now.t;
     camera.getWorldPosition(ear);

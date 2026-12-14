@@ -2,10 +2,11 @@ import { useEffect, useRef } from "react";
 import type { VRM } from "@pixiv/three-vrm";
 import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
-import { GLTFLoader, type GLTF } from "three/examples/jsm/loaders/GLTFLoader.js";
+import type { GLTF } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { clone as cloneSkinned } from "three/examples/jsm/utils/SkeletonUtils.js";
 import type { PlayerState } from "../../multiplayer/types";
-import { floorHeightAt, SHORE, swimmingAt } from "../../scene/layout";
+import { floorHeightAt, onMovingPlatform, SHORE, swimmingAt } from "../../scene/layout";
+import { hasMovingSeats, nearestMovingSeat } from "../../scene/movingSeats";
 import { markForMirrors } from "../../scene/Mirror";
 import { warmPrograms } from "../../scene/warmPrograms";
 import { worldShowing } from "../../loading/WarmUp";
@@ -19,6 +20,7 @@ import { feetAndEye, newTrackedHand, poseHands, rigFor, toTrackedHand, type Hand
 import { useStore } from "../store";
 import { setFaceCue, type FaceCue } from "../../avatar/useFacialExpressions";
 import { L } from "../../i18n/lang";
+import { isVrm, personPet, petGltf, petModelBytes, type PersonPet } from "./petModel";
 import { announcePet, preloadBarks, BODY, buildPet, disposePets, HEAD, LEGS, nearPet, parsePetEvent, pet, PET_LABELS, patPet, patted, PETS, petName, petSound, remotePets, SHAPES, TAIL, type BuiltPet, type PetLook, petHeads } from "./pets";
 
 /**
@@ -30,7 +32,13 @@ import { announcePet, preloadBarks, BODY, buildPet, disposePets, HEAD, LEGS, nea
  * crouches and reaches to its head (the room sees that too), from the Pat
  * prompt that shows near any pet (PetHud), or in VR by a real hand on its
  * head. A pet with its own model (uploaded) plays that model's own walk
- * and idle clips if it has them, and trots and bobs if it doesn't.
+ * and idle clips if it has them, and trots and bobs if it doesn't; a
+ * person (a VRM) walks, stands, and kneels on the avatars' own clips.
+ *
+ * It can't come aboard: on a chairlift, a train, or a bus (sat in a seat
+ * that moves, or standing in a carriage), its owner leaves it behind. It
+ * sits and waits where it is, out of sight once they're far off, and is at
+ * their side again when they get off.
  */
 const BEHIND = 1.0;
 const CRUMB = 0.15;
@@ -43,14 +51,17 @@ const PAT_NEAR = 1.8;
 const PAT_TIME = 2.8;
 /** The patter's face: a soft smile, eyes half closed (useFacialExpressions). */
 const PAT_FACE: FaceCue = { relaxed: 0.65, happy: 0.35 };
-/** An uploaded pet's height at size 1, metres. */
+/** An uploaded pet's height at size 1, metres; a person's (a VRM's). */
 const MODEL_HEIGHT = 0.55;
+const PERSON_HEIGHT = 0.75;
 
 interface Custom {
   root: THREE.Object3D;
   mixer: THREE.AnimationMixer | null;
   walk: THREE.AnimationAction | null;
   idle: THREE.AnimationAction | null;
+  /** A person (a VRM), posed by the avatars' clips instead. */
+  person: PersonPet | null;
 }
 
 interface Follower {
@@ -73,6 +84,9 @@ interface Follower {
   patBy: string | null;
   trail: THREE.Vector3[];
   ownerAt: THREE.Vector3 | null;
+  /** Taken out of the scene (its look changed, or its owner left): a model
+   *  still loading for it is let go when it arrives. */
+  dropped: boolean;
 }
 
 /** A pat underway: who, which pet, how far along. */
@@ -125,13 +139,8 @@ function alongTrail(trail: THREE.Vector3[], behind: number, out: THREE.Vector3) 
 const angleTo = (from: number, to: number) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
 const sameLook = (a: PetLook, b: PetLook) => a.kind === b.kind && a.coat === b.coat && a.size === b.size && a.model === b.model;
 
-// Uploaded models, loaded once each however many pets use them.
-const models = new Map<string, Promise<GLTF | null>>();
-function loadModel(url: string) {
-  let p = models.get(url);
-  if (!p) models.set(url, (p = new GLTFLoader().loadAsync(url).catch(() => null)));
-  return p;
-}
+/** How tall an uploaded pet stands, for reaching its head. */
+const modelHeight = (f: { custom: Custom | null; look: PetLook }) => (f.custom?.person ? PERSON_HEIGHT : MODEL_HEIGHT) * f.look.size;
 
 /** A pet from its owner's model: stood on the ground, facing -z, its height
  *  the kind's, with the model's own walk and idle clips if it has them. */
@@ -147,13 +156,10 @@ function customFrom(gltf: GLTF, look: PetLook): Custom {
   model.rotation.y = Math.PI;
   const root = new THREE.Group();
   root.add(model);
-  root.traverse((o) => {
-    o.userData.navIgnore = true;
-    if ((o as THREE.Mesh).isMesh) (o as THREE.Mesh).castShadow = true;
-    o.frustumCulled = false;
-  });
+  // (Its materials were made plain and its textures small when it was
+  // parsed: petModel.ts.)
   const clips = gltf.animations;
-  if (!clips.length) return { root, mixer: null, walk: null, idle: null };
+  if (!clips.length) return { root, mixer: null, walk: null, idle: null, person: null };
   const mixer = new THREE.AnimationMixer(model);
   const find = (re: RegExp) => clips.find((c) => re.test(c.name));
   const walkClip = find(/walk|trot|run|move/i) ?? clips[0];
@@ -162,7 +168,7 @@ function customFrom(gltf: GLTF, look: PetLook): Custom {
   const idle = idleClip ? mixer.clipAction(idleClip) : null;
   walk.play();
   idle?.play();
-  return { root, mixer, walk, idle };
+  return { root, mixer, walk, idle, person: null };
 }
 
 export function PetLayer({ selfId, players, selfSeated }: { selfId: string | null; players: Record<string, PlayerState>; selfSeated: boolean }) {
@@ -247,38 +253,63 @@ export function PetLayer({ selfId, players, selfSeated }: { selfId: string | nul
   );
 
   const drop = (f: Follower) => {
+    f.dropped = true;
     if (f.built) petHeads.delete(f.built.bones[HEAD]);
     f.root?.removeFromParent();
     if (f.built) (f.built.mesh.material as THREE.Material).dispose();
     f.custom?.mixer?.stopAllAction();
+    f.custom?.person?.dispose();
   };
 
-  /** Puts a pet's body in the scene: built now, or its model once loaded. */
+  /** The kind's own body, built now. */
+  const embodyBuilt = (f: Follower) => {
+    f.built = buildPet(f.look.kind, f.look.coat);
+    f.built.mesh.scale.setScalar(f.look.size);
+    petHeads.set(f.built.bones[HEAD], f.look.kind);
+    f.root = f.built.mesh;
+    scene.add(f.root);
+    markForMirrors(f.root);
+  };
+
+  /** Puts a pet's body in the scene: built now, or its model once loaded.
+   *  A model that won't load (after a few tries: petModel.ts) gives it the
+   *  kind's own body; its look keeps the model, so it isn't rebuilt every
+   *  frame for not matching. One that arrives after the pet was dropped (its
+   *  look changed meanwhile, or a rename) is let go, never left standing. */
   const embody = (f: Follower) => {
     if (f.look.kind === "dog") preloadBarks();
     if (!f.look.model) {
-      f.built = buildPet(f.look.kind, f.look.coat);
-      f.built.mesh.scale.setScalar(f.look.size);
-      petHeads.set(f.built.bones[HEAD], f.look.kind);
-      f.root = f.built.mesh;
-      scene.add(f.root);
-      markForMirrors(f.root);
+      embodyBuilt(f);
       return;
     }
+    const url = f.look.model;
     const want = f.look;
-    void loadModel(want.model!).then((gltf) => {
-      if (f.look !== want || f.root) return;
-      if (!gltf) {
-        // A model that won't load: the kind's own body instead.
-        f.look = { ...want, model: null };
-        embody(f);
+    void (async () => {
+      const bytes = await petModelBytes(url);
+      if (f.dropped || f.root) return;
+      let custom: Custom | null = null;
+      if (bytes && isVrm(bytes)) {
+        const person = await personPet(bytes, url, PERSON_HEIGHT * want.size).catch(() => null);
+        if (person && f.dropped) person.dispose();
+        if (person) custom = { root: person.root, mixer: null, walk: null, idle: null, person };
+      }
+      if (!custom && bytes) {
+        const gltf: GLTF | null = await petGltf(url, bytes);
+        if (gltf && !f.dropped) custom = customFrom(gltf, want);
+      }
+      if (f.dropped || f.root) {
+        custom?.person?.dispose();
         return;
       }
-      f.custom = customFrom(gltf, want);
-      f.root = f.custom.root;
+      if (!custom) {
+        embodyBuilt(f);
+        return;
+      }
+      f.custom = custom;
+      f.root = custom.root;
       scene.add(f.root);
       markForMirrors(f.root);
-    });
+    })();
   };
 
   useFrame((state, rawDelta) => {
@@ -298,15 +329,22 @@ export function PetLayer({ selfId, players, selfSeated }: { selfId: string | nul
       seen.add(key);
       vrm.scene.getWorldPosition(owner);
       if (!f) {
-        f = { look, built: null, custom: null, root: null, pos: owner.clone().add(new THREE.Vector3(0.6, 0, 0.6)), yaw: 0, y: owner.y, speed: 0, phase: 0, rest: 0, still: 0, hop: 0, trail: [owner.clone()], ownerAt: null, petted: 0, patBy: null };
+        f = { look, built: null, custom: null, root: null, pos: owner.clone().add(new THREE.Vector3(0.6, 0, 0.6)), yaw: 0, y: owner.y, speed: 0, phase: 0, rest: 0, still: 0, hop: 0, trail: [owner.clone()], ownerAt: null, petted: 0, patBy: null, dropped: false };
         followers.set(key, f);
         embody(f);
       }
       f.look = look.name === f.look.name ? f.look : { ...f.look, name: look.name };
       const s = SHAPES[look.kind];
-      // The owner's trail, a crumb every CRUMB metres, a few metres long.
+      // Its owner aboard something it can't follow onto: sat in a seat that
+      // moves (a chairlift's, a train's, a bus's), or standing in a carriage.
+      const aboard = (seated && hasMovingSeats() && nearestMovingSeat(owner.x, owner.y, owner.z, 0.8) !== null) || onMovingPlatform(owner.x, owner.z);
+      // The owner's trail, a crumb every CRUMB metres, a few metres long;
+      // none laid while they ride (through the air, along the rails), so it
+      // picks up from where they get off.
       const last = f.trail[f.trail.length - 1];
-      if (last.distanceTo(owner) > WARP) f.trail = [owner.clone()];
+      if (aboard) {
+        // (Nothing: it keeps the trail to where they got on.)
+      } else if (last.distanceTo(owner) > WARP) f.trail = [owner.clone()];
       else if (last.distanceTo(owner) > CRUMB) {
         f.trail.push(owner.clone());
         if (f.trail.length > 40) f.trail.shift();
@@ -320,10 +358,16 @@ export function PetLayer({ selfId, players, selfSeated }: { selfId: string | nul
       alongTrail(f.trail, BEHIND * look.size, toward);
       const patter = f.petted > 0 && f.patBy ? getAddonAvatar(f.patBy) : null;
       if (patter) patSpot(patter, f, toward);
+      // Left behind: it stays where it is. And already near its owner with
+      // nowhere behind them to go (they've hardly moved: the trail is just
+      // where they stand), it stays put rather than walking into their legs.
+      const near = BEHIND * look.size;
+      if (aboard && !patter) toward.copy(f.pos);
+      else if (!patter && Math.hypot(f.pos.x - owner.x, f.pos.z - owner.z) < near && Math.hypot(toward.x - owner.x, toward.z - owner.z) < near * 0.5) toward.copy(f.pos);
       const dx = toward.x - f.pos.x;
       const dz = toward.z - f.pos.z;
       const gap = Math.hypot(dx, dz);
-      if (gap > WARP || Math.abs(owner.y - f.y) > 3) {
+      if (!aboard && (gap > WARP || Math.abs(owner.y - f.y) > 3)) {
         f.pos.copy(toward);
         f.y = owner.y;
       }
@@ -340,24 +384,28 @@ export function PetLayer({ selfId, players, selfSeated }: { selfId: string | nul
       const faceAt = patter ? patter.scene.getWorldPosition(v3) : owner;
       const look2 = f.speed > 0.2 ? Math.atan2(-dx, -dz) : Math.atan2(-(faceAt.x - f.pos.x), -(faceAt.z - f.pos.z));
       f.yaw += angleTo(f.yaw, look2) * (1 - Math.exp(-(f.speed > 0.2 ? 8 : 3) * dt));
-      // On the floor under it (unless that's another storey: then its owner's).
+      // On the floor under it (unless that's another storey: then its
+      // owner's; never theirs while they ride, up a chairlift's cable).
       const swimming = swimmingAt(f.pos.x, f.pos.z);
-      let floor = floorHeightAt(f.pos.x, f.pos.z);
-      if (Math.abs(floor - owner.y) > 1) floor = owner.y;
+      let floor = aboard ? floorHeightAt(f.pos.x, f.pos.z, f.y + 0.5) : floorHeightAt(f.pos.x, f.pos.z);
+      if (!aboard && Math.abs(floor - owner.y) > 1) floor = owner.y;
       if (swimming) floor = SHORE.seaY - (s.legs + s.height * 0.55) * look.size;
       f.y += (floor - f.y) * (1 - Math.exp(-10 * dt));
       // Resting: when its owner sits, or has stood still a while.
-      const resting = !swimming && f.speed < 0.2 && (seated || f.still > REST_AFTER || f.petted > 0);
+      const resting = !swimming && f.speed < 0.2 && (seated || aboard || f.still > REST_AFTER || f.petted > 0);
       f.rest += ((resting ? 1 : 0) - f.rest) * (1 - Math.exp(-4 * dt));
       f.hop = Math.max(0, f.hop - dt);
       if (!f.root) return;
+      // Out of sight once its owner's ridden off; back when they're down.
+      f.root.visible = !aboard || Math.hypot(owner.x - f.pos.x, owner.z - f.pos.z) < WARP;
       f.root.position.set(f.pos.x, f.y + Math.sin((f.hop / 0.5) * Math.PI) * 0.12 * look.size, f.pos.z);
       f.root.rotation.y = f.yaw;
 
       // --- an uploaded model: its own clips, or a trot and a bob ---------------------
       if (f.custom) {
         const c = f.custom;
-        if (c.mixer) {
+        if (c.person) c.person.update(dt, f.speed, f.rest, camera.getWorldPosition(cam).distanceTo(f.pos));
+        else if (c.mixer) {
           const moving = Math.min(1, f.speed / 1.5);
           c.walk?.setEffectiveWeight(c.idle ? moving : 1);
           c.idle?.setEffectiveWeight(1 - moving);
@@ -446,7 +494,7 @@ export function PetLayer({ selfId, players, selfSeated }: { selfId: string | nul
       const weight = Math.max(0, Math.min(1, p.t / 0.4, (PAT_TIME - p.t) / 0.4));
       const eye = feetAndEye(rig, feet);
       if (f.built) f.built.bones[HEAD].getWorldPosition(headAt);
-      else headAt.copy(f.root.position).setY(f.root.position.y + MODEL_HEIGHT * f.look.size * 0.85);
+      else headAt.copy(f.root.position).setY(f.root.position.y + modelHeight(f) * 0.85);
       // A stroke from the top of its head back toward its neck, about once a second.
       const along = 0.5 - 0.5 * Math.cos(p.t * 5.2);
       headAt.x += Math.sin(f.yaw) * (0.03 + 0.14 * along) * f.look.size;
@@ -479,7 +527,7 @@ export function PetLayer({ selfId, players, selfSeated }: { selfId: string | nul
         hand.setFromMatrixPosition(grip.matrix).applyMatrix4(origin.matrixWorld);
         for (const [key, f] of followers) {
           if (f.built) f.built.bones[HEAD].getWorldPosition(headAt);
-          else if (f.root) headAt.copy(f.root.position).setY(f.root.position.y + MODEL_HEIGHT * f.look.size * 0.85);
+          else if (f.root) headAt.copy(f.root.position).setY(f.root.position.y + modelHeight(f) * 0.85);
           else continue;
           if (hand.distanceTo(headAt) > PAT_REACH * Math.max(1, f.look.size)) continue;
           patAt.current = performance.now();

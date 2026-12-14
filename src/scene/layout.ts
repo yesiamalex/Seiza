@@ -1204,10 +1204,17 @@ export function meadowHeight(x: number, z: number): number {
  * frame with a new stamp; the player takes each stamp once.
  */
 export type PlatformCarry = (x: number, z: number) => { x: number; z: number; turn: number } | null;
-let platform: { carry: PlatformCarry; stamp: number } | null = null;
+let platform: { carry: PlatformCarry; stamp: number; inside?: (x: number, z: number) => boolean } | null = null;
 let platformTaken = -1;
-export function setPlatformCarry(carry: PlatformCarry | null, stamp = 0): void {
-  platform = carry ? { carry, stamp } : null;
+/** `inside`: whether a point is in one of them now, asked as often as
+ *  anyone likes (carry is the player's, once a frame). */
+export function setPlatformCarry(carry: PlatformCarry | null, stamp = 0, inside?: (x: number, z: number) => boolean): void {
+  platform = carry ? { carry, stamp, inside } : null;
+}
+/** Whether (x, z) is inside something moving you can stand in (a bus, a
+ *  train), stopped or not: a pet can't follow its owner aboard (PetLayer). */
+export function onMovingPlatform(x: number, z: number): boolean {
+  return platform?.inside?.(x, z) ?? false;
 }
 /** This frame's carry for a point, once per frame (the player calls it). */
 export function takePlatformCarry(x: number, z: number): { x: number; z: number; turn: number } | null {
