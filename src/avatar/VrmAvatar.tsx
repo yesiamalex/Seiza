@@ -60,6 +60,14 @@ const scratchEye = new THREE.Vector3();
 const SHADOW_NEAR = 18;
 /** How near an avatar's textures go up to the GPU before it's ever seen. */
 const WARM_TEXTURES_WITHIN = 30;
+/** The renderer frame an out-of-sight avatar was last drawn in to send its
+ *  body to the GPU: one a frame, so a room's worth don't all go at once. */
+let primedFrame = -1;
+function takePrimeSlot(frame: number): boolean {
+  if (frame === primedFrame) return false;
+  primedFrame = frame;
+  return true;
+}
 const SHADOW_NEAR_TIGHT = 10;
 /** How many vertices of an uploaded avatar may cast its shadow (its biggest meshes first). */
 const CASTER_VERTEX_BUDGET = 45_000;
@@ -146,7 +154,7 @@ function VrmAvatarParts({ url, position = [0, 0, 0], rotationY = 0, onLoaded, up
   const scene = useThree((s) => s.scene);
   const [warmed, setWarmed] = useState<VRM | null>(null);
   const shown = vrm && warmed === vrm ? vrm : null;
-  const detail = useRef<{ now: AvatarDetail; checked: number; outlines: { visible: boolean }[]; outlinesShown: boolean; springsOn: boolean; casters: THREE.Object3D[]; castersOn: boolean; hidden: boolean; texturesWarmed: boolean }>({
+  const detail = useRef<{ now: AvatarDetail; checked: number; outlines: { visible: boolean }[]; outlinesShown: boolean; springsOn: boolean; casters: THREE.Object3D[]; castersOn: boolean; hidden: boolean; texturesWarmed: boolean; primed: boolean; priming: number }>({
     now: FULL,
     checked: Infinity,
     outlines: [],
@@ -156,6 +164,8 @@ function VrmAvatarParts({ url, position = [0, 0, 0], rotationY = 0, onLoaded, up
     castersOn: true,
     hidden: false,
     texturesWarmed: false,
+    primed: false,
+    priming: 0,
   });
   useEffect(() => {
     if (!lod) return;
@@ -169,6 +179,7 @@ function VrmAvatarParts({ url, position = [0, 0, 0], rotationY = 0, onLoaded, up
     const d = detail.current;
     d.outlines = vrm ? outlinesOf(vrm) : [];
     d.texturesWarmed = false;
+    d.primed = false;
     // Avatars cast no real shadow, only the blob under them (see the blob's
     // note): a body in the sun's shadow map, redrawn a few times a second
     // while it moves every frame, shaded itself from a stale copy of
@@ -302,10 +313,21 @@ function VrmAvatarParts({ url, position = [0, 0, 0], rotationY = 0, onLoaded, up
       }
       if (hidden && !d.hidden) d.springsOn = false;
       d.hidden = hidden;
+      // Out of sight but near (a storey up or down: Seilter's band in the
+      // studio over the hall, before a show): drawn for a frame anyway, out
+      // of sight through the floor, so its body's on the GPU before it walks
+      // into view. A body's first frame sends it all (a designed one's 5 MB
+      // and more), and when a show began four came down at once: 42 MB in a
+      // frame. One a frame, across the room, and once each.
+      const r = root.current;
+      if (r && hidden && !d.primed && distance < WARM_TEXTURES_WITHIN && takePrimeSlot(gl.info.render.frame)) {
+        d.primed = true;
+        d.priming = 2;
+        r.visible = true;
+      }
       // Every check, not only on a change: the model's group only exists
       // once its shaders are warm, after the first checks have run.
-      const r = root.current;
-      if (r && r.visible === hidden) {
+      if (r && r.visible === hidden && d.priming === 0) {
         // Hidden, its matrices aren't walked either (skipHidden.ts): a body's
         // hundred-odd bones each frame, for someone nobody can see.
         skipMatricesWhileHidden(r);
@@ -325,6 +347,11 @@ function VrmAvatarParts({ url, position = [0, 0, 0], rotationY = 0, onLoaded, up
         d.outlinesShown = d.now.outlines;
         for (const m of d.outlines) m.visible = d.now.outlines;
       }
+    }
+    // Drawn once while out of sight (above): hidden again after its frame.
+    if (d.priming > 0 && --d.priming === 0 && d.hidden && root.current) {
+      skipMatricesWhileHidden(root.current);
+      root.current.visible = false;
     }
     if (d.hidden) return;
     const every = Math.max(1, Math.round(updateEveryRef.current?.() ?? 1), d.now.every);

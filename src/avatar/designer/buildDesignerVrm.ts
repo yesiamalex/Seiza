@@ -898,38 +898,42 @@ export function buildDesignerVrm(spec: AvatarSpec): VRM {
   // part's colour in its vertices; and one outline for each. Per colour,
   // a designed avatar was ~40 draws, and a band and its regulars were most
   // of Seilter's (src/avatar/designer/designerMesh.ts: mergeColoured).
-  const kinds = new Map<string, { material: THREE.MeshToonMaterial; surfaces: { geometry: THREE.BufferGeometry; color: THREE.Color }[]; outlines: { geometry: THREE.BufferGeometry; color: THREE.Color }[] }>();
+  const kinds = new Map<string, { material: THREE.MeshToonMaterial; surfaces: { geometry: THREE.BufferGeometry; color: THREE.Color; line: THREE.Color | null }[] }>();
   const merged = new Set<THREE.Material>();
   for (const [bucketKey, bucket] of [...buckets]) {
     const m = bucket.material;
     if (!(m instanceof THREE.MeshToonMaterial) || m.transparent || m.vertexColors || m.map) continue;
     const key = `${m.gradientMap?.uuid}:${m.side}`;
     let kind = kinds.get(key);
-    if (!kind) kinds.set(key, (kind = { material: new THREE.MeshToonMaterial({ color: 0xffffff, gradientMap: m.gradientMap, side: m.side, vertexColors: true }), surfaces: [], outlines: [] }));
+    if (!kind) kinds.set(key, (kind = { material: new THREE.MeshToonMaterial({ color: 0xffffff, gradientMap: m.gradientMap, side: m.side, vertexColors: true }), surfaces: [] }));
     const line = outlineColor(m.color);
-    for (const part of bucket.parts) {
-      const geometry = prepareForMerge(part);
-      kind.surfaces.push({ geometry, color: m.color });
-      if (bucket.outline) kind.outlines.push({ geometry, color: line });
-    }
+    for (const part of bucket.parts) kind.surfaces.push({ geometry: prepareForMerge(part), color: m.color, line: bucket.outline ? line : null });
     merged.add(m);
     buckets.delete(bucketKey);
   }
-  for (const { material, surfaces, outlines } of kinds.values()) {
-    const surface = new THREE.SkinnedMesh(mergeColoured(surfaces), material);
+  for (const { material, surfaces } of kinds.values()) {
+    // The outlined parts first, so the outline is the surface's own leading
+    // stretch: it shares the surface's positions, normals, skinning and
+    // index (one copy on the GPU, sent once) and has only its colours of
+    // its own. As a mesh of its own copy, every designer avatar sent the
+    // GPU its body twice: when Seilter's band came on, 21 MB more at once.
+    surfaces.sort((a, b) => Number(b.line !== null) - Number(a.line !== null));
+    const geometry = mergeColoured(surfaces);
+    const surface = new THREE.SkinnedMesh(geometry, material);
     surface.castShadow = true;
     surface.receiveShadow = true;
     surface.frustumCulled = false;
     scene.add(surface);
     surface.bind(rig);
-    if (outlines.length) {
-      const line = new THREE.SkinnedMesh(mergeColoured(outlines), colouredOutlineMaterial(outlineWidth));
+    const outlined = surfaces.filter((s) => s.line !== null);
+    if (outlined.length) {
+      const line = new THREE.SkinnedMesh(outlineOf(geometry, outlined), colouredOutlineMaterial(outlineWidth));
       line.frustumCulled = false;
       line.name = "SeizaDesignerOutline";
       scene.add(line);
       line.bind(rig);
     }
-    for (const { geometry } of surfaces) geometry.dispose();
+    for (const { geometry: part } of surfaces) part.dispose();
   }
   for (const [key, m] of materials) if (merged.has(m)) {
     materials.delete(key);
@@ -988,4 +992,31 @@ export function buildDesignerVrm(spec: AvatarSpec): VRM {
   const expressionManager = buildDesignerExpressions(faceParts);
 
   return new VRM({ scene, meta, humanoid, expressionManager, materials: [...materials.values()] });
+}
+
+/**
+ * The outline of a merged surface whose outlined parts come first: its
+ * buffers (and index), drawn only as far as those parts go, with a colour
+ * of its own for each vertex (each part's outline colour).
+ */
+function outlineOf(surface: THREE.BufferGeometry, outlined: { geometry: THREE.BufferGeometry; line: THREE.Color | null }[]): THREE.BufferGeometry {
+  const line = new THREE.BufferGeometry();
+  for (const name of ["position", "normal", "skinIndex", "skinWeight"]) line.setAttribute(name, surface.getAttribute(name));
+  if (surface.index) line.setIndex(surface.index);
+  const colors = new Float32Array(surface.getAttribute("position").count * 3);
+  let vertex = 0;
+  let indices = 0;
+  for (const { geometry, line: c } of outlined) {
+    const n = geometry.getAttribute("position").count;
+    for (let i = vertex; i < vertex + n; i++) {
+      colors[i * 3] = c!.r;
+      colors[i * 3 + 1] = c!.g;
+      colors[i * 3 + 2] = c!.b;
+    }
+    vertex += n;
+    indices += geometry.index?.count ?? n;
+  }
+  line.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+  line.setDrawRange(0, surface.index ? indices : vertex);
+  return line;
 }

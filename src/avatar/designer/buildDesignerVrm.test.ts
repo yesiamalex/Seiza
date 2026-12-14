@@ -43,6 +43,21 @@ describe("a designed avatar", () => {
     }
   });
 
+  it("draws each outline from its surface's own buffers, not a second copy", () => {
+    const { toon, outlines } = census(DEFAULT_AVATAR_SPEC);
+    expect(outlines.length).toBeGreaterThan(0);
+    for (const line of outlines) {
+      const surface = toon.find((t) => t.geometry.getAttribute("position") === line.geometry.getAttribute("position"));
+      expect(surface).toBeDefined();
+      expect(line.geometry.getAttribute("skinIndex")).toBe(surface!.geometry.getAttribute("skinIndex"));
+      expect(line.geometry.index).toBe(surface!.geometry.index);
+      // Only its outlined stretch, and within the surface.
+      const total = surface!.geometry.index?.count ?? surface!.geometry.getAttribute("position").count;
+      expect(line.geometry.drawRange.count).toBeGreaterThan(0);
+      expect(line.geometry.drawRange.count).toBeLessThanOrEqual(total);
+    }
+  });
+
   it("keeps its colours: its skin, its hair and its top each somewhere in its body", () => {
     const spec = { ...DEFAULT_AVATAR_SPEC, skin: "#d9a07a", hairColor: "#b3413b", topColor: "#2f6fd0" };
     const { toon } = census(spec);
