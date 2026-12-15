@@ -30,6 +30,13 @@ export function forEachAddonAvatar(fn: (vrm: VRM, id: string) => void) {
   avatars.forEach(fn);
 }
 
+/** The roots of every loaded avatar: what a wall check leaves out. */
+export function avatarRoots(): Set<object> {
+  const roots = new Set<object>();
+  avatars.forEach((vrm) => roots.add(vrm.scene));
+  return roots;
+}
+
 /** Changes whenever an avatar is loaded, swapped, or gone. */
 export function addonAvatarsVersion() {
   return version;

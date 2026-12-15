@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import type { EventManager } from "@react-three/fiber";
-import { getAddonAvatar, LOCAL_AVATAR } from "../addons/avatars";
+import { avatarRoots } from "../addons/avatars";
+import { nearestSolid } from "./solidRay";
 
 /**
  * What a click (or a hover) reaches: everything along the ray up to and
@@ -28,15 +29,24 @@ export function upToTheFirstWall(items: THREE.Intersection[]): THREE.Intersectio
 function blocks(object: THREE.Object3D): boolean {
   const mesh = object as THREE.Mesh;
   if (!mesh.isMesh || (object as THREE.SkinnedMesh).isSkinnedMesh) return false;
-  for (let o: THREE.Object3D | null = object; o; o = o.parent) {
-    if (!o.visible) return false;
+  for (let o: THREE.Object3D | null = object; o; o = o.parent) if (letsThrough(o)) return false;
+  return Array.isArray(mesh.material) ? mesh.material.some((m) => m && solid(m)) : solid(mesh.material);
+}
+
+/** Nothing in this stops a press. */
+function letsThrough(o: THREE.Object3D): boolean {
+  return (
+    !o.visible ||
     // Something to press, or part of one: it takes the click, not blocks it.
-    if (((o as unknown as { __r3f?: { eventCount?: number } }).__r3f?.eventCount ?? 0) > 0) return false;
+    ((o as unknown as { __r3f?: { eventCount?: number } }).__r3f?.eventCount ?? 0) > 0 ||
     // Pets, rides' lamps and beams, footprints, fish: never in the way.
-    if (o.userData.clickThrough || o.userData.navIgnore) return false;
-  }
-  const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
-  return materials.some((m) => m && m.visible && m.colorWrite !== false && !(m.transparent && m.opacity < 0.6) && m.blending !== 2 /* additive: a glow */);
+    !!o.userData.clickThrough ||
+    !!o.userData.navIgnore
+  );
+}
+
+function solid(m: THREE.Material): boolean {
+  return m.visible && m.colorWrite !== false && !(m.transparent && m.opacity < 0.6) && m.blending !== THREE.AdditiveBlending; // additive: a glow
 }
 
 /** How far past a wall a press still reaches: a seat's pad sits a little
@@ -44,41 +54,16 @@ function blocks(object: THREE.Object3D): boolean {
  *  than a room, so nothing in the next room is reached. */
 export const WALL_SLACK = 0.3;
 
-const ray = new THREE.Raycaster();
-/** A sprite's raycast faces it to the raycaster's camera, and throws without one. */
-const eye = new THREE.PerspectiveCamera();
-ray.camera = eye;
-const found: THREE.Intersection[] = [];
 const ahead = new THREE.Vector3();
-
-function within(object: THREE.Object3D, root: THREE.Object3D | null | undefined) {
-  if (!root) return false;
-  for (let o: THREE.Object3D | null = object; o; o = o.parent) if (o === root) return true;
-  return false;
-}
 
 /**
  * The distance from `origin`, along `direction` (unit), to the first wall
- * nearer than `far`, or Infinity. One raycast through the whole scene: it's
- * asked once per press, never per frame or per hover.
+ * nearer than `far`, or Infinity. It looks through the whole world, quickly
+ * (solidRay.ts), but still only once per press: never per frame or per hover.
  */
 export function firstWall(scene: THREE.Object3D, origin: THREE.Vector3, direction: THREE.Vector3, far: number, near = 0.05): number {
-  if (!(far > near + 0.05)) return Infinity;
-  ray.set(origin, direction);
-  ray.near = near;
-  ray.far = far;
-  eye.position.copy(origin);
-  eye.lookAt(ahead.copy(origin).add(direction));
-  eye.updateMatrixWorld();
-  found.length = 0;
-  try {
-    ray.intersectObject(scene, true, found);
-  } catch {
-    return Infinity; // something odd in the scene: let the press through rather than lose it
-  }
-  const me = getAddonAvatar(LOCAL_AVATAR)?.scene;
-  for (const hit of found) if (blocks(hit.object) && !within(hit.object, me)) return hit.distance;
-  return Infinity;
+  const people = avatarRoots();
+  return nearestSolid(scene, origin, direction, near, far, (o) => people.has(o) || letsThrough(o), solid);
 }
 
 /** Whether a wall stands between `origin` and `point`, more than the slack
@@ -95,12 +80,10 @@ export function walledOff(scene: THREE.Object3D, origin: THREE.Vector3, point: T
 const PRESSES = new Set(["onClick", "onPointerDown", "onPointerUp", "onDoubleClick", "onContextMenu"]);
 let pressing = false;
 
-
 /**
  * React Three Fiber's events, with walls in the way: on every pointer event
  * the cheap cut above; on a press, also a look along the ray for a wall
- * nothing pressable is part of. Hovers keep only the cheap cut (a raycast
- * through the scene on every mouse move would cost too much).
+ * nothing pressable is part of. Hovers keep only the cheap cut.
  */
 export function wallsStop<T>(manager: EventManager<T>): EventManager<T> {
   const handlers: Record<string, (event: Event) => void> = {};
