@@ -2,6 +2,7 @@ import { useEffect, useSyncExternalStore, type CSSProperties } from "react";
 import { L, useLang } from "../../i18n/lang";
 import { chipButtonStyle, chipStyle, pillButtonStyle } from "../../ui/styles";
 import { Docked } from "../../ui/StatusDock";
+import { escapeIsFree } from "../../ui/escape";
 import { Action, actionButtonStyle } from "../../ui/ActionDock";
 import { useStore } from "../store";
 import { Choices, Hint, MODE_ACCENTS, ModeButton } from "../ui";
@@ -30,7 +31,7 @@ function useBellKey(choices: Vehicle[]) {
       }
       if (!ride.get().vehicle) return;
       if (e.key.toLowerCase() === "b") ringBell();
-      else if (e.key === "Escape") setVehicle(null);
+      else if (e.key === "Escape" && escapeIsFree()) setVehicle(null);
     };
     // The horn sounds while B is held.
     const onUp = (e: KeyboardEvent) => {

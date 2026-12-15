@@ -2,6 +2,7 @@ import { useEffect, useState, type CSSProperties } from "react";
 import { L, useLang } from "../../i18n/lang";
 import { panelStyle, pillButtonStyle } from "../../ui/styles";
 import { useStore } from "../store";
+import { escapeIsFree } from "../../ui/escape";
 import { Choices, Hint, MODE_ACCENTS, ModeButton, MusicIcon } from "../ui";
 import { band, fret, pick, play, release, setInstrument, setLightColor, setPair, setPlaying, setSlap, setWaving } from "./band";
 import { INSTRUMENT_MODELS, LICENSE_URLS } from "./instrumentModels";
@@ -34,6 +35,19 @@ function ModelCredit({ instrument }: { instrument: Instrument }) {
 export function BandButton() {
   useLang();
   const state = useStore(band);
+  // Escape puts what you're holding away (a kit or keys in the world: you
+  // step away from it), once nothing's open for it to close first. While
+  // playing from the keys, the first Escape stops that (BandStage).
+  useEffect(() => {
+    if (!state.instrument) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || e.ctrlKey || e.metaKey || e.altKey || isTyping(e.target) || !escapeIsFree()) return;
+      if (band.get().playing) return;
+      setInstrument(null);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [state.instrument]);
   return (
     <ModeButton
       id="band"
@@ -187,7 +201,12 @@ export function BandStage() {
       if (e.ctrlKey || e.metaKey || e.altKey || isTyping(e.target)) return;
       const key = e.key.length === 1 ? e.key.toUpperCase() : e.key;
       if (key === "Escape") {
-        setPlaying(false);
+        // One step back a press: out of playing from the keys first (the
+        // instrument stays out), unless a menu's open to close instead.
+        if (escapeIsFree()) {
+          e.stopImmediatePropagation();
+          setPlaying(false);
+        }
         return;
       }
       const { instrument, octave } = band.get();

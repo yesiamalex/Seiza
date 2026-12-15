@@ -3,6 +3,7 @@ import { L, useLang } from "../../i18n/lang";
 import { Docked } from "../../ui/StatusDock";
 import { Action, actionButtonStyle } from "../../ui/ActionDock";
 import { useStore } from "../store";
+import { freeEscape } from "../../ui/escape";
 import { Choices, Hint, MODE_ACCENTS, ModeButton, SwordIcon } from "../ui";
 import { fantasy, KO_SECONDS, pressCancel, pressEnd, pressStart, setElement, setGuard, setWeapon } from "./combat";
 import { ELEMENT_COLORS, ELEMENT_LABELS, ELEMENTS, isBladed, MAX_HP, WEAPON_SPECS, WEAPONS, type Weapon } from "./weapons";
@@ -15,6 +16,15 @@ const NONE = "none" as const;
 export function FantasyButton() {
   useLang();
   const state = useStore(fantasy);
+  // Escape sheathes it, once nothing's open for it to close first.
+  useEffect(() => {
+    if (!state.weapon) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (freeEscape(e)) setWeapon(null);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [state.weapon]);
   return (
     <ModeButton id="fantasy" accent={ACCENT} icon={<SwordIcon />} label={L("Fantasy", "ファンタジー")} title={L("Fantasy mode: weapons", "ファンタジーモード:武器")}>
       <strong style={{ color: ACCENT }}>{L("Fantasy mode", "ファンタジーモード")}</strong>
