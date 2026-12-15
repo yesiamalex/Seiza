@@ -32,6 +32,7 @@ import { announceRide, getOffBehind, myPassenger, nearRide, parseExerEvent, pass
 import { SEAT_HEIGHT } from "../../scene/layout";
 import { skyState } from "../../sky/skyState";
 import { ROVER_MID, buildVehicle, gripTarget, RIDE_EYE, riderPose, slopeFactor, TRICKS, VEHICLE_SPECS, type RideMotion, type Vehicle } from "./vehicles";
+import { addSeaLamp } from "../../scene/beach/seaLamps";
 
 /** Scratch for reading a rider's yaw each frame (never kept). */
 const YAW = new THREE.Euler();
@@ -65,6 +66,8 @@ interface Holder {
   beam: THREE.Mesh | null;
   /** Your own moped's headlight: a light of the lamps' pool (LightPool). */
   lamp: PooledLightHandle | null;
+  /** A bangka's headlamp, for the sea to light its waves by. */
+  seaLamp: ReturnType<typeof addSeaLamp> | null;
   engine: Engine | null;
   engineAt: number;
   /** A bike's or a board's wheels rolling (startRoll), and when last set. */
@@ -451,7 +454,7 @@ export function ExerLayer({ selfId, players, getSelfPosition, selfSeated }: { se
         h = undefined;
       }
       if (!h) {
-        h = { vrm, overlay: sharedOverlay(vrm, frame), vehicle: null, grow: 0, base: 1, beam: null, lamp: null, engine: null, engineAt: 0, roll: null, rollAt: 0, wasAir: false, airSince: 0, rolled: 0, motion: { t: 0, speed: 0, turn: 0, air: 0, aloft: 0, stopped: 0, backing: 0, backPhase: 0 }, yaw: null, trick: 0, trickT: 0, skate: null, manual: false, skidAt: 0, prop: null, wheels: [], detach: () => {}, weight: 0, phase: 0, last: null, speed: 0, body: newBodyPose(), hands: { right: target(), left: target() }, tracked: { right: newTrackedHand(), left: newTrackedHand() }, sea: { heave: 0, pitch: 0, roll: 0 } };
+        h = { vrm, overlay: sharedOverlay(vrm, frame), vehicle: null, grow: 0, base: 1, beam: null, lamp: null, seaLamp: null, engine: null, engineAt: 0, roll: null, rollAt: 0, wasAir: false, airSince: 0, rolled: 0, motion: { t: 0, speed: 0, turn: 0, air: 0, aloft: 0, stopped: 0, backing: 0, backPhase: 0 }, yaw: null, trick: 0, trickT: 0, skate: null, manual: false, skidAt: 0, prop: null, wheels: [], detach: () => {}, weight: 0, phase: 0, last: null, speed: 0, body: newBodyPose(), hands: { right: target(), left: target() }, tracked: { right: newTrackedHand(), left: newTrackedHand() }, sea: { heave: 0, pitch: 0, roll: 0 } };
         holders.set(key, h);
       }
       h.overlay = sharedOverlay(vrm, frame);
@@ -499,6 +502,9 @@ export function ExerLayer({ selfId, players, getSelfPosition, selfSeated }: { se
             at.position.set(0, 1.0, -4.3);
             built.root.add(at);
             h.lamp = addPooledLight(at, "#ffe2b0", 13);
+            // And on the water itself, from its glass.
+            const lens = built.root.getObjectByName("lens");
+            if (lens) h.seaLamp = addSeaLamp(lens);
           }
           const root = built.root;
           h.detach = () => anchor.remove(root);
@@ -508,6 +514,7 @@ export function ExerLayer({ selfId, players, getSelfPosition, selfSeated }: { se
       if (h.prop) h.prop.scale.setScalar(h.base * Math.max(0.001, shown));
       const night = skyState.night ?? 0;
       if (h.beam) (h.beam.material as THREE.MeshBasicMaterial).opacity = (0.04 + 0.22 * night) * shown;
+      if (h.seaLamp) h.seaLamp.power = (0.08 + 0.92 * night) * shown;
       if (h.lamp) h.lamp.intensity = (1.5 + 10.5 * night) * shown;
       // A moped's engine, heard nearby, putting along faster as it goes.
       const distance = camera.getWorldPosition(v1).distanceTo(vrm.scene.getWorldPosition(v2));
@@ -688,6 +695,8 @@ function dropProp(h: Holder) {
   h.beam = null;
   h.lamp?.remove();
   h.lamp = null;
+  h.seaLamp?.remove();
+  h.seaLamp = null;
   h.detach = () => {};
 }
 

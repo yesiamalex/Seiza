@@ -425,9 +425,8 @@ function buildBangka(root: THREE.Group, wheels: THREE.Object3D[]) {
  * steel lamp with a chrome rim, a peak over it and a guard across its glass,
  * held in a yoke on a wooden post lashed to a plank across the bow; its
  * cable runs down to a battery in a crate behind. Tipped a little down, over
- * the bow's point. Ahead of it, its light on the water (the sea has a shader
- * of its own, which a lamp in the scene doesn't light) and a glow at the
- * glass, both brightened by night (ExerLayer, which finds them as "beam").
+ * the bow's point. A glow at the glass, brightened by night (ExerLayer, which
+ * finds it as "beam"), as is its light on the waves ahead ("lens": seaLamps.ts).
  */
 function bowLamp(root: THREE.Group, deck: number, wood: THREE.Material, steel: THREE.Material) {
   const Z = -2.98;
@@ -468,19 +467,14 @@ function bowLamp(root: THREE.Group, deck: number, wood: THREE.Material, steel: T
   root.add(head);
   // The yoke: half a hoop under the lamp, standing on the post.
   root.add(mesh([new THREE.TorusGeometry(0.125, 0.009, 6, 18, Math.PI).rotateZ(Math.PI).translate(0, Y, Z), new THREE.CylinderGeometry(0.026, 0.026, 0.03, 10).translate(0, Y - 0.135, Z)], steel));
-  const shine = { transparent: true, opacity: 0.04, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, side: THREE.DoubleSide };
-  const beam = new THREE.Mesh(new THREE.PlaneGeometry(5, 10).rotateX(-Math.PI / 2).translate(0, 0.1, -8.2), new THREE.MeshBasicMaterial({ ...shine, map: waterShine(), color: new THREE.Color("#ffcf80").multiplyScalar(2.4) }));
+  // Its glow round the glass; its light on the water is the sea's own (seaLamps.ts).
+  const halo = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.04, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, side: THREE.DoubleSide, map: lightPool(), color: new THREE.Color("#ffe6b4").multiplyScalar(1.6) });
+  const beam = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.9).translate(0, 0.056, 0), halo);
   beam.name = "beam";
+  beam.position.set(0, Y, Z - 0.11);
   beam.userData.navIgnore = true;
   beam.renderOrder = 2; // after the sea, which would dim it
-  const halo = new THREE.MeshBasicMaterial({ ...shine, map: lightPool(), color: "#ffe6b4" });
-  const glow = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.9).translate(0, 0.056, 0), halo);
-  glow.onBeforeRender = () => void (halo.opacity = Math.min(1, beam.material.opacity * 1.6));
-  glow.position.set(0, Y, Z - 0.11);
-  glow.userData.navIgnore = true;
-  glow.renderOrder = 2;
-  beam.add(glow);
-  for (const o of [beam, glow, lens]) o.raycast = () => {};
+  for (const o of [beam, lens]) o.raycast = () => {};
   root.add(beam);
 }
 
@@ -897,42 +891,6 @@ function groundShadow(): THREE.Texture | null {
   ctx.fillRect(0, 0, 64, 64);
   shade = new THREE.CanvasTexture(canvas);
   return shade;
-}
-
-/** A boat lamp's light on the water: a fan opening out ahead, brightest a
- *  little way out, broken into streaks across it as the ripples break it. */
-let shineMap: THREE.CanvasTexture | null = null;
-function waterShine(): THREE.Texture | null {
-  if (shineMap || typeof document === "undefined") return shineMap;
-  const canvas = document.createElement("canvas");
-  canvas.width = 128;
-  canvas.height = 256;
-  const ctx = canvas.getContext("2d")!;
-  // How bright it is `t` of the way out (0 at the bow), and how wide.
-  const lit = (t: number) => Math.min(1, t / 0.12) * Math.pow(1 - t, 1.2);
-  const half = (t: number) => 8 + 50 * Math.pow(t, 0.8);
-  for (let y = 0; y < 256; y++) {
-    const t = 1 - y / 255;
-    const w = half(t);
-    const g = ctx.createLinearGradient(64 - w, 0, 64 + w, 0);
-    for (const [at, a] of [[0, 0], [0.25, 0.3], [0.5, 0.75], [0.75, 0.3], [1, 0]]) g.addColorStop(at, `rgba(255,255,255,${(a * lit(t)).toFixed(3)})`);
-    ctx.fillStyle = g;
-    ctx.fillRect(64 - w, y, w * 2, 1);
-  }
-  let seed = 11;
-  const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  for (let k = 0; k < 150; k++) {
-    const t = 0.06 + 0.9 * random();
-    const off = random() + random() - 1;
-    const x = 64 + off * half(t) * 0.85;
-    const w = 4 + 11 * random();
-    ctx.fillStyle = `rgba(255,255,255,${(1.1 * lit(t) * (1 - Math.abs(off)) * (0.4 + 0.6 * random())).toFixed(3)})`;
-    ctx.beginPath();
-    ctx.ellipse(x, (1 - t) * 255, w, 0.7 + random() * 0.8, 0, 0, Math.PI * 2);
-    ctx.fill();
-  }
-  shineMap = new THREE.CanvasTexture(canvas);
-  return shineMap;
 }
 
 /** The headlight's pool: brightest by the wheel, fading out ahead and to the sides. */

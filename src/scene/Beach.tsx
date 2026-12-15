@@ -40,6 +40,7 @@ import { BeachLife } from "./beach/BeachLife";
 import { sea as seaState } from "./beach/seaWaves";
 import { Sorbetes } from "./beach/SorbetesCart";
 import { viewerPosition } from "../xr/viewer";
+import { nearestSeaLamps, SEA_LAMPS } from "./beach/seaLamps";
 
 /** The sea's sky at night (lerped toward each frame; one, not one a frame). */
 const NIGHT_SEA_SKY = new THREE.Color(0.02, 0.025, 0.06);
@@ -211,6 +212,9 @@ const fragmentShader = /* glsl */ `
   uniform vec3 uSunDirection;
   uniform vec3 uMoonDirection;
   uniform vec3 uSky;
+  uniform int uLamps;
+  uniform vec4 uLampAt[${SEA_LAMPS}]; // where, and how bright
+  uniform vec3 uLampTo[${SEA_LAMPS}];
   varying vec3 vWorld;
   varying vec3 vNormal;
   varying float vDepth;
@@ -290,6 +294,32 @@ const fragmentShader = /* glsl */ `
     float glint = (pow(sun, 260.0) * 2.5 + pow(sun, 18.0) * sparkle * 5.0) * uSunVisible * calm;
     glint += (pow(moon, 300.0) * 1.2 + pow(moon, 22.0) * sparkle * 2.0) * uMoonVisible * uNight * calm;
     color += vec3(1.0, 0.95, 0.85) * glint;
+    // Boats' headlamps (seaLamps.ts). Their light comes in almost flat, so
+    // only the faces of the ripples turned to the lamp catch it: bright
+    // lines that move as the water does, with the dark of their backs between.
+    vec3 lamplight = vec3(0.0);
+    if (uLamps > 0) {
+      // Finer ripples, too small to show by day, over the two above.
+      vec2 q3 = vWorld.xz * vec2(9.0, 7.5) + vec2(uTime * 0.9, -uTime * 0.6);
+      float t0 = vnoise(q3);
+      vec2 fine = vec2(t0 - vnoise(q3 + vec2(0.2, 0.0)), t0 - vnoise(q3 + vec2(0.0, 0.2))) * (1.0 - smoothstep(10.0, 28.0, far));
+      vec3 m = normalize(vec3(-slope.x, 1.0, -slope.y) + dn * (1.1 + uWave) + vec3(fine.x, 0.0, fine.y) * 0.7);
+      for (int i = 0; i < ${SEA_LAMPS}; i++) {
+        if (i >= uLamps) break;
+        vec3 l = uLampAt[i].xyz - vWorld;
+        float away = length(l);
+        l /= away;
+        float cone = smoothstep(0.86, 0.985, dot(-l, uLampTo[i]));
+        float reach = uLampAt[i].w * cone / (1.0 + away * away * 0.035) * (1.0 - smoothstep(14.0, 22.0, away));
+        if (reach <= 0.0) continue;
+        // Into the water and back out, and off its surface to your eye.
+        float lit = max(dot(m, l), 0.0);
+        float shine = pow(max(dot(m, normalize(l + v)), 0.0), 90.0);
+        lamplight += reach * (vec3(0.66, 0.62, 0.44) * lit * lit * 6.0 + vec3(1.0, 0.9, 0.7) * shine * 2.2);
+      }
+      lamplight *= vec3(1.0, 0.84, 0.56);
+      color += lamplight;
+    }
     // Foam: lacy where the water runs thin over the sand, and white on the
     // crests as they break.
     float lace = vnoise(vWorld.xz * 2.2 + vec2(uTime * 0.3, 0.0)) * 0.6 + vnoise(vWorld.xz * 5.5 - uTime * 0.2) * 0.4;
@@ -306,6 +336,7 @@ const fragmentShader = /* glsl */ `
     float alpha = mix(0.25, 1.0, smoothstep(0.05, 1.9, vDepth));
     alpha = max(alpha, max(fresnel * 0.8, uNight * 0.55));
     alpha = max(alpha, foam);
+    alpha = max(alpha, min(1.0, lamplight.r));
     gl_FragColor = vec4(color, alpha);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
@@ -338,6 +369,9 @@ export function Beach({ onSit, occupiedSeatId }: { onSit?: (seat: Seat) => void;
             uSunDirection: { value: new THREE.Vector3(-0.92, 0.12, 0.38) },
             uMoonDirection: { value: new THREE.Vector3(0, 1, 0) },
             uSky: { value: new THREE.Color("#c99a8a") },
+            uLamps: { value: 0 },
+            uLampAt: { value: Array.from({ length: SEA_LAMPS }, () => new THREE.Vector4()) },
+            uLampTo: { value: Array.from({ length: SEA_LAMPS }, () => new THREE.Vector3(0, 0, -1)) },
           },
         ]),
       }),
@@ -388,6 +422,7 @@ export function Beach({ onSit, occupiedSeatId }: { onSit?: (seat: Seat) => void;
     }
     // The surf, from where you stand: distance to the waterline.
     const eye = viewerPosition(camera, scratchEye);
+    u.uLamps.value = nearestSeaLamps(eye, u.uLampAt.value, u.uLampTo.value);
     const toWater = Math.max(0, coastX(eye.z) + BEACH_TO_WATER - eye.x);
     const near = Math.max(0, 1 - toWater / 85);
     // Out past it (swimming, in the bangka) the breakers fall behind: half
