@@ -125,6 +125,7 @@ import { sayInHeadset } from "./xr/notice";
 import { sessionScale, storedScale } from "./xr/xrScale";
 import { useHeadsetVr } from "./xr/headsetVr";
 import { TrophiesPanel, TrophyButton, TrophyToast, useTrophyXrSections } from "./trophies/TrophiesPanel";
+import { ConstellationCard } from "./ui/ConstellationCard";
 import { useFishingXrSections } from "./scene/beach/FishingHud";
 import { useSorbetesXrSections } from "./scene/beach/SorbetesMenu";
 import { useSeinabiXrSections } from "./fx/seinabi/SeinabiHud";
@@ -609,7 +610,7 @@ export default function App() {
     connectFx(connected ? (kind, data) => send({ type: "fx", kind, data }) : null);
     connectDrinks(connected ? (item) => send({ type: "drink", item }) : null);
     // A world's own things done, for the room's research counts, only where it keeps them.
-    connectTrack(connected && worldState["stats.on"] === true ? (key, label) => send({ type: "track", key, ...(label ? { label } : {}) }) : null);
+    connectTrack(connected && worldState["stats.on"] === true ? (key, label, core) => send({ type: "track", key, ...(label ? { label } : {}), ...(core ? { core: true } : {}) }) : null);
     return () => {
       connectAddonBus(null);
       connectFx(null);
@@ -2403,6 +2404,7 @@ export default function App() {
       <ControlsGuide open={guideOpen} onClose={() => setGuideOpen(false)} touch={showTouchControls} />
       <TrophiesPanel />
       <TrophyToast ready={arrived} />
+      <ConstellationCard />
       {seiza.startedAt != null && seizaView !== "badge" && (
         <SeizaTimer
           startedAt={seiza.startedAt}

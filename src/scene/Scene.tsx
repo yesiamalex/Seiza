@@ -9,6 +9,7 @@ import { Box3, PerspectiveCamera, Vector3 } from "three";
 import { BaseEnvironment } from "./BaseEnvironment";
 import { Outdoors } from "./Outdoors";
 import { ImageSkybox, SunsetSky, SUNSET_HORIZON_COLOR } from "./SunsetSky";
+import { Constellations } from "./Constellations";
 import { deriveObstaclesFromObject, OBSTACLES, setActiveObstacles } from "./layout";
 import type { Seat } from "./layout";
 import { LightPool } from "./LightPool";
@@ -316,6 +317,9 @@ export const Scene = memo(function Scene({
       ) : (
         <SunsetSky sunPosition={SUN} dynamic={moving} radius={skyRadius} vibrance={vibrance} />
       )}
+      {/* Seigazing: the real constellations, a little inside the dome (so
+          inside every view distance, a headset's too), with a moving sky. */}
+      {!space && !skyboxUrl && moving && <Constellations radius={skyRadius * 0.95} />}
       {!space && <fog attach="fog" args={[SUNSET_HORIZON_COLOR, fogNear, fogFar]} />}
       {/* Seiza's own grounds: the meadow, the treeline, and the beach and
           sea past the meadow's east side, in every world built on them. */}

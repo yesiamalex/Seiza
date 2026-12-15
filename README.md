@@ -65,6 +65,10 @@ For the full guide, see [DOCS.md](DOCS.md).
 - **Watch the day go by.** The sky follows Philippine time and weather, from
   a clear morning through rain to a starry night, and everyone in the room
   sees the same sky.
+- **Go Seigazing.** Seiza (星座) means "constellation", and the real ones are
+  up there: Orion, the Southern Cross, Tanabata's Vega and Altair, turning
+  overhead for the world's place and hour. Look up on a clear night and
+  their figures and names come out; press a name for its story.
 - **Play, when the host switches it on.** Fantasy mode hands out a sword, a
   katana, a naginata, a scythe, a light saber, a bow, or a necromancer's rod
   that raises undead, each with six elemental specials, combos, and a

@@ -3,6 +3,7 @@ import { useFrame, useLoader } from "@react-three/fiber";
 import { TextureLoader } from "three";
 import * as THREE from "three";
 import { skyState } from "../sky/skyState";
+import { skyTurnNow } from "../sky/constellations";
 import { viewerPosition } from "../xr/viewer";
 
 /**
@@ -97,6 +98,10 @@ const fragmentShader = /* glsl */ `
   // lightning lighting them up from inside.
   uniform vec2 uCloudDrift;
   uniform float uFlash;
+  // The stars' turn (src/sky/constellations.ts): world to the sky's own
+  // frame, so the field turns through the night with the real
+  // constellations drawn over it. Identity, still, for a still sky.
+  uniform mat3 uStarTurn;
   varying vec3 vDirection;
 
   // The moon's angular radius, as a sine. Drawn about four times the real
@@ -227,12 +232,13 @@ const fragmentShader = /* glsl */ `
     if (starVisibility > 0.001) {
       // Sparse on purpose: a sky with fewer stars, some of them bright,
       // reads as a night sky; a dense even field reads as noise.
-      float far = starLayer(d, 240.0, 0.08, 0.055);
-      float near = starLayer(d, 110.0, 0.12, 0.055);
-      float bright = starLayer(d, 42.0, 0.2, 0.04);
+      vec3 sd = uStarTurn * d;
+      float far = starLayer(sd, 240.0, 0.08, 0.055);
+      float near = starLayer(sd, 110.0, 0.12, 0.055);
+      float bright = starLayer(sd, 42.0, 0.2, 0.04);
       float star = far * 0.55 + near + bright * 1.6;
       // Cool and warm stars in roughly the proportion the eye expects.
-      vec3 tint = mix(uStarCool, uStarWarm, hash31(floor(d * 120.0) + 3.1));
+      vec3 tint = mix(uStarCool, uStarWarm, hash31(floor(sd * 120.0) + 3.1));
       sky += tint * star * starVisibility;
     }
 
@@ -368,6 +374,7 @@ export function SunsetSky({ sunPosition, dynamic = false, radius = 200, vibrance
           uMoonColor: { value: new THREE.Color(MOON) },
           uCloudDrift: { value: new THREE.Vector2() },
           uFlash: { value: 0 },
+          uStarTurn: { value: new THREE.Matrix3() },
         },
         side: THREE.BackSide,
         // Drawn first and never occludes anything: it's the backdrop.
@@ -403,6 +410,8 @@ export function SunsetSky({ sunPosition, dynamic = false, radius = 200, vibrance
       const drift = u.uCloudDrift.value as THREE.Vector2;
       drift.x = (drift.x - delta * (0.004 + wind * 0.0015)) % 256;
       u.uFlash.value = skyState.flash;
+      // World to the sky's frame: the inverse (transpose) of the stars' turn.
+      skyTurnNow(u.uStarTurn.value as THREE.Matrix3).transpose();
     }
   });
 

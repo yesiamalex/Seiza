@@ -75,6 +75,8 @@ const JA: Record<string, string> = {
   "Pick up a ball; tap again to throw it": "ボールを拾う。もう一度タップで投げる",
   "Stand at a mirror to see yourself": "鏡の前に立つと自分が映る",
   Mirror: "鏡",
+  "Look up": "見上げる",
+  "Seigazing: on a clear night, the real constellations come out; click a name for its story": "星を見上げる:晴れた夜、本物の星座が浮かぶ。名前をクリックするとその物語",
   "Ball": "ボール",
   "Grip": "グリップ",
   "Pick something up (a ball, or anything if you edit); let go to throw": "物をつかむ(ボール、編集者は何でも)。離すと投げる",
@@ -139,6 +141,7 @@ const KEYBOARD: { title: string; rows: Row[] }[] = [
       [["T"], "Go through the rides; Shift+T back (ExerSeiza)"],
       [["S"], "Brake a ride; stopped, back up (ExerSeiza)"],
       [["Mirror"], "Stand at a mirror to see yourself"],
+      [["Look up"], "Seigazing: on a clear night, the real constellations come out; click a name for its story"],
     ],
   },
   {

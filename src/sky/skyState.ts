@@ -95,6 +95,10 @@ export const skyState = {
   /** Simulated Philippine time, for anything that wants to show it. */
   dayOfYear: 1,
   hour: 18,
+  /** How the stars are turned (Seigazing: src/sky/constellations.ts): the
+   *  site's local sidereal angle and its latitude, radians. */
+  sidereal: 0,
+  latitude: 14.6 * (Math.PI / 180),
   /** The air temperature the sky's site has at its hour and weather, °C
    *  (null until SkyClock runs): what the heat index starts from. */
   temperature: null as number | null,
@@ -147,6 +151,9 @@ export function seasonWeight(season: Season): number {
 /** Sun elevation, in degrees, of the original fixed sunset: the sky looks
  *  exactly as it was designed at and below this point. */
 export const ORIGINAL_SUN_ELEVATION = 7;
+
+/** 1 January 2000, 12:00 UT: the J2000.0 epoch sidereal time counts from. */
+const J2000_MS = Date.UTC(2000, 0, 1, 12, 0, 0);
 
 const smoothstep = (a: number, b: number, x: number) => {
   const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
@@ -291,6 +298,12 @@ export class SkyClock {
     skyState.weatherState = this.weather;
     skyState.dayOfYear = dayOfYear;
     skyState.hour = hour;
+    // Greenwich mean sidereal time from J2000.0 (IAU 1982, to well under a
+    // degree), turned to the site's longitude: the same instant the sun is
+    // placed for, so the stars and the sun always agree.
+    const days = (simMs - J2000_MS) / 86400000;
+    skyState.sidereal = ((((280.46061837 + 360.98564736629 * days + this.site.lon) % 360) + 360) % 360) * (Math.PI / 180);
+    skyState.latitude = this.site.lat * (Math.PI / 180);
     skyState.temperature = ambientTemperature(hour, this.site, this.weather.tempOffset, dayOfYear);
     advanceSeason(this.previewSeason ?? activeSeason(this.config.seasons === true, this.roomSettings, date), realMs);
   }
