@@ -481,8 +481,10 @@ export function ExerLayer({ selfId, players, getSelfPosition, selfSeated }: { se
           // (LightPool), not a light of its own (a light more in the scene
           // recompiled every lit material's shader, over a second's stall
           // as you got on). Low and a few steps ahead, where its beam meets
-          // the road; only yours, and only while you ride.
-          if (key === LOCAL_AVATAR && vehicle === "moped") {
+          // the road; everyone's, not only yours: the pool's four lights
+          // go to whichever fixtures matter most to your view, so a room of
+          // riders costs no more to draw than one.
+          if (vehicle === "moped") {
             const at = new THREE.Object3D();
             at.position.set(0, 1.1, -2.6);
             built.root.add(at);
@@ -491,8 +493,8 @@ export function ExerLayer({ selfId, players, getSelfPosition, selfSeated }: { se
           // A bangka's lamp the same way: out past its bow (its rider sits
           // at the stern, the bow a good 3 m on), over the water you're
           // heading into, warmer than a moped's. On the boat, so it rides
-          // the waves with it.
-          if (key === LOCAL_AVATAR && vehicle === "boat") {
+          // the waves with it. Everyone's, as a moped's is.
+          if (vehicle === "boat") {
             const at = new THREE.Object3D();
             at.position.set(0, 1.0, -4.3);
             built.root.add(at);
