@@ -298,7 +298,7 @@ export type ClientMessage =
   | { type: "fx"; kind: FxKind; data: Record<string, unknown> }
   /** A world's own thing done, for the room's research counts (worker/stats.ts):
    *  "image.court-3", say. Only counted, never relayed or kept with anyone. */
-  | { type: "track"; key: string; label?: string };
+  | { type: "track"; key: string; label?: string; core?: boolean };
 
 export type ServerMessage =
   | {

@@ -5,11 +5,11 @@
  */
 import { trophyEvent } from "../trophies/trophies";
 
-let send: ((key: string, label?: string) => void) | null = null;
+let send: ((key: string, label?: string, core?: boolean) => void) | null = null;
 const lastSent = new Map<string, number>();
 
 /** App connects this to the room socket while joined (null when not). */
-export function connectTrack(next: ((key: string, label?: string) => void) | null) {
+export function connectTrack(next: ((key: string, label?: string, core?: boolean) => void) | null) {
   send = next;
 }
 
@@ -27,4 +27,18 @@ export function track(key: string, label?: string) {
   if (now - (lastSent.get(clean) ?? 0) < 3000) return;
   lastSent.set(clean, now);
   send(clean, label ? label.slice(0, 60) : undefined);
+}
+
+/**
+ * One of Seiza's own things done that only this device sees (a sorbetes
+ * bought, the stars looked up at, a constellation read), for the room's
+ * counts as the rest of its own are (worker/room.ts keeps a list of these;
+ * anything else is dropped). Repeats within 3 s count once.
+ */
+export function trackCore(key: "had.sorbetes" | "stars.look" | `star.${string}`) {
+  if (!send) return;
+  const now = Date.now();
+  if (now - (lastSent.get(key) ?? 0) < 3000) return;
+  lastSent.set(key, now);
+  send(key, undefined, true);
 }

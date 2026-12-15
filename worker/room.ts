@@ -1,3 +1,4 @@
+import { CORE_TRACK } from "./coreTrack";
 import { DurableObject } from "cloudflare:workers";
 import { askGuideModel, REFUSAL } from "./guideModel";
 import { FILTER_KEYS, filterOn, hasProfanity, maskProfanity } from "../src/moderation/profanity";
@@ -1080,6 +1081,13 @@ export class SeizaRoom extends DurableObject<Env> {
         // A world's own thing done (src/analytics/track.ts): counted, nothing else.
         if (!attachment.player || typeof message.key !== "string" || !/^[a-z0-9][a-z0-9._-]{0,47}$/.test(message.key)) return;
         if (!this.allow(attachment.connId, "track", { perSecond: 2, burst: 8 })) return;
+        // One of Seiza's own that only the visitor's device sees (a sorbetes,
+        // the stars looked up at, a constellation read): counted as itself,
+        // from this short list only; anything else claiming to be core is dropped.
+        if (message.core === true) {
+          if (CORE_TRACK.test(message.key)) this.stats?.did(attachment.connId, message.key);
+          return;
+        }
         this.stats?.did(attachment.connId, `world.${message.key}`);
         // What the world calls it (a piece's title, a card's), for the dashboard: plain text, short.
         if (typeof message.label === "string") {
@@ -1097,6 +1105,10 @@ export class SeizaRoom extends DurableObject<Env> {
         if (JSON.stringify(data).length > MAX_ADDON_EVENT_CHARS) return;
         if (kind === "fish") {
           if (!this.allow(attachment.connId, "fx.fish", FISH_RATE)) return;
+          // The counts: a cast, and a catch by what it was.
+          const fish = data as Record<string, unknown>;
+          if (fish.k === "c") this.stats?.did(attachment.connId, "fish.cast");
+          else if (fish.k === "r" && typeof fish.f === "string" && /^[a-z][a-z0-9-]{0,23}$/.test(fish.f)) this.stats?.did(attachment.connId, `caught.${fish.f}`);
           this.broadcast({ type: "fxEvent", from: attachment.connId, kind, data }, attachment.connId);
           break;
         }
@@ -1128,6 +1140,7 @@ export class SeizaRoom extends DurableObject<Env> {
         // Which way its launcher faced, so its shells spread across their view.
         const yaw = typeof d.yaw === "number" && Number.isFinite(d.yaw) ? Math.max(-7, Math.min(7, d.yaw)) : 0;
         this.broadcast({ type: "fxEvent", from: attachment.connId, kind, data: { k: "launch", at, show, seed, yaw, delay: startAt - now, by: attachment.player.displayName } });
+        this.stats?.did(attachment.connId, `fw.${show}`);
         break;
       }
       case "addon": {

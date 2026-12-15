@@ -250,14 +250,16 @@
     gesture: "Played a gesture", sit: "Sat or knelt", read: "Read a book", board: "Wrote on a board", grab: "Picked something up", present: "Presented on a screen",
     "mode.fantasy": "Fantasy mode", "mode.band": "Band mode", "mode.exer": "ExerSeiza (rides)", "mode.pet": "Pets",
     "band.note": "Notes played", "fantasy.hit": "Hits landed", "fantasy.ko": "Knock-outs", "ride.bell": "Bells rung", "pet.pat": "Pets patted",
+    "fish.cast": "Casts off the pier", "stars.look": "Looked up at the stars (Seigazing)",
   };
   /** The kinds counted by what was chosen or used, in groups. */
   const GROUPS = [
     ["ride.", "Rides"], ["play.", "Instruments"], ["wield.", "Weapons"], ["pet.", "Pets"],
     ["had.", "Ate and drank"], ["grab.", "Picked up"], ["placed.", "Placed (edit mode)"], ["together.", "Together gestures"],
     ["element.", "Elements chosen"], ["special.", "Specials let go"], ["trick.", "Skate tricks (Skeitza)"], ["device.", "Devices visitors came on"],
+    ["caught.", "Fish caught"], ["fw.", "Fireworks launched (Seinabi)"], ["star.", "Constellations read (Seigazing)"],
   ];
-  const EVENTS = ["band.note", "fantasy.hit", "fantasy.ko", "ride.bell", "pet.pat"];
+  const EVENTS = ["band.note", "fantasy.hit", "fantasy.ko", "ride.bell", "pet.pat", "fish.cast", "stars.look"];
   const grouped = (k) => GROUPS.some(([p]) => k.startsWith(p)) || EVENTS.includes(k);
   const DEVICE_NAMES = { "device.vr": "VR headset", "device.phone": "Phone", "device.tablet": "Tablet", "device.pc": "Computer" };
   const nice = (k) => {

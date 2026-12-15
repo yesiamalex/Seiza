@@ -4,6 +4,7 @@
  * Seiza's own small retriever like any guide's; his flavours, and buying a
  * scoop (a store: the menu reads it, the cone in your hand follows it).
  */
+import { trackCore } from "../../analytics/track";
 import type { Knowledge, Persona, Topic } from "../../guides/brain";
 import { createStore } from "../../addons/store";
 import { trophyEvent } from "../../trophies/trophies";
@@ -97,6 +98,7 @@ export function buy(flavors: string[], holder: "cone" | "bun"): boolean {
   bell();
   trophyEvent("sorbetes.buy", { id: holder, n: Math.min(3, flavors.length) });
   for (const f of flavors.slice(0, 3)) trophyEvent("sorbetes.flavour", { id: f });
+  trackCore("had.sorbetes");
   return consume("sorbetes");
 }
 
