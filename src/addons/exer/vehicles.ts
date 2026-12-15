@@ -316,7 +316,7 @@ function buildBangka(root: THREE.Group, wheels: THREE.Object3D[]) {
     pupils.push(new THREE.CircleGeometry(0.03, 12).rotateY((side * Math.PI) / 2).translate(x + side * 0.002, top - 0.12, zAt(u) - 0.01));
   }
   root.add(mesh(eyes, material("#f2efe6", { roughness: 0.4 })), mesh(pupils, material("#141416", { roughness: 0.4 })));
-  root.add(mesh([new THREE.ConeGeometry(0.035, 0.42, 8).rotateX(0.55).translate(0, at(-1).top + 0.12, zAt(-1) - 0.06), new THREE.ConeGeometry(0.035, 0.36, 8).rotateX(-0.55).translate(0, at(1).top + 0.1, zAt(1) + 0.05)], material("#2f6fd0")));
+  root.add(mesh([new THREE.ConeGeometry(0.035, 0.42, 8).rotateX(-0.55).translate(0, at(-1).top + 0.12, zAt(-1) - 0.06), new THREE.ConeGeometry(0.035, 0.36, 8).rotateX(0.55).translate(0, at(1).top + 0.1, zAt(1) + 0.05)], material("#2f6fd0")));
   // The outriggers: bamboo floats with their nodes, pointed ends, on three
   // arched crossbeams lashed with rope where they meet.
   const bamboo = material("#c9b06a", { roughness: 0.6 });
@@ -417,6 +417,71 @@ function buildBangka(root: THREE.Group, wheels: THREE.Object3D[]) {
   propMount.add(prop);
   root.add(propMount);
   wheels.push(prop);
+  bowLamp(root, at(uAt(-2.98)).top, wood, metal);
+}
+
+/**
+ * The bangka's headlamp, the kind a fisherman rigs for the night: a round
+ * steel lamp with a chrome rim, a peak over it and a guard across its glass,
+ * held in a yoke on a wooden post lashed to a plank across the bow; its
+ * cable runs down to a battery in a crate behind. Tipped a little down, over
+ * the bow's point. Ahead of it, its light on the water (the sea has a shader
+ * of its own, which a lamp in the scene doesn't light) and a glow at the
+ * glass, both brightened by night (ExerLayer, which finds them as "beam").
+ */
+function bowLamp(root: THREE.Group, deck: number, wood: THREE.Material, steel: THREE.Material) {
+  const Z = -2.98;
+  const Y = 1.0;
+  root.add(
+    mesh([new THREE.BoxGeometry(0.46, 0.03, 0.2).translate(0, deck + 0.015, Z), new THREE.CylinderGeometry(0.024, 0.03, Y - 0.14 - deck, 8).translate(0, (Y - 0.14 + deck) / 2, Z), new THREE.BoxGeometry(0.26, 0.15, 0.2).translate(0, deck - 0.1, Z + 0.3)], wood)
+  );
+  root.add(mesh([0, 1, 2].map((k) => new THREE.TorusGeometry(0.034, 0.009, 4, 12).rotateX(Math.PI / 2).translate(0, deck + 0.05 + k * 0.018, Z)), material("#d9c39a", { roughness: 0.9 })));
+  // The battery's top in its crate, and the cable from it up the post.
+  const cable = new THREE.CatmullRomCurve3([v(0.05, deck - 0.02, Z + 0.26), v(0.06, deck + 0.08, Z + 0.14), v(0.03, deck + 0.2, Z + 0.035), v(0.03, Y - 0.2, Z + 0.035), v(0.02, Y - 0.06, Z + 0.16), v(0, Y, Z + 0.1)]);
+  root.add(mesh([new THREE.BoxGeometry(0.2, 0.05, 0.14).translate(0, deck - 0.02, Z + 0.3), new THREE.TubeGeometry(cable, 24, 0.007, 5, false)], material("#17181b", { roughness: 0.7 })));
+  const head = new THREE.Group();
+  head.position.set(0, Y, Z);
+  head.rotation.x = -0.1;
+  // The shell: a deep round bowl, closed behind, open to the bow (-z).
+  const shell = new THREE.LatheGeometry([[0, 0.13], [0.035, 0.125], [0.075, 0.095], [0.1, 0.04], [0.108, -0.03], [0.108, -0.05]].map(([r, d]) => new THREE.Vector2(r, d)), 24).rotateX(Math.PI / 2);
+  const peak = new THREE.CylinderGeometry(0.116, 0.122, 0.085, 18, 1, true, -1.05, 2.1).rotateX(-Math.PI / 2).translate(0, 0, -0.085);
+  const shellMaterial = material("#23405e", { metalness: 0.35, roughness: 0.4, side: THREE.DoubleSide });
+  head.add(mesh([shell, peak], shellMaterial));
+  const chrome = material("#d5d9de", { metalness: 0.8, roughness: 0.25 });
+  head.add(
+    mesh(
+      [
+        new THREE.TorusGeometry(0.104, 0.012, 8, 28).translate(0, 0, -0.052),
+        // The guard: two bars across, one down.
+        ...[-0.036, 0.036].map((y) => new THREE.CylinderGeometry(0.0035, 0.0035, 0.2, 5).rotateZ(Math.PI / 2).translate(0, y, -0.084)),
+        new THREE.CylinderGeometry(0.0035, 0.0035, 0.208, 5).translate(0, 0, -0.088),
+        // The yoke's two knobs.
+        ...[-1, 1].map((s) => new THREE.CylinderGeometry(0.017, 0.017, 0.024, 10).rotateZ(Math.PI / 2).translate(s * 0.134, 0, 0)),
+      ],
+      chrome
+    )
+  );
+  const lens = new THREE.Mesh(new THREE.SphereGeometry(0.2, 20, 6, 0, Math.PI * 2, 0, 0.52).rotateX(-Math.PI / 2).translate(0, 0, 0.12), new THREE.MeshBasicMaterial({ color: "#fff0c4", toneMapped: false }));
+  lens.name = "lens";
+  lens.userData.navIgnore = true;
+  head.add(lens);
+  root.add(head);
+  // The yoke: half a hoop under the lamp, standing on the post.
+  root.add(mesh([new THREE.TorusGeometry(0.125, 0.009, 6, 18, Math.PI).rotateZ(Math.PI).translate(0, Y, Z), new THREE.CylinderGeometry(0.026, 0.026, 0.03, 10).translate(0, Y - 0.135, Z)], steel));
+  const shine = { transparent: true, opacity: 0.04, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, side: THREE.DoubleSide };
+  const beam = new THREE.Mesh(new THREE.PlaneGeometry(5, 10).rotateX(-Math.PI / 2).translate(0, 0.1, -8.2), new THREE.MeshBasicMaterial({ ...shine, map: waterShine(), color: new THREE.Color("#ffcf80").multiplyScalar(2.4) }));
+  beam.name = "beam";
+  beam.userData.navIgnore = true;
+  beam.renderOrder = 2; // after the sea, which would dim it
+  const halo = new THREE.MeshBasicMaterial({ ...shine, map: lightPool(), color: "#ffe6b4" });
+  const glow = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.9).translate(0, 0.056, 0), halo);
+  glow.onBeforeRender = () => void (halo.opacity = Math.min(1, beam.material.opacity * 1.6));
+  glow.position.set(0, Y, Z - 0.11);
+  glow.userData.navIgnore = true;
+  glow.renderOrder = 2;
+  beam.add(glow);
+  for (const o of [beam, glow, lens]) o.raycast = () => {};
+  root.add(beam);
 }
 
 export function buildVehicle(kind: Vehicle): Built {
@@ -834,6 +899,42 @@ function groundShadow(): THREE.Texture | null {
   return shade;
 }
 
+/** A boat lamp's light on the water: a fan opening out ahead, brightest a
+ *  little way out, broken into streaks across it as the ripples break it. */
+let shineMap: THREE.CanvasTexture | null = null;
+function waterShine(): THREE.Texture | null {
+  if (shineMap || typeof document === "undefined") return shineMap;
+  const canvas = document.createElement("canvas");
+  canvas.width = 128;
+  canvas.height = 256;
+  const ctx = canvas.getContext("2d")!;
+  // How bright it is `t` of the way out (0 at the bow), and how wide.
+  const lit = (t: number) => Math.min(1, t / 0.12) * Math.pow(1 - t, 1.2);
+  const half = (t: number) => 8 + 50 * Math.pow(t, 0.8);
+  for (let y = 0; y < 256; y++) {
+    const t = 1 - y / 255;
+    const w = half(t);
+    const g = ctx.createLinearGradient(64 - w, 0, 64 + w, 0);
+    for (const [at, a] of [[0, 0], [0.25, 0.3], [0.5, 0.75], [0.75, 0.3], [1, 0]]) g.addColorStop(at, `rgba(255,255,255,${(a * lit(t)).toFixed(3)})`);
+    ctx.fillStyle = g;
+    ctx.fillRect(64 - w, y, w * 2, 1);
+  }
+  let seed = 11;
+  const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (let k = 0; k < 150; k++) {
+    const t = 0.06 + 0.9 * random();
+    const off = random() + random() - 1;
+    const x = 64 + off * half(t) * 0.85;
+    const w = 4 + 11 * random();
+    ctx.fillStyle = `rgba(255,255,255,${(1.1 * lit(t) * (1 - Math.abs(off)) * (0.4 + 0.6 * random())).toFixed(3)})`;
+    ctx.beginPath();
+    ctx.ellipse(x, (1 - t) * 255, w, 0.7 + random() * 0.8, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  shineMap = new THREE.CanvasTexture(canvas);
+  return shineMap;
+}
+
 /** The headlight's pool: brightest by the wheel, fading out ahead and to the sides. */
 let pool: THREE.CanvasTexture | null = null;
 function lightPool(): THREE.Texture | null {
@@ -844,7 +945,7 @@ function lightPool(): THREE.Texture | null {
   const ctx = canvas.getContext("2d")!;
   // An ellipse that's faded to nothing well inside the card's edges.
   ctx.scale(1, 2);
-  const glow = ctx.createRadialGradient(32, 40, 0, 32, 40, 30);
+  const glow = ctx.createRadialGradient(32, 36, 0, 32, 36, 27);
   glow.addColorStop(0, "rgba(255,255,255,1)");
   glow.addColorStop(0.5, "rgba(255,255,255,0.45)");
   glow.addColorStop(1, "rgba(255,255,255,0)");

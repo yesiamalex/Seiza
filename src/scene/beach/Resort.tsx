@@ -266,6 +266,11 @@ export function Resort({ onSit, occupiedSeatId }: { onSit?: (seat: Seat) => void
     built.root.position.set(MOORED[0], SHORE.seaY, MOORED[1]);
     built.root.rotation.y = -Math.PI / 2;
     built.root.traverse((o) => (o.userData.navIgnore = true));
+    // Tied up, its lamp's off: plain glass, nothing on the water.
+    const beam = built.root.getObjectByName("beam");
+    if (beam) beam.visible = false;
+    const lens = built.root.getObjectByName("lens") as THREE.Mesh | undefined;
+    if (lens) lens.material = new THREE.MeshStandardMaterial({ color: "#c9d2d6", roughness: 0.15, metalness: 0.2 });
     return built.root;
   }, []);
   useEffect(

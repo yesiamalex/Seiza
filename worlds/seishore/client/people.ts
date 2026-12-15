@@ -461,7 +461,7 @@ NISHI_PEOPLE.push(
     avatar: look({ skin: "#f2d6c4", hairStyle: "shaggy", hairColor: "#4d6fbf", eyeColor: "#c8a227", top: "longsleeve", topColor: "#1d2433", bottom: "pants", bottomColor: "#2f2f33", shoeColor: "#1f1f1f", accessories: ["hairclip", "earrings"], accessoryColor: "#e8c37a", height: 1.02, build: 0.88, shoulders: 0.9, waist: 0.82 }),
     // Leaning on the pillar; over to the bar to see if anyone's buying.
     stops: [
-      { at: [-51.7, FLOOR_Y, 82.3], wait: 60 },
+      { at: [-51.3, FLOOR_Y, 83.0], wait: 60 },
       { at: [-58.5, FLOOR_Y, 87.5], wait: 40 },
     ],
     speed: 0.6,
@@ -514,7 +514,7 @@ NISHI_PEOPLE.push(
     // A touring musician: long dark red hair, a worn jacket, a little unsteady.
     avatar: look({ skin: "#f0cbb4", hairStyle: "long", hairColor: "#7a2f3a", eyeColor: "#6b4aa0", top: "blazer", topColor: "#7a6a4a", bottom: "skirt", bottomColor: "#2b2b2e", shoeColor: "#3a2a20", accessories: ["earrings"], accessoryColor: "#c9a227", height: 1.03, build: 0.9, shoulders: 0.9, waist: 0.84 }),
     stops: [
-      { at: [-51.6, FLOOR_Y, 82.4], wait: 45 },
+      { at: [-51.4, FLOOR_Y, 83.1], wait: 45 },
       { at: [-56.3, FLOOR_Y, 88.8], wait: 20 },
       { at: [-53.6, FLOOR_Y, 90.3], wait: 40 },
     ],

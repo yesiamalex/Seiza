@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DRINK_STORE, DRINK_STORE_DOOR, FLOOR_Y, liveHouseObstacles } from "./livehouse";
+import { BAR, BAR_STOOLS, DRINK_STORE, DRINK_STORE_DOOR, FLOOR_Y, liveHouseObstacles, STAIR2_WALLS } from "./livehouse";
 import { isBlocked, setWorldObstacles } from "../../../src/scene/layout";
 
 /** The first point on a walk (straight legs, every 5 cm) where a walker
@@ -25,6 +25,12 @@ describe("Seilter's bar", () => {
     const door = (DRINK_STORE_DOOR[0] + DRINK_STORE_DOOR[1]) / 2;
     // From the hall, down past the bar's end by the wall, along behind the
     // counter, and straight through the store's door into it.
-    expect(walk([[-50.8, 82.8], [-50.8, 80.72], [-54.2, door], [DRINK_STORE.x0 + 0.5, door], [DRINK_STORE.x0 + 0.5, 81.6]])).toBe("");
+    expect(walk([[-50.8, 82.8], [-50.9, 80.7], [-51.2, 80.5], [-54.2, 80.5], [-54.3, door], [DRINK_STORE.x0 + 0.5, door], [DRINK_STORE.x0 + 0.5, 81.6]])).toBe("");
+  });
+
+  it("lets you in along the front to its furthest stool", () => {
+    setWorldObstacles(liveHouseObstacles());
+    const lane = (BAR.z1 + STAIR2_WALLS.south.z0) / 2 + 0.02;
+    expect(walk([[-50.8, 82.8], [-50.8, lane], [BAR_STOOLS[0][0], lane]])).toBe("");
   });
 });

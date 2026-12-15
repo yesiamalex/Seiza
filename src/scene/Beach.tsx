@@ -264,24 +264,31 @@ const fragmentShader = /* glsl */ `
     vec3 r = reflect(-v, n);
     float sun = max(dot(r, uSunDirection), 0.0);
     float moon = max(dot(r, uMoonDirection), 0.0);
-    // Glitter: points of light, not squares. Each cell (of a grid turned
-    // off the world's axes, so no rows line up) holds one, at a random spot
-    // in it, round and soft-edged; it flares and fades on its own beat
-    // rather than all its neighbours' flipping together. Each cell used to
-    // light whole, seven times a second: blinking squares. Gone by the
-    // middle distance, where they'd be smaller than a pixel and shimmer.
-    vec2 gp = mat2(0.8, -0.6, 0.6, 0.8) * vWorld.xz * 2.6;
+    // Glitter: streaks of light lying along the ripples' crests, as it is
+    // on real water, not dots. The water's cut into long thin cells, each
+    // row slid along by its own amount so none line up, and bent by the
+    // ripples above; each cell holds one streak, widest in its middle and
+    // drawn out to a point at both ends, that flares and fades on its own
+    // beat. Never thinner than a pixel (it dims instead), so it doesn't
+    // shimmer, and gone by the middle distance.
+    vec2 gp = vec2(vWorld.x + 0.16 * vWorld.z + (r0 - 0.5) * 0.26 + (s0 - 0.5) * 0.07, vWorld.z - 0.16 * vWorld.x) * vec2(6.5, 1.1);
+    float px = fwidth(gp.x);
+    gp.y += hash(vec2(floor(gp.x), 9.2)) * 7.0;
     vec2 cell = floor(gp);
+    vec2 at = fract(gp) - 0.5;
     float h1 = hash(cell);
-    vec2 spot = vec2(hash(cell + 17.3), hash(cell + 41.7)) * 0.6 + 0.2;
-    float beat = fract(uTime * (0.5 + h1 * 0.8) + h1 * 7.0);
-    float flare = smoothstep(0.0, 0.12, beat) * (1.0 - smoothstep(0.12, 0.45, beat));
-    float point = 1.0 - smoothstep(0.05, 0.17 + 0.08 * h1, length(fract(gp) - spot));
-    float sparkle = point * flare * step(0.3, hash(cell + 3.1)) * (1.0 - smoothstep(30.0, 70.0, far));
+    float beat = fract(uTime * (0.35 + h1 * 0.5) + h1 * 7.0);
+    float flare = smoothstep(0.0, 0.18, beat) * (1.0 - smoothstep(0.18, 0.6, beat));
+    float along = at.y / (0.22 + 0.27 * fract(h1 * 13.7));
+    // Broken along its length by the small ripples, as they tip it away.
+    float wide = (0.05 + 0.1 * fract(h1 * 31.1)) * max(0.0, 1.0 - along * along) * smoothstep(0.25, 0.6, s0);
+    float soft = max(wide, px);
+    float streak = (1.0 - smoothstep(0.0, soft + 1e-4, abs(at.x))) * wide / (soft + 1e-4);
+    float sparkle = streak * flare * step(0.25, fract(h1 * 57.3)) * (1.0 - smoothstep(35.0, 80.0, far));
     // The glitter's spread wider than the sun's own glint (the ripples tip
     // each point to catch it), and bright, being small.
-    float glint = (pow(sun, 260.0) * 2.5 + pow(sun, 16.0) * sparkle * 3.2) * uSunVisible * calm;
-    glint += (pow(moon, 300.0) * 1.2 + pow(moon, 24.0) * sparkle * 1.2) * uMoonVisible * uNight * calm;
+    float glint = (pow(sun, 260.0) * 2.5 + pow(sun, 18.0) * sparkle * 5.0) * uSunVisible * calm;
+    glint += (pow(moon, 300.0) * 1.2 + pow(moon, 22.0) * sparkle * 2.0) * uMoonVisible * uNight * calm;
     color += vec3(1.0, 0.95, 0.85) * glint;
     // Foam: lacy where the water runs thin over the sand, and white on the
     // crests as they break.

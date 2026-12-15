@@ -997,8 +997,8 @@ function buildHall() {
   // the customer a menu card, the napkins, and a tip jar.
   for (let x = b.x0 + 0.12; x < b.x1 - 0.05; x += 0.18) inside.box([0.012, 0.88, 0.006], [x, FLOOR_Y + 0.6, b.z1 + 0.004], "#2a1f19");
   lit.bar.box([b.x1 - b.x0 - 0.1, 0.012, 0.01], [bxc, FLOOR_Y + 1.035, b.z1 + 0.09], "#ffcf7a");
-  inside.box([0.4, 0.01, 0.16], [b.x0 + 1.6, counter + 0.003, b.z0 + 0.11], "#b8bdc2");
-  inside.box([0.36, 0.012, 0.12], [b.x0 + 1.6, counter + 0.008, b.z0 + 0.11], "#eef6fa");
+  inside.box([0.34, 0.01, 0.16], [b.x0 + 1.5, counter + 0.003, b.z0 + 0.11], "#b8bdc2");
+  inside.box([0.3, 0.012, 0.12], [b.x0 + 1.5, counter + 0.008, b.z0 + 0.11], "#eef6fa");
   inside.box([0.15, 0.015, 0.05], [b.x0 + 0.9, counter + 0.008, b.z1 - 0.07], "#2a2c30");
   inside.box([0.14, 0.18, 0.006], [b.x0 + 0.9, counter + 0.1, b.z1 - 0.07], "#f2efe6", [-0.15, 0, 0]);
   inside.box([0.1, 0.08, 0.06], [b.x0 + 1.3, counter + 0.04, b.z1 - 0.08], "#c9ccd0");
@@ -1008,7 +1008,7 @@ function buildHall() {
   // Cups, the ticket tin, a cash tray, straws in a cup.
   for (let k = 0; k < 9; k++) inside.cylinder(0.04, 0.035, 0.012, [b.x0 + 0.25, FLOOR_Y + 1.11 + k * 0.014, tz], "#f0eee8", undefined, 10);
   inside.cylinder(0.07, 0.07, 0.1, [b.x0 + 0.55, FLOOR_Y + 1.15, tz], "#c9a227", undefined, 12);
-  inside.box([0.22, 0.03, 0.15], [b.x1 - 0.95, FLOOR_Y + 1.115, tz + 0.02], "#3a3d42");
+  inside.box([0.22, 0.03, 0.15], [b.x1 - 0.74, FLOOR_Y + 1.115, tz + 0.02], "#3a3d42");
   inside.cylinder(0.035, 0.03, 0.1, [b.x0 + 0.75, FLOOR_Y + 1.15, tz], "#d9d2c0", undefined, 8);
   for (let k = 0; k < 5; k++) inside.bar([b.x0 + 0.74 + k * 0.006, FLOOR_Y + 1.18, tz], [b.x0 + 0.73 + k * 0.01, FLOOR_Y + 1.32, tz - 0.01 + k * 0.005], 0.003, ["#c8302b", "#f2f0eb", "#2b5c9a"][k % 3]);
   // The backbar.
