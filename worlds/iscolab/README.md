@@ -1,10 +1,12 @@
 # ISCOLab
 
-**ISCOLab** is a Seiza world made of a model of the lab: walk its rooms
-with others, talk, share screens, and meet, from a browser or a headset.
-Like SeiOU, it doesn't use Seiza's built-in rooms: the model is the whole
-world (`"environment": "model"` in `world/world.json`; see DOCS.md, "A world
-made of its own model").
+**[ISCOLab](https://iscolab.seiza.cc)** is UP Open University's Immersive
+Science Communication Open Laboratory, as a place you can visit from a
+browser or a headset. Walk its rooms with others, talk, and share a screen,
+or gather in the kubo across the meadow.
+
+For builders: like SeiOU, the model is the whole world here (`"environment":
+"model"` in `world/world.json`; see DOCS.md, "A world made of its own model").
 
 ## What's in it
 

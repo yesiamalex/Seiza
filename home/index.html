@@ -229,9 +229,11 @@
   .track { display: grid; grid-auto-flow: column; grid-auto-columns: min(82%, 520px); gap: 14px; overflow-x: auto; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; padding-bottom: 12px; scrollbar-width: thin; scrollbar-color: rgba(243, 239, 230, 0.3) transparent; }
   .shot { margin: 0; scroll-snap-align: start; }
   .shot a { display: block; }
-  .shot img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 4px; border: 1px solid var(--line); background: var(--deep); }
+  .shot img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 4px; border: 1px solid var(--line); background: var(--deep); }
   .shot figcaption { padding: 10px 2px 0; font-size: 15px; color: var(--muted); }
-  .shot figcaption b { color: var(--ink); font-weight: 700; }
+  .shot figcaption b { display: block; color: var(--ink); font-weight: 700; font-size: 17px; }
+  .strip .filters { margin: 0 0 16px; }
+  .no-js #strip-groups { display: none; }
   .strip-bar { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
   .strip-bar button { width: 40px; height: 40px; display: grid; place-items: center; border-radius: 3px; border: 1px solid var(--line); background: transparent; color: var(--ink); cursor: pointer; }
   .strip-bar button:hover { border-color: rgba(243, 239, 230, 0.4); }
@@ -490,22 +492,25 @@
 
   <section id="inside" aria-labelledby="inside-title">
     <h2 id="inside-title" data-ja="部屋の中">Inside a room</h2>
-    <div class="intro"><p data-ja="どのワールドでも、どの端末でも同じです。">The same in every world, on every device.</p></div>
+    <div class="intro"><p data-ja="話して、教えて、探検して、遊ぶ。ひとつのリンクで、どの端末からでも。">Talk, teach, explore, and play, from one link on any device.</p></div>
     <dl class="features">
       <div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3z"/><path d="M19 11a7 7 0 0 1-14 0M12 18v3"/></svg><dt data-ja="本物の部屋のような声">Voice like a real room</dt><dd data-ja="声は離れると小さくなるので、グループが隣り合って話せます。画面を壁に共有することも。">Voices fade with distance, so groups can talk side by side. Share your screen onto the wall.</dd></div>
       <div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-8 8-8s8 3.6 8 8"/></svg><dt data-ja="自分だけのアバター">An avatar of your own</dt><dd data-ja="ブラウザでデザインしたり、VRMを持ち込んだり、写真から作ったり。">Design one in the browser, bring a VRM, or make one from a photo.</dd></div>
       <div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 11V6a2 2 0 0 1 4 0v5M11 10V4a2 2 0 0 1 4 0v6M15 10V6a2 2 0 0 1 4 0v8a7 7 0 0 1-7 7h-1a6 6 0 0 1-5-2.7L3.5 14a2 2 0 0 1 3.2-2.4L7 12"/></svg><dt data-ja="同意のあるジェスチャー">Gestures, with consent</dt><dd data-ja="手を振る、お辞儀する、手を挙げる。ハイタッチやハグには、二人の「はい」が必要です。">Wave, bow, or raise a hand. A high five or a hug needs both people's yes.</dd></div>
       <div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="7" width="20" height="10" rx="4"/><circle cx="8" cy="12" r="2"/><circle cx="16" cy="12" r="2"/></svg><dt data-ja="VRで全身を">Your whole body in VR</dt><dd data-ja="アバターが、あなたと同じように体を傾け、手を伸ばし、足を踏み出します。">Your avatar leans, reaches, and steps the way you do.</dd></div>
-      <div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg><dt data-ja="ライブで動く空、本物の星座">A sky that runs live</dt><dd data-ja="太陽、天気、季節はフィリピン時間に合わせて動きます。晴れた夜は見上げてみて:「Seiza」は星座のこと。本物の星座が浮かび、名前を押すとその物語が。">The sun, weather, and seasons follow Philippine time. On a clear night, look up: Seiza (星座) means constellation, and the real ones come out, each with its story.</dd></div>
-      <div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 20 6-10 4 6 3-4 5 8z"/><path d="M14 5v4M14 5l3 1-3 1"/></svg><dt data-ja="草原の向こうへ">Out past the meadow</dt><dd data-ja="実際の形のマキリン山を、頂上の旗とベンチまで登ったり、浜辺から泳ぎ出したり。">Climb Mt. Makiling, its real shape, to a flag and benches at the top, or swim out from the beach.</dd></div>
-      <div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="17" r="3.5"/><circle cx="18" cy="17" r="3.5"/><path d="M6 17l4-8h5l3 8M10 9 8.5 6H6.5M14.5 9l-3 8"/></svg><dt data-ja="乗り物とペット">Rides and pets</dt><dd data-ja="自転車、スケートボード、ライト付きの原付。後ろに友だちを乗せて、犬、猫、カピバラがついてきます。">A bike, a skateboard, or a moped with a headlight, a friend on the back, and a dog, a cat, or a capybara that follows you.</dd></div>
-      <div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg><dt data-ja="遊びのモード">Modes for play</dt><dd data-ja="ファンタジー：武器、属性の必殺技、ウズとネン。バンド：ドラム、和太鼓、キーボード、クリンタン、ギター、バイオリン。">Fantasy: weapons, elemental specials, and Uzu and Nen. Band: drums, taiko, keys, kulintang, guitars, and a violin.</dd></div>
-      <div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12c3-5 9-6 14-2l4-3v10l-4-3c-5 4-11 3-14-2z"/><circle cx="8" cy="11.5" r="0.6"/></svg><dt data-ja="桟橋から釣り糸を">A line off the pier</dt><dd data-ja="ガルンゴンからカジキまで、フィリピンの魚15種を釣りましょう。117個のトロフィーは端末に残り、どのワールドでも同じ。共有するかはあなた次第です。">Fifteen Philippine fish to catch, from galunggong to a blue marlin, and 117 trophies kept on your device across every world, shared only if you want.</dd></div>
-      <div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="2"/><path d="M12 7v6M9 10.5l3 3 3-3M10.5 18h3"/></svg><dt data-ja="アプリのようにも">An app, if you like</dt><dd data-ja="ホーム画面やパソコンのアプリに追加できます。ワールドごとに自分のアイコン。前もってダウンロードするものはありません。">Add it to a home screen or a computer's apps, each world with its own icon. Still nothing to download first.</dd></div>
-      <div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg><dt data-ja="答えてくれるガイド">Guides who answer</dt><dd data-ja="ワールドのガイドに聞いてみましょう。答えはすべて人が書いたもので、質問はあなたの端末から出ません。">Ask a world's guide about it. A person wrote every answer, and your questions stay on your device.</dd></div>
-      <div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg><dt data-ja="ホストが仕切れる">Hosts stay in charge</dt><dd data-ja="ミュート、退出、集合、そして全員を自分のまわりに輪になって正座させることも。部屋のロックや、乱暴な言葉のフィルターも。録画は一切しません。">Mute, remove, or gather people, or kneel everyone in a circle round you. Lock a room and filter rude words. Nothing is recorded.</dd></div>
+      <div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg><dt data-ja="本物の星座が浮かぶ空">A sky with real stars</dt><dd data-ja="空はフィリピンの時刻と天気に合わせて移り変わります。晴れた夜は見上げてみてください。「Seiza」は星座のこと。本物の星座が浮かび、ひとつひとつに物語があります。">The sky follows the time and weather in the Philippines. Look up on a clear night: Seiza (星座) means constellation, and the real ones are out, each with a story.</dd></div>
+      <div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 20 6-10 4 6 3-4 5 8z"/><path d="M14 5v4M14 5l3 1-3 1"/></svg><dt data-ja="山へ、海へ">Mountains and sea</dt><dd data-ja="マキリン山の頂上まで登ったり、浜辺から泳ぎ出したり、夕暮れの海へバンカを出したり。">Climb Mt. Makiling to the benches at the top, swim out from the beach, or take a bangka out at sundown.</dd></div>
+      <div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="17" r="3.5"/><circle cx="18" cy="17" r="3.5"/><path d="M6 17l4-8h5l3 8M10 9 8.5 6H6.5M14.5 9l-3 8"/></svg><dt data-ja="乗り物とペット">Rides and pets</dt><dd data-ja="自転車、スケートボード、原付で出かけましょう。後ろに友だちを乗せて。犬や猫、カピバラもついてきます。">Set off on a bike, a skateboard, or a moped with a friend on the back. A dog, a cat, or a capybara will keep up.</dd></div>
+      <div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg><dt data-ja="剣とバンド">Swords and songs</dt><dd data-ja="ファンタジーモードで剣を交え、バンドモードで演奏を。ドラムや和太鼓から、クリンタン、バイオリンまで。">Cross blades in Fantasy mode, or start a group in Band mode, with everything from drums and taiko to a kulintang and a violin.</dd></div>
+      <div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12c3-5 9-6 14-2l4-3v10l-4-3c-5 4-11 3-14-2z"/><circle cx="8" cy="11.5" r="0.6"/></svg><dt data-ja="釣りとトロフィー">Fish and trophies</dt><dd data-ja="桟橋から釣り糸を垂らせば、ガルンゴンからカジキまで、フィリピンの魚が15種類。どのワールドでも集められるトロフィーは117個。共有するまでは、あなただけのものです。">Cast off the pier for fifteen Philippine fish, from galunggong to blue marlin. Earn 117 trophies across the worlds, private until you share one.</dd></div>
+      <div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="2"/><path d="M12 7v6M9 10.5l3 3 3-3M10.5 18h3"/></svg><dt data-ja="アプリのようにも">An app, if you like</dt><dd data-ja="ホーム画面やパソコンに置いておけば、ワンタップで中へ。ワールドごとのアイコンで、アプリストアは不要です。">Keep any world on your home screen or computer, a tap away. No app store needed.</dd></div>
+      <div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg><dt data-ja="答えてくれるガイド">Guides who answer</dt><dd data-ja="ワールドのことは、そこにいるガイドに聞いてみましょう。答えはすべて人が書いたもので、質問は端末の外に出ません。">Curious about a place? Ask the guide who's there. People wrote every answer, and your questions stay on your device.</dd></div>
+      <div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg><dt data-ja="ホストが仕切れる">Hosts stay in charge</dt><dd data-ja="ミュート、退出、集合はホストの手元で。部屋に鍵をかけたり、乱暴な言葉を隠したりもできます。録画は一切しません。">Mute, remove, or gather people, lock the room, and filter rude words. Nothing is ever recorded.</dd></div>
     </dl>
     <div class="strip" aria-label="A look inside" data-ja-label="中の様子">
+      <div class="filters" id="strip-groups" role="group" aria-label="Jump to" data-ja-label="見たいところへ">
+<!--GALLERY-GROUPS-->
+      </div>
       <div class="track" id="track" tabindex="0" aria-label="Clips from inside Seiza. Scroll sideways for more." data-ja-label="Seizaの中のクリップ。横にスクロールすると続きがあります。">
 <!--GALLERY-->
       </div>
@@ -519,7 +524,7 @@
 
   <section id="worlds" aria-labelledby="worlds-title">
     <h2 id="worlds-title" data-ja="ワールド">The worlds</h2>
-    <div class="intro"><p data-ja="それぞれが独立した部屋で、今ひらいています。どのワールドにも星環線の駅があり、ほかのワールドへ行けます。">Each is its own room, open now. A Seikansen station in every one takes you to the rest.</p></div>
+    <div class="intro"><p data-ja="どれも今ひらいています。どのワールドにも星環線の駅があり、列車に乗って次のワールドへ行けます。">All open now. Every world has a station on the Seikansen (星環線), so you can ride from one to the next.</p></div>
 <!--LINEMAP-->
     <figure class="constellation" id="constellation" hidden><svg viewBox="0 0 1000 420" role="group" aria-label="The worlds, as one constellation" data-ja-label="ひとつの星座としてのワールド"></svg><figcaption data-ja="星を指すとワールドが見え、選ぶとそこへ行けます。">Point at a star to see the world; select it to go there.</figcaption></figure>
     <div class="worlds" id="world-list">
@@ -529,8 +534,8 @@
 
   <section id="new" aria-labelledby="new-title">
     <h2 id="new-title" data-ja="新着">What's new</h2>
-    <div class="intro"><p data-ja="知っておきたい変更を、月ごとに。詳しくは<a href=&quot;https://github.com/yesiamalex/Seiza/commits/main&quot;>コミット履歴</a>にあります。">The changes worth knowing, month by month. Every detail is in the <a href="https://github.com/yesiamalex/Seiza/commits/main">commit history</a>.</p></div>
-    <div class="live" id="live" data-since="<!--LIVE_SINCE-->" data-worlds="<!--WORLD_NAMES-->" aria-live="polite" hidden>
+    <div class="intro"><p data-ja="Seizaに増えたものを、月ごとに。すべての変更は<a href=&quot;https://github.com/yesiamalex/Seiza/commits/main&quot;>コミット履歴</a>にあります。">New places to go and things to do, month by month. For every change, see the <a href="https://github.com/yesiamalex/Seiza/commits/main">commit history</a>.</p></div>
+    <div class="live" id="live" data-since="<!--LIVE_SINCE-->" aria-live="polite" hidden>
       <h3 data-ja="届いたばかり">Just landed</h3>
       <ul></ul>
     </div>
@@ -554,7 +559,7 @@
       </li>
       <li>
         <h3 data-ja="自分のものに">Make it yours</h3>
-        <p data-ja="ワールドの名前、アバター、管理者キーを、ひとつのファイルで。">Name the world, pick its avatars, and set an admin key, all in one file.</p>
+        <p data-ja="ワールドの名前とアバターは、ひとつの小さなファイルで。ホスト用のキーも設定しましょう。">Name your world and pick its avatars in one small file, then set a key that makes you the host.</p>
         <div class="shell" aria-label="world.json">{
   <span class="key">"displayName"</span>: <span class="str">"Bio 101"</span>,
   <span class="key">"maxOccupants"</span>: 30,
@@ -567,9 +572,9 @@
         <div class="link-card"><span class="faces" aria-hidden="true"><i style="--c:#f2b84b"></i><i style="--c:#ff8f6b"></i><i style="--c:#8fd3ff"></i><i style="--c:#b48cff"></i></span><div><b>my-class.workers.dev</b><br><span data-ja="広間に4人">4 people in the hall</span></div></div>
       </li>
     </ol>
-    <p class="cost" data-ja="<b>入力よりクリック派?</b> すべてブラウザでできます。<b>Deploy to Cloudflare</b>を押してサインインし、GitHubをつなぎます。github.comの鉛筆マークで<code>world.json</code>を編集すれば、自動で再デプロイ。管理者キーは<b>Workers &amp;amp; Pages › 自分のWorker › Settings › Variables and Secrets</b>で設定します。手順はドキュメント(英語)にあります。"><b>Rather click than type?</b> All of it works from the browser: press <b>Deploy to Cloudflare</b>, sign in, and connect GitHub; edit <code>world.json</code> with the pencil on github.com and it redeploys itself; set an admin key under <b>Workers &amp; Pages › your Worker › Settings › Variables and Secrets</b>. The docs walk through it.</p>
-    <p class="cost" data-ja="授業なら、たいていCloudflareの無料プランに収まります。誰の端末にもインストール不要で、自分で面倒を見るサーバーもいりません。">A class usually fits in Cloudflare's free plan. Nothing to install on anyone's device, and no server of your own to look after.</p>
-    <p class="cost" data-ja="声と画面共有はブラウザどうしで直接届くので、無料で、30人ほどの授業に向いています。発表者は見る人ごとに1つずつ送るため、それより大きなイベントでは家庭の回線が先に足りなくなります。">Voices and shared screens go straight between browsers: free, and right for a class of about 30. A presenter sends a copy to each viewer, so for bigger events a home connection runs out first.</p>
+    <p class="cost" data-ja="<b>コマンドは使わなくても大丈夫。</b> <b>Deploy to Cloudflare</b>を押してサインインし、GitHubをつなぐだけ。あとの設定も、すべてブラウザでできます。手順は<a href=&quot;https://github.com/yesiamalex/Seiza/blob/main/DOCS.md&quot;>ドキュメント</a>(英語)にあります。"><b>No command line needed.</b> Press <b>Deploy to Cloudflare</b>, sign in, and connect GitHub. You can change everything else from the browser too, and <a href="https://github.com/yesiamalex/Seiza/blob/main/DOCS.md">the docs</a> take you through it.</p>
+    <p class="cost" data-ja="授業なら、たいていCloudflareの無料プランに収まります。">A class usually fits in Cloudflare's free plan.</p>
+    <p class="cost" data-ja="30人ほどまでの授業に向いています。声と画面は参加者どうしで直接届くため、それより大きなイベントでは、発表者の回線が足りなくなることがあります。">It's best for groups of up to about 30. Voices and screens travel straight from person to person, so a much bigger event can be too much for the presenter's connection.</p>
     <div class="actions">
       <a class="button primary" href="https://deploy.workers.cloudflare.com/?url=https://github.com/yesiamalex/Seiza" data-ja="Cloudflareにデプロイ">Deploy to Cloudflare</a>
       <a class="button" href="https://github.com/yesiamalex/Seiza/blob/main/DOCS.md" data-ja="ドキュメントを読む(英語)">Read the docs</a>
@@ -577,7 +582,7 @@
   </section>
   <div class="visitors" id="visitors" aria-live="polite" hidden>
     <h3></h3>
-    <p data-ja="このページへの訪問を、来た国や地域ごとに。">Visits to this page, by the country each came from.</p>
+    <p data-ja="世界中から来てくださって、ありがとうございます。">Thank you for stopping by, wherever you are.</p>
     <ol></ol>
   </div>
 </main>
@@ -955,14 +960,21 @@
   const prev = document.getElementById("strip-prev");
   const next = document.getElementById("strip-next");
   const count = document.getElementById("strip-count");
+  const groups = [...document.querySelectorAll("#strip-groups button")];
   const current = () => Math.round(track.scrollLeft / Math.max(1, shots[0].offsetWidth + 14));
   const showCount = () => {
     const i = Math.min(shots.length - 1, current());
     count.textContent = SeizaLang.L(`${i + 1} of ${shots.length}`, `${i + 1} / ${shots.length}`);
     prev.disabled = track.scrollLeft < 4;
     next.disabled = track.scrollLeft + track.clientWidth > track.scrollWidth - 4;
+    // At the strip's end the last shots can't reach its left edge, so the last group is the one shown.
+    const here = (next.disabled ? shots[shots.length - 1] : shots[i]).dataset.group;
+    groups.forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.group === here)));
   };
   const go = (by) => shots[Math.max(0, Math.min(shots.length - 1, current() + by))]?.scrollIntoView({ behavior: still ? "auto" : "smooth", block: "nearest", inline: "start" });
+  // Each group's button slides the strip to its first picture.
+  const origin = shots[0].offsetLeft;
+  groups.forEach((b) => b.addEventListener("click", () => track.scrollTo({ left: shots.find((f) => f.dataset.group === b.dataset.group).offsetLeft - origin, behavior: still ? "auto" : "smooth" })));
   prev.addEventListener("click", () => go(-1));
   next.addEventListener("click", () => go(1));
   track.addEventListener("keydown", (e) => {
@@ -1195,14 +1207,12 @@
   })();
 </script>
 <script type="module">
-  // "Just landed": anything committed since this page was built, from
-  // GitHub's public commit list, worded by the same news.mjs the build
-  // uses. No key, no tracking; text is only ever set as text. If GitHub
+  // "Just landed": news committed since this page was built, from GitHub's
+  // public commit list, picked out by the same news.mjs the build uses. No key, no tracking; text is only ever set as text. If GitHub
   // doesn't answer (offline, or its hourly limit), the strip stays hidden.
   import { item } from "./news.mjs";
   const live = document.getElementById("live");
   const since = live.dataset.since;
-  const names = JSON.parse(live.dataset.worlds || "{}");
   const known = new Set([...document.querySelectorAll(".month li > span:last-child")].map((s) => s.textContent));
   try {
     const url = `https://api.github.com/repos/yesiamalex/Seiza/commits?sha=main&per_page=20&since=${encodeURIComponent(since)}`;
@@ -1213,7 +1223,7 @@
       if (list.children.length >= 6) break;
       const when = new Date(c?.commit?.committer?.date ?? 0);
       if ((c.parents?.length ?? 0) > 1 || !(when > new Date(since)) || !/^[0-9a-f]{40}$/.test(c.sha ?? "")) continue;
-      const entry = item(String(c.commit.message ?? "").split("\n")[0], names);
+      const entry = item(c.commit.message);
       if (!entry || known.has(entry.text)) continue;
       known.add(entry.text);
       const li = document.createElement("li");

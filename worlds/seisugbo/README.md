@@ -1,16 +1,13 @@
 # Seisugbo
 
-**Seisugbo: Meiji × UP Arts-Based Research 2026** is a Seiza world for the
-art and photos from a face-to-face collaboration in Cebu. Students from
+**[Seisugbo: Meiji × UP Arts-Based Research 2026](https://seisugbo.seiza.cc)**
+is an exhibition you can walk through: the art and photos from a
+face-to-face collaboration in Cebu. Students from
 Meiji University and the University of the Philippines walked the city
 together, through its markets, streets, and neighborhoods, and then made art
 about what stayed with them, naming each piece in Japanese, English, and
 Filipino or Cebuano. The world carries that work to people who weren't
 there. *Sugbo* is Cebu's old name.
-
-It is the fourth Seiza world, after Seiza's default world, Seizora, and
-Seilaya. It lives entirely in this folder and uses Seiza's world extension
-hook, so the other worlds are unaffected.
 
 ## What's in it
 

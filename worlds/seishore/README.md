@@ -1,13 +1,29 @@
 # Seishore
 
-**Seishore** is a small Japanese seaside town, after Yuigahama in Kamakura on
-the Shonan coast, a much-loved and livable stretch of coast south of Tokyo:
-a getaway for an afternoon, and a place to practise Japanese and English
-with the people who live there. It's built on Seiza's own grounds (the
-meadow, the coast, the beach) at `seishore.seiza.cc`. Its shop names and
-signs are its own; it imitates no real business.
+**[Seishore](https://seishore.seiza.cc)** is a small Japanese seaside town,
+inspired by Yuigahama in Kamakura, a much-loved stretch of coast south of
+Tokyo. Come for an afternoon by the sea, a ride on the coastal train, or a
+show at the live house, and practise your Japanese or English with the people
+who live there. Its shops and signs are its own; it imitates no real business.
 
-<img src="../../docs/media/seishore-livehouse.jpg" width="720" alt="Night in Seishore's west quarter: Seilter's building, its name down a tall sign on the corner a letter to a colour, its stairwell open to the street, and the practice studio's signs lit upstairs.">
+<table>
+  <tr>
+    <td width="50%"><img src="../../docs/media/seishore-livehouse.jpg" alt="Night in Seishore's west quarter: Seilter's building, its name down a tall sign on the corner a letter to a colour, a B1 stand sign at its door, its stairwell open to the street behind a railing, and the practice studio's signs lit in the windows upstairs; a vending machine and the bus stop along the pavement."></td>
+    <td width="50%"><img src="../../docs/media/seishore-livehouse-hall.jpg" alt="Inside Seilter's basement hall during a show: Seisoku Band on the stage under coloured spotlights, a lead and a rhythm guitarist and a bassist at their mics and the drummer behind, the SEILTER sign at the back, and a fan in front waving a light stick."></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>Find Seilter, the live house on the corner</sub></td>
+    <td align="center"><sub>Catch Seisoku Band downstairs</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="../../docs/media/seilter-bar.jpg" alt="Seilter's drink bar: Seina-san behind the counter by the beer taps, a drinks menu and a blue neon DRINK sign on the wall, bottles on lit shelves, a glowing fridge, and three red stools along a front papered with gig posters."></td>
+    <td width="50%"><img src="../../docs/media/chairlift-lights.jpg" alt="At night, the chairlift's bottom station glows under its roof, fairy lights in every colour along its eaves and the cable, a Christmas tree lit beside it."></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>Pull up a stool at Seina-san’s bar</sub></td>
+    <td align="center"><sub>Ride the chairlift, dressed for Christmas</sub></td>
+  </tr>
+</table>
 
 ## What's in it
 

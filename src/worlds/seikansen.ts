@@ -15,8 +15,8 @@ export const SEIZA_STOP: PortalWorld = {
   label: "Seiza",
   labelJa: "星座",
   color: "#f2d16b",
-  blurb: "Where the family began: the hall, the classroom, the garden, and the beach, through Japan's seasons.",
-  blurbJa: "すべての始まり。ホール、教室、庭、浜辺を日本の四季とともに。",
+  blurb: "Where it all began: a hall, a classroom, a garden, and a beach, through Japan's seasons.",
+  blurbJa: "すべての始まり。広間、教室、庭、浜辺を、日本の四季とともに。",
   url: "https://seiza.cc",
 };
 

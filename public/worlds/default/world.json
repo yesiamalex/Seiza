@@ -62,80 +62,80 @@
         "label": "Seizora",
         "labelJa": "セイゾラ",
         "color": "#ffb35c",
-        "blurb": "A solar, wind, and battery microgrid for a town in Cebu, and a perovskite lab.",
-        "blurbJa": "セブの町のための太陽光・風力・蓄電池のマイクログリッドと、ペロブスカイトのラボ。"
+        "blurb": "A town in Cebu that runs on sun, wind, and batteries. Take the controls and keep its lights on.",
+        "blurbJa": "太陽と風と蓄電池で動くセブの町。操作盤に立って、町の明かりを守りましょう。"
       },
       {
         "id": "seizorai",
         "label": "Seizorai",
         "labelJa": "セイゾライ",
         "color": "#ffd27a",
-        "blurb": "Seizora, with Ilaw-san, a guide who answers from what was written for the world.",
-        "blurbJa": "Seizoraに、ワールドのために書かれた答えで話すガイド、イラウさんが加わりました。"
+        "blurb": "Seizora, with Ilaw-san to show you around and answer your questions.",
+        "blurbJa": "ガイドのイラウさんが案内し、質問にも答えてくれるSeizoraです。"
       },
       {
         "id": "seilaya",
         "label": "Seilaya",
         "labelJa": "セイラヤ",
         "color": "#c8607a",
-        "blurb": "A safe spaces lab for learning about gender, safety, and respect.",
-        "blurbJa": "ジェンダー、安全、尊重について学ぶセーフスペース・ラボ。"
+        "blurb": "A safe place to learn about gender, safety, and respect.",
+        "blurbJa": "ジェンダー、安全、尊重について、安心して学べる場所。"
       },
       {
         "id": "seisugbo",
         "label": "Seisugbo",
         "labelJa": "セイスグボ",
         "color": "#3fb6a8",
-        "blurb": "The Meiji × UP arts-based research exhibition of 2026, in a model Cebu lane.",
-        "blurbJa": "セブの路地のモデルで見る、明治 × UP アートベース・リサーチ2026の展覧会。"
+        "blurb": "Art by students of Meiji University and the University of the Philippines, along a lane in Cebu.",
+        "blurbJa": "明治大学とフィリピン大学の学生たちの作品を、セブの路地でめぐる展覧会。"
       },
       {
         "id": "seiou",
         "label": "SeiOU",
         "labelJa": "セイ・オーユー",
         "color": "#d8c98a",
-        "blurb": "A walkable digital twin of UP Open University's campus, with two guides.",
-        "blurbJa": "歩いてめぐれるフィリピン大学オープン大学のデジタルツイン。ガイドが2人います。"
+        "blurb": "UP Open University's campus, to explore on foot with two friendly guides.",
+        "blurbJa": "フィリピン大学オープン大学のキャンパスを、2人のガイドと歩いてめぐれます。"
       },
       {
         "id": "seinag",
         "label": "Seinag",
         "labelJa": "セイナグ",
         "color": "#7fa7ff",
-        "blurb": "UPOU's campus with hypothetical rooftop solar, running live on the sky.",
-        "blurbJa": "屋根に仮想の太陽光パネルをのせたUPOUのキャンパス。空に合わせてライブで動きます。"
+        "blurb": "UP Open University's campus, imagined with solar panels on its roofs.",
+        "blurbJa": "屋根に太陽光パネルをのせたら? フィリピン大学オープン大学の、もうひとつのキャンパス。"
       },
       {
         "id": "tulay",
         "label": "Tulay",
         "labelJa": "トゥライ",
         "color": "#e07a3f",
-        "blurb": "Seiza's Filipino home: a bahay kubo hall, banig and capiz, and a beach with coconut palms.",
-        "blurbJa": "Seizaのフィリピンの家。バハイ・クボの教室、バニグとカピス、ヤシの木の浜辺。"
+        "blurb": "Seiza's Filipino home: a bahay kubo, beach cottages, and coconut palms by the sea.",
+        "blurbJa": "Seizaのフィリピンの家。バハイ・クボ、浜辺のコテージ、海辺のヤシの木。"
       },
       {
         "id": "iscolab",
         "label": "ISCOLab",
         "labelJa": "イスコラボ",
         "color": "#5fc4e8",
-        "blurb": "UP Open University's Immersive Science Communication Open Laboratory, as a lab you can walk through.",
-        "blurbJa": "フィリピン大学オープン大学の没入型サイエンスコミュニケーション・オープンラボを、歩いてめぐれる空間に。"
+        "blurb": "UP Open University's science communication lab, open for a walk and a chat.",
+        "blurbJa": "フィリピン大学オープン大学のサイエンスコミュニケーション・ラボ。歩いて、話して、学べます。"
       },
       {
         "id": "seishore",
         "label": "Seishore",
         "labelJa": "セイショア",
         "color": "#ff9e7a",
-        "blurb": "A Japanese seaside town after Kamakura's Yuigahama: a konbini, a coastal train and buses you ride, a lantern-lit west quarter, and townspeople who talk in Japanese and English.",
-        "blurbJa": "鎌倉・由比ヶ浜をモデルにした海辺の町。コンビニ、乗れる海沿いの電車とバス、提灯の灯る西町、日本語と英語で話す町の人たち。"
+        "blurb": "A Japanese seaside town inspired by Kamakura. Ride the coastal train, browse the shops, and chat with the neighbors in Japanese or English.",
+        "blurbJa": "鎌倉・由比ヶ浜をモデルにした海辺の町。海沿いの電車に乗って、お店をのぞいて、町の人と日本語や英語で話しましょう。"
       },
       {
         "id": "moon",
         "label": "Seiza Moon",
         "labelJa": "セイザ・ムーン",
         "color": "#c9d4f2",
-        "blurb": "Tonight we Seiza Moon: a research base on the Moon, a sixth of Earth's gravity, and the Earth hanging in a black, starry sky.",
-        "blurbJa": "今夜は月でSeiza。月の研究基地、地球の6分の1の重力、星空に浮かぶ地球。"
+        "blurb": "Tonight we Seiza Moon: a base to explore, gravity a sixth of Earth's, and our own planet in the sky.",
+        "blurbJa": "今夜は月でSeiza。重力は地球の6分の1。基地を歩いて、空に浮かぶ地球を見上げましょう。"
       }
     ]
   },

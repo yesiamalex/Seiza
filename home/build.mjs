@@ -4,8 +4,8 @@
 // - The worlds: Seiza and every world its portals go to, from
 //   public/worlds/default/world.json. A new portal shows up on the page.
 // - What's new: the months written before it was automatic
-//   (changelog.json), plus every commit since its `through` date, in plain
-//   words (see item()).
+//   (changelog.json), plus the commits since its `through` date that carry
+//   a "News:" line written for visitors (see news.mjs).
 //
 //   node home/build.mjs
 //
@@ -28,8 +28,8 @@ const worlds = [
     nameJa: "星座",
     url: "https://seiza.cc",
     color: "#e8c37a",
-    blurb: "The home world: a hall, a classroom, a pond, a meadow with a campsite, and the beach.",
-    blurbJa: "ホームのワールド。広間、教室、池、キャンプ場のある草原、そして浜辺。",
+    blurb: "Where it all began: a hall, a classroom, a garden, a campsite under the stars, and the beach.",
+    blurbJa: "すべての始まり。広間、教室、庭、星空の下のキャンプ場、そして浜辺。",
   },
   ...portals.worlds.map((w) => ({
     name: w.label,
@@ -58,7 +58,7 @@ const git = (...args) =>
   }).trim();
 
 /**
- * Every commit since `through`, as [day, subject, sha], newest first. A
+ * Every commit since `through`, as [day, message, sha], newest first. A
  * deploy from git (Cloudflare's Workers Builds) clones only the latest
  * commit, so a shallow clone is first deepened back to `through`: commits
  * and trees only, no file contents, so it stays small. If that can't be done
@@ -67,8 +67,8 @@ const git = (...args) =>
  */
 async function history() {
   const read = () => {
-    const out = git("log", `--since=${since}`, "--no-merges", "--date=short", "--pretty=%ad%x09%s%x09%H");
-    return out ? out.split("\n").map((line) => line.split("\t")) : [];
+    const out = git("log", `--since=${since}`, "--no-merges", "--date=short", "--pretty=%ad%x1f%B%x1f%H%x1e");
+    return out.split("\x1e").map((record) => record.trim()).filter(Boolean).map((record) => record.split("\x1f"));
   };
   // Complete when the clone isn't shallow, or its oldest commit is from before `through`.
   const complete = () => {
@@ -108,7 +108,7 @@ async function history() {
         if ((c.parents?.length ?? 0) > 1) continue;
         // The day in the Philippines, as git's own dates are on the maintainer's machine.
         const day = new Date(Date.parse(c.commit.author.date) + 8 * 3600_000).toISOString().slice(0, 10);
-        commits.push([day, String(c.commit.message).split("\n")[0], c.sha]);
+        commits.push([day, String(c.commit.message), c.sha]);
       }
       if (list.length < 100) break;
     }
@@ -130,15 +130,14 @@ try {
   // No git: a world's commit reads as new, like any other.
 }
 
-// Plain words for visitors: news.mjs, which the page uses too, for commits
-// made after this build (see the page's "Just landed").
-const WORLD_NAMES = Object.fromEntries(portals.worlds.map((w) => [w.id, w.label]));
-
+// A commit's line for visitors: news.mjs, which the page uses too, for
+// commits made after this build (see the page's "Just landed").
 const months = log.months.map((m) => ({ ...m, items: [...m.items] }));
 // A month written by hand can say what it was about in a line, shown above
 // its changes; one made only of commits has none.
-for (const [date, subject, sha] of [...commits].reverse()) {
-  const entry = item(subject, WORLD_NAMES);
+let told = 0;
+for (const [date, message, sha] of [...commits].reverse()) {
+  const entry = item(message);
   if (!entry) continue;
   if (openings.has(sha)) entry.tag = "world";
   if (months.some((m) => m.items.some((i) => i.text === entry.text))) continue;
@@ -147,6 +146,7 @@ for (const [date, subject, sha] of [...commits].reverse()) {
   if (!block) months.push((block = { month, items: [] }));
   // Newest first within a month, ahead of the hand-written items.
   block.items.unshift(entry);
+  told++;
 }
 months.sort((a, b) => b.month.localeCompare(a.month));
 
@@ -352,40 +352,67 @@ try {
 copyFileSync(here("news.mjs"), here("public/news.mjs"));
 
 // The gallery: pictures and clips from the README's own (docs/media),
-// copied in at build so they live in one place in the repository.
+// copied in at build so they live in one place in the repository. Grouped by
+// what a visitor can do, not by when it was made. A caption invites: a title
+// that's something to do, then a sentence for someone who has never been in.
 const GALLERY = [
-  { file: "seigazing.jpg", titleJa: "星座を見る", captionJa: "今夜の位置にある本物の星座。名前を押すとカードが出ます", title: "Seigazing", caption: "the real constellations where they are tonight, a card for any name you press", alt: "Seigazing: a clear night sky over the station, the real stars where they are tonight, with Orion, Taurus, Gemini and Canis Major drawn in thin lines and named; Orion's card is open: The hunter. The three stars of his belt are the Tatlong Maria, the Three Marys, in the Philippines. Betelgeuse, his red shoulder, is a supergiant that will one day explode." },
-  { file: "seilter-bar.jpg", titleJa: "Seilterのバー", captionJa: "チケットごとにワンドリンク。カウンターにはセイナさん", title: "Seilter's bar", caption: "one drink with every ticket, from Seina-san", alt: "Seilter's drink bar under the stairs: Seina-san behind the counter with the beer tap, the register facing her and a card reader facing you, a lit fridge of drinks, bottles on lit shelves, the DRINK ¥600 menu and a blue neon DRINK sign, red stools along a front papered with gig posters, and Sora the bassist waiting by the counter." },
-  { file: "bangka-sundown.jpg", titleJa: "夕暮れのバンカ", captionJa: "海に出ると、うねりがやさしく揺らします", title: "The bangka at sundown", caption: "take it out and the swell rocks it gently", alt: "Sundown at the beach: the bangka, a white outrigger canoe with bamboo floats, moored at the pier on a calm sea, the pier's string lights and lamp on, the beach huts and umbrellas behind under a pink and orange sky." },
-  { file: "seishore-livehouse.jpg", titleJa: "夜のSeilter", captionJa: "シーショアのライブハウス。角の看板に一文字ずつ違う色の名前", title: "Seilter, at night", caption: "Seishore's live house, its name a letter to a colour down the corner sign", alt: "Night in Seishore's west quarter: Seilter's building, its name down a tall sign on the corner a letter to a colour, a B1 stand sign at its door, its stairwell open to the street behind a railing, and the practice studio's signs lit in the windows upstairs; a vending machine and the bus stop along the pavement." },
-  { file: "seishore-livehouse-hall.jpg", titleJa: "地下のホール", captionJa: "星束バンドのライブ", title: "Down in the hall", caption: "Seisoku Band plays a show", alt: "Inside Seilter's basement hall during a show: Seisoku Band on the stage under coloured spotlights, a lead and a rhythm guitarist and a bassist at their mics and the drummer behind, the SEILTER sign at the back, and a fan in front waving a light stick." },
-  { file: "chairlift-lights.jpg", titleJa: "クリスマスのチェアリフト", captionJa: "ケーブルに沿ったイルミネーションと、駅のそばのツリー", title: "The chairlift at Christmas", caption: "fairy lights along the cable, a tree by the station", alt: "At night, the chairlift's bottom station glows under its roof, fairy lights in every colour swagged along its eaves and the cable, a Christmas tree lit beside it." },
-  { file: "fireworks.gif", titleJa: "セイナビ", captionJa: "部屋のみんなで見る花火。編集パネルから打ち上げ", title: "Seinabi", caption: "fireworks for the whole room, launched from the Edit panel", alt: "Night from the end of Seishore's pier, its rail lights glowing: Seinabi's fireworks go up over the sea, left and right, each burst flashing and lighting the sky in its colour: peonies with cores of another colour, rings, a crescendo sweeping across, then three golden willows." },
-  { file: "fishing.gif", titleJa: "桟橋で釣り", captionJa: "ガルンゴンが一匹。釣るたびにカードが出ます", title: "Fishing off the pier", caption: "a galunggong, and a card for every catch", alt: "On a sunny afternoon an avatar stands at the end of the beach's pier beside a bangka and casts; the float lands out on the sea, bobs, dips, and with a strike a galunggong flies up on the line as a card comes up: New! Round scad, Galunggong, 22.8 cm, 130 g, common, the everyday fish of Filipino tables, fried crisp." },
-  { file: "trophies.jpg", titleJa: "トロフィー", captionJa: "端末だけに残り、共有するかはあなた次第", title: "Trophies", caption: "kept on your device, shared only if you want", alt: "The trophies page, 41 of 117, open at Food and drink: medals on ribbons, One-Drink Minimum, Maximum Vibes (a mug), Konbini Gourmet (an onigiri) and Itadakimasu (a bowl and chopsticks) earned in bronze, each with its date, its line and a Share button; Free Refills Is a Lifestyle greyed out at 3 of 5; and below, Hydration Station's water drop in silver, a cream soda, and two still to earn." },
-  { file: "moon-jump.gif", titleJa: "Seiza Moon", captionJa: "地球の6分の1の重力で、基地の上をジャンプ", title: "Seiza Moon", caption: "a jump in a sixth of Earth's gravity, over the base", alt: "On the Moon, a jump in a sixth of Earth's gravity: from beside a sign reading Tonight we Seiza Moon, the view rises over the base (the white habitat dome with Mira at its airlock, the glass greenhouse, the dish station, the gold-foiled lander, a flag) and floats slowly back down, the Earth hanging in a black, starry sky." },
-  { file: "moon-mira.jpg", titleJa: "月のミラ", captionJa: "基地の管理人。エアロックの前で、ヘルメット姿", title: "Mira, on the Moon", caption: "the base's caretaker, in her helmet at the airlock", alt: "Mira, the Moon base's caretaker, in a white suit and a clear space helmet, stands before the habitat's airlock, its doors marked 気密室 AIRLOCK under a sign reading 居住モジュール HABITAT; the greenhouse's airlock open beside it, spacesuits on their rack inside, and the Earth over the dome." },
-  { file: "moon-greenhouse.jpg", titleJa: "月の温室", captionJa: "育成ライトの下のレタスとトマト", title: "The Moon's greenhouse", caption: "lettuce and tomatoes under grow lights", alt: "Inside the Moon base's glass greenhouse: frame ribs against a starry sky, three beds of lettuce and tomatoes, a hydroponic rack and a water tank under pink grow lights, and a potting bench of seedlings." },
-  { file: "makiling-climb.gif", titleJa: "マキリン山へ", captionJa: "実際の形の山を、犬と一緒に歩いて", title: "Up Mt. Makiling", caption: "its real shape, with a dog along for the walk", alt: "An avatar walks up a dirt trail on a forested hill toward a flagpole and a summit marker, a dog trotting beside her." },
-  { file: "swim.gif", titleJa: "泳ぐ", captionJa: "浅瀬の向こうへ、カピバラと並んで", title: "Swimming", caption: "out past the shallows, beside a capybara", alt: "An avatar swims a breaststroke in the sea, her head above the water, a capybara paddling alongside." },
-  { file: "pets.gif", titleJa: "ペット", captionJa: "止まるとおすわりする犬、猫、カピバラ", title: "Pets", caption: "a dog, a cat, or a capybara that sits when you stop", alt: "At golden hour on the mountain, an avatar stands with a sitting dog, a sitting cat, and a capybara lying in the grass." },
-  { file: "ride-night.gif", titleJa: "夜の乗り物", captionJa: "原付のヘッドライトと、かご付きの自転車", title: "Rides at night", caption: "a moped's headlight, and a bike with a basket", alt: "At night a rider on a moped and a rider on a bike roll along side by side, the moped's headlight lighting the ground ahead." },
-  { file: "fantasy.gif", titleJa: "ファンタジーモード", captionJa: "刀で死霊使いと戦う", title: "Fantasy mode", caption: "a katana against a necromancer", alt: "On a beach at dusk, a fighter trades katana cuts with a necromancer, who casts a bolt and raises three small skeletons; then the katana's special bursts between them in a dome of flame." },
-  { file: "band.gif", titleJa: "バンドモード", captionJa: "和太鼓、ドラム、キーボード、ギター、ベース、ペンライト", title: "Band mode", caption: "taiko, drums, keys, guitars and bass, and light sticks", alt: "On a beach at dusk, a taiko player, a drummer, a keyboard player, and an acoustic, an electric and a bass guitarist play while two fans wave light sticks." },
-  { file: "together-consent.gif", titleJa: "ハグ", captionJa: "「はい」のあとだけ", title: "A hug", caption: "only after a yes", alt: "One avatar asks another for a hug; after Yes, they step close and hug." },
-  { file: "campsite.jpg", titleJa: "キャンプ場", captionJa: "夜、たき火のそばで", title: "The campsite", caption: "at night, by the fire", alt: "Night at the campsite: an avatar sits by a campfire under a starry sky, a tent to one side." },
-  { file: "classroom.jpg", titleJa: "教室", captionJa: "手を挙げる生徒と、黒板の前の先生", title: "The classroom", caption: "a hand up, the teacher at the board", alt: "A classroom with students at desks, one raising a hand, the teacher at the board, and a screen." },
-  { file: "garden.jpg", titleJa: "庭", captionJa: "鯉の泳ぐ池を歩いて", title: "The garden", caption: "wading in the pond among the koi", alt: "The garden at dusk: an avatar wades in the pond among koi and lily pads." },
-  { file: "designer.jpg", titleJa: "アバターデザイナー", captionJa: "ブラウザで、インストールなしで", title: "The avatar designer", caption: "in the browser, nothing to install", alt: "The avatar designer: a preview of a designed avatar beside controls for its look." },
+  {
+    id: "explore", title: "Explore", titleJa: "めぐる",
+    shots: [
+      { file: "seigazing.jpg", title: "Look up at the stars", caption: "Seiza means \"constellation\". These are the real ones, and each has a story to tell.", titleJa: "星を見上げる", captionJa: "Seizaは「星座」。空に浮かぶのは本物の星座で、ひとつひとつに物語があります。", alt: "Seigazing: a clear night sky over the station, the real stars where they are tonight, with Orion, Taurus, Gemini and Canis Major drawn in thin lines and named; Orion's card is open: The hunter. The three stars of his belt are the Tatlong Maria, the Three Marys, in the Philippines. Betelgeuse, his red shoulder, is a supergiant that will one day explode." },
+      { file: "makiling-climb.gif", title: "Climb Mt. Makiling", caption: "Take the trail to the summit, and bring the dog.", titleJa: "マキリン山に登る", captionJa: "犬と一緒に、頂上までの山道を歩きましょう。", alt: "An avatar walks up a dirt trail on a forested hill toward a flagpole and a summit marker, a dog trotting beside her." },
+      { file: "bangka-sundown.jpg", title: "Take a bangka out at sundown", caption: "The Philippines' outrigger boat, rocking on a gentle swell.", titleJa: "夕暮れの海をバンカで", captionJa: "フィリピンのアウトリガーボートで、おだやかな波に揺られて。", alt: "Sundown at the beach: a bangka, a white outrigger canoe with bamboo floats and a lamp on its bow, moored at the pier on a calm sea, the pier's string lights on under a pink and orange sky." },
+      { file: "swim.gif", title: "Swim out to sea", caption: "Past the shallows, with a capybara for company.", titleJa: "海へ泳ぎ出す", captionJa: "浅瀬の向こうまで、カピバラと並んで。", alt: "An avatar swims a breaststroke in the sea, her head above the water, a capybara paddling alongside." },
+      { file: "garden.jpg", title: "Wade in the garden pond", caption: "Mind the koi.", titleJa: "庭の池を歩く", captionJa: "鯉を驚かせないように、そっと。", alt: "The garden at dusk: an avatar wades in the pond among koi and lily pads." },
+      { file: "campsite.jpg", title: "Sit by the campfire", caption: "Pull up a chair and stay until the stars are out.", titleJa: "たき火を囲む", captionJa: "椅子に腰かけて、星が出るまでゆっくりと。", alt: "Night at the campsite: an avatar sits by a campfire under a starry sky, a tent to one side." },
+    ],
+  },
+  {
+    id: "together", title: "Be together", titleJa: "集まる",
+    shots: [
+      { file: "classroom.jpg", title: "Hold a class", caption: "Share your slides, write on the board, and see whose hand is up.", titleJa: "授業をひらく", captionJa: "スライドを映して、黒板に書いて、挙がった手に気づく。", alt: "A classroom with students at desks, one raising a hand, the teacher at the board, and a screen." },
+      { file: "together-consent.gif", title: "Ask for a hug", caption: "It only happens if they say yes.", titleJa: "ハグをたずねる", captionJa: "相手が「はい」と答えたときだけ。", alt: "One avatar asks another for a hug; after Yes, they step close and hug." },
+      { file: "slow-dance.gif", title: "Share a slow dance", caption: "Two people, one yes, and a song.", titleJa: "スローダンス", captionJa: "誘って、うなずいて、ふたりで踊る。", alt: "Two avatars slow dance, one hand in hand, swaying and turning together." },
+      { file: "designer.jpg", title: "Come as you like", caption: "Design your avatar right in the browser, or bring your own.", titleJa: "好きな姿で", captionJa: "アバターはブラウザでデザイン。手持ちのモデルも使えます。", alt: "The avatar designer: a preview of a designed avatar beside controls for its look." },
+    ],
+  },
+  {
+    id: "play", title: "Play", titleJa: "遊ぶ",
+    shots: [
+      { file: "fireworks.gif", title: "Light up the sky", caption: "Seinabi, a Japanese summer festival of fireworks, seen by the whole room.", titleJa: "夜空に花火を", captionJa: "日本の夏祭りのような花火「セイナビ」を、部屋のみんなで。", alt: "Night from the end of Seishore's pier, its rail lights glowing: Seinabi's fireworks go up over the sea, left and right, each burst flashing and lighting the sky in its colour: peonies with cores of another colour, rings, a crescendo sweeping across, then three golden willows." },
+      { file: "band.gif", title: "Start a band", caption: "Drums, taiko, keys, guitars, and a crowd with light sticks.", titleJa: "バンドを組む", captionJa: "ドラム、和太鼓、キーボード、ギター。客席ではペンライトが揺れます。", alt: "On a beach at dusk, a taiko player, a drummer, a keyboard player, and an acoustic, an electric and a bass guitarist play while two fans wave light sticks." },
+      { file: "fantasy.gif", title: "Cross blades", caption: "Pick a weapon and an element, and face a necromancer.", titleJa: "剣を交える", captionJa: "武器と属性を選んで、死霊使いに挑みましょう。", alt: "On a beach at dusk, a fighter trades katana cuts with a necromancer, who casts a bolt and raises three small skeletons; then the katana's special bursts between them in a dome of flame." },
+      { file: "fishing.gif", title: "Cast a line", caption: "Fifteen Philippine fish to find. This one is a galunggong.", titleJa: "釣り糸を垂らす", captionJa: "フィリピンの魚は15種類。これはガルンゴンです。", alt: "On a sunny afternoon an avatar stands at the end of the beach's pier beside a bangka and casts; the float lands out on the sea, bobs, dips, and with a strike a galunggong flies up on the line as a card comes up: New! Round scad, Galunggong, 22.8 cm, 130 g, common, the everyday fish of Filipino tables, fried crisp." },
+      { file: "ride-night.gif", title: "Go for a night ride", caption: "By moped, bicycle, or skateboard.", titleJa: "夜のドライブ", captionJa: "原付でも、自転車でも、スケートボードでも。", alt: "At night a rider on a moped and a rider on a bike roll along side by side, the moped's headlight lighting the ground ahead." },
+      { file: "pets.gif", title: "Bring a pet", caption: "A dog, a cat, or a capybara that keeps you company.", titleJa: "ペットと一緒に", captionJa: "犬、猫、カピバラ。どこへでもついてきます。", alt: "At golden hour on the mountain, an avatar stands with a sitting dog, a sitting cat, and a capybara lying in the grass." },
+      { file: "trophies.jpg", title: "Collect trophies", caption: "117 to earn across every world, and yours alone until you share one.", titleJa: "トロフィーを集める", captionJa: "全ワールドで117個。共有するまでは、あなただけのものです。", alt: "The trophies page, 41 of 117, open at Food and drink: medals on ribbons, One-Drink Minimum, Maximum Vibes (a mug), Konbini Gourmet (an onigiri) and Itadakimasu (a bowl and chopsticks) earned in bronze, each with its date, its line and a Share button; Free Refills Is a Lifestyle greyed out at 3 of 5; and below, Hydration Station's water drop in silver, a cream soda, and two still to earn." },
+    ],
+  },
+  {
+    id: "places", title: "Worlds", titleJa: "ワールド",
+    shots: [
+      { file: "seishore-livehouse.jpg", title: "Find Seilter after dark", caption: "The live house on a corner of Seishore, our Japanese seaside town.", titleJa: "夜のSeilterへ", captionJa: "日本の海辺の町、シーショアの角にあるライブハウスです。", alt: "Night in Seishore's west quarter: Seilter's building, its name down a tall sign on the corner a letter to a colour, a B1 stand sign at its door, its stairwell open to the street behind a railing, and the practice studio's signs lit in the windows upstairs; a vending machine and the bus stop along the pavement." },
+      { file: "seishore-livehouse-hall.jpg", title: "Catch a show downstairs", caption: "Seisoku Band is on. Light sticks welcome.", titleJa: "地下でライブを", captionJa: "出演は星束バンド。ペンライトを持ってどうぞ。", alt: "Inside Seilter's basement hall during a show: Seisoku Band on the stage under coloured spotlights, a lead and a rhythm guitarist and a bassist at their mics and the drummer behind, the SEILTER sign at the back, and a fan in front waving a light stick." },
+      { file: "seilter-bar.jpg", title: "Pull up a stool", caption: "Seina-san has a drink ready for every ticket.", titleJa: "バーでひと休み", captionJa: "チケット1枚につきワンドリンク。セイナさんがお待ちしています。", alt: "Seilter's drink bar: Seina-san behind the counter by the beer taps, a drinks menu and a blue neon DRINK sign on the wall, bottles on lit shelves, a glowing fridge, and three red stools along a front papered with gig posters." },
+      { file: "chairlift-lights.jpg", title: "Ride the chairlift", caption: "Up Mt. Makiling from Seishore, dressed for Christmas.", titleJa: "チェアリフトに乗る", captionJa: "シーショアからマキリン山へ。クリスマスの明かりに包まれて。", alt: "At night, the chairlift's bottom station glows under its roof, fairy lights in every colour swagged along its eaves and the cable, a Christmas tree lit beside it." },
+      { file: "moon-jump.gif", title: "Jump on the Moon", caption: "At Seiza Moon, you weigh a sixth of what you do on Earth.", titleJa: "月でジャンプ", captionJa: "セイザ・ムーンでは、体の重さが地球の6分の1。", alt: "On the Moon, a jump in a sixth of Earth's gravity: from beside a sign reading Tonight we Seiza Moon, the view rises over the base (the white habitat dome with Mira at its airlock, the glass greenhouse, the dish station, the gold-foiled lander, a flag) and floats slowly back down, the Earth hanging in a black, starry sky." },
+      { file: "moon-mira.jpg", title: "Meet Mira", caption: "She looks after the Moon base, and knows it better than anyone.", titleJa: "ミラに会う", captionJa: "月面基地の管理人。基地のことなら、なんでも聞いてください。", alt: "Mira, the Moon base's caretaker, in a white suit and a clear space helmet, stands before the habitat's airlock, its doors marked 気密室 AIRLOCK under a sign reading 居住モジュール HABITAT; the greenhouse's airlock open beside it, spacesuits on their rack inside, and the Earth over the dome." },
+      { file: "moon-greenhouse.jpg", title: "Visit a greenhouse in space", caption: "Lettuce and tomatoes, growing under the stars.", titleJa: "宇宙の温室をのぞく", captionJa: "星空の下で、レタスとトマトが育っています。", alt: "Inside the Moon base's glass greenhouse: frame ribs against a starry sky, three beds of lettuce and tomatoes, a hydroponic rack and a water tank under pink grow lights, and a potting bench of seedlings." },
+    ],
+  },
 ];
+const SHOTS = GALLERY.flatMap((group) => group.shots.map((shot) => ({ ...shot, group: group.id })));
 mkdirSync(here("public/media"), { recursive: true });
-// The hall's clip leads the hero; the rest run along the filmstrip, newest first.
-for (const file of ["hero.gif", ...GALLERY.map((g) => g.file)]) copyFileSync(new URL(`../docs/media/${file}`, import.meta.url), here(`public/media/${file}`));
-const gallery = GALLERY.map(
-  (g) => `        <figure class="shot">
+// The hall's clip leads the hero; the rest run along the filmstrip.
+for (const file of ["hero.gif", ...SHOTS.map((shot) => shot.file)]) copyFileSync(new URL(`../docs/media/${file}`, import.meta.url), here(`public/media/${file}`));
+const gallery = SHOTS.map(
+  (g) => `        <figure class="shot" data-group="${esc(g.group)}">
           <a href="media/${esc(g.file)}"><img src="media/${esc(g.file)}" alt="${esc(g.alt)}" width="640" height="360" loading="lazy" decoding="async"></a>
-          <figcaption data-ja="${esc(`<b>${esc(g.titleJa)}</b>、${esc(g.captionJa)}`)}"><b>${esc(g.title)}</b>, ${esc(g.caption)}</figcaption>
+          <figcaption data-ja="${esc(`<b>${esc(g.titleJa)}</b> ${esc(g.captionJa)}`)}"><b>${esc(g.title)}</b> ${esc(g.caption)}</figcaption>
         </figure>`
+).join("\n");
+const galleryGroups = GALLERY.map(
+  (g, i) => `        <button type="button" data-group="${esc(g.id)}" aria-pressed="${i === 0}" data-ja="${esc(g.titleJa)}">${esc(g.title)}</button>`
 ).join("\n");
 
 const template = readFileSync(here("index.html"), "utf8");
@@ -393,11 +420,11 @@ const page = template
   .replace("<!--JSONLD-->", `<script type="application/ld+json">${JSON.stringify(jsonLd).replace(/</g, "\\u003c")}</script>`)
   .replace("<!--WORLDS-->", worldCards)
   .replace("<!--LINEMAP-->", lineMap)
+  .replace("<!--GALLERY-GROUPS-->", galleryGroups)
   .replace("<!--GALLERY-->", gallery)
   .replace("<!--CHANGES-->", changes)
   .replaceAll("<!--WORLD_COUNT-->", String(worlds.length))
-  .replace("<!--LIVE_SINCE-->", esc(built))
-  .replace("<!--WORLD_NAMES-->", esc(JSON.stringify(WORLD_NAMES)));
+  .replace("<!--LIVE_SINCE-->", esc(built));
 writeFileSync(here("public/index.html"), page);
 
 const today = new Date().toISOString().slice(0, 10);
@@ -412,4 +439,4 @@ ${worlds.map((w) => `  <url><loc>${esc(w.url.replace(/\/?$/, "/"))}</loc><change
 );
 
 
-console.log(`home: ${worlds.length} worlds, ${commits.length} commit(s) since ${log.through} (from ${from}), ${openings.size} world(s) opened`);
+console.log(`home: ${worlds.length} worlds, ${commits.length} commit(s) since ${log.through} (from ${from}), ${told} with news, ${openings.size} world(s) opened`);

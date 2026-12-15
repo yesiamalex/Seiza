@@ -1,13 +1,13 @@
 # SeiOU
 
-**SeiOU** is a walkable digital twin of the University of the Philippines
-Open University's headquarters in Los Baños, Laguna, built on Seiza. Walk
-the campus with others, step inside its buildings, and ask the guides,
-Chancy Joan and Dean Rob, about UPOU or the way anywhere.
+**[SeiOU](https://seiou.seiza.cc)** is the University of the Philippines Open
+University's headquarters in Los Baños, Laguna, as a campus you can visit
+from anywhere. Walk it with others, step inside its buildings, and ask the
+guides, Chancy Joan and Dean Rob, about UPOU or the way anywhere.
 
-Unlike Seiza's other worlds, SeiOU doesn't use Seiza's built-in rooms: the
-campus model is the whole world (`"environment": "model"` in
-`world/world.json`; see DOCS.md, "A world made of its own model").
+For builders: the campus model is the whole world here, in place of Seiza's
+built-in rooms (`"environment": "model"` in `world/world.json`; see DOCS.md,
+"A world made of its own model").
 
 ## What's in it
 

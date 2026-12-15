@@ -1,13 +1,8 @@
 # Seilaya
 
-**Seilaya: Safe Spaces Lab** is a world built on Seiza for learning about
-gender, safety, and respect, and designed so that it feels safe to everyone
-in it. The name joins Seiza's *sei* with the Filipino *laya*, as in
+**[Seilaya: Safe Spaces Lab](https://seilaya.seiza.cc)** is a place to learn
+about gender, safety, and respect, designed to feel safe for everyone in it. The name joins Seiza's *sei* with the Filipino *laya*, as in
 *kalayaan*: freedom, here the freedom to show up as yourself, safely.
-
-It is the third Seiza world, after Seiza's own default world and Seizora
-(solar, wind, and storage). Like Seizora, it lives entirely in this folder
-and uses Seiza's world extension hook; Seiza's default world is unaffected.
 
 It is also the setting for the gender-focused study *Safe for All?* (UPOU
 Research Grant, KASARIAN agenda): its safety features are the ones that
@@ -19,14 +14,14 @@ study asks learners about.
     <td width="50%"><img src="../../docs/media/seilaya-classroom.jpg" alt="The classroom: a 'Gender in numbers' screen with bar charts at the front, and a board on the Safe Spaces Act on the side wall."></td>
   </tr>
   <tr>
-    <td align="center"><sub>Your safety tools</sub></td>
-    <td align="center"><sub>Learning stations in the classroom</sub></td>
+    <td align="center"><sub>Choose your personal space, and who can come close</sub></td>
+    <td align="center"><sub>Learn together in the classroom</sub></td>
   </tr>
   <tr>
     <td colspan="2"><img src="../../docs/media/seilaya-garden.jpg" alt="The garden at night: the SOGIESC board, and the Kanlungan refuge mat ringed with small lanterns."></td>
   </tr>
   <tr>
-    <td colspan="2" align="center"><sub>The garden at night: the SOGIESC board and Kanlungan, the refuge</sub></td>
+    <td colspan="2" align="center"><sub>Rest at Kanlungan, a quiet refuge in the garden</sub></td>
   </tr>
 </table>
 

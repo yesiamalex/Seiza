@@ -1,10 +1,9 @@
 # Seizora
 
-**Seizora** (星空, "starry sky") is a Seiza world about solar futures: a
-solar, wind, and storage microgrid for a Philippine community, and a
-perovskite solar lab, from the cell's layers to a local energy system. It
-is Seiza's child project: the same app and server, its own world, deployed
-on its own.
+**[Seizora](https://seizora.seiza.cc)** (星空, "starry sky") is a place to
+explore solar futures. Run a coastal town in Cebu on sun, wind, and
+batteries, then step into a perovskite solar lab to see how a cell works,
+layer by layer.
 
 It's a learning model. The physics is standard (sun position, irradiance on
 tilted panels, temperature derating, a turbine power curve, battery limits

@@ -1,6 +1,6 @@
 # Seizorai
 
-**Seizorai** (Seizora + AI) is [Seizora](../seizora/README.md), the solar,
+**[Seizorai](https://seizorai.seiza.cc)** (Seizora + AI) is [Seizora](../seizora/README.md), the solar,
 wind, and storage learning world, with a guide: **Ilaw-san**, a student who
 walks the exhibits all day and answers visitors' questions. *Ilaw* is
 Filipino for light; *-san* is the Japanese honorific.

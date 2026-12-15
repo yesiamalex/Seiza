@@ -1,34 +1,92 @@
 {
-  "note": "What's new in Seiza, for visitors. Written by hand in plain words, each month with a one-line summary; home/build.mjs adds the commits made after `through` (see home/README.md), so a month can be rewritten here whenever it's worth it.",
-  "through": "2026-11-23T14:15:00+08:00",
+  "note": "What's new in Seiza, for visitors. Written by hand in plain words, each month with a one-line summary; home/build.mjs adds later commits that have a \"News:\" line (see home/README.md).",
+  "through": "2026-12-15T19:53:17+08:00",
   "months": [
     {
-      "month": "2026-11",
-      "summary": "Play comes to Seiza: Fantasy and Band modes, six new worlds, and avatars that move like people.",
+      "month": "2026-12",
+      "summary": "A base on the Moon, a live house by the sea, and real stars overhead.",
       "items": [
         {
-          "tag": "new",
-          "text": "Fantasy mode: a sword, katana, naginata, scythe, light saber, bow, and a necromancer's rod that raises undead. Blades really parry, combos chain, and arrows can be dodged."
+          "tag": "world",
+          "text": "Seiza Moon opens: a research base where you jump in a sixth of Earth's gravity, drive the rover, and meet Mira, who looks after it all."
         },
         {
           "tag": "new",
-          "text": "Six elements for specials, each with its own move and burst: Spectro, Havoc, Aero, Electro, Fusion, and Glacio."
+          "text": "Seilter, a live house in Seishore. Ask Seisoku Band for a song, have a drink at Seina-san's bar, or practise in the studio upstairs."
         },
         {
           "tag": "new",
-          "text": "Band mode: a drum kit, a taiko, keys, a kulintang's row of gongs, acoustic, lead, and bass guitars, a shaker, and light sticks, heard by the whole room."
+          "text": "Seigazing: look up on a clear night and find the real constellations, each with its story."
         },
         {
           "tag": "new",
-          "text": "Play an instrument by tapping it, and everyone sees the note light up. In VR, play with your hands."
+          "text": "Seinabi, fireworks in the style of a Japanese summer festival, for the whole room to watch."
+        },
+        {
+          "tag": "new",
+          "text": "A resort on the beach, and fishing from its pier or a bangka, with fifteen Philippine fish to catch."
+        },
+        {
+          "tag": "new",
+          "text": "117 trophies to earn across the worlds. They're yours alone until you share one."
+        },
+        {
+          "tag": "new",
+          "text": "A chairlift up Mt. Makiling from Seishore, with the whole coast below your feet."
+        },
+        {
+          "tag": "new",
+          "text": "Skateboard tricks and combos, with Skeitza."
+        },
+        {
+          "tag": "new",
+          "text": "Keep Seiza as an app: install any world on a phone or a computer, with its own icon."
+        },
+        {
+          "tag": "new",
+          "text": "A shrine to visit in Seishore. Rinse your hands at the fountain, then draw a paper fortune."
         },
         {
           "tag": "better",
-          "text": "Hold chords on the keys, pick melodies string by string on the guitars, and strike two drums at once with both hands."
+          "text": "Everyone in Seishore now has a story of their own, and an opinion about the neighbors."
         },
         {
-          "tag": "new",
-          "text": "Your record: knockouts, assists, falls, and best combo for every weapon, kept on your device."
+          "tag": "better",
+          "text": "A departure board in every world, so the next one is always a stop away."
+        },
+        {
+          "tag": "better",
+          "text": "Your name and avatar come with you to every Seiza world."
+        },
+        {
+          "tag": "better",
+          "text": "In a headset, cast your fishing line with a swing of your arm. Your microphone mutes itself when you take the headset off."
+        },
+        {
+          "tag": "better",
+          "text": "Videos placed in a room play in step for everyone there."
+        },
+        {
+          "tag": "better",
+          "text": "Seiza reminds you when you're talking on mute."
+        },
+        {
+          "tag": "better",
+          "text": "More hairstyles and accessories in the avatar designer, and guitars and basses that look like the real thing."
+        },
+        {
+          "tag": "better",
+          "text": "This page, in Japanese as well as English."
+        }
+      ]
+    },
+    {
+      "month": "2026-11",
+      "summary": "Seven new worlds and a train line to join them, a mountain to climb, and modes for play.",
+      "items": [
+        {
+          "tag": "world",
+          "text": "Seishore, a Japanese seaside town inspired by Kamakura, with shops to step into, a coastal train to ride, and neighbors who chat in Japanese and English."
         },
         {
           "tag": "world",
@@ -36,43 +94,79 @@
         },
         {
           "tag": "world",
-          "text": "ISCOLab, UP Open University's science communication lab, to walk through, under repair for now, with a kubo across the meadow for sessions."
+          "text": "SeiOU, UP Open University's campus to explore with two guides, and Seinag, the same campus imagined with solar panels on its roofs."
         },
         {
           "tag": "world",
-          "text": "SeiOU and Seinag: UP Open University's campus, with guides, live rooftop solar, and a permaculture garden tour."
+          "text": "Seisugbo, art by students of Meiji University and the University of the Philippines, with Tala as its guide, and Seizorai, where Ilaw-san explains how a town runs on sun and wind."
         },
         {
           "tag": "world",
-          "text": "Seisugbo, the Meiji × UP art exhibition with Tala as its guide, and Seizorai, where Ilaw-san explains the microgrid."
+          "text": "ISCOLab, UP Open University's science communication lab, with a bahay kubo across the meadow for sessions."
+        },
+        {
+          "tag": "new",
+          "text": "The Seikansen (星環線), a train line through every world. Kneel in its carriage as the night streams past, and step off at your stop."
+        },
+        {
+          "tag": "new",
+          "text": "Mt. Makiling, to climb on foot to a flag and benches at the summit, and a sea to swim in."
+        },
+        {
+          "tag": "new",
+          "text": "Bikes, skateboards, and mopeds, with room for a friend on the back."
+        },
+        {
+          "tag": "new",
+          "text": "Pets: a dog, a cat, or a capybara that follows you and likes to be patted."
+        },
+        {
+          "tag": "new",
+          "text": "Fantasy mode: swords, a bow, a light saber, and a necromancer's rod that raises the undead. Parry, chain combos, and dodge arrows."
+        },
+        {
+          "tag": "new",
+          "text": "Eight elements for special moves, each with its own burst."
+        },
+        {
+          "tag": "new",
+          "text": "Band mode: drums, taiko, keys, a kulintang, guitars, a bass, a violin, and a ukulele, with light sticks for the crowd. In VR, play them with your hands."
+        },
+        {
+          "tag": "new",
+          "text": "Draw in the room, on a wall or in the air."
+        },
+        {
+          "tag": "new",
+          "text": "Mirrors, balls to throw, and a book to sit down and read."
+        },
+        {
+          "tag": "new",
+          "text": "A megaphone for hosts, and filters for rude words."
+        },
+        {
+          "tag": "new",
+          "text": "Hot days that feel hot: find some shade, and stop for a drink of water."
         },
         {
           "tag": "better",
-          "text": "Fighters and musicians move their whole body, and no pose sticks after a mode ends."
+          "text": "In VR, move by teleporting or walking, turn how you like, and reach every mode from your wrist."
         },
         {
           "tag": "better",
-          "text": "More natural avatars: softer designer faces and eyes, real hair and clothes, and relaxed arms."
+          "text": "Avatars that lean, reach, and step like you, with softer faces, real hair, and clothes."
         },
         {
           "tag": "better",
-          "text": "In VR, avatars lean, reach, and step like you, with a comfort vignette and admin tools on your wrist."
+          "text": "Voices sound muffled from the next room, as they would through a wall."
         },
         {
           "tag": "better",
-          "text": "The VR wrist menu has every mode: weapons, instruments, light sticks, and, for editors, the switches that turn them on."
+          "text": "A beach with rolling waves, falling leaves, and rain with thunder."
         },
         {
           "tag": "better",
-          "text": "A beach, the sea, seasons, falling leaves, and rain with thunder."
-        },
-        {
-          "tag": "better",
-          "text": "English and Japanese everywhere, chat translation and guides included."
-        },
-        {
-          "tag": "better",
-          "text": "Portals between every world, and a way home from each."
+          "text": "English and Japanese everywhere, with chat translation."
         }
       ]
     },
@@ -82,15 +176,15 @@
       "items": [
         {
           "tag": "world",
-          "text": "Seizora, a solar, wind, and battery microgrid for a town in Cebu, with live readings and an El Niño scenario."
+          "text": "Seizora, a town in Cebu that runs on sun, wind, and batteries. Take the controls and see it through an El Niño summer."
         },
         {
           "tag": "world",
-          "text": "Seilaya, a safe spaces lab for learning about gender, safety, and respect."
+          "text": "Seilaya, a safe place to learn about gender, safety, and respect."
         },
         {
           "tag": "new",
-          "text": "A sky that follows the time and weather in the Philippines, and a room's own time and weather, set by its editors."
+          "text": "A sky that follows the time and weather in the Philippines, or the ones you choose for your room."
         },
         {
           "tag": "new",
@@ -98,11 +192,11 @@
         },
         {
           "tag": "new",
-          "text": "VR body tracking and a wrist menu. You can also see your own body in first person."
+          "text": "In VR, your avatar moves with your body, and a menu sits on your wrist."
         },
         {
           "tag": "new",
-          "text": "Avaturn avatars, made ready in your browser, and a built-in avatar designer with expressions and lip sync."
+          "text": "An avatar designer, with expressions and lip sync, and support for Avaturn avatars."
         },
         {
           "tag": "better",
@@ -111,10 +205,6 @@
         {
           "tag": "better",
           "text": "Kneel in seiza long enough and your avatar starts to doze off (you can turn this off for meetings)."
-        },
-        {
-          "tag": "better",
-          "text": "Safer uploads and a sturdier room server."
         }
       ]
     },

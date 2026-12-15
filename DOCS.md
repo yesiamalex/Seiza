@@ -2252,10 +2252,20 @@ wave finished.
 #### Together gestures
 
 `handshake`, `highfive`, `fistbump`, `dap`, `hug`, and `slowdance` are played
-by two people at once, and only when both agree.
+by two people at once, and only when both agree. They're hidden from the
+gesture menu and the number keys: playing one alone at someone is exactly
+what consent rules out.
 
-<img src="docs/media/fistbump-dap.gif" width="384" alt="Two avatars face each other: they fist bump, then dap, clasping hands high and releasing."> They're hidden from the gesture menu and the
-number keys: playing one alone at someone is exactly what consent rules out.
+<table>
+  <tr>
+    <td width="50%"><img src="docs/media/together-menu.jpg" alt="The Gestures menu, with a Together section offering a handshake, high five, hug, or slow dance to a nearby person, an 'Others may ask me' switch, and the built-in gestures including Dance."></td>
+    <td width="50%"><img src="docs/media/fistbump-dap.gif" alt="Two avatars face each other: they fist bump, then dap, clasping hands high and releasing."></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>Choose someone nearby, and what to ask for</sub></td>
+    <td align="center"><sub>A fist bump and a dap, once they say yes</sub></td>
+  </tr>
+</table>
 
 The flow, between two clients and the room server (`worker/room.ts`), with the
 rules in `TOGETHER` (`src/multiplayer/types.ts`):

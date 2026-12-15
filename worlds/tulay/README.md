@@ -1,12 +1,12 @@
 # Tulay
 
-**Tulay** ("bridge") is the Filipino home of the Seiza family: Seiza came
-first, and takes its inspiration from Japan; Tulay is the same platform,
-for Filipino learners and partners, at `tulay.seiza.cc`.
+**[Tulay](https://tulay.seiza.cc)** ("bridge") is the Filipino home of the
+Seiza family, for Filipino learners and partners. Hold a class in a bahay
+kubo, sit on the edge of a beach cottage with your feet toward the sea, and
+come back in September, when the parols go up.
 
-Tulay is Seiza's own grounds, dressed as a Filipino place, under its own
-name and icon, with Philippine weather and sky and no Japanese seasons (the
-Philippines has a wet and a dry season instead).
+It shares Seiza's grounds, with Philippine weather and a wet and a dry
+season in place of Japan's four.
 
 ## What's in it
 

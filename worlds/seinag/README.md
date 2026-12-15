@@ -1,9 +1,9 @@
 # Seinag
 
-**Seinag** is UP Open University's campus with hypothetical solar on its
-roofs, running live on the sky you see. It's SeiOU's walkable campus
-(worlds/seiou/), with the rooftop panels, a battery, a live dashboard,
-and guides who know both the campus and its solar. The name is Seiza's
+**[Seinag](https://seinag.seiza.cc)** asks what UP Open University's campus
+could be with solar panels on its roofs. Walk [SeiOU](../seiou/README.md)'s
+campus, watch the panels and a battery respond to the sky overhead, and ask
+the guides, who know both the campus and its solar. The name is Seiza's
 *sei* and the Filipino *sinag*, a ray of light.
 
 None of it is UPOU's plan or its real figures. It shows what the roofs

@@ -18,9 +18,16 @@ page's script writes asks `SeizaLang.L(en, ja)` and redraws on
 When you add text to `index.html`, give it a `data-ja`. The worlds'
 Japanese names and blurbs come from `labelJa` and `blurbJa` in
 `public/worlds/default/world.json`, and the gallery's from `titleJa` and
-`captionJa` in `build.mjs`. The changelog's items stay in English, since
-they're made from commit messages; their months, counts, and tags are in
-both.
+`captionJa` in `build.mjs`. The changelog's items are in English only; their
+months, counts, and tags are in both.
+
+## Writing for visitors
+
+This page, the README, and the worlds' own blurbs are read by people who
+have never been in. Say what they can do there, in a sentence a friend would
+say. A caption is an invitation ("Take a bangka out at sundown"), not a note
+on what changed or how it's built. Pictures are grouped by what you can do
+(`GALLERY` in `build.mjs`), not by when they were taken.
 
 ## Counts
 
@@ -48,19 +55,24 @@ the admin page have). The page's own count needs no token.
 - `public/worlds.json`: Seiza and every world its portals go to, from
   `public/worlds/default/world.json`. Add a portal, and the world shows up
   here on the next deploy.
-- `public/changelog.json`: "What's new". The months before it was automatic
-  are in `changelog.json`, written by hand. Every commit since its
-  `through` date is added on its own, reworded for visitors: only features
-  and fixes, the world named instead of the code's scope, the first point
-  of the message only, and a few technical words swapped for everyday ones
-  (see `item()` in `news.mjs`). Features, fixes, and speed-ups (`perf`)
-  count; a commit that adds a world's `world.json` is tagged **World**.
-  Plain commit messages make a plain changelog.
+- "What's new", in the page itself: the months in `changelog.json`, written
+  by hand, and any commit since its `through` date whose message has a line
+  for visitors (see `news.mjs`):
+
+  ```text
+  feat(sky): ...
+
+  News: Look up on a clear night and find the real constellations.
+  ```
+
+  Most commits don't need one: leave it out, and the page says nothing. It's
+  tagged **New** on a `feat` and **Better** on anything else; a commit that
+  adds a world's `world.json` is tagged **World**.
 - `public/news.mjs`: a copy of `news.mjs`, for the page itself.
 
 Between deploys, the page keeps up on its own: a "Just landed" strip
-above the months asks GitHub's public commit list for anything committed
-after the build's newest commit, and words it with the same `news.mjs`.
+above the months asks GitHub's public commit list for commits made after the
+build's newest, and shows any with a `News:` line, using the same `news.mjs`.
 There's no key and no tracking, the text is only ever set as text, and if
 GitHub doesn't answer (offline, or its limit of 60 requests an hour per
 visitor), the strip just stays hidden. A deploy folds those commits into
