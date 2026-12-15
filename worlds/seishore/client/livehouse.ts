@@ -206,14 +206,20 @@ export const staffShut = (state: Record<string, unknown>) => state[STAFF_DOOR_KE
  *  bar, under the flight; its door behind the counter, for the staff. */
 export const DRINK_STORE = { x0: STAIR2.x1 + 0.15, x1: -54.45, z0: PARTITION.z1, z1: STAIR2.turnZ - 0.15 };
 export const DRINK_STORE_WALL = { x0: DRINK_STORE.x1 - 0.15, x1: DRINK_STORE.x1, z0: PARTITION.z1, z1: STAIR2.turnZ - 0.15 };
-export const DRINK_STORE_DOOR: [number, number] = [80.25, 80.95];
+/** A metre: a walker needs 0.8 m clear (0.4 each side), and at 0.7 it was
+ *  a door no one could go through. */
+export const DRINK_STORE_DOOR: [number, number] = [80.15, 81.15];
 /** The bar: along the partition, on your left at the second stair's foot,
- *  all of it out in the hall (nothing between it and the stage). */
-export const BAR = { x0: -54.2, x1: -51.4, z0: 81.1, z1: 81.6 };
+ *  all of it out in the hall (nothing between it and the stage). A walker
+ *  needs 0.8 m clear: the way behind it is 1.1 m (the backbar to the
+ *  counter), and its end and the fridge's corner leave room to turn in. At
+ *  1 m and 0.6 m deep, with the corners of the two overlapping, the back
+ *  rooms couldn't be reached at all. */
+export const BAR = { x0: -54.2, x1: -51.4, z0: 81.2, z1: 81.7 };
 export const BACKBAR = { x0: DRINK_STORE.x1, x1: -51.0, z0: PARTITION.z1, z1: PARTITION.z1 + 0.35 };
 /** The drinks fridge at the backbar's east end, glass door to the room. The
  *  way in behind the bar is between it and the bar's end, a metre wide. */
-export const FRIDGE = { x0: -50.85, x1: HALL.x1 - WALL - 0.05, z0: PARTITION.z1, z1: PARTITION.z1 + 0.6 };
+export const FRIDGE = { x0: -50.85, x1: HALL.x1 - WALL - 0.05, z0: PARTITION.z1, z1: PARTITION.z1 + 0.5 };
 /** Where Seina-san works, behind the bar, facing the room. */
 export const SEINA = { at: [-52.6, 80.6] as [number, number], face: [-52.6, 83.5] as [number, number], y: FLOOR_Y };
 /** Stools along the bar, on the room's side (facing it). */

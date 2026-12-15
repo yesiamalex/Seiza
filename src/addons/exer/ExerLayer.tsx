@@ -488,6 +488,16 @@ export function ExerLayer({ selfId, players, getSelfPosition, selfSeated }: { se
             built.root.add(at);
             h.lamp = addPooledLight(at, "#fff2d0", 12);
           }
+          // A bangka's lamp the same way: out past its bow (its rider sits
+          // at the stern, the bow a good 3 m on), over the water you're
+          // heading into, warmer than a moped's. On the boat, so it rides
+          // the waves with it.
+          if (key === LOCAL_AVATAR && vehicle === "boat") {
+            const at = new THREE.Object3D();
+            at.position.set(0, 1.0, -4.3);
+            built.root.add(at);
+            h.lamp = addPooledLight(at, "#ffe2b0", 13);
+          }
           const root = built.root;
           h.detach = () => anchor.remove(root);
         }

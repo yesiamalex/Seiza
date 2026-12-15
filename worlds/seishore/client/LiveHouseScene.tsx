@@ -306,18 +306,22 @@ function buildHall() {
   for (const x of SD) out.box([0.06, 2.3, WALL - 0.02], [x, G + 1.15, z0 + WALL / 2], "#8a6a4a");
   out.box([SD[1] - SD[0] - 0.06, 0.06, WALL - 0.02], [(SD[0] + SD[1]) / 2, G + 2.27, z0 + WALL / 2], "#8a6a4a");
   out.box([SD[1] - SD[0] - 0.06, 2.24, 0.03], [(SD[0] + SD[1]) / 2, G + 1.12, z0 + 0.06], "#c9a36a");
-  out.box([SD[1] - SD[0] - 0.24, 1.9, 0.035], [(SD[0] + SD[1]) / 2, G + 1.18, z0 + 0.06], "#3c4a4e");
+  // Its glass a clear centimetre proud of the leaf (2.5 mm, and the two
+  // flickered from across the street).
+  out.box([SD[1] - SD[0] - 0.24, 1.9, 0.05], [(SD[0] + SD[1]) / 2, G + 1.18, z0 + 0.06], "#3c4a4e");
   out.bar([SD[1] - 0.14, G + 0.9, z0 + 0.03], [SD[1] - 0.14, G + 1.25, z0 + 0.03], 0.012, "#c9a227");
   out.box([SD[1] - SD[0] + 0.1, 0.06, 0.25], [(SD[0] + SD[1]) / 2, G + 0.03, z0 - 0.125], "#8a8780");
   // In the shop's window, a little OPEN sign; over the venue's door, a camera.
-  lit.always.box([0.36, 0.12, 0.02], [W.x0 + 0.45, G + 2.25, z0 + 0.12], "#ff6a4a");
+  lit.always.box([0.36, 0.12, 0.02], [W.x0 + 0.45, G + 2.45, z0 + 0.12], "#ff6a4a");
   out.box([0.1, 0.08, 0.2], [DOOR[1] + 0.32, G + 2.95, z0 - 0.12], "#d9dde2");
   out.cylinder(0.035, 0.035, 0.08, [DOOR[1] + 0.32, G + 2.93, z0 - 0.25], "#1d1f22", [Math.PI / 2 - 0.4, 0, 0], 10);
   out.box([0.05, 0.05, 0.12], [DOOR[1] + 0.32, G + 3.02, z0 - 0.05], STEEL);
   // The shop: its window's frame, a striped awning over it, a rail of clothes out on the pavement.
   out.box([W.x1 - W.x0 + 0.12, 0.08, 0.14], [(W.x0 + W.x1) / 2, W.y0, z0 - 0.04], "#c9a36a");
   out.box([W.x1 - W.x0 + 0.12, 0.08, 0.14], [(W.x0 + W.x1) / 2, W.y1, z0 - 0.04], "#c9a36a");
-  for (const x of [W.x0, (W.x0 + W.x1) / 2, W.x1]) out.box([0.08, W.y1 - W.y0, 0.14], [x, (W.y0 + W.y1) / 2, z0 - 0.04], "#c9a36a");
+  // The mullions a little shallower than the rails, their faces a centimetre
+  // back: as deep, the two faces were one plane where they met, and flickered.
+  for (const x of [W.x0, (W.x0 + W.x1) / 2, W.x1]) out.box([0.08, W.y1 - W.y0, 0.12], [x, (W.y0 + W.y1) / 2, z0 - 0.04], "#c9a36a");
   const stripes = 10;
   const aw = (W.x1 - W.x0 + 0.6) / stripes;
   for (let k = 0; k < stripes; k++) out.box([aw, 0.03, 0.95], [W.x0 - 0.3 + aw * (k + 0.5), G + 2.82, z0 - 0.45], k % 2 ? "#f1ece0" : "#b8442f", [-0.32, 0, 0]);
@@ -377,7 +381,8 @@ function buildHall() {
   for (let k = 0; k < 3; k++) {
     const x = W.x0 + 0.45 + k * 0.85;
     shopIn.cylinder(0.06, 0.06, 0.08, [x, G + 3.14, iz0 + 0.45], "#2b2725", undefined, 10);
-    lit.always.cylinder(0.045, 0.045, 0.005, [x, G + 3.097, iz0 + 0.45], "#fff1d8", undefined, 10);
+    // Its lamp half a centimetre under it (half a millimetre flickered).
+    lit.always.cylinder(0.045, 0.045, 0.005, [x, G + 3.093, iz0 + 0.45], "#fff1d8", undefined, 10);
   }
 
   // The venue's doorway: a steel frame set within the wall's depth (so
@@ -963,11 +968,43 @@ function buildHall() {
     inside.box([0.028, 0.15, 0.028], [x, FLOOR_Y + 1.58, tz + 0.07], c, [0.25, 0, 0]);
   });
   inside.box([0.46, 0.02, 0.13], [tx, FLOOR_Y + 1.1, tz + 0.07], "#3a3d42");
-  // The register, its screen lit while the bar is.
+  // The register, rung up from behind the bar: its screen faces the
+  // bartender, tipped back to them (it faced the room, its back to whoever
+  // used it); the customer has a little display of their own on a pole at
+  // the front, showing the total. Under it the cash drawer, its keypad on
+  // top at the staff's edge, a receipt printer beside, and the card reader
+  // set out at the front for the customer. Lit while the bar is.
   const rx = b.x1 - 0.45;
-  inside.box([0.32, 0.1, 0.28], [rx, FLOOR_Y + 1.14, tz], "#2a2c30");
-  inside.box([0.26, 0.18, 0.03], [rx, FLOOR_Y + 1.31, tz - 0.06], "#1a1c1f", [-0.35, 0, 0]);
-  lit.bar.box([0.21, 0.13, 0.005], [rx, FLOOR_Y + 1.315, tz - 0.042], "#9fdcff", [-0.35, 0, 0]);
+  const counter = FLOOR_Y + 1.1;
+  inside.box([0.34, 0.09, 0.3], [rx, counter + 0.045, tz], "#2a2c30");
+  inside.box([0.3, 0.004, 0.004], [rx, counter + 0.062, tz - 0.152], "#55585e");
+  inside.box([0.05, 0.012, 0.012], [rx, counter + 0.035, tz - 0.155], "#8a8e93");
+  inside.box([0.15, 0.012, 0.09], [rx - 0.07, counter + 0.096, tz - 0.085], "#1e2024", [0.12, 0, 0]);
+  for (let row = 0; row < 4; row++)
+    for (let col = 0; col < 3; col++) inside.box([0.03, 0.006, 0.016], [rx - 0.11 + col * 0.04, counter + 0.105 + row * 0.0024, tz - 0.115 + row * 0.02], row === 3 && col === 2 ? "#2f8a4a" : "#c9ccd0", [0.12, 0, 0]);
+  inside.bar([rx + 0.07, counter + 0.09, tz + 0.04], [rx + 0.07, counter + 0.2, tz + 0.05], 0.012, "#2a2c30");
+  inside.box([0.26, 0.18, 0.025], [rx + 0.07, counter + 0.27, tz + 0.05], "#1a1c1f", [0.35, 0, 0]);
+  lit.bar.box([0.22, 0.14, 0.004], [rx + 0.07, counter + 0.275, tz + 0.036], "#9fdcff", [0.35, 0, 0]);
+  inside.bar([rx - 0.12, counter + 0.09, tz + 0.13], [rx - 0.12, counter + 0.24, tz + 0.13], 0.008, "#2a2c30");
+  inside.box([0.11, 0.045, 0.025], [rx - 0.12, counter + 0.265, tz + 0.13], "#1a1c1f");
+  lit.bar.box([0.09, 0.028, 0.003], [rx - 0.12, counter + 0.265, tz + 0.144], "#7dffb0");
+  inside.box([0.12, 0.09, 0.14], [rx + 0.28, counter + 0.045, tz - 0.02], "#e8e6e0");
+  inside.box([0.08, 0.002, 0.07], [rx + 0.28, counter + 0.095, tz - 0.1], "#ffffff", [-0.5, 0, 0]);
+  inside.box([0.07, 0.12, 0.018], [rx - 0.27, counter + 0.07, b.z1 - 0.1], "#202226", [-0.4, 0, 0]);
+  lit.bar.box([0.05, 0.035, 0.003], [rx - 0.27, counter + 0.095, b.z1 - 0.089], "#9fdcff", [-0.4, 0, 0]);
+  // The counter, finished: its front in grooved panels, a warm strip of
+  // light under the top's lip, an ice well in the back of the top, and for
+  // the customer a menu card, the napkins, and a tip jar.
+  for (let x = b.x0 + 0.12; x < b.x1 - 0.05; x += 0.18) inside.box([0.012, 0.88, 0.006], [x, FLOOR_Y + 0.6, b.z1 + 0.004], "#2a1f19");
+  lit.bar.box([b.x1 - b.x0 - 0.1, 0.012, 0.01], [bxc, FLOOR_Y + 1.035, b.z1 + 0.09], "#ffcf7a");
+  inside.box([0.4, 0.01, 0.16], [b.x0 + 1.6, counter + 0.003, b.z0 + 0.11], "#b8bdc2");
+  inside.box([0.36, 0.012, 0.12], [b.x0 + 1.6, counter + 0.008, b.z0 + 0.11], "#eef6fa");
+  inside.box([0.15, 0.015, 0.05], [b.x0 + 0.9, counter + 0.008, b.z1 - 0.07], "#2a2c30");
+  inside.box([0.14, 0.18, 0.006], [b.x0 + 0.9, counter + 0.1, b.z1 - 0.07], "#f2efe6", [-0.15, 0, 0]);
+  inside.box([0.1, 0.08, 0.06], [b.x0 + 1.3, counter + 0.04, b.z1 - 0.08], "#c9ccd0");
+  inside.box([0.09, 0.02, 0.05], [b.x0 + 1.3, counter + 0.088, b.z1 - 0.08], "#ffffff");
+  inside.cylinder(0.05, 0.05, 0.12, [rx - 0.42, counter + 0.06, b.z1 - 0.09], "#d8eef2", undefined, 12);
+  inside.cylinder(0.044, 0.044, 0.025, [rx - 0.42, counter + 0.014, b.z1 - 0.09], "#c9a227", undefined, 10);
   // Cups, the ticket tin, a cash tray, straws in a cup.
   for (let k = 0; k < 9; k++) inside.cylinder(0.04, 0.035, 0.012, [b.x0 + 0.25, FLOOR_Y + 1.11 + k * 0.014, tz], "#f0eee8", undefined, 10);
   inside.cylinder(0.07, 0.07, 0.1, [b.x0 + 0.55, FLOOR_Y + 1.15, tz], "#c9a227", undefined, 12);
