@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { setModelAsk } from "./guides/store";
-import { Canvas } from "@react-three/fiber";
+import { Canvas, events as pointerEvents } from "@react-three/fiber";
 import { XR, createXRStore } from "@react-three/xr";
+import { upToTheFirstWall } from "./scene/clickThrough";
 import * as THREE from "three";
 import { loadWorldConfig, type WorldConfig } from "./config/worldConfig";
 import { setWorldTheme } from "./scene/materials";
@@ -145,6 +146,10 @@ import { SEIKANSEN, stopId } from "./worlds/seikansen";
 // no controllers or hands), to check the headset interface's gaze mode
 // without a phone. It needs a browser with no WebXR of its own, which the
 // emulator then fills in.
+/** How far off a seat can be sat in from a click, metres; one that moves (a
+ *  chairlift's, a train's), less: you board those where they stop. */
+const SEAT_REACH = 15;
+const MOVING_SEAT_REACH = 6;
 const xrEmulateGaze =
   typeof window !== "undefined" && window.location.hostname === "localhost" && new URLSearchParams(window.location.search).get("xrEmulate") === "gaze";
 const xrStore = createXRStore({
@@ -850,6 +855,22 @@ export default function App() {
       movePathRef.current = null;
     },
     [applyPosture, lieGesture, sitGesture]
+  );
+
+  // Sitting from a click: within reach. A chair across a room, yes; a
+  // chairlift's chair passing tens of metres off, no (you board it at the
+  // station). Seated for you otherwise (a ride's back seat), anywhere.
+  const sitFromClick = useCallback(
+    (target: Seat) => {
+      const [x, , z] = positionRef.current;
+      const away = Math.hypot(target.position[0] - x, target.position[2] - z);
+      if (away > (target.moving ? MOVING_SEAT_REACH : SEAT_REACH)) {
+        setNotice(target.moving ? L("Get on it where it stops: walk up to it first.", "乗り場で乗ってください。まず近くまで歩いて。") : L("Walk a little closer to sit there.", "もう少し近づくと座れます。"));
+        return;
+      }
+      sitDown(target);
+    },
+    [sitDown]
   );
 
   // A room mode's seat (a ride's back seat) sits and stands through these.
@@ -1844,6 +1865,9 @@ export default function App() {
         // the canvas (AdaptiveResolution), without re-rendering this.
         dpr={baseDpr}
         gl={{ powerPreference: "high-performance" }}
+        // A click or hover stops at the first wall: a chair or a guide behind
+        // one answered a click on the wall (clickThrough.ts).
+        events={(store) => ({ ...pointerEvents(store), filter: upToTheFirstWall })}
         fallback={<CenteredMessage text={L("3D graphics are unavailable in this browser.", "このブラウザでは3Dグラフィックスを使えません。")} />}
         onCreated={({ gl, get }) => {
           // Checking each shader for errors reads its log the first time it's
@@ -1886,7 +1910,7 @@ export default function App() {
               onFloorDoubleClick={handleFloorClick}
               // In Edit Mode a click belongs to the object gizmos, so the
               // seats stop accepting clicks entirely.
-              onSit={editMode ? undefined : sitDown}
+              onSit={editMode ? undefined : sitFromClick}
               occupiedSeatId={seat?.id ?? null}
               lights={lights}
               onToggleLight={setLight}
@@ -1900,7 +1924,7 @@ export default function App() {
             {/* The world's own exhibits and controls, if it ships any. */}
             <WorldExtension
               worldId={world.id}
-              sit={editMode ? undefined : sitDown}
+              sit={editMode ? undefined : sitFromClick}
               occupiedSeatId={seat?.id ?? null}
               canEdit={canEditWorld}
               connected={connected}
@@ -2030,7 +2054,7 @@ export default function App() {
             onPresentToggle={(object) => void presentOn(object)}
             onOpenImage={openImage}
             resolveScreenStream={resolveScreenStream}
-            onSit={editMode ? undefined : sitDown}
+            onSit={editMode ? undefined : sitFromClick}
             occupiedSeatId={seat?.id ?? null}
           />
         </XR>

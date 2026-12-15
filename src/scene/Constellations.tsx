@@ -99,9 +99,9 @@ let namesShown = false;
 const scratch = new THREE.Vector3();
 const look = new THREE.Vector3();
 
-/** A name pressed: only if it's the nearest thing there (not through a roof). */
+/** A name pressed. (Never through a roof: a click stops at the first wall,
+ *  for the sky as for everything, clickThrough.ts.) */
 function press(e: ThreeEvent<MouseEvent>, c: Constellation, inHeadset: boolean) {
-  if (e.intersections[0]?.object !== e.object) return;
   e.stopPropagation();
   openConstellation(c.id);
   trackCore(`star.${c.id}`);
