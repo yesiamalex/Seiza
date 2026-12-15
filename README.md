@@ -160,6 +160,20 @@ For the full guide, see [DOCS.md](DOCS.md).
     <td align="center"><sub>Fishing off the pier: a galunggong, and its card</sub></td>
     <td align="center"><sub>Trophies, kept on your device, shared only if you want</sub></td>
   </tr>
+  <tr>
+    <td colspan="2"><img src="docs/media/seigazing.jpg" alt="Seigazing: a clear night sky over the station, the real stars where they are tonight, with Orion, Taurus, Gemini and Canis Major drawn in thin lines and named; Orion's card is open: The hunter. The three stars of his belt are the Tatlong Maria, the Three Marys, in the Philippines. Betelgeuse, his red shoulder, is a supergiant that will one day explode."></td>
+  </tr>
+  <tr>
+    <td colspan="2" align="center"><sub>Seigazing: the real constellations, where they are tonight, and a card for any name you press</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/media/seilter-bar.jpg" alt="Seilter's drink bar under the stairs: Seina-san behind the counter with the beer tap, the register facing her and a card reader facing you, a lit fridge of drinks, bottles on lit shelves, the DRINK ¥600 menu and a blue neon DRINK sign, red stools along a front papered with gig posters, and Sora the bassist waiting by the counter."></td>
+    <td width="50%"><img src="docs/media/bangka-sundown.jpg" alt="Sundown at the beach: the bangka, a white outrigger canoe with bamboo floats, moored at the pier on a calm sea, the pier's string lights and lamp on, the beach huts and umbrellas behind under a pink and orange sky."></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>Seilter's bar: one drink with every ticket, from Seina-san</sub></td>
+    <td align="center"><sub>The bangka at sundown: take it out and the swell rocks it gently</sub></td>
+  </tr>
 </table>
 
 <details open>
