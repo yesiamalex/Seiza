@@ -1,19 +1,20 @@
 # admin.seiza.cc
 
-Seiza's research dashboard: across every world, how many people come and
-when, how they communicate (mic, camera, screens, chat, together gestures),
-what they do (sit, gesture, write on boards, present, the room modes, a
-world's own exhibits such as Seisugbo's artworks), where in each world they
-spend their time, and what they were doing there (talking, sitting, near
-someone, passing through), which is as near as counts can honestly get to
-why a place is used.
+Seiza's research dashboard. Across every world, it shows:
+
+- **How many** people come, when, and from which countries.
+- **How they communicate:** mic, camera, screens, chat, together gestures.
+- **What they do:** sit, gesture, write on boards, present, ride, play, and
+  use a world's own exhibits, such as Seisugbo's artworks.
+- **Where they spend their time,** on a map of each world, and whether they
+  were talking, sitting, near someone, or passing through.
 
 **What is and isn't collected.** Counts only. Each world's room server
 (`worker/stats.ts`) keeps one small summary a day, three years of them,
-then drops the oldest. No names, accounts, IP addresses, recordings, chat text,
-or anyone's path through a world; a day being counted holds short random
-per-visit tokens only so each visitor counts once, and a finished day keeps
-the counts alone. Visitors see a notice, once a visit, that the world keeps
+then drops the oldest. It never keeps names, accounts, IP addresses,
+recordings, chat text, or anyone's path through a world. While a day is being
+counted, short random tokens make sure each visitor counts once; a finished
+day keeps the counts alone. Visitors see a notice, once a visit, that the world keeps
 anonymous counts. A world counts nothing until you give it a token (below).
 
 **The maps.** The heatmap sits on each world seen from straight above,
@@ -149,8 +150,9 @@ Access asks you to sign in, then the dashboard loads.
 
 ## Changing a token
 
-Run step 2 and step 4's `secret put` again with a new one, then redeploy.
-The old token stops working at once.
+Make a new one (step 1), then replace `SEIZA_STATS_TOKEN` in every world's
+Worker (step 2) and in the `admin` Worker (step 5). If the homepage's counts
+are shown too, replace it there as well. The old token stops working at once.
 
 ## For research
 

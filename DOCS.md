@@ -1414,71 +1414,61 @@ adds its own coloured button to the bar while it is on.
     Glacio holds a cold, slow pulse.
 - **ExerSeiza** (green): get on a bike (a Japanese mamachari with a basket
   and a bell), a skateboard, or a moped. You go faster than walking, slower
-  uphill and a little faster down, and your avatar pedals, stands on the
-  board, or sits on the moped, with the wheels turning. Getting on, off,
-  or onto another ride eases: the old ride shrinks away as the rider steps
-  off it, and the new one grows in under them. On a ride, S (or the pad pulled back) brakes, four
-  times quicker than coasting, as the VR brake does, and a hard stop from
-  speed skids, heard from anyone's ride; stopped, holding it backs the ride
-  up slowly, the rider pushing it back with their feet. On a ride, A and D go sideways as they do on
-  foot (with W at an angle ahead, with S backing up at an angle), the ride
-  turning to face the way it goes while the view stays where you put it;
-  on a phone, the pad's left and right do the same. **T** goes through the rides on a keyboard
-  (Shift+T back, on foot after the last). Riders lean into turns and the ride banks
-  with them; a bike's rider rocks with the pedals, a moped's feels the road,
-  and a skateboarder carves from edge to edge, knees pumping, and does a
-  trick over each jump (a kickflip, a 360 shove-it, a grab, in turn). Near
-  someone on a bike or a moped, **E** (or the prompt) gets on behind them:
-  side-saddle on a bike's carrier, as in so many anime rides home, or
-  astride behind on a moped. The seat moves with the ride, the view and a
-  headset's playspace keep to it, and E or standing up gets off. One rides
-  behind at a time, and the rider can let them off. Speed builds and fades too, a bike
-  answering the pedals quickly, a moped's motor winding up, a board rolling
-  on, and the brake stops it much sooner. B rings the bell, or sounds
-  the moped's horn for as long as it's held; on a phone, a Bell (or Horn)
-  button shows while you ride, held the same way. In VR, hold the right
-  trigger to ride on where you face (let go to coast to a stop), squeeze the
-  left trigger to brake, press A for the bell (hold it for the horn), and B
-  to get off. The moped's engine putters, rising with its speed, for anyone
-  within 28 m (a few Web Audio nodes, no samples), and its headlight shines
-  a soft beam that brightens at night; your own moped's is also a real
-  spotlight (one, no shadows, only while you ride it). On a keyboard Esc gets off, and on a computer there's a Get off
-  button on the ride's bar at the top. On a phone, Get off and the bell or
-  horn are round buttons above the jump button, in the same column as
-  Fantasy's attack and guard and fishing's Cast, and they fade while a
-  panel is open. The panel shows speed, distance, climb, and the
-  slope. Rides are kept on your device. Real equipment plugs in through
-  SportSeiza (`src/addons/sport/`): a connected smart trainer moves you at
-  its speed and is told the slope every second.
-- **Pets** (orange): pick a dog (aso), a cat (pusa), or a capybara. It
-  follows you along the way you walked (round corners, not through walls),
-  about a metre behind, trotting to catch up and appearing beside you after
-  a warp. It sits when you sit or stand still a while (a capybara lies
-  down), swims at the beach, turns its head to you, and a dog wags. Near
-  any pet, a Pat prompt shows (P on a keyboard), as the together gestures
-  do; in VR a hand on its head does it. Whoever pats it crouches and
-  reaches down to stroke its head with a soft smile, the room sees that, and the pet hops
-  and barks, meows, or chirps. Its owner picks its coat, its size (70 to
-  140%), and a name (a rude one shows as the kind instead), or uploads a
-  model of its own (.glb or .vrm, through the same checked upload as
-  avatars, and only ever loaded from this deployment): it plays that
-  model's own walk and idle clips if it has them, and trots and bobs if
-  it doesn't. A .vrm (a person) becomes a small person, 1 m at 100%,
-  who walks and runs on the avatars' own clips, stands in their idle,
-  and kneels in seiza when you rest. Any uploaded pet is drawn cheaply,
-  made so as it loads (so pets uploaded before this are too): plain lit
-  materials and 256 px textures, and a person also loses its outline,
-  face shapes, shadow, and hair physics, is joined into a few meshes, and
-  is posed every third frame when it's far off. A model is fetched again
-  a few times if it isn't there yet (an upload read straight back can
-  miss), and one that never loads shows the kind's own body. A pet can't
-  come aboard a chairlift, a train, or a bus: it sits and waits where you
-  got on, out of sight once you're far off, and is beside you again when
-  you get off. A built pet is one skinned mesh made in code on a seven-bone
-  skeleton (body, head, four legs, tail), every pet of a kind sharing its
-  shape, each tinted its coat: one draw call, nothing downloaded. The room
-  hears only how your pet looks, and pats; everyone works out the
-  following themselves.
+  uphill, and a little faster down.
+  - **Steering.** A and D go sideways, as they do on foot, and the ride turns
+    to face the way it goes while the view stays where you put it. On a
+    phone, the pad's left and right do the same.
+  - **Braking.** S (or the pad pulled back) brakes four times quicker than
+    coasting, and a hard stop from speed skids. Stopped, holding it backs the
+    ride up slowly, the rider pushing with their feet.
+  - **Keys.** **T** goes through the rides (Shift+T back, on foot after the
+    last). B rings the bell, or sounds the moped's horn for as long as it's
+    held. Esc gets off, as does the Get off button on the ride's bar.
+  - **On a phone,** Get off and the bell or horn are round buttons above the
+    jump button, and they fade while a panel is open.
+  - **In VR,** hold the right trigger to ride where you face (let go to
+    coast), squeeze the left to brake, press A for the bell or horn, and B to
+    get off.
+  - **Two to a ride.** Near someone on a bike or a moped, **E** (or the
+    prompt) gets on behind them: side-saddle on a bike's carrier, astride on
+    a moped. The view and a headset's playspace keep to the seat. E or
+    standing up gets off, and the rider can let them off.
+  - **Riders move.** They lean into turns, and the ride banks with them. A
+    bike's rider rocks with the pedals, and a skateboarder carves from edge
+    to edge and does a trick over each jump. Getting on or off eases: one
+    ride shrinks away as the next grows in.
+  - **Sound and light.** The moped's engine rises with its speed, for anyone
+    within 28 m (a few Web Audio nodes, no samples). Its headlight brightens
+    at night.
+  - The panel shows speed, distance, climb, and the slope, kept on your
+    device. Real equipment plugs in through SportSeiza
+    (`src/addons/sport/`): a connected smart trainer moves you at its speed
+    and is told the slope every second.
+- **Pets** (orange): pick a dog (aso), a cat (pusa), or a capybara.
+  - **It follows you** along the way you walked, about a metre behind,
+    trotting to catch up and appearing beside you after a warp. It sits when
+    you stand still a while (a capybara lies down), swims at the beach, and
+    turns its head to you.
+  - **Anyone can pat it.** Near a pet, a Pat prompt shows (P on a keyboard);
+    in VR, a hand on its head does it. Whoever pats it crouches and strokes
+    its head, the room sees that, and the pet hops and barks, meows, or
+    chirps.
+  - **It waits for you.** A pet can't come aboard a chairlift, a train, or a
+    bus: it sits where you got on, and is beside you again when you get off.
+  - **Make it yours.** Its owner picks its coat, its size (70 to 140%), and a
+    name (a rude one shows as the kind instead).
+  - **Or upload a model** (.glb or .vrm), through the same checked upload as
+    avatars. It plays its own walk and idle clips if it has them, and trots
+    and bobs if it doesn't. A .vrm becomes a small person, 1 m at 100%, who
+    walks and runs on the avatars' own clips and kneels when you rest. One
+    that never loads shows the kind's own body.
+  - **It's drawn cheaply.** A built pet is one skinned mesh made in code on a
+    seven-bone skeleton: one draw call, nothing downloaded. An uploaded one
+    gets plain lit materials and 256 px textures as it loads; a person also
+    loses its outline, face shapes, shadow, and hair physics, is joined into
+    a few meshes, and is posed every third frame when far off. The room hears
+    only how your pet looks, and pats; everyone works out the following
+    themselves.
 - **Band** (violet): pick a drum pad, a drum kit, a taiko, keys, a
   kulintang, an acoustic guitar, a lead guitar, a bass, a violin, a shaker,
   or a light stick. The violin rests on your left shoulder with a bow in

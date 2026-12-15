@@ -181,7 +181,7 @@ export function ParticipantRoster({
                   type="button"
                   onClick={onGatherAll}
                   style={{ ...pillButtonStyle, flex: 1, justifyContent: "center", gap: 6, display: "flex" }}
-                  title={L("Teleport everyone else in the room to your current position", "部屋のほかの全員を自分の位置へ移動させる")}
+                  title={L("Bring everyone in the room to you", "部屋のほかの全員を自分の位置へ移動させる")}
                 >
                   <GatherIcon size={14} /> {L("Gather everyone", "全員を集める")}
                 </button>
@@ -244,7 +244,7 @@ export function ParticipantRoster({
                           type="button"
                           onClick={() => onMute(player.id, speaking)}
                           style={{ ...pillButtonStyle, padding: "4px 8px", fontSize: 11 }}
-                          title={speaking ? L("Mute this person's mic", "この人のマイクをミュート") : L("Ask this person's client to unmute their mic", "この人にマイクのミュート解除を求める")}
+                          title={speaking ? L("Mute this person's mic", "この人のマイクをミュート") : L("Turn this person's mic back on", "この人のマイクをオンに戻す")}
                         >
                           {speaking ? L("Mute", "ミュート") : L("Unmute", "解除")}
                         </button>
@@ -275,7 +275,7 @@ export function ParticipantRoster({
                           }}
                           style={{ ...pillButtonStyle, padding: "4px 6px", borderColor: "rgba(255,138,128,0.5)", color: "#ff8a80" }}
                           title={L("Remove this person from the room", "この人を部屋から退出させる")}
-                          aria-label={L("Kick this person", "この人を退出させる")}
+                          aria-label={L("Remove this person", "この人を退出させる")}
                         >
                           <KickIcon size={13} />
                         </button>
@@ -288,7 +288,7 @@ export function ParticipantRoster({
 
             {!isAdmin && (
               <small style={{ opacity: 0.55, display: "flex", alignItems: "center", gap: 4 }}>
-                <ShieldIcon size={12} /> {L("Moderation actions are only available to a signed-in admin.", "管理操作はサインインした管理者だけが使えます。")}
+                <ShieldIcon size={12} /> {L("Sign in as an admin to use these controls.", "これらの操作を使うには、管理者としてサインインしてください。")}
               </small>
             )}
             {footer}
