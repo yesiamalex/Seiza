@@ -49,7 +49,9 @@ who live there. Its shops and signs are its own; it imitates no real business.
 
 - **Nishi-dōri,** a second shopping street: a bookshop (take a book down and
   read it), a music shop (try the instruments), a burger shop, a kissaten, a
-  yose café, and a dojo where the sensei spars with you.
+  yose café where the teller performs whole rakugo stories, and a dojo. In
+  fantasy mode, challenge the two students (both at once) or the sensei to
+  a match: they fight back, and each has a health bar.
 - **The yokochō,** a lantern alley of stalls, and Nishi Park behind it.
 - **A community bus** round the ring road, and a rack that lends you a bike.
 

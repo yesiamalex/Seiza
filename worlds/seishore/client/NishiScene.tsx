@@ -8,14 +8,16 @@
 // mode); ride one of the bikes (ride mode), which goes back to its rack by
 // itself a while after you're done with it.
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useFrame } from "@react-three/fiber";
+import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import type { Chatter } from "../../../src/guides/Guide";
 import type { WorldStateValue } from "../../../src/multiplayer/types";
 import { floorHeightAt } from "../../../src/scene/layout";
 import { buildKeyboard, buildKit, buildOnDisplay } from "../../../src/addons/band/BandLayer";
 import { placeInstrument } from "../../../src/addons/band/band";
-import { buildWeapon } from "../../../src/addons/fantasy/weapons";
+import { buildWeapon, MAX_HP } from "../../../src/addons/fantasy/weapons";
+import { HealthBar } from "../../../src/addons/fantasy/healthBar";
+import { playClash, playHit, playSwing } from "../../../src/addons/fantasy/sounds";
 import { holdNote, KIT, playNote, type Instrument } from "../../../src/addons/band/instruments";
 import { setInstrument } from "../../../src/addons/band/band";
 import { fantasy, practiceStrike, practiceTargets, setWeapon } from "../../../src/addons/fantasy/combat";
@@ -36,6 +38,7 @@ import { getAddonAvatar, LOCAL_AVATAR } from "../../../src/addons/avatars";
 import { facing, feetAndEye, rigFor } from "../../../src/addons/rig";
 import { track } from "../../../src/analytics/track";
 import { Sitter, Steam } from "./Extras";
+import { Rakugo } from "./Rakugo";
 import { G, LANE } from "./plan";
 import { FacadeLamps, LampLight, LanternGlow, RoomLights, type LampSpot, type RoomLight } from "./Lamps";
 import { LANTERN_PROFILE, lanternTexture } from "./PaperLantern";
@@ -128,17 +131,6 @@ const BOOKS: { ja: string; en: string; line: string }[] = [
   { ja: "はじめての落語", en: "Your First Rakugo", line: "How a teller with only a fan and a cloth plays a whole street of people." },
   { ja: "潮の満ち引き", en: "Tides", line: "A field guide to the beach at low tide, well thumbed." },
   { ja: "湘南ひとり旅", en: "Shonan on Your Own", line: "A guidebook, ten years old. Half the shops in it are still here." },
-];
-
-/** Kobanashi: the little jokes a rakugo teller warms the room up with. */
-const KOBANASHI: Chatter[] = [
-  { ja: "隣の空き地に囲いができたってね。へぇ〜。", en: "\"They've put a fence (hei) round the lot next door.\" \"Hey!\"" },
-  { ja: "布団が吹っ飛んだ!", en: "The futon has flown off! (futon ga futtonda)" },
-  { ja: "アルミ缶の上にあるミカン。", en: "A mikan on top of an aluminium can. (arumi-kan no ue ni aru mikan)" },
-  { ja: "まんじゅうが怖い……ああ、お茶も怖い。", en: "I'm terrified of manjū… oh, and now a cup of tea, please." },
-  { ja: "「今、何刻だい?」「九つで」……一文ごまかし。", en: "\"What hour is it?\" \"Nine.\" And so the soba was a coin short. (Toki-soba)" },
-  { ja: "猫が寝転んだ。", en: "The cat lay down. (neko ga nekoronda)" },
-  { ja: "えー、毎度ばかばかしいお笑いを一席。", en: "Well, here's another silly little story for you." },
 ];
 
 // --- building it all --------------------------------------------------------------------------
@@ -1454,19 +1446,8 @@ export function NishiScene({
           </group>
         ) : null
       )}
-      {/* The rakugo teller, kneeling on the kōza, telling kobanashi. */}
-      <Sitter
-        avatar={TELLER}
-        position={[YOSE.teller[0], G + 0.68, YOSE.teller[1]]}
-        rotationY={0}
-        kneel
-        bubbleSeconds={6.5}
-        chatter={KOBANASHI}
-        near={() => {
-          const [x, , z] = getSelfPosition();
-          return Math.hypot(x - YOSE.teller[0], z - YOSE.teller[1]);
-        }}
-      />
+      {/* The rakugo café's show: the teller, the bill by the stage, two regulars. */}
+      <Rakugo teller={TELLER} listeners={REGULARS} getSelfPosition={getSelfPosition} />
       {/* The dojo: its students, and the sensei, who spars if you ask. */}
       <DojoPractice fantasyOn={modeOn("fantasy")} getSelfPosition={getSelfPosition} />
       {/* The dogs, each with its walker. */}
@@ -1493,6 +1474,11 @@ const look = (spec: Partial<AvatarSpec>) =>
   encodeAvatarSpec({ ...DEFAULT_AVATAR_SPEC, skin: "#eec1a0", accessories: [], ...spec });
 // The teller in a dark montsuki-like top; the sensei in white over dark hakama-ish trousers.
 const TELLER = look({ hairStyle: "short", hairColor: "#1f1a17", top: "longsleeve", topColor: "#1d2433", bottom: "pants", bottomColor: "#2f3b52", shoeColor: "#f2f0eb", height: 0.98 });
+// The rakugo café's regulars, in their weekend clothes.
+const REGULARS = [
+  look({ hairStyle: "bob", hairColor: "#3a2a22", top: "tshirt", topColor: "#7a8f6a", bottom: "pants", bottomColor: "#3a3f4a", height: 0.97 }),
+  look({ skin: "#d9a07a", hairStyle: "short", hairColor: "#9a9ca4", top: "longsleeve", topColor: "#5a4a6a", bottom: "pants", bottomColor: "#2a2a2e", height: 1.0, build: 1.08 }),
+];
 const STUDENTS = [
   look({ hairStyle: "ponytail", hairColor: "#1f1a17", top: "longsleeve", topColor: "#f2f0eb", bottom: "pants", bottomColor: "#1d2433", shoeColor: "#1d2433", height: 0.95, build: 0.92 }),
   look({ skin: "#d9a07a", hairStyle: "short", hairColor: "#4a2f22", top: "longsleeve", topColor: "#f2f0eb", bottom: "pants", bottomColor: "#1d2433", shoeColor: "#1d2433", height: 1.02 }),
@@ -1502,8 +1488,21 @@ const SENSEI = look({ hairStyle: "buzz", hairColor: "#6b6f78", top: "longsleeve"
 // --- the dojo's practice: the sensei and two students --------------------------------------------
 
 const STILL = new THREE.Vector3();
-/** How long a bout with the sensei runs at most, and how often he strikes, and how near. */
-const BOUT = { seconds: 45, every: 3.2, reach: 2.6, wins: 3, damage: 6 };
+/**
+ * A match in the dojo. The sensei: three clean hits win (a special counts
+ * for more), and he strikes about every three seconds. The students: both
+ * of them at once, five clean hits each, each striking on their own count.
+ * `damage` is what an unguarded blow takes off you; `wind` is the moment
+ * between their step in and the blow landing, your time to raise a guard.
+ */
+const MATCH = {
+  seconds: 90,
+  wind: 0.28,
+  sensei: { hit: 34, special: 50, every: 3.0, reach: 1.9, speed: 1.1, damage: 7 },
+  student: { hit: 20, special: 40, every: 2.8, reach: 1.7, speed: 1.6, damage: 6 },
+};
+/** How fast the students trade blows with each other when no one has challenged them. */
+const DRILL_EVERY = 1.5;
 
 /** A katana from the fantasy mode's own, its glow off: a practice sword. */
 function practiceSword() {
@@ -1516,18 +1515,36 @@ function practiceSword() {
 }
 
 /**
- * Someone to spar with in the dojo: standing, a practice sword in hand,
- * turned toward you. With `armed`, they can be struck (combat.ts's
- * practiceTargets, on this screen only), and flinch when they are.
- * `lunge` (a ref, 0 to 1) plays their strike: a step in and back.
+ * Where someone in the dojo stands and what they're doing, written by
+ * DojoPractice each frame and drawn by Sparrer. `face` is who they turn to
+ * (null: you). `lunge` (1 down to 0) plays a strike, `recoil` a flinch;
+ * `hp` (out of MAX_HP), when set, shows a health bar over their head.
  */
-function Sparrer({ id, avatar, home, armed, onHit, lunge, getSelfPosition }: { id: string; avatar: string; home: [number, number]; armed: boolean; onHit: (special: boolean) => void; lunge?: React.MutableRefObject<number>; getSelfPosition: () => [number, number, number] }) {
+interface Body {
+  x: number;
+  z: number;
+  face: [number, number] | null;
+  lunge: number;
+  recoil: number;
+  hp: number | null;
+}
+const newBody = (at: [number, number]): Body => ({ x: at[0], z: at[1], face: null, lunge: 0, recoil: 0, hp: null });
+
+/**
+ * Someone to spar with in the dojo: standing, a practice sword in hand.
+ * With `armed`, they can be struck (combat.ts's practiceTargets, on this
+ * screen only). Where they stand, who they face, and their strikes come
+ * from `body`.
+ */
+function Sparrer({ id, avatar, body, armed, onHit, getSelfPosition }: { id: string; avatar: string; body: React.MutableRefObject<Body>; armed: boolean; onHit: (special: boolean) => void; getSelfPosition: () => [number, number, number] }) {
   const [vrm, setVrm] = useState<VRM | null>(null);
   const group = useRef<THREE.Group>(null);
-  const recoil = useRef(0);
   const hit = useRef(onHit);
   hit.current = onHit;
   const sword = useMemo(practiceSword, []);
+  const bar = useMemo(() => new HealthBar(), []);
+  const camera = useThree((s) => s.camera);
+  useEffect(() => () => bar.dispose(), [bar]);
   // The sword in the right hand, its blade forward and down, held at the side.
   useEffect(() => {
     const hand = vrm?.humanoid.getNormalizedBoneNode("rightHand");
@@ -1539,129 +1556,318 @@ function Sparrer({ id, avatar, home, armed, onHit, lunge, getSelfPosition }: { i
       hand.remove(sword);
     };
   }, [vrm, sword]);
+  // Where blows meet them: the same object each frame, moved as they move.
+  const feet = useMemo(() => ({ x: body.current.x, y: G, z: body.current.z }), [body]);
   useEffect(() => {
     if (!armed) return;
-    practiceTargets.set(id, {
-      feet: { x: home[0], y: G, z: home[1] },
-      eye: 1.5,
-      onHit: (special) => {
-        recoil.current = 1;
-        hit.current(special);
-      },
-    });
+    practiceTargets.set(id, { feet, eye: 1.5, onHit: (special) => hit.current(special) });
     return () => {
       practiceTargets.delete(id);
     };
-  }, [armed, id, home]);
-  const yaw = useRef(0);
+  }, [armed, id, feet]);
+  const yaw = useRef<number | null>(null);
   useFrame((_, delta) => {
     const g = group.current;
     if (!g) return;
     const dt = Math.min(delta, 0.1);
-    // Turned toward you, unhurried.
-    const [sx, , sz] = getSelfPosition();
-    const want = Math.atan2(sx - home[0], sz - home[1]);
+    const b = body.current;
+    let fx: number, fz: number;
+    if (b.face) [fx, fz] = b.face;
+    else [fx, , fz] = getSelfPosition();
+    // Avatars face -z when unturned.
+    const want = Math.atan2(-(fx - b.x), -(fz - b.z));
+    if (yaw.current === null) yaw.current = want;
     let turn = want - yaw.current;
     turn = Math.atan2(Math.sin(turn), Math.cos(turn));
-    yaw.current += turn * Math.min(1, dt * 3);
+    yaw.current += turn * Math.min(1, dt * 5);
     g.rotation.y = yaw.current;
-    // A flinch back when struck; a step in on their own strike.
-    recoil.current = Math.max(0, recoil.current - dt * 3);
-    const step = (lunge ? 0.35 * Math.sin(Math.PI * lunge.current) : 0) - 0.18 * Math.sin(Math.PI * recoil.current);
-    g.position.set(home[0] + Math.sin(yaw.current) * step, G, home[1] + Math.cos(yaw.current) * step);
+    // A step in on their strike, a step back when struck.
+    const step = 0.35 * Math.sin(Math.PI * b.lunge) - 0.18 * Math.sin(Math.PI * b.recoil);
+    g.position.set(b.x - Math.sin(yaw.current) * step, G, b.z - Math.cos(yaw.current) * step);
+    feet.x = b.x;
+    feet.z = b.z;
+    // The blade raised as they step in, and brought down.
+    const swing = b.lunge > 0.5 ? Math.sin(Math.PI * (1 - b.lunge)) * 1.9 : Math.sin(Math.PI * b.lunge) * 1.2;
+    sword.rotation.x = Math.PI / 2 + 0.5 - swing;
+    // Their health, while a match is on.
+    if (b.hp === null) bar.group.removeFromParent();
+    else {
+      if (bar.group.parent !== g) g.add(bar.group);
+      bar.set(b.hp, b.hp <= 0);
+      bar.face(camera);
+    }
   });
   return (
-    <group ref={group} position={[home[0], G, home[1]]}>
+    <group ref={group} position={[body.current.x, G, body.current.z]}>
       <VrmAvatar url={avatar} onLoaded={setVrm} updateEvery={() => 2} />
       <AvatarAnimator vrm={vrm} updateEvery={() => 2} getPosition={() => STILL} gesture={null} gestureSeq={0} />
     </group>
   );
 }
 
-/** The students' calls as they're struck, and when they've had enough. */
-const STUDENT_CALLS: [string, string][] = [
-  ["お願いします!", "Again, please!"],
-  ["まだまだ!", "Not yet!"],
-  ["参りました!", "You got me!"],
-];
+type DojoMode = "idle" | "sensei" | "students";
 
 /**
- * The dojo's practice. Two students on the tatami, there to practise on
- * whenever fantasy mode is on. And the sensei, kneeling at the head of the
- * hall until you ask him for a bout: then he stands, turns to face you,
- * and strikes now and then; keep your guard up and turn his blows aside,
- * and land three clean ones on him to win.
+ * The dojo's practice. When no one has challenged them, the two students
+ * drill with each other, trading blows on the tatami, and the sensei
+ * kneels at the head of the hall. Ask the students for a match, or strike
+ * one, and both turn on you: each with a health bar, each striking on their
+ * own count, and the match is yours when both have yielded. Ask the sensei
+ * for a bout, or strike him where he kneels, and he stands to face you
+ * while the students kneel at the side to watch. Keep your guard up (hold
+ * block as they step in) and their blows glance off.
  */
 function DojoPractice({ fantasyOn, getSelfPosition }: { fantasyOn: boolean; getSelfPosition: () => [number, number, number] }) {
   const dojo = shopById("dojo");
   const f = shopFront(dojo);
   const kneelAt: [number, number, number] = [(dojo.x0 + dojo.x1) / 2 - 2.0, G + 0.05, f.z1 - 0.9];
   const standAt: [number, number] = [(dojo.x0 + dojo.x1) / 2 - 1.0, f.z0 + 3.4];
-  const students: { id: string; avatar: string; at: [number, number] }[] = [
-    { id: "dojo-student-1", avatar: STUDENTS[0], at: [dojo.x0 + 3.8, f.z0 + 1.9] },
-    { id: "dojo-student-2", avatar: STUDENTS[1], at: [dojo.x0 + 6.6, f.z0 + 1.9] },
+  // The students' drill: facing each other on the tatami near the door.
+  const drill: [number, number][] = [
+    [dojo.x0 + 3.6, f.z0 + 1.9],
+    [dojo.x0 + 5.2, f.z0 + 1.9],
   ];
-  const [bout, setBout] = useState(false);
-  const state = useRef({ hits: 0, started: 0, next: 0, said: new Map<string, number>() });
-  const lunge = useRef(0);
-  const ask = () => {
+  // Where they kneel to watch: along the west wall, facing the floor.
+  const watch: [number, number, number][] = [
+    [dojo.x0 + 0.8, G + 0.05, f.z0 + 2.2],
+    [dojo.x0 + 0.8, G + 0.05, f.z0 + 3.3],
+  ];
+  const floor = { x0: dojo.x0 + 0.7, x1: dojo.x1 - 0.7, z0: f.z0 + 0.8, z1: f.z1 - 1.0 };
+  const students = [
+    { id: "dojo-student-1", avatar: STUDENTS[0], name: ["一年生", "The first student"] },
+    { id: "dojo-student-2", avatar: STUDENTS[1], name: ["二年生", "The second student"] },
+  ];
+  const [mode, setMode] = useState<DojoMode>("idle");
+  // Students who have yielded in this match: they kneel at the side.
+  const [down, setDown] = useState<boolean[]>([false, false]);
+  const modeRef = useRef<DojoMode>("idle");
+  modeRef.current = mode;
+  const studentBody = [useRef(newBody(drill[0])), useRef(newBody(drill[1]))];
+  const senseiBody = useRef(newBody(standAt));
+  // Each one's next strike, and a strike in the air (it lands at `at`).
+  const clock = useRef({ started: 0, drill: 0, turn: 0, next: [0, 0, 0], landing: [Infinity, Infinity, Infinity], blocked: 0 });
+  const now = () => performance.now() / 1000;
+
+  const ready = () => {
     if (!fantasyOn) {
       showCaption("稽古中", "The dojo's for fantasy mode: an editor can turn it on", 4);
-      return;
+      return false;
     }
     if (!fantasy.get().weapon) {
       showCaption("まず木刀を", "Take a practice sword from the rack first", 4);
-      return;
+      return false;
     }
-    if (bout) return;
-    state.current.hits = 0;
-    state.current.started = performance.now() / 1000;
-    state.current.next = state.current.started + 2;
-    setBout(true);
+    return modeRef.current === "idle" && !fantasy.get().ko;
+  };
+  const begin = (next: DojoMode) => {
+    const t = now();
+    const c = clock.current;
+    c.started = t;
+    c.landing = [Infinity, Infinity, Infinity];
+    if (next === "sensei") {
+      senseiBody.current = { ...newBody(standAt), hp: MAX_HP };
+      c.next[2] = t + 2;
+    } else {
+      studentBody.forEach((b) => {
+        b.current.hp = MAX_HP;
+        b.current.face = null;
+      });
+      c.next[0] = t + 1.4;
+      c.next[1] = t + 2.8;
+    }
+    setDown([false, false]);
+    modeRef.current = next;
+    setMode(next);
+  };
+  const askSensei = (surprised = false) => {
+    if (!ready()) return;
+    begin("sensei");
     track("dojo.bout", "Sparred with the sensei");
-    showCaption("よし、かかってきなさい", "Very well: come at me. Three clean hits, and guard against mine.", 4);
+    if (surprised) showCaption("ほう、不意打ちか。よかろう", "A blow while I kneel? Very well: come at me.", 4);
+    else showCaption("よし、かかってきなさい", "Very well: come at me. Three clean hits, and guard against mine.", 4);
   };
-  const end = (won: boolean) => {
-    setBout(false);
-    if (won) track("dojo.won", "Won a bout with the sensei");
-    showCaption(won ? "見事!一本!" : "今日はここまで", won ? "Well struck! The bout is yours." : "That's enough for today. Come again.", 4);
+  const askStudents = (struck = false) => {
+    if (!ready()) return;
+    begin("students");
+    track("dojo.match", "Took on the dojo's students");
+    if (struck) showCaption("おっと!…よし、二人でお相手します!", "Hey! All right then: the two of us against you.", 4);
+    else showCaption("お願いします!", "With pleasure: both of us at once. Guard when we step in.", 4);
   };
-  const senseiHit = () => {
-    const s = state.current;
-    s.hits++;
-    if (s.hits >= BOUT.wins) end(true);
-    else showCaption(["面!", "小手!"][s.hits % 2], `A clean hit: ${s.hits} of ${BOUT.wins}`, 1.6);
+  const end = (how: "won" | "lost" | "stopped") => {
+    const was = modeRef.current;
+    modeRef.current = "idle";
+    setMode("idle");
+    setDown([false, false]);
+    studentBody.forEach((b) => Object.assign(b.current, { hp: null, lunge: 0 }));
+    senseiBody.current.hp = null;
+    if (was === "sensei") {
+      if (how === "won") track("dojo.won", "Won a bout with the sensei");
+      if (how === "won") showCaption("見事!一本!", "Well struck! The bout is yours.", 4);
+      else if (how === "lost") showCaption("一本。まだまだ", "My point. Catch your breath, and come again.", 4);
+      else showCaption("今日はここまで", "That's enough for today. Come again.", 4);
+    } else {
+      if (how === "won") track("dojo.match.won", "Beat both of the dojo's students");
+      if (how === "won") showCaption("参りました!ありがとうございました!", "Both students yield: the match is yours.", 4);
+      else if (how === "lost") showCaption("一本!ありがとうございました!", "They got you. Bow, catch your breath, and try again.", 4);
+      else showCaption("やめ!", "The match is stopped.", 3);
+    }
   };
-  const studentHit = (id: string) => {
-    const s = state.current;
-    const n = (s.said.get(id) ?? 0) + 1;
-    s.said.set(id, n % 3);
-    const [ja, en] = STUDENT_CALLS[(n - 1) % 3];
-    showCaption(ja, en, 1.6);
+  const senseiHit = (special: boolean) => {
+    if (modeRef.current !== "sensei") return;
+    const b = senseiBody.current;
+    b.recoil = 1;
+    b.hp = Math.max(0, (b.hp ?? MAX_HP) - (special ? MATCH.sensei.special : MATCH.sensei.hit));
+    if (b.hp <= 0) end("won");
+    else showCaption(["面!", "小手!", "胴!"][Math.floor(Math.random() * 3)], "A clean hit", 1.2);
   };
-  useFrame((_, delta) => {
-    lunge.current = Math.max(0, lunge.current - Math.min(delta, 0.1) * 2.5);
-    if (!bout) return;
-    const s = state.current;
-    const now = performance.now() / 1000;
-    if (now - s.started > BOUT.seconds || !fantasy.get().weapon || !fantasyOn) {
-      end(false);
+  const studentHit = (i: number, special: boolean) => {
+    const b = studentBody[i].current;
+    if (modeRef.current === "idle") {
+      // Struck mid-drill: they turn on you, both of them.
+      b.recoil = 1;
+      askStudents(true);
       return;
     }
-    if (now < s.next) return;
-    s.next = now + BOUT.every;
-    const [x, , z] = getSelfPosition();
-    if (Math.hypot(x - standAt[0], z - standAt[1]) > BOUT.reach) return;
-    // His strike: a step in, and a blow you can turn aside on guard.
-    lunge.current = 1;
-    const result = practiceStrike(BOUT.damage);
-    if (result === "blocked") showCaption("受けた!", "Blocked: well guarded", 1.6);
-    else if (result === "hit") showCaption("面あり!", "He struck you: guard (hold your block) when he steps in", 2.2);
+    if (modeRef.current !== "students" || b.hp === null || b.hp <= 0) return;
+    b.recoil = 1;
+    b.hp = Math.max(0, b.hp - (special ? MATCH.student.special : MATCH.student.hit));
+    if (b.hp > 0) return;
+    // This one yields, and goes to kneel at the side.
+    const out = studentBody.map((s) => (s.current.hp ?? 0) <= 0);
+    if (out.every(Boolean)) {
+      end("won");
+      return;
+    }
+    setDown(out);
+    showCaption("参りました!", `${students[i].name[1]} yields. One more.`, 2.4);
+  };
+  // The sensei, kneeling, can be struck too: a bout begins.
+  useEffect(() => {
+    if (!fantasyOn || mode !== "idle") return;
+    const id = "dojo-sensei-seated";
+    practiceTargets.set(id, { feet: { x: kneelAt[0], y: G, z: kneelAt[2] }, eye: 0.95, onHit: () => askSensei(true) });
+    return () => {
+      practiceTargets.delete(id);
+    };
   });
+
+  /** One step of someone closing on you: to just within reach, inside the hall. */
+  const close = (b: Body, x: number, z: number, reach: number, speed: number, dt: number) => {
+    const dx = x - b.x;
+    const dz = z - b.z;
+    const d = Math.hypot(dx, dz);
+    const go = Math.max(0, Math.min(speed * dt, d - reach * 0.8));
+    if (d > 0.001 && go > 0) {
+      b.x += (dx / d) * go;
+      b.z += (dz / d) * go;
+    }
+    b.x = Math.min(floor.x1, Math.max(floor.x0, b.x));
+    b.z = Math.min(floor.z1, Math.max(floor.z0, b.z));
+    return d;
+  };
+  /** Someone's strike: a step in now, the blow a moment later (time to guard). */
+  const strike = (b: Body, k: number, t: number, every: number) => {
+    b.lunge = 1;
+    clock.current.landing[k] = t + MATCH.wind;
+    clock.current.next[k] = t + every * (0.85 + Math.random() * 0.3);
+    playSwing("katana", 2);
+  };
+  const land = (damage: number) => {
+    const result = practiceStrike(damage);
+    if (result === "blocked") {
+      playClash(false, 1.5);
+      const c = clock.current;
+      if (now() - c.blocked > 4) showCaption("受けた!", "Blocked: well guarded", 1.2);
+      c.blocked = now();
+    } else if (result === "hit") playHit("katana", 1.5);
+  };
+
+  useFrame((_, delta) => {
+    const dt = Math.min(delta, 0.1);
+    const t = now();
+    const c = clock.current;
+    const bodies = [studentBody[0].current, studentBody[1].current, senseiBody.current];
+    for (const b of bodies) {
+      b.lunge = Math.max(0, b.lunge - dt * 2.5);
+      b.recoil = Math.max(0, b.recoil - dt * 3);
+    }
+    const [x, , z] = getSelfPosition();
+    const m = modeRef.current;
+
+    if (m === "idle") {
+      // The drill: back in their places, facing each other, taking turns to strike.
+      studentBody.forEach((s, i) => {
+        const b = s.current;
+        b.x += (drill[i][0] - b.x) * Math.min(1, dt * 2);
+        b.z += (drill[i][1] - b.z) * Math.min(1, dt * 2);
+        b.face = drill[1 - i];
+      });
+      if (t > c.drill) {
+        c.drill = t + DRILL_EVERY;
+        c.turn = 1 - c.turn;
+        studentBody[c.turn].current.lunge = 1;
+        c.landing[c.turn] = t + MATCH.wind;
+      }
+      for (const i of [0, 1])
+        if (t >= c.landing[i]) {
+          c.landing[i] = Infinity;
+          // The other turns it aside: wood on wood, heard if you're near.
+          studentBody[1 - i].current.recoil = 0.5;
+          const d = Math.hypot(x - drill[i][0], z - drill[i][1]);
+          if (d < 9) playClash(false, d);
+        }
+      return;
+    }
+
+    // A match: stopped if you put the sword down, leave the hall, or it runs long.
+    const inside = x > dojo.x0 - 0.5 && x < dojo.x1 + 0.5 && z > f.z0 - 1.5 && z < f.z1 + 0.5;
+    if (!fantasyOn || !fantasy.get().weapon || !inside || t - c.started > MATCH.seconds) {
+      end("stopped");
+      return;
+    }
+    if (fantasy.get().ko) {
+      end("lost");
+      return;
+    }
+
+    if (m === "sensei") {
+      const b = senseiBody.current;
+      const d = close(b, x, z, MATCH.sensei.reach, MATCH.sensei.speed, dt);
+      if (t >= c.next[2] && d <= MATCH.sensei.reach + 0.2) strike(b, 2, t, MATCH.sensei.every);
+      if (t >= c.landing[2]) {
+        c.landing[2] = Infinity;
+        land(MATCH.sensei.damage);
+      }
+      return;
+    }
+
+    // Both students, closing from either side of you rather than in each other's way.
+    studentBody.forEach((s, i) => {
+      const b = s.current;
+      if ((b.hp ?? 0) <= 0) return;
+      const other = studentBody[1 - i].current;
+      if ((other.hp ?? 0) > 0) {
+        const apart = Math.hypot(b.x - other.x, b.z - other.z);
+        if (apart < 1.1 && apart > 0.001) {
+          b.x += ((b.x - other.x) / apart) * (1.1 - apart) * 0.5;
+          b.z += ((b.z - other.z) / apart) * (1.1 - apart) * 0.5;
+        }
+      }
+      const d = close(b, x, z, MATCH.student.reach, MATCH.student.speed, dt);
+      if (t >= c.next[i] && d <= MATCH.student.reach + 0.2) strike(b, i, t, MATCH.student.every);
+      if (t >= c.landing[i]) {
+        c.landing[i] = Infinity;
+        land(MATCH.student.damage);
+      }
+    });
+  });
+
+  const near = (at: [number, number, number]) => () => Math.hypot(getSelfPosition()[0] - at[0], getSelfPosition()[2] - at[2]);
+  const drillMid: [number, number, number] = [(drill[0][0] + drill[1][0]) / 2, G + 0.9, drill[0][1]];
   return (
     <>
-      {bout ? (
-        <Sparrer id="dojo-sensei" avatar={SENSEI} home={standAt} armed onHit={senseiHit} lunge={lunge} getSelfPosition={getSelfPosition} />
+      {mode === "sensei" ? (
+        <Sparrer id="dojo-sensei" avatar={SENSEI} body={senseiBody} armed onHit={senseiHit} getSelfPosition={getSelfPosition} />
       ) : (
         <>
           <Sitter
@@ -1669,18 +1875,27 @@ function DojoPractice({ fantasyOn, getSelfPosition }: { fantasyOn: boolean; getS
             position={kneelAt}
             rotationY={0}
             kneel
-            chatter={[
-              { ja: "礼に始まり、礼に終わる。", en: "It starts with a bow, and ends with one." },
-              { ja: "稽古をつけてほしければ、声をかけなさい。", en: "If you want a bout, just ask." },
-            ]}
-            near={() => Math.hypot(getSelfPosition()[0] - kneelAt[0], getSelfPosition()[2] - kneelAt[2])}
+            chatter={
+              mode === "students"
+                ? [{ ja: "二人とも、足を止めるな。", en: "Both of you: keep your feet moving." }]
+                : [
+                    { ja: "礼に始まり、礼に終わる。", en: "It starts with a bow, and ends with one." },
+                    { ja: "稽古をつけてほしければ、声をかけなさい。", en: "If you want a bout, just ask." },
+                  ]
+            }
+            near={near(kneelAt)}
           />
-          <Spot at={[kneelAt[0], G + 0.7, kneelAt[2]]} size={[0.8, 1.1, 0.8]} onClick={ask} label={["先生に稽古を頼む", "Ask the sensei for a bout"]} />
+          {mode === "idle" && <Spot at={[kneelAt[0], G + 0.7, kneelAt[2]]} size={[0.8, 1.1, 0.8]} onClick={() => askSensei()} label={["先生に稽古を頼む", "Ask the sensei for a bout"]} />}
         </>
       )}
-      {students.map((st) => (
-        <Sparrer key={st.id} id={st.id} avatar={st.avatar} home={st.at} armed={fantasyOn} onHit={() => studentHit(st.id)} getSelfPosition={getSelfPosition} />
-      ))}
+      {students.map((st, i) =>
+        mode === "sensei" || down[i] ? (
+          <Sitter key={`${st.id}-watch`} avatar={st.avatar} position={watch[i]} rotationY={-Math.PI / 2} kneel chatter={mode === "sensei" && i === 0 ? [{ ja: "先生の足さばき、見て。", en: "Watch the sensei's footwork." }] : undefined} near={near(watch[i])} />
+        ) : (
+          <Sparrer key={st.id} id={st.id} avatar={st.avatar} body={studentBody[i]} armed={fantasyOn} onHit={(special) => studentHit(i, special)} getSelfPosition={getSelfPosition} />
+        )
+      )}
+      {mode === "idle" && <Spot at={drillMid} size={[0.6, 1.4, 0.6]} onClick={() => askStudents()} label={["門下生に試合を申し込む", "Challenge the students: both at once"]} />}
     </>
   );
 }

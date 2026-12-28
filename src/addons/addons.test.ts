@@ -736,6 +736,8 @@ describe("the mage", () => {
     const camera = new THREE.PerspectiveCamera();
     effects.update(0.5, 0.016, camera);
     expect(shown()).toBeGreaterThan(0);
+    // The star lands (its shockwave's rings), then everything fades.
+    effects.update(2, 0.016, camera);
     effects.update(5, 0.016, camera);
     expect(shown()).toBe(0);
     effects.dispose();

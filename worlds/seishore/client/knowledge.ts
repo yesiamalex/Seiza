@@ -48,14 +48,14 @@ const topics: Topic[] = [
     id: "rakugo",
     title: "Rakugo",
     answer:
-      "Rakugo is Japanese storytelling: one teller kneeling on a cushion, with only a fan and a cloth, plays every person in the story. Before the main tale they warm the room up with kobanashi, little jokes and puns. Shōfuku in Nishi-machi has a teller on most afternoons: sit on the benches and listen.",
+      "Rakugo is Japanese storytelling: one teller kneeling on a cushion, with only a fan and a cloth, plays every person in the story. Before the main tale they warm the room up with kobanashi, little jokes and puns. At Shōfuku in Nishi-machi, step inside and the teller walks on to the drum and shamisen, tells a whole story (Toki-soba, Manjū kowai, Jugemu), and the card by the stage turns to the next one.",
     asks: ["rakugo", "kobanashi", "storyteller", "yose", "comedy", "shofuku", "jokes"],
     place: PLACES.yose,
     gesture: "nod",
     mood: "happy",
     ja: {
       title: "落語",
-      answer: "落語は、座布団に正座した噺家がひとり、扇子と手ぬぐいだけで、登場人物を全部演じる日本の話芸。本題の前に、小噺(こばなし)で場を温めます。西町の「笑福」には、たいてい午後に噺家さんがいるので、ベンチに座って聞いてみて。",
+      answer: "落語は、座布団に正座した噺家がひとり、扇子と手ぬぐいだけで、登場人物を全部演じる日本の話芸。本題の前に、小噺(こばなし)で場を温めます。西町の「笑福」に入ると、出囃子で噺家さんが上がって、「時そば」「まんじゅうこわい」「寿限無」を一席ずつ。高座の横のめくりが次の演目に変わります。",
       asks: ["落語", "小噺", "噺家", "寄席", "笑福"],
     },
   },
@@ -63,13 +63,13 @@ const topics: Topic[] = [
     id: "dojo",
     title: "The dojo",
     answer:
-      "Hoshi dōjō is where people practise the sword. Bow as you step onto the tatami, take a practice sword from the rack (it needs fantasy mode on in this room), and try your cuts on the makiwara posts. It starts with a bow and ends with one.",
+      "Hoshi dōjō is where people practise the sword. Bow as you step onto the tatami, take a practice sword from the rack (it needs fantasy mode on in this room), and try your cuts on the makiwara posts. Then ask the two students for a match (they'll take you on together), or ask the sensei for a bout while the students kneel and watch. Guard when they step in. It starts with a bow and ends with one.",
     asks: ["dojo", "sword", "practice", "kendo", "martial arts", "fantasy", "katana", "makiwara"],
     place: PLACES.dojo,
     gesture: "bow",
     ja: {
       title: "道場",
-      answer: "星道場は剣の稽古をする所。畳に上がるときに一礼して、棚から稽古用の刀を取って(この部屋でファンタジーモードがオンのとき)、巻藁で打ち込んでみて。礼に始まり、礼に終わる。",
+      answer: "星道場は剣の稽古をする所。畳に上がるときに一礼して、棚から稽古用の刀を取って(この部屋でファンタジーモードがオンのとき)、巻藁で打ち込んでみて。門下生ふたりに試合を申し込めば二人がかりで、先生に頼めば門下生が正座して見守る中で稽古をつけてくれる。相手が踏み込んだら受けて。礼に始まり、礼に終わる。",
       asks: ["道場", "剣道", "稽古", "刀", "巻藁"],
     },
   },

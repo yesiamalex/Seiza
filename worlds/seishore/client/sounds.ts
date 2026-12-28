@@ -381,3 +381,71 @@ export function atmChime(distance?: number) {
   toneHit(v, { frequency: 784, duration: 0.5, gain: 0.03, type: "sine", delay: 0.3 });
 }
 
+
+/** A shamisen string plucked: a bright twang with the bachi's click, dying fast. */
+function shamisen(v: Voice, frequency: number, at: number, gain: number) {
+  toneHit(v, { frequency, duration: 0.5, gain, type: "sawtooth", delay: at, attack: 0.002 });
+  toneHit(v, { frequency: frequency * 2.005, duration: 0.22, gain: gain * 0.5, type: "triangle", delay: at, attack: 0.002 });
+  noiseHit(v, { frequency: 2400, duration: 0.03, gain: gain * 0.9, q: 1.5, delay: at });
+}
+
+/** A taiko struck: a low thump that falls in pitch, the skin's slap on top. */
+function taiko(v: Voice, at: number, gain: number) {
+  toneHit(v, { frequency: 120, sweepTo: 70, duration: 0.45, gain, type: "sine", delay: at, attack: 0.004 });
+  noiseHit(v, { frequency: 300, duration: 0.08, gain: gain * 0.6, q: 0.8, delay: at });
+}
+
+/**
+ * Debayashi: the teller's walk-on music, a shamisen phrase in the
+ * miyako-bushi scale over a taiko's beat, about three seconds of it.
+ */
+export function debayashi(distance?: number) {
+  const v = voice(0.8, distance, 14, 4.5);
+  if (!v) return;
+  // E F A B C, the scale's own half steps; a phrase that climbs and settles.
+  const E = 329.6, F = 349.2, A = 440, B = 493.9, C = 523.3;
+  const phrase: [number, number][] = [
+    [E, 0], [E, 0.18], [A, 0.36], [B, 0.54], [C, 0.9], [B, 1.08], [A, 1.26], [F, 1.62], [E, 1.8], [A, 2.16], [B, 2.34], [E * 2, 2.7],
+  ];
+  for (const [f, t] of phrase) shamisen(v, f, t, 0.035);
+  for (const t of [0, 0.72, 1.44, 1.62, 2.16, 2.7]) taiko(v, t, 0.09);
+}
+
+/** The drum that sees the audience out: a quick roll that slows to a stop. */
+export function haneDaiko(distance?: number) {
+  const v = voice(0.8, distance, 14, 3);
+  if (!v) return;
+  let t = 0;
+  for (let i = 0; i < 9; i++) {
+    taiko(v, t, 0.08 - i * 0.004);
+    t += 0.12 + i * 0.03;
+  }
+}
+
+/** The audience laughing: a few voices' "ha-ha-ha" at once, each its own pitch and pace. */
+export function laughter(distance?: number, people = 3) {
+  const v = voice(0.7, distance, 12, 2.5);
+  if (!v) return;
+  for (let p = 0; p < people; p++) {
+    const pitch = 160 + Math.random() * 140;
+    const pace = 0.13 + Math.random() * 0.05;
+    const start = Math.random() * 0.25;
+    const count = 4 + Math.floor(Math.random() * 3);
+    for (let i = 0; i < count; i++) {
+      const at = start + i * pace * (1 + i * 0.08);
+      const g = 0.03 * (1 - i / (count + 1));
+      noiseHit(v, { frequency: 1000 + Math.random() * 300, duration: 0.09, gain: g, q: 2.5, delay: at, attack: 0.01 });
+      toneHit(v, { frequency: pitch * (1 - i * 0.03), duration: 0.08, gain: g * 0.5, type: "sawtooth", delay: at, attack: 0.01 });
+    }
+  }
+}
+
+/** Applause: many hands, each clap a short burst of noise, thinning out. */
+export function applause(distance?: number) {
+  const v = voice(0.7, distance, 12, 3.2);
+  if (!v) return;
+  for (let i = 0; i < 70; i++) {
+    const at = Math.random() * 2.6 * Math.sqrt(Math.random());
+    noiseHit(v, { frequency: 1400 + Math.random() * 1600, duration: 0.025, gain: 0.03 * (1 - at / 3), q: 1.2, delay: at });
+  }
+}

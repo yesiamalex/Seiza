@@ -143,6 +143,11 @@ export const YOSE = (() => {
     teller: [(yose.x0 + yose.x1) / 2, f.z1 - 1.0] as [number, number],
     rows: [f.z0 + 2.4, f.z0 + 3.6],
     cols: [yose.x0 + 1.6, yose.x0 + 2.8, yose.x0 + 4.0, yose.x0 + 5.2],
+    /** The places (row, column) where the regulars sit: not free for visitors. */
+    taken: [
+      [1, 0],
+      [0, 2],
+    ] as [number, number][],
   };
 })();
 
@@ -279,7 +284,7 @@ export function nishiSeats(): Seat[] {
   });
   // Low benches in rows before the stage, facing it (north, +z).
   YOSE.rows.forEach((z, row) =>
-    YOSE.cols.forEach((x, col) => seats.push({ id: `seishore-nishi-yose-${row}-${col}`, position: [x, G + 0.4 - SEAT_HEIGHT, z], rotationY: Math.PI, label: "Rakugo café seat" }))
+    YOSE.cols.forEach((x, col) => YOSE.taken.some(([r, c]) => r === row && c === col) || seats.push({ id: `seishore-nishi-yose-${row}-${col}`, position: [x, G + 0.4 - SEAT_HEIGHT, z], rotationY: Math.PI, label: "Rakugo café seat" }))
   );
   return seats;
 }
