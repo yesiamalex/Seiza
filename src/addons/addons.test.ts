@@ -696,6 +696,52 @@ describe("the necromancer", () => {
   });
 });
 
+describe("the mage", () => {
+  const defender = { weapon: "sword" as const, ko: false, invulnerable: false };
+  const spell = { defender, attackerWeapon: "staff" as const, damage: 9, special: false, sinceLast: 10 };
+
+  it("hurts from range, a spell's burst reaching those round where it lands, and a falling star far off", () => {
+    const staff = WEAPON_SPECS.staff;
+    expect(acceptHit({ ...spell, distance: staff.reach + staff.splash! })).toBe(staff.damage);
+    expect(acceptHit({ ...spell, distance: staff.reach + staff.splash! + 5 })).toBe(0);
+    expect(acceptHit({ ...spell, damage: 99, distance: 3 })).toBe(staff.damage);
+    expect(acceptHit({ ...spell, distance: 3, sinceLast: staff.cooldown / 2 })).toBe(0);
+    expect(acceptHit({ ...spell, special: true, damage: 99, distance: staff.reach + 2 })).toBe(staff.special);
+    expect(isBladed("staff")).toBe(false);
+  });
+
+  it("is balanced among the rest: no more damage a second than a blade, its star no stronger than theirs", () => {
+    const staff = WEAPON_SPECS.staff;
+    expect(staff.damage / staff.cooldown).toBeLessThan(WEAPON_SPECS.sword.damage / WEAPON_SPECS.sword.cooldown);
+    expect(staff.special).toBeLessThanOrEqual(Math.max(...WEAPONS.map((w) => WEAPON_SPECS[w].special)));
+    expect(cutOf("staff", 0)).toBe("cast");
+    expect(cutOf("staff", 1)).toBe("conjure");
+    expect(heldPose("staff", { kind: "swing", n: 1, start: 0 }, 0.3).right).not.toBeNull();
+    expect(timingOf("staff", "swing").duration).toBe(timingOf("rod", "swing").duration);
+  });
+
+  it("reads a spell and a falling star's mark from the room", () => {
+    expect(parseFantasyEvent({ k: "ar", o: [0, 1, 0], d: [0, 1, -10], e: "glacio", b: 2 })).toMatchObject({ spell: true, bolt: false });
+    expect(parseFantasyEvent({ k: "mt", e: "fusion", p: [1, 0, 2] })).toEqual({ k: "mt", element: "fusion", at: [1, 0, 2] });
+    expect(parseFantasyEvent({ k: "mt", e: "nope", p: [1, 0, 2] })).toBeNull();
+    expect(parseFantasyEvent({ k: "lo", w: "staff", e: "aero", hp: 80, ko: false })).toMatchObject({ weapon: "staff" });
+  });
+
+  it("draws its spell's ring and its star's rune, and they fade away", () => {
+    const effects = new FantasyEffects();
+    const at = new THREE.Vector3(0, 0, -6);
+    effects.spell(new THREE.Vector3(0, 1.4, 0), at, "glacio", 0);
+    effects.starfall("fusion", at, 0, 1.1);
+    const shown = () => { let n = 0; effects.group.traverse((o) => { if ((o as THREE.Mesh).isMesh && o.visible && o.parent?.visible !== false && (o as THREE.Mesh).geometry?.type === "PlaneGeometry") n++; }); return n; };
+    const camera = new THREE.PerspectiveCamera();
+    effects.update(0.5, 0.016, camera);
+    expect(shown()).toBeGreaterThan(0);
+    effects.update(5, 0.016, camera);
+    expect(shown()).toBe(0);
+    effects.dispose();
+  });
+});
+
 describe("the record", () => {
   it("reads who knocked someone out, and who helped", () => {
     expect(parseFantasyEvent({ k: "ko", by: "a", as: ["b", "c"] })).toEqual({ k: "ko", by: "a", assists: ["b", "c"] });

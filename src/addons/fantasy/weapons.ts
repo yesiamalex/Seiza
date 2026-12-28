@@ -1,11 +1,13 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 
-export const WEAPONS = ["sword", "katana", "naginata", "scythe", "lightsaber", "bow", "rod"] as const;
+export const WEAPONS = ["sword", "katana", "naginata", "scythe", "lightsaber", "bow", "rod", "staff"] as const;
 export type Weapon = (typeof WEAPONS)[number];
-/** Weapons with a blade that cuts and parries where it touches; the bow and
- *  the necromancer's rod fight from range instead. */
-export const isBladed = (weapon: Weapon | null) => weapon !== null && weapon !== "bow" && weapon !== "rod";
+/** Weapons with a blade that cuts and parries where it touches; the bow,
+ *  the necromancer's rod and the mage's staff fight from range instead. */
+export const isBladed = (weapon: Weapon | null) => weapon !== null && weapon !== "bow" && weapon !== "rod" && weapon !== "staff";
+/** Whose special goes off where they aim, far off, not just ahead of them. */
+export const specialAfar = (weapon: Weapon | null) => weapon === "bow" || weapon === "staff";
 /** The long-hafted weapons, held and swung on a pole's own poses. */
 export const isPole = (weapon: Weapon) => weapon === "naginata" || weapon === "scythe";
 /**
@@ -42,6 +44,8 @@ export interface WeaponSpec {
   /** How far the tip stands out to the side of the haft, in metres: a
    *  scythe's blade, which cuts out there rather than along the shaft. */
   bladeOut?: number;
+  /** A spell's burst where it lands: everyone this near it is hit (a mage's). */
+  splash?: number;
 }
 
 /**
@@ -87,6 +91,14 @@ export const WEAPON_SPECS: Record<Weapon, WeaponSpec> = {
       "遅い魔法弾の杖、18m先まで1撃10。必殺技:アンデッド3体が起き上がって戦う(各1撃3)。ゲージはゆっくり溜まる。",
     ],
     reach: 18, damage: 10, cooldown: 1.1, targets: 1, special: 0, specialRadius: 0, otherHand: null, blade: [0, 0],
+  },
+  staff: {
+    label: ["Mage", "魔法使い"],
+    note: [
+      "A staff of spells that burst where they land: 9 to everyone within 2 m, up to 22 m off. Special: a falling star where you look, 30 in a wide circle, after a moment's warning.",
+      "着弾点で弾ける魔法の杖:22m先まで、半径2m内の全員に9。必殺技:見ている場所に流れ星が落ち、少しの予兆のあと広い範囲に30。",
+    ],
+    reach: 22, damage: 9, cooldown: 0.85, targets: 3, special: 30, specialRadius: 4.2, otherHand: null, blade: [0, 0], splash: 1.9,
   },
   bow: {
     label: ["Bow", "弓"],
@@ -388,6 +400,73 @@ export function buildWeapon(weapon: Weapon, element: Element): THREE.Group {
         [new THREE.SphereGeometry(0.11, 16, 12).translate(0, 1.06, 0)],
         element
       );
+    }
+    case "staff": {
+      // A mage's staff: a tall, gnarled shaft of pale wood wound with a
+      // silver spiral, a brass cage of four curling tines at its head, and
+      // in it a crystal of the element floating free, turning, with two
+      // thin rings of light circling it (FantasyLayer turns them: "spin").
+      const shaft = new THREE.CylinderGeometry(0.016, 0.021, 1.34, 8, 12).translate(0, 0.21, 0);
+      // Gnarled: the shaft bent a little this way and that along its length.
+      const pos = shaft.attributes.position;
+      for (let i = 0; i < pos.count; i++) {
+        const y = pos.getY(i);
+        pos.setX(i, pos.getX(i) + 0.008 * Math.sin(y * 7.3) + 0.004 * Math.sin(y * 19));
+        pos.setZ(i, pos.getZ(i) + 0.007 * Math.cos(y * 5.1));
+      }
+      shaft.computeVertexNormals();
+      const spiral = new THREE.TubeGeometry(
+        new THREE.CatmullRomCurve3(Array.from({ length: 40 }, (_, k) => {
+          const y = -0.3 + (k / 39) * 1.12;
+          const a = k * 0.62;
+          return new THREE.Vector3(Math.cos(a) * 0.021 + 0.008 * Math.sin(y * 7.3), y, Math.sin(a) * 0.021 + 0.007 * Math.cos(y * 5.1));
+        })),
+        120, 0.0032, 4, false
+      );
+      const tines = [0, 1, 2, 3].map((i) => {
+        const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
+        const curve = new THREE.CatmullRomCurve3([
+          new THREE.Vector3(0, 0.86, 0),
+          new THREE.Vector3(Math.cos(a) * 0.07, 0.92, Math.sin(a) * 0.07),
+          new THREE.Vector3(Math.cos(a) * 0.085, 1.02, Math.sin(a) * 0.085),
+          new THREE.Vector3(Math.cos(a) * 0.05, 1.11, Math.sin(a) * 0.05),
+          new THREE.Vector3(Math.cos(a) * 0.02, 1.13, Math.sin(a) * 0.02),
+        ]);
+        return new THREE.TubeGeometry(curve, 14, 0.0055, 5, false);
+      });
+      const color = new THREE.Color(ELEMENT_COLORS[element]);
+      const out = withGlow(
+        group([
+          [[shaft], new THREE.MeshStandardMaterial({ color: "#c9b28c", roughness: 0.7 })],
+          [[spiral], new THREE.MeshStandardMaterial({ color: "#dfe4ea", metalness: 0.5, roughness: 0.3 })],
+          [[...tines, rod(0.026, 0.82, 0.88, 10), new THREE.TorusGeometry(0.024, 0.006, 6, 14).rotateX(Math.PI / 2).translate(0, -0.06, 0), rod(0.024, -0.5, -0.44, 8), new THREE.ConeGeometry(0.024, 0.06, 8).rotateX(Math.PI).translate(0, -0.53, 0)], gold()],
+          [[...wrapBands(-0.1, 0.1, 0.023, 4)], new THREE.MeshStandardMaterial({ color: "#3b2a4e", roughness: 0.85 })],
+        ]),
+        [new THREE.SphereGeometry(0.1, 16, 12).translate(0, 1.0, 0)],
+        element
+      );
+      // The crystal, floating in the cage: a long eight-sided gem, bright
+      // at its heart, and a soft glow round it.
+      const heart = new THREE.Group();
+      heart.position.y = 1.0;
+      const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.042, 0).scale(0.8, 1.45, 0.8), new THREE.MeshBasicMaterial({ color: new THREE.Color("#ffffff").lerp(color, 0.55), toneMapped: false }));
+      const facets = new THREE.Mesh(new THREE.OctahedronGeometry(0.05, 0).scale(0.8, 1.45, 0.8), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.35, wireframe: true, toneMapped: false, depthWrite: false }));
+      heart.add(gem, facets);
+      const rings = [0, 1].map((i) => {
+        const ring = new THREE.Mesh(
+          new THREE.TorusGeometry(0.075 + i * 0.018, 0.0028, 4, 40),
+          new THREE.MeshBasicMaterial({ color: color.clone().lerp(new THREE.Color("#ffffff"), 0.3), transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false })
+        );
+        ring.rotation.set(i ? 1.1 : -0.5, 0, i ? 0.4 : -0.7);
+        const holder = new THREE.Group();
+        holder.add(ring);
+        heart.add(holder);
+        return holder;
+      });
+      heart.traverse((o) => (o.userData.navIgnore = true));
+      out.add(heart);
+      out.userData.spin = { gem: heart, rings };
+      return out;
     }
     case "bow": {
       // Limbs bend away from the archer (+x is where the fingers point,

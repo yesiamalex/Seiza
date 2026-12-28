@@ -17,6 +17,14 @@ export function playSwing(weapon: Weapon, distance?: number) {
     toneHit(v, { frequency: 1480, duration: 0.3, gain: 0.05, type: "triangle", delay: 0.06 });
     return;
   }
+  if (weapon === "staff") {
+    // A spell let go: a soft whoosh under a quick run of bell-like notes
+    // climbing a fifth, glassy, as from the crystal.
+    noiseHit(v, { frequency: 1400, sweepTo: 4200, duration: 0.3, gain: 0.18, q: 1.8, attack: 0.03 });
+    toneHit(v, { frequency: 440, sweepTo: 660, duration: 0.25, gain: 0.08, type: "sine", attack: 0.02 });
+    [1318.5, 1760, 1975.5, 2637].forEach((frequency, i) => toneHit(v, { frequency, duration: 0.5 - i * 0.06, gain: 0.05, type: "sine", delay: i * 0.045 }));
+    return;
+  }
   if (weapon === "bow") {
     // The string's release: a low twang and a quick hiss.
     toneHit(v, { frequency: 110, sweepTo: 70, duration: 0.22, gain: 0.35, type: "triangle" });
@@ -34,10 +42,24 @@ export function playHit(weapon: Weapon | null, distance?: number) {
   noiseHit(v, { frequency: 900, sweepTo: 300, duration: 0.12, gain: 0.7, q: 0.7 });
   toneHit(v, { frequency: 90, sweepTo: 50, duration: 0.14, gain: 0.55 });
   if (weapon === "lightsaber") noiseHit(v, { frequency: 4500, duration: 0.18, gain: 0.35, type: "highpass" });
-  else if (weapon !== "bow") {
+  else if (weapon === "staff") {
+    // A spell bursting: a bright, hollow pop and a shimmer, no steel.
+    toneHit(v, { frequency: 1250, sweepTo: 520, duration: 0.22, gain: 0.12, type: "triangle" });
+    noiseHit(v, { frequency: 6000, sweepTo: 2500, duration: 0.3, gain: 0.12, q: 2, delay: 0.02 });
+  } else if (weapon !== "bow") {
     toneHit(v, { frequency: 2350, duration: 0.35, gain: 0.08, type: "triangle", delay: 0.01 });
     toneHit(v, { frequency: 3510, duration: 0.25, gain: 0.05, type: "triangle", delay: 0.01 });
   }
+}
+
+/** A mage's falling star on its way: a high whistle falling over `seconds`
+ *  as it comes down, airy, louder as it nears; the blast is playSpecial's. */
+export function playStarfall(seconds: number, distance?: number) {
+  const v = voice(0.8, distance, 40, seconds + 0.3);
+  if (!v) return;
+  toneHit(v, { frequency: 2600, sweepTo: 700, duration: seconds, gain: 0.07, type: "sine", attack: seconds * 0.6 });
+  toneHit(v, { frequency: 2606, sweepTo: 704, duration: seconds, gain: 0.035, type: "triangle", attack: seconds * 0.6 });
+  noiseHit(v, { frequency: 5000, sweepTo: 1200, duration: seconds, gain: 0.16, q: 1.2, attack: seconds * 0.8 });
 }
 
 /** Blade meeting blade: a bright ring over a short scrape. */

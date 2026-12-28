@@ -49,7 +49,7 @@ import { BLADE_CONTACT, bodyCapsule, segmentDistance, sweep, type Capsule, type 
 import { FantasyEffects, Trail } from "./effects";
 import { Pack } from "./undead";
 import { bodyPose, bowDraw, heldPose, KNOCKED_OUT, timingOf, type Action, type ActionKind, type HeldPose } from "./poses";
-import { playCharged, playClash, playHit, playKnockedOut, playSpecial, playSpecialCharge, playSwing } from "./sounds";
+import { playCharged, playClash, playHit, playKnockedOut, playSpecial, playSpecialCharge, playStarfall, playSwing } from "./sounds";
 import { buzz } from "../../xr/controls";
 import { WristStatus } from "./WristStatus";
 import { buildWeapon, ELEMENT_COLORS, elementPulse, isBladed, MAX_HP, SABER_HALO, setBowString, weaponGlow, WEAPON_SPECS, type Element, type Weapon } from "./weapons";
@@ -178,6 +178,9 @@ const SPECIAL_FACES: Record<Element, FaceCue> = {
   nen: { relaxed: 0.45, blink: 0.4 },
 };
 const ARROW_RANGE = 40;
+/** From a mage's star being marked to its landing, seconds: long enough to see it coming and step clear. */
+const STARFALL_SECONDS = 1.1;
+const segment = new THREE.Line3();
 /** How far each element's special carries you forward: Havoc lunges into
  *  its plunge, Electro and Glacio hold their ground. */
 const SPECIAL_STEP: Record<Element, number> = { spectro: 0.2, havoc: 0.6, aero: 0.12, electro: 0, fusion: 0.3, glacio: 0.08, uzu: 0.35, nen: 0 };
@@ -537,6 +540,89 @@ export function FantasyLayer({ selfId, players, getSelfPosition, editMode, selfS
     );
   };
 
+  /** Everyone a spell bursting at `at` catches: whoever it struck (`first`),
+   *  then the nearest others within its splash, as many as a staff catches. */
+  const splashed = (at: THREE.Vector3, first: string | null) => {
+    const { splash = 0, targets: most } = WEAPON_SPECS.staff;
+    const caught: { id: string; d: number }[] = [];
+    for (const t of targets()) {
+      if (t.id === first) continue;
+      bodyCapsule(t.feet, t.eye, capsule);
+      const d = segment.set(capsule.a, capsule.b).closestPointToPoint(at, true, v3).distanceTo(at) - capsule.radius;
+      if (d <= splash) caught.push({ id: t.id, d });
+    }
+    caught.sort((a, b) => a.d - b.d);
+    return [...(first ? [first] : []), ...caught.map((c) => c.id)].slice(0, most);
+  };
+
+  /** A mage's spell: an orb flying where this visitor looks, bursting on
+   *  the first armed body (or guarding blade, which stops it) it reaches,
+   *  or at the end of its range, and hurting everyone round the burst. */
+  const spellCast = (element: Element) => {
+    const me = bodyOf(LOCAL_AVATAR);
+    if (!me) return;
+    const origin = me.chest.clone().addScaledVector(me.face, 0.65).setY(me.chest.y + 0.2);
+    const aim = camera.getWorldDirection(new THREE.Vector3());
+    if (aim.y < -0.35) aim.setY(-0.35).normalize();
+    const far = origin.clone().addScaledVector(aim, WEAPON_SPECS.staff.reach);
+    // Down at the ground on the way, it bursts there.
+    for (let t = 1; t <= WEAPON_SPECS.staff.reach; t += 0.5) {
+      const p = v1.copy(origin).addScaledVector(aim, t);
+      if (p.y <= floorAt(p.x, p.z)) {
+        far.copy(p).setY(floorAt(p.x, p.z) + 0.05);
+        break;
+      }
+    }
+    sendAddonEvent("fantasy", { k: "ar", o: round(origin), d: round(far), e: element, b: 2 });
+    let landing: ReturnType<typeof arrowMeets> = null;
+    effects.spell(
+      origin,
+      far,
+      element,
+      seconds(),
+      (landed) => {
+        if (landing?.block) blocked(landing.id, landed.clone(), "staff");
+        else hit(splashed(landed, landing?.id ?? null), WEAPON_SPECS.staff.damage, false, "staff");
+      },
+      (a, b) => (landing = arrowMeets(a, b, ""))?.at ?? null
+    );
+  };
+
+  /** Where this visitor is looking on the ground, within `reach` of them:
+   *  the first place their gaze meets the floor, else that far ahead. */
+  const lookedAtGround = (reach: number) => {
+    const me = bodyOf(LOCAL_AVATAR);
+    if (!me) return null;
+    const eye = camera.getWorldPosition(new THREE.Vector3());
+    const aim = camera.getWorldDirection(new THREE.Vector3());
+    const at = me.feet.clone().addScaledVector(me.face, Math.min(reach, 10));
+    for (let t = 0.5; t <= reach + 8; t += 0.4) {
+      const p = v1.copy(eye).addScaledVector(aim, t);
+      if (p.y <= floorAt(p.x, p.z)) {
+        at.copy(p);
+        break;
+      }
+    }
+    // No further than its reach from the caster.
+    const off = Math.hypot(at.x - me.feet.x, at.z - me.feet.z);
+    if (off > reach) at.set(me.feet.x + ((at.x - me.feet.x) * reach) / off, 0, me.feet.z + ((at.z - me.feet.z) * reach) / off);
+    at.y = floorAt(at.x, at.z);
+    return at;
+  };
+
+  /** A mage's special: a rune circle where they look, and a moment later a
+   *  falling star onto it, bursting over the whole circle. */
+  const starfall = (element: Element) => {
+    const at = lookedAtGround(WEAPON_SPECS.staff.reach);
+    if (!at) return;
+    trophyEvent("fantasy.starfall");
+    sendAddonEvent("fantasy", { k: "mt", e: element, p: round(at) });
+    playStarfall(STARFALL_SECONDS, distanceTo(at));
+    effects.starfall(element, at, seconds(), STARFALL_SECONDS, () => {
+      if (fantasy.get().weapon === "staff") blast(element, at, "staff");
+    });
+  };
+
   /** A necromancer's special: three undead rise in front of them. */
   const summon = (element: Element) => {
     const me = bodyOf(LOCAL_AVATAR);
@@ -580,7 +666,7 @@ export function FantasyLayer({ selfId, players, getSelfPosition, editMode, selfS
     if (!action) return;
     const timing = timingOf(weapon, action.kind);
     const impact = timing.duration * timing.impact * 1000;
-    if (weapon !== "bow") setTimeout(() => playSwing(weapon), impact * (weapon === "rod" ? 0.9 : 0.45));
+    if (weapon !== "bow") setTimeout(() => playSwing(weapon), impact * (isBladed(weapon) ? 0.45 : 0.9));
     // The body goes with the blow: a step in on a cut, a long lunge on a
     // blade's special, a step back off a bow's.
     const at = (share: number) => timing.duration * share;
@@ -590,7 +676,7 @@ export function FantasyLayer({ selfId, players, getSelfPosition, editMode, selfS
     }
     if (weapon === "bow") {
       if (action.kind === "special") step(-0.18, 0.15, at(timing.impact));
-    } else if (weapon === "rod") {
+    } else if (weapon === "rod" || weapon === "staff") {
       if (action.kind === "swing") step(0.06, 0.12, at(0.4));
     } else if (action.kind === "special") step(SPECIAL_STEP[element], 0.22, at(0.26));
     else step(action.n === 0 ? 0.16 : 0.1, 0.16, at(0.3));
@@ -602,6 +688,9 @@ export function FantasyLayer({ selfId, players, getSelfPosition, editMode, selfS
       else if (weapon === "rod") {
         if (action.kind === "special") summon(element);
         else cast(element);
+      } else if (weapon === "staff") {
+        if (action.kind === "special") starfall(element);
+        else spellCast(element);
       } else slam(weapon, element);
     }, impact);
   };
@@ -731,6 +820,15 @@ export function FantasyLayer({ selfId, players, getSelfPosition, editMode, selfS
           case "ko":
             scoreKnockout(event.by, event.assists, selfIdRef.current);
             break;
+          case "mt": {
+            // Their falling star: its mark, and the star coming down on it
+            // (the blast itself comes as their "fx").
+            const at = new THREE.Vector3(...event.at);
+            if (body && at.distanceTo(body.feet) > WEAPON_SPECS.staff.reach + 10) return;
+            effects.starfall(event.element, at, seconds(), STARFALL_SECONDS);
+            playStarfall(STARFALL_SECONDS, distanceTo(at));
+            break;
+          }
           case "un": {
             // Someone's undead: risen, moved, or gone.
             let pack = packs.get(from);
@@ -758,6 +856,11 @@ export function FantasyLayer({ selfId, players, getSelfPosition, editMode, selfS
             const from3 = new THREE.Vector3(...event.from);
             const to3 = new THREE.Vector3(...event.to);
             if (from3.distanceTo(to3) > ARROW_RANGE + 2) return;
+            if (event.spell && event.element) {
+              effects.spell(from3, to3, event.element, seconds(), undefined, (a, b) => arrowMeets(a, b, from)?.at ?? null);
+              playSwing("staff", distanceTo(from3));
+              break;
+            }
             if (event.bolt && event.element) {
               effects.bolt(from3, to3, event.element, seconds(), undefined, (a, b) => arrowMeets(a, b, from)?.at ?? null);
               playSwing("rod", distanceTo(from3));
@@ -985,6 +1088,13 @@ export function FantasyLayer({ selfId, players, getSelfPosition, editMode, selfS
         settled.right.share = settled.left.share = 0;
       }
 
+      // A staff's crystal turns in its cage, its rings circling it.
+      const spin = holder.prop?.userData.spin as { gem: THREE.Object3D; rings: THREE.Object3D[] } | undefined;
+      if (spin) {
+        spin.gem.rotation.y = now * 1.1 + holder.seed;
+        spin.gem.position.y = 1.0 + 0.012 * Math.sin(now * 2.2 + holder.seed);
+        spin.rings.forEach((ring, i) => (ring.rotation.y = now * (i ? -2.3 : 1.7)));
+      }
       // The bow's string follows the drawing hand back, with an arrow on it,
       // and snaps forward when the arrow goes.
       if (held === "bow" && holder.prop) {
@@ -1121,8 +1231,8 @@ export function FantasyLayer({ selfId, players, getSelfPosition, editMode, selfS
         } else if (squeeze <= TRIGGER_RELEASE) trigger.current.held = false;
       }
     }
-    // VR: the trigger casts a rod's bolt (primed, the special).
-    if (inVr && me.weapon === "rod" && !me.ko && !editMode) {
+    // VR: the trigger casts a rod's bolt or a staff's spell (primed, the special).
+    if (inVr && (me.weapon === "rod" || me.weapon === "staff") && !me.ko && !editMode) {
       const squeeze = sample!.pose.right?.curl[0] ?? 0;
       if (squeeze >= TRIGGER_FIRE && !trigger.current.held) {
         trigger.current.held = true;

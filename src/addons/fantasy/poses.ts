@@ -46,7 +46,7 @@ const POLE_REST: Key = { at: 0, pos: [0.2, 0.6, -0.12], blade: [0.04, 0.98, -0.1
 
 /** The cuts a blade can make. Each weapon strings some of them into its
  *  own combo (SWING_SETS), so no two weapons fight alike. */
-export type Cut = "diagonal" | "backhand" | "thrust" | "rising" | "overhead" | "cast";
+export type Cut = "diagonal" | "backhand" | "thrust" | "rising" | "overhead" | "cast" | "conjure";
 
 const CUTS: Record<Cut, Key[]> = {
   // High right to low left.
@@ -93,6 +93,16 @@ const CUTS: Record<Cut, Key[]> = {
     { at: 0.72, pos: [0.16, 0.78, -0.4], blade: [0.12, 0.3, -0.946], fingers: [0, -0.946, -0.3] },
     { ...GUARD, at: 1 },
   ],
+  // A mage's second spell: the staff swept up high at the right, its
+  // crystal over the head, then brought down and out at the target,
+  // tipped up, and held while the spell goes.
+  conjure: [
+    GUARD,
+    { at: 0.3, pos: [0.3, 1.08, -0.12], blade: [0.12, 0.98, 0.12], fingers: [0, -0.12, -0.99] },
+    { at: 0.52, pos: [0.14, 0.84, -0.46], blade: [0.08, 0.42, -0.9], fingers: [0, -0.9, -0.42] },
+    { at: 0.74, pos: [0.14, 0.83, -0.44], blade: [0.08, 0.4, -0.91], fingers: [0, -0.91, -0.4] },
+    { ...GUARD, at: 1 },
+  ],
   // Straight down from overhead.
   overhead: [
     GUARD,
@@ -115,6 +125,7 @@ export const SWING_SETS: Record<Exclude<Weapon, "bow">, Cut[]> = {
   naginata: ["backhand", "diagonal", "overhead"],
   scythe: ["diagonal", "backhand", "overhead"],
   rod: ["cast"],
+  staff: ["cast", "conjure"],
   lightsaber: ["diagonal", "backhand", "rising", "thrust"],
 };
 
@@ -136,8 +147,8 @@ export function cutOf(weapon: Exclude<Weapon, "bow">, n: number): Cut {
 const PARRY: Key = { at: 0, pos: [0.14, 0.82, -0.3], blade: [-0.96, 0.25, -0.1], fingers: [0.1, 0, -1] };
 // A naginata's: the shaft across the chest, blade out to the right.
 const POLE_PARRY: Key = { at: 0, pos: [0.16, 0.84, -0.3], blade: [0.96, 0.25, -0.12], fingers: [0, 0, -1] };
-/** Weapons that rest upright at the side: the long hafts, and the rod. */
-const upright = (weapon: Weapon) => isPole(weapon) || weapon === "rod";
+/** Weapons that rest upright at the side: the long hafts, the rod and the staff. */
+const upright = (weapon: Weapon) => isPole(weapon) || weapon === "rod" || weapon === "staff";
 const restOf = (weapon: Weapon) => (upright(weapon) ? POLE_REST : GUARD);
 const parryOf = (weapon: Weapon) => (upright(weapon) ? POLE_PARRY : PARRY);
 
@@ -195,7 +206,7 @@ const CAST_TIMING = { duration: 0.6, impact: 0.5, trail: [0, 0] as [number, numb
 
 export function timingOf(weapon: Weapon, kind: ActionKind) {
   if (weapon === "bow") return kind === "special" ? BOW_SPECIAL_TIMING : TIMING.shoot;
-  if (weapon === "rod" && kind === "swing") return CAST_TIMING;
+  if ((weapon === "rod" || weapon === "staff") && kind === "swing") return CAST_TIMING;
   return TIMING[kind];
 }
 
@@ -401,6 +412,14 @@ const CUT_BODY: Record<Cut, BodyKey[]> = {
     bodyKey(0.28, { twist: 0.15, lean: -0.06, drop: 0.02, left: [-0.015, -0.07, 0], right: [0.02, 0.08, 0] }),
     bodyKey(0.5, { twist: -0.05, lean: 0.14, drop: 0.04, shiftZ: -0.04, left: [-0.02, -0.13, 0], right: [0.02, 0.07, 0] }),
     bodyKey(0.72, { twist: -0.05, lean: 0.12, drop: 0.04, shiftZ: -0.04, left: [-0.02, -0.13, 0], right: [0.02, 0.07, 0] }),
+    stance(1),
+  ],
+  // Up on the toes as the staff goes up, then leaning into the spell.
+  conjure: [
+    stance(0),
+    bodyKey(0.3, { twist: 0.2, lean: -0.1, drop: -0.01, shiftZ: 0.02, left: [-0.015, -0.07, 0], right: [0.02, 0.08, 0] }),
+    bodyKey(0.52, { twist: -0.06, lean: 0.17, drop: 0.05, shiftZ: -0.05, left: [-0.02, -0.15, 0], right: [0.02, 0.07, 0] }),
+    bodyKey(0.74, { twist: -0.06, lean: 0.15, drop: 0.05, shiftZ: -0.05, left: [-0.02, -0.15, 0], right: [0.02, 0.07, 0] }),
     stance(1),
   ],
   // Up tall with the blade overhead, then a short step and drop into it.

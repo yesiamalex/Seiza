@@ -1,7 +1,7 @@
 import { createStore } from "../store";
 import { oneOf, readNumber, readString, readVector, sendAddonEvent, type AddonEvent } from "../bus";
 import { COMBO_CYCLE, type Action, type ActionKind } from "./poses";
-import { ELEMENTS, isBladed, MAX_HP, WEAPONS, WEAPON_SPECS, type Element, type Weapon } from "./weapons";
+import { ELEMENTS, isBladed, MAX_HP, specialAfar, WEAPONS, WEAPON_SPECS, type Element, type Weapon } from "./weapons";
 import { ASSIST_SECONDS, comboReached, tally } from "./record";
 
 /**
@@ -95,7 +95,7 @@ const METER_PER_SECOND = 2.5;
  * bow, hard to land). Waiting for the meter to fill by itself takes forty
  * seconds, so it's fighting well that brings the special.
  */
-export const METER_PER_HIT: Record<Weapon, number> = { sword: 22, katana: 30, naginata: 24, scythe: 28, lightsaber: 16, bow: 32, rod: 14 };
+export const METER_PER_HIT: Record<Weapon, number> = { sword: 22, katana: 30, naginata: 24, scythe: 28, lightsaber: 16, bow: 32, rod: 14, staff: 20 };
 /** The necromancer's meter fills slowest, by itself and by hits: three
  *  undead fighting for nine seconds is a lot to have often. */
 const METER_PER_SECOND_ROD = 1.1;
@@ -152,8 +152,9 @@ export function acceptHit(input: {
   const spec = WEAPON_SPECS[attackerWeapon];
   if (sinceLast < (special ? MIN_HIT_GAP.special : Math.max(MIN_HIT_GAP.normal, spec.cooldown * 0.8))) return 0;
   // A special's blast is centred ahead of the attacker (or where the arrow
-  // lands), so it reaches as far as that plus its radius.
-  const reach = special ? (attackerWeapon === "bow" ? spec.reach : BLAST_AHEAD) + spec.specialRadius + 2.5 : spec.reach + 2.5;
+  // lands, or the mage's star falls), so it reaches as far as that plus its
+  // radius; a mage's spell bursts where it lands, catching those round it.
+  const reach = special ? (specialAfar(attackerWeapon) ? spec.reach : BLAST_AHEAD) + spec.specialRadius + 2.5 : spec.reach + (spec.splash ?? 0) + 2.5;
   if (!(distance <= reach)) return 0;
   const most = special ? spec.special : spec.damage;
   return Math.max(0, Math.min(most, Math.round(damage)));
@@ -343,7 +344,8 @@ export type FantasyEvent =
   | { k: "hit"; targets: string[]; damage: number; special: boolean; undead: boolean }
   | { k: "un"; at: [number, number][]; element: Element }
   | { k: "fx"; element: Element; at: [number, number, number] }
-  | { k: "ar"; from: [number, number, number]; to: [number, number, number]; element: Element | null; bolt: boolean }
+  | { k: "ar"; from: [number, number, number]; to: [number, number, number]; element: Element | null; bolt: boolean; spell: boolean }
+  | { k: "mt"; element: Element; at: [number, number, number] }
   | { k: "ko"; by: string; assists: string[] };
 
 /** Reads an event from another browser, or null if it isn't one. */
@@ -403,7 +405,13 @@ export function parseFantasyEvent(data: AddonEvent): FantasyEvent | null {
       const from = readVector(data.o);
       const to = readVector(data.d);
       const element = data.e === undefined ? null : oneOf(data.e, ELEMENTS);
-      return from && to ? { k: "ar", from, to, element, bolt: data.b === 1 } : null;
+      return from && to ? { k: "ar", from, to, element, bolt: data.b === 1, spell: data.b === 2 } : null;
+    }
+    case "mt": {
+      // A mage's falling star, marked where it will fall.
+      const element = oneOf(data.e, ELEMENTS);
+      const at = readVector(data.p);
+      return element && at ? { k: "mt", element, at } : null;
     }
   }
   return null;

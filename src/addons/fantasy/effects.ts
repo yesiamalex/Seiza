@@ -1044,15 +1044,16 @@ class Arrows {
   }
   private bolts: Flight[] = [];
 
-  /** A rod's bolt, in its element's colour. */
-  fireBolt(from: THREE.Vector3, to: THREE.Vector3, element: Element, time: number, onLanded: (at: THREE.Vector3) => void, meets: ArrowTest | null) {
+  /** A rod's bolt, in its element's colour (a mage's spell is quicker,
+   *  and a falling star quicker still). */
+  fireBolt(from: THREE.Vector3, to: THREE.Vector3, element: Element, time: number, onLanded: (at: THREE.Vector3) => void, meets: ArrowTest | null, speed = BOLT_SPEED) {
     const f = this.bolts.find((b) => !b.live) ?? this.bolts[0];
     const color = new THREE.Color(ELEMENT_COLORS[element]);
     f.mesh.traverse((o) => {
       const m = (o as THREE.Mesh).material as THREE.MeshBasicMaterial | undefined;
       if (m?.userData.tint) m.color.copy(color).lerp(new THREE.Color("#ffffff"), m.userData.tint as number);
     });
-    this.launch(f, from, to, time, onLanded, meets, from.distanceTo(to) / BOLT_SPEED);
+    this.launch(f, from, to, time, onLanded, meets, from.distanceTo(to) / speed);
   }
 
   fire(from: THREE.Vector3, to: THREE.Vector3, element: Element | null, time: number, onLanded: (at: THREE.Vector3) => void, meets: ArrowTest | null) {
@@ -1115,6 +1116,179 @@ class Arrows {
   }
 }
 
+// --- a mage's rings -------------------------------------------------------------------------
+
+/** A mage's spell, quicker than a rod's bolt; its falling star quicker still. */
+export const SPELL_SPEED = 19;
+const STAR_SPEED = 46;
+/** Where a falling star comes from, over the place it falls. */
+const STAR_FROM = new THREE.Vector3(-5, 22, -3);
+/** A spell's burst: how wide its ring grows, metres, and how long it lasts. */
+const SPELL_RING = { radius: 2.0, seconds: 0.45 };
+const STARFALL_RUNE = { radius: 4.2, seconds: 0 };
+
+let runeMap: THREE.CanvasTexture | null = null;
+/** A magic circle: rings, a band of runes between them, a star inside. */
+function runeTexture(): THREE.Texture | null {
+  if (runeMap || typeof document === "undefined") return runeMap;
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 256;
+  const ctx = canvas.getContext("2d")!;
+  ctx.translate(128, 128);
+  ctx.strokeStyle = "#ffffff";
+  ctx.fillStyle = "#ffffff";
+  ctx.shadowColor = "#ffffff";
+  ctx.shadowBlur = 4;
+  for (const [r, w] of [[124, 3], [116, 1.5], [88, 1.5], [80, 3]]) {
+    ctx.lineWidth = w;
+    ctx.beginPath();
+    ctx.arc(0, 0, r, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  // The runes: little made-up glyphs of strokes, round the band.
+  let seed = 7;
+  const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  ctx.lineWidth = 2;
+  for (let k = 0; k < 22; k++) {
+    ctx.save();
+    ctx.rotate((k / 22) * Math.PI * 2);
+    ctx.translate(0, -102);
+    ctx.beginPath();
+    for (let j = 0; j < 3; j++) {
+      const x = (random() - 0.5) * 10;
+      const y = (random() - 0.5) * 12;
+      ctx.moveTo(x, y);
+      ctx.lineTo(x + (random() - 0.5) * 12, y + (random() - 0.5) * 12);
+    }
+    ctx.stroke();
+    if (random() < 0.5) {
+      ctx.beginPath();
+      ctx.arc(0, 0, 2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+  // A seven-pointed star, drawn in one line, and a ring at its heart.
+  ctx.lineWidth = 2.2;
+  ctx.beginPath();
+  for (let k = 0; k <= 7; k++) {
+    const a = ((k * 3) / 7) * Math.PI * 2 - Math.PI / 2;
+    ctx[k ? "lineTo" : "moveTo"](Math.cos(a) * 78, Math.sin(a) * 78);
+  }
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(0, 0, 26, 0, Math.PI * 2);
+  ctx.stroke();
+  runeMap = new THREE.CanvasTexture(canvas);
+  runeMap.colorSpace = THREE.SRGBColorSpace;
+  return runeMap;
+}
+
+let ringMap: THREE.CanvasTexture | null = null;
+/** A soft ring, bright at its edge, fading in toward the middle. */
+function ringTexture(): THREE.Texture | null {
+  if (ringMap || typeof document === "undefined") return ringMap;
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 128;
+  const ctx = canvas.getContext("2d")!;
+  const g = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
+  g.addColorStop(0, "rgba(255,255,255,0)");
+  g.addColorStop(0.6, "rgba(255,255,255,0.12)");
+  g.addColorStop(0.88, "rgba(255,255,255,1)");
+  g.addColorStop(1, "rgba(255,255,255,0)");
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 128, 128);
+  ringMap = new THREE.CanvasTexture(canvas);
+  return ringMap;
+}
+
+interface RingSlot {
+  mesh: THREE.Mesh;
+  material: THREE.MeshBasicMaterial;
+  start: number;
+  /** How long it grows and fades (a spell's ring), or 0. */
+  seconds: number;
+  /** How long a rune holds before its star falls. */
+  hold: number;
+  radius: number;
+  rune: boolean;
+}
+
+/** Flat rings of light on the ground: a spell's burst, a falling star's mark. */
+class Rings {
+  readonly group = new THREE.Group();
+  private slots: RingSlot[] = [];
+
+  constructor() {
+    const geometry = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2);
+    for (let i = 0; i < 8; i++) {
+      const rune = i < 3;
+      const material = additive("#ffffff", { map: rune ? runeTexture() : ringTexture(), opacity: 0, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+      const mesh = new THREE.Mesh(geometry, material);
+      mesh.visible = false;
+      mesh.renderOrder = 3;
+      mesh.userData.navIgnore = true;
+      mesh.raycast = () => {};
+      this.group.add(mesh);
+      this.slots.push({ mesh, material, start: 0, seconds: 0, hold: 0, radius: 1, rune });
+    }
+  }
+
+  private take(rune: boolean) {
+    const free = this.slots.filter((s) => s.rune === rune);
+    return free.find((s) => !s.mesh.visible) ?? free.reduce((a, b) => (a.start < b.start ? a : b));
+  }
+
+  ring(at: THREE.Vector3, color: string, o: { radius: number; seconds: number }, time: number) {
+    const s = this.take(false);
+    Object.assign(s, { start: time, seconds: o.seconds, hold: 0, radius: o.radius });
+    s.material.color.set(color);
+    s.mesh.position.copy(at).setY(at.y + 0.05);
+    s.mesh.visible = true;
+  }
+
+  rune(at: THREE.Vector3, color: string, o: { radius: number }, time: number, hold: number) {
+    const s = this.take(true);
+    Object.assign(s, { start: time, seconds: 0, hold, radius: o.radius });
+    s.material.color.set(color);
+    s.mesh.position.copy(at).setY(at.y + 0.04);
+    s.mesh.visible = true;
+  }
+
+  update(time: number) {
+    for (const s of this.slots) {
+      if (!s.mesh.visible) continue;
+      const t = time - s.start;
+      if (s.rune) {
+        // Drawn out from the middle, turning, brightening as the star
+        // comes; a flash as it lands, then it fades away.
+        const after = t - s.hold;
+        if (after > 0.7) {
+          s.mesh.visible = false;
+          continue;
+        }
+        const grow = Math.min(1, t / 0.35);
+        s.mesh.scale.setScalar(s.radius * (1 - Math.pow(1 - grow, 3)) * (after > 0 ? 1 + after * 0.25 : 1));
+        s.mesh.rotation.y = t * 0.9;
+        s.material.opacity = after > 0 ? 1.4 * (1 - after / 0.7) : 0.35 + 0.55 * Math.min(1, t / Math.max(0.1, s.hold)) + 0.1 * Math.sin(t * 18);
+      } else {
+        const k = t / s.seconds;
+        if (k >= 1) {
+          s.mesh.visible = false;
+          continue;
+        }
+        s.mesh.scale.setScalar(s.radius * (0.25 + 0.75 * (1 - Math.pow(1 - k, 2))));
+        s.material.opacity = 1.2 * (1 - k);
+      }
+    }
+  }
+
+  dispose() {
+    for (const s of this.slots) s.material.dispose();
+    this.slots[0]?.mesh.geometry.dispose();
+  }
+}
+
 // --- the whole set ------------------------------------------------------------------------
 
 /**
@@ -1140,11 +1314,13 @@ export class FantasyEffects {
   private sparks = new Sparks();
   private bursts = [new Burst(), new Burst(), new Burst(), new Burst()];
   private arrows = new Arrows();
+  private rings = new Rings();
   private scratch = new THREE.Color();
+  private trailing = new THREE.Vector3();
 
   constructor() {
     this.group.name = "seiza-fantasy-effects";
-    this.group.add(this.sparks.points, this.arrows.group, ...this.bursts.map((b) => b.group));
+    this.group.add(this.sparks.points, this.arrows.group, this.rings.group, ...this.bursts.map((b) => b.group));
   }
 
   sparksAt(at: THREE.Vector3, color: string, count = 14, speed = 3) {
@@ -1180,7 +1356,49 @@ export class FantasyEffects {
     this.arrows.fireBolt(from, to, element, time, onLanded, meets);
   }
 
+  /** A mage's spell: an orb quicker than a rod's bolt, trailing sparkles,
+   *  that bursts in a ring of light where it lands. */
+  spell(from: THREE.Vector3, to: THREE.Vector3, element: Element, time: number, onLanded: (at: THREE.Vector3) => void = () => {}, meets: ArrowTest | null = null) {
+    const color = ELEMENT_COLORS[element];
+    let last = time;
+    const sparkle = this.trailing;
+    this.arrows.fireBolt(
+      from,
+      to,
+      element,
+      time,
+      (at) => {
+        this.rings.ring(at, color, SPELL_RING, time);
+        this.sparks.burst(at, this.scratch.set(color), 26, 3.2, { up: 1.2, gravity: 2, life: 0.55 });
+        this.sparks.burst(at, this.scratch.set("#ffffff"), 10, 1.6, { up: 0.6, gravity: 0.5, life: 0.35 });
+        onLanded(at);
+      },
+      (a, b) => {
+        // A few sparkles shed along the way, a dozen a second.
+        const now = performance.now() / 1000;
+        if (now - last > 0.08) {
+          last = now;
+          sparkle.copy(b);
+          this.sparks.burst(sparkle, this.scratch.set(color), 2, 0.4, { up: 0.2, gravity: -0.3, life: 0.45 });
+        }
+        return meets ? meets(a, b) : null;
+      },
+      SPELL_SPEED
+    );
+  }
+
+  /** A mage's falling star: a rune circle on the ground where it will
+   *  fall, turning and brightening for `delay` seconds; then the star
+   *  streaks down onto it from high above. `onLanded` at the moment it hits. */
+  starfall(element: Element, at: THREE.Vector3, time: number, delay: number, onLanded: (at: THREE.Vector3) => void = () => {}) {
+    this.rings.rune(at, ELEMENT_COLORS[element], STARFALL_RUNE, time, delay);
+    const high = at.clone().add(STAR_FROM);
+    const fall = high.distanceTo(at) / STAR_SPEED;
+    setTimeout(() => this.arrows.fireBolt(high, at, element, performance.now() / 1000, onLanded, null, STAR_SPEED), Math.max(0, delay - fall) * 1000);
+  }
+
   update(time: number, dt: number, camera: THREE.Camera) {
+    this.rings.update(time);
     this.sparks.update(dt);
     for (const burst of this.bursts) burst.update(time, camera);
     this.arrows.update(time);
@@ -1190,5 +1408,6 @@ export class FantasyEffects {
     this.sparks.dispose();
     for (const burst of this.bursts) burst.dispose();
     this.arrows.dispose();
+    this.rings.dispose();
   }
 }

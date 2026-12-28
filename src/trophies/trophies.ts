@@ -68,7 +68,7 @@ const SONG_COUNT = 3;
  *  so the trophies don't pull those modules in. */
 const GESTURES = ["wave", "bow", "seiza", "nod", "clap", "cheer", "shrug", "point", "gassho", "raisehand", "dance"];
 const TOGETHER = ["handshake", "highfive", "fistbump", "dap", "hug", "slowdance"];
-const WEAPON_COUNT = 7;
+const WEAPON_COUNT = 8;
 const ELEMENT_COUNT = 8;
 const INSTRUMENTS = ["drums", "kit", "taiko", "keys", "kulintang", "guitar", "ukulele", "electric", "bass", "violin", "shaker"];
 const PETS = ["dog", "cat", "capybara"];
@@ -198,6 +198,7 @@ export const TROPHIES: Trophy[] = [
   { id: "special", group: "fantasy", tier: "bronze", motif: "orb", hue: "#6a3aa8", name: ["Ultimate Ready", "必殺技、準備完了"], how: ["Unleash a special.", "必殺技を放つ。"], quip: ["You shouted its name. In your head. Probably.", "技名を叫んだ。心の中で。たぶん。"], rule: is("fantasy.special") },
   { id: "all-elements", group: "fantasy", tier: "gold", motif: "elements", hue: "#3a2a6a", goal: ELEMENT_COUNT, name: ["Elemental Completionist", "全属性コンプリート"], how: ["Unleash a special in every element.", "すべての属性で必殺技を放つ。"], quip: ["The weather forecast is now just you.", "天気予報はもうあなたのこと。"], rule: (e) => (e.key === "fantasy.special" && e.id ? e.id : null) },
   { id: "summon", group: "fantasy", tier: "bronze", motif: "skull", hue: "#4a2a5a", name: ["Skeleton Crew", "骸骨クルー"], how: ["Raise the undead with a necromancer's rod.", "ネクロマンサーの杖で死者を呼び起こす。"], quip: ["They work for free. They have no choice.", "無給で働く。選択肢がない。"], rule: is("fantasy.summon") },
+  { id: "starfall", group: "fantasy", tier: "bronze", motif: "orb", hue: "#2a4a8a", name: ["Make a Wish", "流れ星に願いを"], how: ["Call down a falling star as a mage.", "魔法使いとして流れ星を落とす。"], quip: ["It was a wish. A very pointed wish.", "願いごとだった。とても鋭い願いごと。"], rule: is("fantasy.starfall") },
   { id: "all-weapons", group: "fantasy", tier: "gold", motif: "shinai-star", hue: "#6a4a1a", goal: WEAPON_COUNT, name: ["Armoury Tour", "武器庫ツアー"], how: ["Knock someone out with every weapon.", "すべての武器でノックアウトする。"], quip: ["Even the bow. Especially the bow.", "弓でも。特に弓で。"], rule: (e) => (e.key === "fantasy.k" && e.id ? e.id : null) },
   // --- band ---
   { id: "first-note", group: "band", tier: "bronze", motif: "note", hue: "#6a2a8a", name: ["Garage Band, Minus the Garage", "ガレージのないガレージバンド"], how: ["Play an instrument in Band mode.", "バンドモードで楽器を演奏する。"], quip: ["The neighbours have been informed.", "ご近所には連絡済み。"], rule: oneOf("band.", INSTRUMENTS) },
