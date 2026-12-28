@@ -26,6 +26,13 @@ describe("diving", () => {
     setShore(false);
   });
 
+  it("is dry anywhere below the sea's level but the sea: a basement holds no breath", () => {
+    diveInput.allowed = false;
+    // A floor three metres down, inland (a live house's basement).
+    for (let t = 0; t < BREATH_SECONDS + 5; t += 0.1) diveFloor(-3, 0, 0, EYE, 0.1);
+    expect(diving.get()).toMatchObject({ swimming: false, under: false, breath: 1 });
+  });
+
   it("stays at the surface until you dive", () => {
     expect(swim(2)).toBeCloseTo(SURFACE);
     expect(diving.get()).toMatchObject({ swimming: true, under: false, depth: 0 });

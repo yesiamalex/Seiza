@@ -17,7 +17,7 @@ import { coastX, onShore, setDivingView, SHORE, shoreY, SWIM_FLOOR } from "../la
 import { seaRise } from "./seaWaves";
 
 /** Seconds of breath, from full. */
-export const BREATH_SECONDS = 75;
+export const BREATH_SECONDS = 40;
 /** Metres a second, down or up. */
 export const DIVE_SPEED = 1.15;
 /** The closest your eyes come to the seabed. */
@@ -126,7 +126,9 @@ export function diveFloor(floor: number, x: number, z: number, eye: number, delt
   }
   const eyeY = floor - depth + eye;
   const below = SHORE.seaY - eyeY;
-  const under = below > 0.06;
+  // Only out in the sea: anywhere else below its level (a basement, a
+  // cellar, a tunnel) is dry, however deep it goes.
+  const under = (swimming || depth > 0) && below > 0.06;
   breath = under ? Math.max(0, breath - dt / BREATH_SECONDS) : Math.min(1, breath + dt / 3);
   if (breath <= 0) gasping = true;
   if (gasping && !under && breath > 0.3) gasping = false;

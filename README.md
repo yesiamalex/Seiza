@@ -122,7 +122,7 @@ A host can switch these on for a room:
 And any time:
 
 - **Diving,** off the beach: coral, giant clams, turtles, a whale shark, and an
-  old wreck with a chest in it. Your breath lasts about a minute.
+  old wreck with a chest in it. Your breath lasts about 40 seconds.
 - **Fishing,** off the pier or from a bangka: fifteen Philippine fish, from
   galunggong to blue marlin, each with its own card.
 - **Fireworks:** a Japanese summer festival's worth, over the sea, for everyone in

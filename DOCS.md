@@ -413,7 +413,7 @@ guarantee yet.
 - **Diving.** Swim out past the shallows and hold `Z` (or **Dive**) to go
   down, Space (or **Up**) to come back up; you stay at the depth you let go
   at, down to just above the seabed. In a headset, the menu has Down, Up,
-  and Surface. Your breath lasts about 75 seconds, shown as a ring; when
+  and Surface. Your breath lasts about 40 seconds, shown as a ring; when
   it runs out you rise on your own, and a few seconds at the surface fills
   it again. Down there are coral heads, sea grass, giant clams that close
   as you come near, clownfish in their anemones, schools of reef fish, a
