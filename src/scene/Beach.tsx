@@ -102,7 +102,7 @@ function buildSand(): THREE.BufferGeometry {
 
 function buildSea(): THREE.BufferGeometry {
   // Finer near the shore, where the waves and the waterline are seen; the
-  // far sea is flat under the fog anyway.
+  // far sea is too far off to show the difference.
   const xs: number[] = [];
   for (let x = 30; x < 70; x += 1.5) xs.push(x);
   for (let x = 70; x <= 380; x += 10) xs.push(x);

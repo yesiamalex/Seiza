@@ -13,7 +13,7 @@
 import type * as THREE from "three";
 import { soundZoneAt } from "../scene/layout";
 
-/** Past this, nobody is drawn (fog and size have all but hidden them anyway). */
+/** Past this, nobody is drawn (distance has made them too small to matter anyway). */
 export const SIGHT_METRES = 60;
 /** More than this between your feet and theirs is another storey. */
 const STOREY_METRES = 2.6;

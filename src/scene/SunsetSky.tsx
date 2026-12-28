@@ -28,12 +28,12 @@ import { viewerPosition } from "../xr/viewer";
  * that is only ever a sunset never earns the name. Doing it in one shader
  * rather than layering a separate star mesh over a sunset dome is what
  * keeps the transition continuous — a star field drawn as its own object
- * would pop against this gradient and ignore the fog.
+ * would pop against this gradient.
  *
  * The sun disc sits in the same direction as the directional light in
  * Scene.tsx, so the shadows fall away from the thing that's casting them.
- * Tone mapping is applied like any other material, so the horizon matches
- * the fog on the treeline instead of glowing a shade brighter than it.
+ * Tone mapping is applied like any other material, so the horizon sits
+ * with the treeline instead of glowing a shade brighter than it.
  *
  * Still costs no download: it's a shader, not a cubemap.
  */
@@ -422,11 +422,6 @@ export function SunsetSky({ sunPosition, dynamic = false, radius = 200, vibrance
     </mesh>
   );
 }
-
-/** The sunset's horizon colour, for fog that fades the treeline into it. */
-export const SUNSET_HORIZON_COLOR = HORIZON;
-/** The night sky's horizon colour, for fog after dusk. */
-export const NIGHT_HORIZON_COLOR = NIGHT_HORIZON;
 
 /** Displays an uploaded equirectangular panorama as the room's sky. */
 export function ImageSkybox({ url, radius = 200 }: { url: string; radius?: number }) {

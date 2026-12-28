@@ -1,9 +1,8 @@
 import { useEffect, useMemo, useRef } from "react";
-import { useFrame, useThree } from "@react-three/fiber";
+import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { SkyClock, seasonWeight, skyState, type SkyConfig } from "./skyState";
 import type { RoomSky } from "../multiplayer/types";
-import { NIGHT_HORIZON_COLOR, SUNSET_HORIZON_COLOR } from "../scene/SunsetSky";
 
 /** How often the clock recomputes the sky, in seconds of real time. Every
  *  frame: it's a few dozen arithmetic operations, and a sped-up clock (a
@@ -57,7 +56,7 @@ const OVERCAST_SKY = new THREE.Color("#c9ced6");
 
 /**
  * Drives the moving sky: advances the clock, and sets the scene's lights
- * and fog from it each frame. Renders the lights itself so a fixed-sky
+ * from it each frame. Renders the lights itself so a fixed-sky
  * world keeps Scene.tsx's original ones untouched.
  */
 /** A lightning flash on the lights (skyState.flashLight): its colour, and
@@ -75,11 +74,6 @@ export function SkyDriver({ config, room = null }: { config: SkyConfig; room?: R
   const hemi = useRef<THREE.HemisphereLight>(null);
   const ambient = useRef<THREE.AmbientLight>(null);
   const sun = useRef<THREE.DirectionalLight>(null);
-  const scene = useThree((state) => state.scene);
-  const scratch = useMemo(
-    () => ({ a: new THREE.Color(), b: new THREE.Color(), fogSunset: new THREE.Color(SUNSET_HORIZON_COLOR), fogNight: new THREE.Color(NIGHT_HORIZON_COLOR) }),
-    []
-  );
 
   useEffect(() => {
     clock.update();
@@ -140,14 +134,6 @@ export function SkyDriver({ config, room = null }: { config: SkyConfig; room?: R
         s.color.copy(SUNSET.sunColor).lerp(DAY.sunColor, dayness);
         s.intensity = THREE.MathUtils.lerp(SUNSET.sun, DAY.sun, dayness) * sunVisible * (1 - 2 * night) * THREE.MathUtils.lerp(1, SUMMER_SUN, seasonWeight("summer"));
       }
-    }
-
-    // Fog takes the horizon colour, so the treeline fades into the sky.
-    // (Not under the sea, where the fog is the water's: beach/Underwater.tsx.)
-    if (scene.fog instanceof THREE.Fog && scene.fog.name !== "underwater") {
-      scratch.a.copy(scratch.fogSunset).lerp(skyState.dayHorizon, dayness);
-      scratch.b.copy(scratch.fogNight);
-      scene.fog.color.copy(scratch.a.lerp(scratch.b, night));
     }
   });
 

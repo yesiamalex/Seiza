@@ -59,8 +59,8 @@ export interface WorldConfig {
   /**
    * How far the camera sees, in metres. Default 260, which suits Seiza's
    * own rooms and meadow. A big model world (a campus) needs more, or its
-   * far buildings are cut off: SeiOU uses 700. The fog and the sky dome
-   * follow it. Further costs more drawing, so keep it to what the world
+   * far buildings are cut off: SeiOU uses 700. The sky dome follows
+   * it. Further costs more drawing, so keep it to what the world
    * needs.
    */
   viewDistance?: number;

@@ -8,7 +8,7 @@ import type * as THREE from "three";
 import { Box3, PerspectiveCamera, Vector3 } from "three";
 import { BaseEnvironment } from "./BaseEnvironment";
 import { Outdoors } from "./Outdoors";
-import { ImageSkybox, SunsetSky, SUNSET_HORIZON_COLOR } from "./SunsetSky";
+import { ImageSkybox, SunsetSky } from "./SunsetSky";
 import { Constellations } from "./Constellations";
 import { deriveObstaclesFromObject, OBSTACLES, setActiveObstacles } from "./layout";
 import type { Seat } from "./layout";
@@ -35,7 +35,7 @@ import type { RoomSky } from "../multiplayer/types";
 interface SceneProps {
   sceneUrl?: string;
   /** How far the camera sees, in metres (world.json `viewDistance`): the
-   *  sky's size and the fog follow it. Default 260. */
+   *  sky's size follows it. Default 260. */
   viewDistance?: number;
   /** Seiza's own rooms and grounds. False for a world made of its own
    *  model (world.json `environment: "model"`): only `sceneUrl` is drawn,
@@ -242,11 +242,6 @@ class SceneLoadBoundary extends Component<{ children: ReactNode; fallback?: Reac
 // The lower it sits, the more the atmosphere shader reddens — at the old
 // 14° elevation the sky came out pale blue rather than a sunset.
 const SUN: [number, number, number] = [-34, 4.6, 14];
-/** Haze, so the treeline fades into the sky instead of ending at a hard
- *  edge. It starts well past the building, so nothing indoors is touched. */
-const FOG_COLOR = "#e5b489";
-const FOG_NEAR = 55;
-const FOG_FAR = 210;
 
 /**
  * Lighting is lights and a procedural sky shader, not an image-based
@@ -290,12 +285,10 @@ export const Scene = memo(function Scene({
   const treeZ = typeof meadowTree === "object" ? meadowTree.z : MEADOW_TREE_AT[1];
   // Stable while the numbers are, so the tree and its petals don't rebuild.
   const treeAt = useMemo<[number, number] | null>(() => (meadowTree === false ? null : [treeX, treeZ]), [meadowTree === false, treeX, treeZ]); // eslint-disable-line react-hooks/exhaustive-deps
-  // Inside the camera's far plane, and the fog reaches full just before it,
-  // so nothing pops in at the edge (the defaults are the original 200, 55,
-  // and 210 for the 260 m the built-in world uses).
+  // Inside the camera's far plane (200 m for the 260 m the built-in world
+  // uses). There's no haze over the land: the sky's own horizon does that
+  // job, and fog never matched it at every hour.
   const skyRadius = viewDistance * (200 / 260);
-  const fogNear = Math.max(FOG_NEAR, viewDistance * 0.25);
-  const fogFar = viewDistance * (FOG_FAR / 260);
   const vibrance = sky?.vibrance ?? 1;
   // A room sky over a still-sunset world still needs a site to put the sun.
   const skyConfig = useMemo<SkyConfig>(
@@ -320,7 +313,6 @@ export const Scene = memo(function Scene({
       {/* Seigazing: the real constellations, a little inside the dome (so
           inside every view distance, a headset's too), with a moving sky. */}
       {!space && !skyboxUrl && moving && <Constellations radius={skyRadius * 0.95} />}
-      {!space && <fog attach="fog" args={[SUNSET_HORIZON_COLOR, fogNear, fogFar]} />}
       {/* Seiza's own grounds: the meadow, the treeline, and the beach and
           sea past the meadow's east side, in every world built on them. */}
       {builtin && <Outdoors />}
