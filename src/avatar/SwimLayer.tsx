@@ -120,8 +120,50 @@ function stroke(phase: number, side: 1 | -1, out: HandTarget) {
   out.pos[2] = -0.12 - 0.36 * reach;
   out.blade[0] = -side;
   out.fingers[0] = side * 0.4 * sweep;
+  out.fingers[1] = 0;
   out.fingers[2] = -1;
 }
+
+/** The stroke under water, blended over the one above by how far you've
+ *  dived (`dive`, 0 to 1). Measured along the body, as if standing, since
+ *  the whole body then tips forward (diverPose): hands together past the
+ *  head, a wide pull down to the thighs, a glide, then back up close
+ *  under the chest. */
+function diveStroke(phase: number, side: 1 | -1, dive: number, out: HandTarget) {
+  if (dive <= 0.01) return;
+  let x: number;
+  let y: number;
+  let z: number;
+  let down: number;
+  if (phase < 0.45) {
+    const k = smooth(phase / 0.45);
+    x = 0.08 + 0.09 * k + 0.24 * Math.sin(k * Math.PI);
+    y = 1.2 - 0.7 * k;
+    z = -0.08;
+    down = k;
+  } else if (phase < 0.6) {
+    x = 0.17;
+    y = 0.5;
+    z = -0.04;
+    down = 1;
+  } else {
+    const k = smooth((phase - 0.6) / 0.4);
+    x = 0.17 - 0.09 * k;
+    y = 0.5 + 0.7 * k;
+    z = -0.04 - 0.14 * Math.sin(k * Math.PI);
+    down = 1 - k;
+  }
+  out.pos[0] += (side * x - out.pos[0]) * dive;
+  out.pos[1] += (y - out.pos[1]) * dive;
+  out.pos[2] += (z - out.pos[2]) * dive;
+  // Fingers point the way the hand is going: past the head, then back.
+  const fy = 1 - 2 * down;
+  out.fingers[0] += (0 - out.fingers[0]) * dive;
+  out.fingers[1] += (fy - out.fingers[1]) * dive;
+  out.fingers[2] += (-0.25 - out.fingers[2]) * dive;
+}
+
+const smooth = (k: number) => k * k * (3 - 2 * k);
 
 function splash(distance?: number) {
   const v = voice(0.6, distance, 20, 1.5);
@@ -194,6 +236,8 @@ export function SwimLayer({ selfId, players }: { selfId: string | null; players:
         poseBody(rig, s.overlay, body, s.weight, s.weight * (1 - s.dive));
         stroke(s.phase, 1, right);
         stroke(s.phase, -1, left);
+        diveStroke(s.phase, 1, s.dive, right);
+        diveStroke(s.phase, -1, s.dive, left);
         poseHands(rig, s.overlay, toTrackedHand("right", right, trackedRight), toTrackedHand("left", left, trackedLeft), s.weight);
         if (s.dive > 0.01) diverPose(rig, s.overlay, s.dive * s.weight, frame);
       } else if (!swimming) {

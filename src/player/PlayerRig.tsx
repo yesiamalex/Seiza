@@ -8,7 +8,7 @@ import { readXrHead } from "../xr/body/xrPose";
 import { turningOptions, useXrControls } from "../xr/controls";
 import { Teleport } from "../xr/Teleport";
 import { drive } from "./drive";
-import { diveFloor, diveInput, diveStep } from "../scene/beach/dive";
+import { diveDepth, diveFloor, diveInput, diveStep } from "../scene/beach/dive";
 import { selfViewStore } from "../xr/body/selfViewStore";
 import { selfLift, takeSelfPush } from "./selfPush";
 import {
@@ -95,6 +95,12 @@ const CEILING_REACH = 1.3;
 const ORBIT_PIVOT_SEATED = 0.5;
 const ORBIT_PIVOT_KNEELING = 0.62;
 const ORBIT_PIVOT_LYING = 0.3;
+/** Diving, you lie flat at eye height with your legs out behind you,
+ *  toward the camera: it turns round your body there instead, and rises
+ *  this far to look down over your legs rather than into them. */
+const DIVE_PIVOT_HEIGHT = EYE_HEIGHT - 0.15;
+const DIVE_CAMERA_RISE = 1.3;
+const DIVE_PIVOT_BACK = 0.7;
 /** Eye height above a bed's surface, lying on it: for the camera to ease
  *  toward on a screen (the view itself is the avatar's own eyes there),
  *  and for the playspace in a headset. */
@@ -364,6 +370,8 @@ export function PlayerRig({
   // Eased, so sitting down or standing up glides the framing rather than
   // jumping it.
   const orbitPivotHeightRef = useRef(ORBIT_PIVOT_HEIGHT);
+  /** 0 to 1: how far the third-person camera has moved to its diving place. */
+  const diveViewRef = useRef(0);
   const verticalVelocityRef = useRef(0);
   const avatarYawRef = useRef(0);
   const viewModeRef = useRef(viewMode);
@@ -1083,9 +1091,16 @@ export function PlayerRig({
             ? ORBIT_PIVOT_KNEELING
             : ORBIT_PIVOT_HEIGHT;
         orbitPivotHeightRef.current = THREE.MathUtils.damp(orbitPivotHeightRef.current, pivotTarget, 4, delta);
-        const pivot = SCRATCH.pivot.set(vcam.position.x, feetY + orbitPivotHeightRef.current, vcam.position.z);
-        const back = SCRATCH.back.set(0, 0, 1).applyQuaternion(vcam.quaternion).multiplyScalar(thirdPersonDistanceRef.current);
+        diveViewRef.current = THREE.MathUtils.damp(diveViewRef.current, diveDepth() > 0.25 ? 1 : 0, 3, delta);
+        const diveView = diveViewRef.current;
+        const pivot = SCRATCH.pivot.set(vcam.position.x, feetY + THREE.MathUtils.lerp(orbitPivotHeightRef.current, DIVE_PIVOT_HEIGHT, diveView), vcam.position.z);
+        // Your head is where your eyes are; lying flat, the middle of you is
+        // back toward your feet.
+        pivot.x += Math.sin(avatarYawRef.current) * DIVE_PIVOT_BACK * diveView;
+        pivot.z += Math.cos(avatarYawRef.current) * DIVE_PIVOT_BACK * diveView;
+        const back = SCRATCH.back.set(0, 0, 1).applyQuaternion(vcam.quaternion).multiplyScalar(thirdPersonDistanceRef.current * (1 + 0.25 * diveView));
         camera.position.copy(pivot).add(back);
+        camera.position.y += DIVE_CAMERA_RISE * diveView;
 
         // A together gesture: out to the side of the two, so both are in
         // the picture, eased in and out.
