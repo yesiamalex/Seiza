@@ -53,8 +53,8 @@ export function FantasyButton() {
       />
       <Hint accent={ACCENT}>
         {L(
-          "**Click** to swing (on a phone, the sword button). A blow lands only where the blade really meets a body; where two blades meet, both bounce off. **Hold F** (the shield button) to raise your blade across your chest: it catches more blows, not all of them. When the bar under your health is full, **hold the click** for your special. An arrow flies, so step out of its way. The **Necromancer**'s rod casts slow bolts instead, and its special raises three undead who fight for you a while. The **Mage**'s staff throws spells that burst where they land, hurting everyone near; its special marks a circle where you look and drops a falling star on it, so get out of a glowing circle fast. In VR, **just swing**: your blade cuts and parries wherever you put it. Draw your hand back over your shoulder with the bar full, and your next hard swing is the special. Draw a bow for real: with your right hand at the bow, **hold the trigger**, pull back, and let go to shoot where the arrow points. Only people holding a weapon can be hit, so choose None to step out.",
-          "**クリック**で振る(スマホは剣ボタン)。刃が実際に体に当たったときだけダメージが入り、刃同士が当たると両方はじかれます。**Fキー長押し**(盾ボタン)で刃を胸の前に構えると、受けられる攻撃が増えます(全部ではありません)。体力の下のゲージが満タンなら、**クリック長押し**で必殺技。矢は飛んでくるので、よければ当たりません。**ネクロマンサー**の杖は遅い魔法弾を放ち、必殺技ではアンデッド3体がしばらく代わりに戦います。**魔法使い**の杖は着弾点で弾ける魔法を放ち、周りの全員に当たります。必殺技は見ている場所に魔法陣を描き、そこへ流れ星を落とします。光る円が見えたらすぐ離れて。VRでは**そのまま振るだけ**で、刃の当たった所で攻撃・受け流しになります。ゲージ満タンで手を肩の後ろへ引くと、次の強い一振りが必殺技。弓は本物のように引きます。右手を弓に寄せて**トリガーを押したまま**引き、離すと矢の向きに飛びます。武器を持っている人だけが攻撃を受けるので、抜けたいときは「なし」を選んでください。"
+          "**Click** to swing (on a phone, the sword button). A blow lands only where the blade really meets a body; where two blades meet, both bounce off. **Hold F** (the shield button) to raise your blade across your chest: it catches more blows, not all of them. When the bar under your health is full, **hold the click** for your special. An arrow flies, so step out of its way. Arrows, bolts and spells fly to the crosshair in the middle of the screen. The **Necromancer**'s rod casts slow bolts instead, and its special raises three undead who fight for you a while. The **Mage**'s staff throws spells that burst where they land, hurting everyone near; its special marks a circle where you look and drops a falling star on it, so get out of a glowing circle fast. In VR, **just swing**: your blade cuts and parries wherever you put it. Draw your hand back over your shoulder with the bar full, and your next hard swing is the special. Draw a bow for real: with your right hand at the bow, **hold the trigger**, pull back, and let go to shoot where the arrow points. Only people holding a weapon can be hit, so choose None to step out.",
+          "**クリック**で振る(スマホは剣ボタン)。刃が実際に体に当たったときだけダメージが入り、刃同士が当たると両方はじかれます。**Fキー長押し**(盾ボタン)で刃を胸の前に構えると、受けられる攻撃が増えます(全部ではありません)。体力の下のゲージが満タンなら、**クリック長押し**で必殺技。矢は飛んでくるので、よければ当たりません。矢・魔法弾・呪文は画面中央の照準に向かって飛びます。**ネクロマンサー**の杖は遅い魔法弾を放ち、必殺技ではアンデッド3体がしばらく代わりに戦います。**魔法使い**の杖は着弾点で弾ける魔法を放ち、周りの全員に当たります。必殺技は見ている場所に魔法陣を描き、そこへ流れ星を落とします。光る円が見えたらすぐ離れて。VRでは**そのまま振るだけ**で、刃の当たった所で攻撃・受け流しになります。ゲージ満タンで手を肩の後ろへ引くと、次の強い一振りが必殺技。弓は本物のように引きます。右手を弓に寄せて**トリガーを押したまま**引き、離すと矢の向きに飛びます。武器を持っている人だけが攻撃を受けるので、抜けたいときは「なし」を選んでください。"
         )}
       </Hint>
     </ModeButton>
@@ -163,6 +163,35 @@ function RecordTable() {
   );
 }
 
+/** A small ring with a dot, in the middle of the view. */
+function Crosshair({ color, ready }: { color: string; ready: boolean }) {
+  const size = ready ? 26 : 20;
+  return (
+    <div
+      aria-hidden
+      style={{
+        position: "fixed",
+        left: "50%",
+        top: "50%",
+        width: size,
+        height: size,
+        marginLeft: -size / 2,
+        marginTop: -size / 2,
+        borderRadius: "50%",
+        border: `2px solid ${color}`,
+        boxShadow: ready ? `0 0 10px ${color}, inset 0 0 6px ${color}` : "0 0 2px rgba(0,0,0,0.6)",
+        pointerEvents: "none",
+        zIndex: 23,
+        transition: "width 0.2s, height 0.2s, margin 0.2s",
+        display: "grid",
+        placeItems: "center",
+      }}
+    >
+      <div style={{ width: 4, height: 4, borderRadius: "50%", background: color, boxShadow: "0 0 2px rgba(0,0,0,0.6)" }} />
+    </div>
+  );
+}
+
 /** Health, the special's meter, and on a phone, the attack button. */
 export function FantasyStatus({ touch }: { touch: boolean }) {
   useLang();
@@ -222,6 +251,10 @@ export function FantasyStatus({ touch }: { touch: boolean }) {
   return (
     <>
       {flash && <div aria-hidden style={{ position: "fixed", inset: 0, pointerEvents: "none", zIndex: 25, boxShadow: "inset 0 0 120px rgba(255,40,60,0.55)" }} />}
+      {/* The crosshair, for what's shot rather than swung: arrows, bolts and
+          spells fly to what's under it, and a bow's or staff's special lands
+          there. In the element's colour when the special's ready. */}
+      {!isBladed(state.weapon) && !state.ko && <Crosshair color={full ? ELEMENT_COLORS[state.element] : "rgba(255,255,255,0.85)"} ready={full} />}
       <Docked order={0}>
       <div
         role="status"

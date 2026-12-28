@@ -1414,12 +1414,18 @@ adds its own coloured button to the bar while it is on.
     nearest fighter in sight and strike for 3 each until they crumble nine
     seconds later, or sooner if the necromancer puts the rod down or is
     knocked out. Its meter fills slowest of all, so the undead don't come
-    often.
+    often. Bolts and undead take on your element: its colour in their
+    bones and eyes, a glow at their feet, its rune as they rise.
   - The **Mage** fights from range too, with a staff: a click casts a spell
     that bursts where it lands, up to 22 m off, for 9 to everyone within
-    2 m of it. Its special calls a star down where you're looking: a rune
-    circle marks the spot, and a moment later it lands for 30 across a
-    wide circle, so anyone who sees it coming can get clear.
+    2 m of it. Its special calls a star down where you're looking: a beam
+    goes up from you, a sigil opens in the sky, a rune circle marks the
+    spot with a ring closing in on it, and the star falls out of the sigil
+    in your element's colour for 30 across a wide circle. Anyone who sees
+    it coming can get clear.
+  - Holding a bow, a rod, or a staff on a screen, a crosshair sits in the
+    middle of the view. Arrows, bolts, and spells fly to what's under it,
+    and a bow's special lands right there.
   - Your record is kept on your device, the way the seiza best time is:
     for each weapon, knockouts (K), times knocked out (D), assists (A: a
     hit on someone in the 10 seconds before someone else knocked them out),

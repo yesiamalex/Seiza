@@ -1120,9 +1120,6 @@ class Arrows {
 
 /** A mage's spell, quicker than a rod's bolt; its falling star quicker still. */
 export const SPELL_SPEED = 19;
-const STAR_SPEED = 46;
-/** Where a falling star comes from, over the place it falls. */
-const STAR_FROM = new THREE.Vector3(-5, 22, -3);
 /** A spell's burst: how wide its ring grows, metres, and how long it lasts. */
 const SPELL_RING = { radius: 2.0, seconds: 0.45 };
 const STARFALL_RUNE = { radius: 4.2, seconds: 0 };
@@ -1221,8 +1218,10 @@ class Rings {
 
   constructor() {
     const geometry = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2);
-    for (let i = 0; i < 8; i++) {
-      const rune = i < 3;
+    // Six runes (a falling star's, and one under each of a pack's rising
+    // undead, two necromancers at once) and six plain rings.
+    for (let i = 0; i < 12; i++) {
+      const rune = i < 6;
       const material = additive("#ffffff", { map: rune ? runeTexture() : ringTexture(), opacity: 0, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
       const mesh = new THREE.Mesh(geometry, material);
       mesh.visible = false;
@@ -1289,6 +1288,243 @@ class Rings {
   }
 }
 
+// --- a mage's falling star ------------------------------------------------------------------
+
+/** How high over its mark a falling star's sigil opens, and how far off to one side. */
+const SKY = { height: 17, off: new THREE.Vector3(-4, 0, -2.5) };
+/** How long the star takes to fall from the sigil, seconds. */
+const FALL_SECONDS = 0.42;
+const DUST = new THREE.Color("#b9ab92");
+
+/**
+ * The star's tail: an open cone, its wide end at the star, fading to
+ * nothing along its length (vertex colours, drawn additively: black adds
+ * nothing). Along +y from the star, so it's turned to point back up its path.
+ */
+function buildTail() {
+  const g = new THREE.CylinderGeometry(0.02, 0.42, 5, 14, 6, true).translate(0, 2.5, 0);
+  const position = g.getAttribute("position");
+  const colors = new Float32Array(position.count * 3);
+  for (let i = 0; i < position.count; i++) {
+    const k = Math.pow(1 - position.getY(i) / 5, 1.6);
+    colors.set([k, k, k], i * 3);
+  }
+  g.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+  return g;
+}
+
+/** A thin column of light, its foot bright, fading upward: the caster's call to the sky. */
+function buildBeam() {
+  const g = new THREE.CylinderGeometry(0.06, 0.16, 1, 10, 4, true).translate(0, 0.5, 0);
+  const position = g.getAttribute("position");
+  const colors = new Float32Array(position.count * 3);
+  for (let i = 0; i < position.count; i++) {
+    const k = 1 - 0.85 * position.getY(i);
+    colors.set([k, k, k], i * 3);
+  }
+  g.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+  return g;
+}
+
+interface Star {
+  group: THREE.Group;
+  core: THREE.Mesh;
+  glow: THREE.Mesh;
+  halo: THREE.Mesh;
+  tail: THREE.Mesh;
+  sigil: THREE.Mesh;
+  beam: THREE.Mesh;
+  closing: THREE.Mesh;
+  element: Element;
+  at: THREE.Vector3;
+  sky: THREE.Vector3;
+  from: THREE.Vector3 | null;
+  start: number;
+  delay: number;
+  shed: number;
+  landed: boolean;
+  onLanded: (at: THREE.Vector3) => void;
+  live: boolean;
+}
+
+/**
+ * A mage's falling star, start to finish, run from the frame loop: a beam
+ * from the caster up into the sky, a sigil opening high over the mark, the
+ * rune on the ground with a ring closing in on its middle as the moment
+ * comes; then the star itself, a white-hot core in its element's glow with
+ * a long fading tail, shedding its element as it falls (Electro crackling,
+ * Fusion's embers, Glacio's snow, Havoc dark at its heart), and on landing
+ * a shockwave and a ring of dust thrown out.
+ */
+class Stars {
+  readonly group = new THREE.Group();
+  private stars: Star[] = [];
+  private tailGeometry = buildTail();
+  private beamGeometry = buildBeam();
+  private plane = new THREE.PlaneGeometry(2, 2);
+  private sphere = new THREE.SphereGeometry(1, 16, 10);
+  private dir = new THREE.Vector3();
+  private q = new THREE.Quaternion();
+
+  constructor(
+    private sparks: Sparks,
+    private rings: Rings,
+    private scratch: THREE.Color
+  ) {
+    for (let i = 0; i < 2; i++) {
+      const group = new THREE.Group();
+      group.visible = false;
+      const mesh = (geometry: THREE.BufferGeometry, material: THREE.Material) => {
+        const m = new THREE.Mesh(geometry, material);
+        m.userData.navIgnore = true;
+        m.raycast = () => {};
+        m.frustumCulled = false;
+        group.add(m);
+        return m;
+      };
+      const core = mesh(this.sphere, additive("#ffffff"));
+      const glow = mesh(this.sphere, additive("#ffffff", { opacity: 0.45 }));
+      const halo = mesh(this.plane, glowing(haloTexture(), { opacity: 0.8 }));
+      const tail = mesh(this.tailGeometry, additive("#ffffff", { vertexColors: true, side: THREE.DoubleSide }));
+      const sigil = mesh(this.plane.clone().rotateX(Math.PI / 2), glowing(runeTexture(), { opacity: 0 }));
+      const beam = mesh(this.beamGeometry, additive("#ffffff", { vertexColors: true, opacity: 0 }));
+      const closing = mesh(this.plane.clone().rotateX(-Math.PI / 2), glowing(ringTexture(), { opacity: 0, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }));
+      this.group.add(group);
+      this.stars.push({ group, core, glow, halo, tail, sigil, beam, closing, element: "spectro", at: new THREE.Vector3(), sky: new THREE.Vector3(), from: null, start: 0, delay: 1, shed: 0, landed: false, onLanded: () => {}, live: false });
+    }
+  }
+
+  fall(element: Element, at: THREE.Vector3, from: THREE.Vector3 | null, time: number, delay: number, onLanded: (at: THREE.Vector3) => void) {
+    const s = this.stars.find((x) => !x.live) ?? this.stars.reduce((a, b) => (a.start < b.start ? a : b));
+    Object.assign(s, { element, start: time, delay, shed: time, landed: false, onLanded, live: true });
+    s.at.copy(at);
+    s.sky.copy(at).add(SKY.off).setY(at.y + SKY.height);
+    s.from = from ? from.clone() : null;
+    const color = ELEMENT_COLORS[element];
+    // Havoc burns dark at its heart; the rest white-hot.
+    (s.core.material as THREE.MeshBasicMaterial).color.set(element === "havoc" ? "#5a1440" : element === "glacio" ? "#eafcff" : "#ffffff");
+    for (const m of [s.glow, s.halo, s.tail, s.sigil, s.beam, s.closing]) (m.material as THREE.MeshBasicMaterial).color.set(color);
+    s.group.visible = true;
+  }
+
+  update(time: number, camera: THREE.Camera) {
+    for (const s of this.stars) {
+      if (!s.live) continue;
+      const t = time - s.start;
+      const fallFrom = s.delay - FALL_SECONDS;
+      const color = ELEMENT_COLORS[s.element];
+      // The beam: up from the caster at once, fading as the sigil takes over.
+      const beamLife = 0.7;
+      const beam = s.beam.material as THREE.MeshBasicMaterial;
+      if (s.from && t < beamLife) {
+        s.beam.visible = true;
+        s.beam.position.copy(s.from);
+        s.beam.scale.set(1 + t * 2, (SKY.height + 4) * Math.min(1, t / 0.12), 1 + t * 2);
+        beam.opacity = 0.9 * (1 - t / beamLife);
+      } else s.beam.visible = false;
+      // The sigil in the sky: opening, turning, brightest as the star breaks through.
+      const sigil = s.sigil.material as THREE.MeshBasicMaterial;
+      const open = Math.min(1, t / 0.4);
+      const gone = Math.max(0, (t - s.delay) / 0.4);
+      s.sigil.visible = gone < 1;
+      s.sigil.position.copy(s.sky);
+      s.sigil.scale.setScalar(2.6 * (1 - Math.pow(1 - open, 3)) * (1 + gone * 0.5));
+      s.sigil.rotation.y = -t * 1.3;
+      sigil.opacity = (0.4 + 0.6 * Math.min(1, t / Math.max(0.1, fallFrom))) * (1 - gone);
+      // The ring closing on the mark: the time left, read off the ground.
+      const closing = s.closing.material as THREE.MeshBasicMaterial;
+      const left = Math.max(0, 1 - t / s.delay);
+      s.closing.visible = t < s.delay;
+      s.closing.position.copy(s.at).setY(s.at.y + 0.06);
+      s.closing.scale.setScalar(0.3 + 4.0 * left);
+      closing.opacity = 0.35 + 0.65 * (1 - left);
+      // The star, from the sigil to the mark.
+      const k = (t - fallFrom) / FALL_SECONDS;
+      const falling = k >= 0 && k < 1;
+      for (const m of [s.core, s.glow, s.halo, s.tail]) m.visible = falling;
+      if (falling) {
+        const at = this.dir.lerpVectors(s.sky, s.at, k * k * (0.4 + 0.6 * k) + 0.0001);
+        const pos = at.clone();
+        s.core.position.copy(pos);
+        s.core.scale.setScalar(0.28);
+        s.glow.position.copy(pos);
+        s.glow.scale.setScalar(0.62 + 0.08 * Math.sin(time * 40));
+        s.halo.position.copy(pos);
+        s.halo.scale.setScalar(1.6);
+        s.halo.quaternion.copy(camera.quaternion);
+        // The tail points back up the path, longer as it speeds.
+        s.tail.position.copy(pos);
+        this.q.setFromUnitVectors(UP, this.dir.subVectors(s.sky, s.at).normalize());
+        s.tail.quaternion.copy(this.q);
+        s.tail.scale.set(1, 0.6 + 0.9 * k, 1);
+        // Its element shed along the way.
+        if (time - s.shed > 0.025) {
+          s.shed = time;
+          this.shed(s.element, pos, color);
+        }
+      }
+      if (k >= 1 && !s.landed) {
+        s.landed = true;
+        this.land(s.element, s.at, color, time);
+        s.onLanded(s.at.clone());
+      }
+      if (t > s.delay + 0.6) {
+        s.live = false;
+        s.group.visible = false;
+      }
+    }
+  }
+
+  /** What the star sheds as it falls, by its element. */
+  private shed(element: Element, at: THREE.Vector3, color: string) {
+    const p = MOTES[element];
+    const tint = this.scratch.set(p.color ?? color);
+    switch (element) {
+      case "electro":
+        // Crackling: quick white-violet sparks thrown wide, gone at once.
+        this.sparks.burst(at, this.scratch.set("#f2ecff"), 4, 6, { up: 0, gravity: 0, life: 0.12 });
+        this.sparks.burst(at, tint.set(p.color ?? color), 2, 3, { up: 0, gravity: 2, life: 0.25 });
+        break;
+      case "fusion":
+        this.sparks.burst(at, tint, 4, 1.2, { up: 1.5, gravity: -1.2, life: 0.8 });
+        break;
+      case "glacio":
+        this.sparks.burst(at, tint, 3, 0.6, { up: 0.2, gravity: 0.6, life: 1.4 });
+        break;
+      case "havoc":
+        this.sparks.burst(at, tint, 3, 1.4, { up: 0, gravity: 3, life: 0.5 });
+        break;
+      case "aero":
+      case "uzu":
+        // Spiralling off: thrown sideways and lifted.
+        this.sparks.burst(at, tint, 3, 2.6, { up: 1.2, gravity: 0.8, life: 0.5 });
+        break;
+      default:
+        this.sparks.burst(at, tint, 3, 0.8, { up: 0.6, gravity: -0.4, life: 0.8 });
+    }
+  }
+
+  /** The landing: a shockwave out over the rune, a white ring inside it, dust thrown up. */
+  private land(element: Element, at: THREE.Vector3, color: string, time: number) {
+    this.rings.ring(at, color, { radius: 5.2, seconds: 0.6 }, time);
+    this.rings.ring(at, "#ffffff", { radius: 2.4, seconds: 0.3 }, time);
+    this.sparks.burst(at.clone().setY(at.y + 0.15), this.scratch.copy(DUST), 40, 4.5, { up: 1.6, gravity: 4, life: 0.8 });
+    if (element === "electro") this.sparks.burst(at.clone().setY(at.y + 0.3), this.scratch.set("#f2ecff"), 30, 9, { up: 0.5, gravity: 1, life: 0.2 });
+  }
+
+  dispose() {
+    for (const s of this.stars) for (const m of [s.core, s.glow, s.halo, s.tail, s.sigil, s.beam, s.closing]) (m.material as THREE.Material).dispose();
+    this.tailGeometry.dispose();
+    this.beamGeometry.dispose();
+    this.plane.dispose();
+    this.sphere.dispose();
+    for (const s of this.stars) {
+      s.sigil.geometry.dispose();
+      s.closing.geometry.dispose();
+    }
+  }
+}
+
 // --- the whole set ------------------------------------------------------------------------
 
 /**
@@ -1316,11 +1552,12 @@ export class FantasyEffects {
   private arrows = new Arrows();
   private rings = new Rings();
   private scratch = new THREE.Color();
+  private stars = new Stars(this.sparks, this.rings, new THREE.Color());
   private trailing = new THREE.Vector3();
 
   constructor() {
     this.group.name = "seiza-fantasy-effects";
-    this.group.add(this.sparks.points, this.arrows.group, this.rings.group, ...this.bursts.map((b) => b.group));
+    this.group.add(this.sparks.points, this.arrows.group, this.rings.group, this.stars.group, ...this.bursts.map((b) => b.group));
   }
 
   sparksAt(at: THREE.Vector3, color: string, count = 14, speed = 3) {
@@ -1387,18 +1624,42 @@ export class FantasyEffects {
     );
   }
 
+  /** One of a necromancer's undead rising: a small rune in the element's
+   *  colour where it climbs out, and the element breaking out of the ground. */
+  raise(element: Element, at: THREE.Vector3, time: number, rise: number) {
+    const color = ELEMENT_COLORS[element];
+    this.rings.rune(at, color, { radius: 0.85 }, time, rise);
+    const p = MOTES[element];
+    this.sparks.burst(at.clone().setY(at.y + 0.15), this.scratch.set(p.color ?? color), Math.round(p.count * 0.5), p.speed * 0.6, { up: p.up * 0.7 + 0.6, gravity: p.gravity, life: p.life * 0.8 });
+  }
+
+  /** A wisp of the element coming off one of the undead as it walks. */
+  wisp(element: Element, at: THREE.Vector3) {
+    const p = MOTES[element];
+    this.sparks.burst(at, this.scratch.set(p.color ?? ELEMENT_COLORS[element]), 2, 0.35, { up: 0.5, gravity: Math.min(p.gravity, 0) - 0.3, life: 0.9 });
+  }
+
+  /** Where a rod's bolt lands: a small ring of its element, and its motes. */
+  boltLanded(element: Element, at: THREE.Vector3, time: number) {
+    const color = ELEMENT_COLORS[element];
+    this.rings.ring(at, color, { radius: 0.9, seconds: 0.35 }, time);
+    const p = MOTES[element];
+    this.sparks.burst(at, this.scratch.set(p.color ?? color), 14, p.speed * 0.5, { up: p.up * 0.5 + 0.4, gravity: p.gravity, life: p.life * 0.6 });
+  }
+
   /** A mage's falling star: a rune circle on the ground where it will
-   *  fall, turning and brightening for `delay` seconds; then the star
-   *  streaks down onto it from high above. `onLanded` at the moment it hits. */
-  starfall(element: Element, at: THREE.Vector3, time: number, delay: number, onLanded: (at: THREE.Vector3) => void = () => {}) {
+   *  fall, turning and brightening for `delay` seconds, a ring closing on
+   *  it; a beam up from the caster (at `from`, if known) and a sigil opening
+   *  in the sky; then the star streaks down out of it (Stars). `onLanded`
+   *  at the moment it hits. */
+  starfall(element: Element, at: THREE.Vector3, time: number, delay: number, onLanded: (at: THREE.Vector3) => void = () => {}, from: THREE.Vector3 | null = null) {
     this.rings.rune(at, ELEMENT_COLORS[element], STARFALL_RUNE, time, delay);
-    const high = at.clone().add(STAR_FROM);
-    const fall = high.distanceTo(at) / STAR_SPEED;
-    setTimeout(() => this.arrows.fireBolt(high, at, element, performance.now() / 1000, onLanded, null, STAR_SPEED), Math.max(0, delay - fall) * 1000);
+    this.stars.fall(element, at, from, time, delay, onLanded);
   }
 
   update(time: number, dt: number, camera: THREE.Camera) {
     this.rings.update(time);
+    this.stars.update(time, camera);
     this.sparks.update(dt);
     for (const burst of this.bursts) burst.update(time, camera);
     this.arrows.update(time);
@@ -1409,5 +1670,6 @@ export class FantasyEffects {
     for (const burst of this.bursts) burst.dispose();
     this.arrows.dispose();
     this.rings.dispose();
+    this.stars.dispose();
   }
 }

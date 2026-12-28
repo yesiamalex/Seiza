@@ -25,7 +25,41 @@ export interface Risen {
   stride: number;
 }
 
-const bone = new THREE.MeshStandardMaterial({ color: "#d9d2bf", roughness: 0.8 });
+const BONE = new THREE.Color("#d9d2bf");
+/** Their bones take on the element that raised them: tinted toward it,
+ *  and glowing faintly with it, as if it ran through them. */
+const bones = new Map<Element, THREE.MeshStandardMaterial>();
+const boneOf = (element: Element) => {
+  let m = bones.get(element);
+  if (!m) {
+    const tint = new THREE.Color(ELEMENT_COLORS[element]);
+    bones.set(element, (m = new THREE.MeshStandardMaterial({ color: BONE.clone().lerp(tint, 0.12), emissive: tint, emissiveIntensity: 0.07, roughness: 0.8 })));
+  }
+  return m;
+};
+/** The glow on the ground under each, in its element's colour. */
+let glowMap: THREE.CanvasTexture | null = null;
+function glowTexture() {
+  if (glowMap || typeof document === "undefined") return glowMap;
+  const c = document.createElement("canvas");
+  c.width = c.height = 64;
+  const ctx = c.getContext("2d")!;
+  const g = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+  g.addColorStop(0, "rgba(255,255,255,0.9)");
+  g.addColorStop(0.5, "rgba(255,255,255,0.35)");
+  g.addColorStop(1, "rgba(255,255,255,0)");
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 64, 64);
+  glowMap = new THREE.CanvasTexture(c);
+  return glowMap;
+}
+const glows = new Map<Element, THREE.MeshBasicMaterial>();
+const glowOf = (element: Element) => {
+  let m = glows.get(element);
+  if (!m) glows.set(element, (m = new THREE.MeshBasicMaterial({ color: ELEMENT_COLORS[element], map: glowTexture(), transparent: true, opacity: 0.6, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })));
+  return m;
+};
+const GLOW = new THREE.PlaneGeometry(0.9, 0.9).rotateX(-Math.PI / 2);
 const eyes = new Map<Element, THREE.MeshBasicMaterial>();
 const eyesOf = (element: Element) => {
   let m = eyes.get(element);
@@ -53,6 +87,7 @@ const SHAPES = (() => {
 
 interface Skeleton {
   root: THREE.Group;
+  glow: THREE.Mesh;
   armL: THREE.Object3D;
   armR: THREE.Object3D;
   legL: THREE.Object3D;
@@ -71,10 +106,16 @@ function buildSkeleton(element: Element): Skeleton {
     root.add(pivot);
     return pivot;
   };
+  const bone = boneOf(element);
   add(SHAPES.body, bone);
   add(SHAPES.sockets, eyesOf(element));
+  const glow = new THREE.Mesh(GLOW, glowOf(element));
+  glow.userData.navIgnore = true;
+  glow.raycast = () => {};
+  glow.renderOrder = 2;
   return {
     root,
+    glow,
     armL: add(SHAPES.arm, bone, [-0.14, 0.68, 0]),
     armR: add(SHAPES.arm, bone, [0.14, 0.68, 0]),
     legL: add(SHAPES.leg, bone, [-0.06, 0.36, 0]),
@@ -104,7 +145,7 @@ export class Pack {
     this.born = this.heard = now;
     this.risen = at.map(([x, z]) => ({ x, z, tx: x, tz: z, face: 0, lastStrike: now, lunge: -Infinity, stride: 0 }));
     this.skeletons = this.risen.map(() => buildSkeleton(element));
-    for (const s of this.skeletons) this.group.add(s.root);
+    for (const s of this.skeletons) this.group.add(s.root, s.glow);
     this.group.name = "seiza-undead";
   }
 
@@ -147,7 +188,12 @@ export class Pack {
     const under = (1 - risen * risen * (3 - 2 * risen) + sunk) * 1.05;
     this.risen.forEach((r, i) => {
       const s = this.skeletons[i];
-      s.root.position.set(r.x, floorAt(r.x, r.z) - under, r.z);
+      const floor = floorAt(r.x, r.z);
+      s.root.position.set(r.x, floor - under, r.z);
+      // The glow at its feet: brightest as it rises, breathing, gone as it sinks.
+      s.glow.position.set(r.x, floor + 0.03, r.z);
+      s.glow.scale.setScalar((0.9 + 0.12 * Math.sin(now * 4 + i * 2)) * (1 + (1 - risen) * 0.8) * (1 - sunk));
+      s.glow.visible = sunk < 1;
       s.root.rotation.y = r.face;
       const swing = Math.sin(r.stride * 5.5) * 0.6;
       const lunge = Math.max(0, 1 - (now - r.lunge) / 0.45);

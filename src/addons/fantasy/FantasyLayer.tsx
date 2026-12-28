@@ -179,7 +179,7 @@ const SPECIAL_FACES: Record<Element, FaceCue> = {
 };
 const ARROW_RANGE = 40;
 /** From a mage's star being marked to its landing, seconds: long enough to see it coming and step clear. */
-const STARFALL_SECONDS = 1.1;
+const STARFALL_SECONDS = 1.35;
 const segment = new THREE.Line3();
 /** How far each element's special carries you forward: Havoc lunges into
  *  its plunge, Electro and Glacio hold their ground. */
@@ -428,6 +428,37 @@ export function FantasyLayer({ selfId, players, getSelfPosition, editMode, selfS
     return best;
   };
 
+  /**
+   * Where the crosshair (the middle of the view) meets something, within
+   * `range` of `origin`: the first body or the ground along the camera's
+   * ray, else that far along it. A shot flies from its own origin (the bow,
+   * the staff's head) to here, so it lands where it was aimed, in third
+   * person as in first, rather than flying parallel to the view and wide.
+   */
+  const aimPoint = (origin: THREE.Vector3, range: number) => {
+    const eye = camera.getWorldPosition(new THREE.Vector3());
+    const dir = camera.getWorldDirection(new THREE.Vector3());
+    // From level with the shooter: nothing between the camera and them counts.
+    const start = eye.clone().addScaledVector(dir, Math.max(0, v1.subVectors(origin, eye).dot(dir)));
+    const end = start.clone().addScaledVector(dir, range);
+    const met = arrowMeets(start, end, "");
+    const point = met ? met.at.clone() : end;
+    const along = start.distanceTo(point);
+    for (let t = 0.5; t < along; t += 0.4) {
+      const p = v1.copy(start).addScaledVector(dir, t);
+      const floor = floorAt(p.x, p.z);
+      if (p.y <= floor) {
+        point.copy(p).setY(floor + 0.05);
+        break;
+      }
+    }
+    // Never further than the weapon carries, and never back toward the camera.
+    const out = point.sub(origin);
+    if (out.dot(dir) < 0.5) out.copy(dir).multiplyScalar(range);
+    if (out.length() > range) out.setLength(range);
+    return out.add(origin);
+  };
+
   /** An arrow: it flies where this visitor looks, a real projectile, and
    *  lands on the first body or guarding blade it actually reaches, so
    *  stepping out of its way works. A few segment tests a frame. */
@@ -437,10 +468,9 @@ export function FantasyLayer({ selfId, players, getSelfPosition, editMode, selfS
     const me = bodyOf(LOCAL_AVATAR);
     if (!me) return;
     const origin = drawn ? drawn.origin.clone() : me.chest.clone().addScaledVector(me.face, 0.35);
-    const aim = drawn ? drawn.dir.clone() : camera.getWorldDirection(new THREE.Vector3());
-    // Third person looks down at the avatar; aim no lower than level-ish.
-    if (!drawn && aim.y < -0.25) aim.setY(-0.25).normalize();
-    const far = origin.clone().addScaledVector(aim, ARROW_RANGE * (drawn ? 0.35 + 0.65 * drawn.power : 1));
+    // Drawn for real, where the arrow points; otherwise to the crosshair (a
+    // special lands right there, its blast where it was aimed).
+    const far = drawn ? origin.clone().addScaledVector(drawn.dir, ARROW_RANGE * (0.35 + 0.65 * drawn.power)) : aimPoint(origin, ARROW_RANGE);
     sendAddonEvent("fantasy", { k: "ar", o: round(origin), d: round(far), ...(special ? { e: element } : {}) });
     playSwing("bow");
     let landing: ReturnType<typeof arrowMeets> = null;
@@ -506,6 +536,11 @@ export function FantasyLayer({ selfId, players, getSelfPosition, editMode, selfS
         for (const r of pack.risen) Pack.step(r, r.tx, r.tz, dt * 1.3);
       }
       pack.draw(now, floorAt);
+      // Wisps of their element off them as they go, a few a second each.
+      if (pack.sinkingFrom === Infinity && now - pack.born > UNDEAD.rise && Math.random() < dt * 9) {
+        const r = pack.risen[Math.floor(Math.random() * pack.risen.length)];
+        effects.wisp(pack.element, v1.set(r.x + (Math.random() - 0.5) * 0.3, floorAt(r.x, r.z) + 0.3 + Math.random() * 0.6, r.z + (Math.random() - 0.5) * 0.3));
+      }
       if (pack.gone) {
         pack.dispose();
         packs.delete(key);
@@ -521,9 +556,7 @@ export function FantasyLayer({ selfId, players, getSelfPosition, editMode, selfS
     const me = bodyOf(LOCAL_AVATAR);
     if (!me) return;
     const origin = me.chest.clone().addScaledVector(me.face, 0.6).setY(me.chest.y + 0.15);
-    const aim = camera.getWorldDirection(new THREE.Vector3());
-    if (aim.y < -0.25) aim.setY(-0.25).normalize();
-    const far = origin.clone().addScaledVector(aim, WEAPON_SPECS.rod.reach);
+    const far = aimPoint(origin, WEAPON_SPECS.rod.reach);
     sendAddonEvent("fantasy", { k: "ar", o: round(origin), d: round(far), e: element, b: 1 });
     let landing: ReturnType<typeof arrowMeets> = null;
     effects.bolt(
@@ -532,7 +565,7 @@ export function FantasyLayer({ selfId, players, getSelfPosition, editMode, selfS
       element,
       seconds(),
       (landed) => {
-        effects.sparksAt(landed, ELEMENT_COLORS[element], 12, 2.5);
+        effects.boltLanded(element, landed, seconds());
         if (landing?.block) blocked(landing.id, landed.clone(), "rod");
         else if (landing) hit([landing.id], WEAPON_SPECS.rod.damage, false, "rod", [landed.clone()]);
       },
@@ -562,17 +595,8 @@ export function FantasyLayer({ selfId, players, getSelfPosition, editMode, selfS
     const me = bodyOf(LOCAL_AVATAR);
     if (!me) return;
     const origin = me.chest.clone().addScaledVector(me.face, 0.65).setY(me.chest.y + 0.2);
-    const aim = camera.getWorldDirection(new THREE.Vector3());
-    if (aim.y < -0.35) aim.setY(-0.35).normalize();
-    const far = origin.clone().addScaledVector(aim, WEAPON_SPECS.staff.reach);
-    // Down at the ground on the way, it bursts there.
-    for (let t = 1; t <= WEAPON_SPECS.staff.reach; t += 0.5) {
-      const p = v1.copy(origin).addScaledVector(aim, t);
-      if (p.y <= floorAt(p.x, p.z)) {
-        far.copy(p).setY(floorAt(p.x, p.z) + 0.05);
-        break;
-      }
-    }
+    // To the crosshair: bursting on the body or the ground it's on.
+    const far = aimPoint(origin, WEAPON_SPECS.staff.reach);
     sendAddonEvent("fantasy", { k: "ar", o: round(origin), d: round(far), e: element, b: 2 });
     let landing: ReturnType<typeof arrowMeets> = null;
     effects.spell(
@@ -618,9 +642,16 @@ export function FantasyLayer({ selfId, players, getSelfPosition, editMode, selfS
     trophyEvent("fantasy.starfall");
     sendAddonEvent("fantasy", { k: "mt", e: element, p: round(at) });
     playStarfall(STARFALL_SECONDS, distanceTo(at));
-    effects.starfall(element, at, seconds(), STARFALL_SECONDS, () => {
-      if (fantasy.get().weapon === "staff") blast(element, at, "staff");
-    });
+    effects.starfall(
+      element,
+      at,
+      seconds(),
+      STARFALL_SECONDS,
+      () => {
+        if (fantasy.get().weapon === "staff") blast(element, at, "staff");
+      },
+      bodyOf(LOCAL_AVATAR)?.feet ?? null
+    );
   };
 
   /** A necromancer's special: three undead rise in front of them. */
@@ -638,7 +669,7 @@ export function FantasyLayer({ selfId, players, getSelfPosition, editMode, selfS
     effects.group.add(pack.group);
     ownPack.current = pack;
     packs.set(LOCAL_AVATAR, pack);
-    for (const [x, z] of at) effects.sparksAt(new THREE.Vector3(x, floorAt(x, z) + 0.2, z), ELEMENT_COLORS[element], 22, 1.6);
+    for (const [x, z] of at) effects.raise(element, new THREE.Vector3(x, floorAt(x, z), z), seconds(), UNDEAD.rise);
     playSpecial(element);
     sendAddonEvent("fantasy", { k: "un", e: element, p: at.flat().map((n) => Math.round(n * 100) / 100) });
   };
@@ -825,7 +856,7 @@ export function FantasyLayer({ selfId, players, getSelfPosition, editMode, selfS
             // (the blast itself comes as their "fx").
             const at = new THREE.Vector3(...event.at);
             if (body && at.distanceTo(body.feet) > WEAPON_SPECS.staff.reach + 10) return;
-            effects.starfall(event.element, at, seconds(), STARFALL_SECONDS);
+            effects.starfall(event.element, at, seconds(), STARFALL_SECONDS, undefined, body?.feet ?? null);
             playStarfall(STARFALL_SECONDS, distanceTo(at));
             break;
           }
@@ -842,7 +873,7 @@ export function FantasyLayer({ selfId, players, getSelfPosition, editMode, selfS
               pack = new Pack(event.element, event.at, seconds());
               effects.group.add(pack.group);
               packs.set(from, pack);
-              for (const [x, z] of event.at) effects.sparksAt(new THREE.Vector3(x, floorAt(x, z) + 0.2, z), ELEMENT_COLORS[event.element], 22, 1.6);
+              for (const [x, z] of event.at) effects.raise(event.element, new THREE.Vector3(x, floorAt(x, z), z), seconds(), UNDEAD.rise);
               playSpecial(event.element, distance);
             }
             pack.heard = seconds();
@@ -862,7 +893,8 @@ export function FantasyLayer({ selfId, players, getSelfPosition, editMode, selfS
               break;
             }
             if (event.bolt && event.element) {
-              effects.bolt(from3, to3, event.element, seconds(), undefined, (a, b) => arrowMeets(a, b, from)?.at ?? null);
+              const element = event.element;
+              effects.bolt(from3, to3, element, seconds(), (landed) => effects.boltLanded(element, landed, seconds()), (a, b) => arrowMeets(a, b, from)?.at ?? null);
               playSwing("rod", distanceTo(from3));
               break;
             }
