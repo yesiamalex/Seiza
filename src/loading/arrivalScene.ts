@@ -553,18 +553,21 @@ export function startArrival(canvas: HTMLCanvasElement | OffscreenCanvas, option
     piece([b - a, 0.04, 0.02], [(a + b) / 2, 2.17, WALL_Z + 0.38], metal);
     for (let bx = a + 0.6; bx < b - 0.3; bx += 1.9) piece([0.03, 0.16, 0.32], [bx, 2.07, WALL_Z + 0.2], metal);
   }
-  // The door's leaves, sliding apart on arrival.
+  // The door's leaves, sliding apart on arrival into pockets inside the
+  // wall, as a real train's do: thinner than the wall and in its middle,
+  // so open they're hidden in it (out in front, they slid over the panel
+  // under the windows, face to face with it, and flickered).
   const leafMaterial = lambert("#c9ccd0");
   // Each leaf a frame round its window, and glass in it: the night and
   // the platform show through, as through the windows.
   const doorGlass = basic("#bcd3ea", { transparent: true, opacity: 0.12, depthWrite: false });
   const leaves = [-1, 1].map((s) => {
     const leaf = new THREE.Group();
-    leaf.position.set(DOOR_X + s * 0.3, 1.025, WALL_Z + 0.03);
+    leaf.position.set(DOOR_X + s * 0.3, 1.025, WALL_Z);
     scene.add(leaf);
-    box([0.6, 1.025, 0.04], [0, -0.5125, 0], leafMaterial, leaf);
-    box([0.6, 0.325, 0.04], [0, 0.8625, 0], leafMaterial, leaf);
-    for (const side of [-1, 1]) box([0.12, 0.7, 0.04], [side * 0.24, 0.35, 0], leafMaterial, leaf);
+    box([0.6, 1.025, 0.03], [0, -0.5125, 0], leafMaterial, leaf);
+    box([0.6, 0.325, 0.03], [0, 0.8625, 0], leafMaterial, leaf);
+    for (const side of [-1, 1]) box([0.12, 0.7, 0.03], [side * 0.24, 0.35, 0], leafMaterial, leaf);
     add(new THREE.PlaneGeometry(0.36, 0.7), doorGlass, [0, 0.35, 0], leaf);
     return leaf;
   });
