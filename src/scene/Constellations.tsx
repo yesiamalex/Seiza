@@ -11,7 +11,8 @@ import { trackCore } from "../analytics/track";
 /**
  * Seigazing (src/sky/constellations.ts): the real constellations' brighter
  * stars over the sky's random field, turned for the sky's site and instant;
- * their figures and names coming out while you look up at a clear night sky;
+ * their figures faint whenever the stars are out, coming out in full with
+ * their names while you look up at a clear night sky;
  * a name, pressed, telling you about its constellation.
  *
  * As cheap as a sky can be: the stars one draw (a point each), the figures
@@ -65,8 +66,12 @@ export function Constellations({ radius }: { radius: number }) {
     const want = look.y > 0.42 && vis > 0.35 ? 1 : 0;
     gaze.current += (want - gaze.current) * (1 - Math.exp(-(want ? 1.2 : 2.5) * Math.min(delta, 0.1)));
     const shown = gaze.current * vis;
-    built.lines.material.uniforms.uLines.value = shown;
-    built.lines.visible = shown > 0.01;
+    // The figures are always there, faintly, whenever the stars are (one
+    // draw, already made); looking up brings them out in full, and the
+    // names with them.
+    const figures = vis * (FAINT + (1 - FAINT) * gaze.current);
+    built.lines.material.uniforms.uLines.value = figures;
+    built.lines.visible = figures > 0.01;
     if (shown > 0.04 && !named) {
       setNamed(true);
       // Counted once a visit (the room's counts, if it keeps them).
@@ -93,6 +98,8 @@ export function Constellations({ radius }: { radius: number }) {
 }
 
 const turn3 = new THREE.Matrix3();
+/** How strongly the figures show while you're not looking up at them, of full. */
+const FAINT = 0.3;
 /** Whether the names are out to be pressed: a ray finds a sprite whether
  *  it's drawn or not, so a hidden name answers no click. */
 let namesShown = false;

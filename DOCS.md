@@ -184,7 +184,8 @@ guarantee yet.
   the real ones: Orion, Taurus and the Pleiades, the Big Dipper and Polaris,
   Tanabata's Vega and Altair, Scorpius, the Southern Cross, and more, where
   they really are for the world's site and hour, turning through the night.
-  Look up on a clear night and their figures and names come out; press a
+  Their figures are faintly there all night; look up on a clear night and
+  they come out in full with their names. Press a
   name (or point and pull, in a headset) for its story and when to see it.
 - **Movement.** Move with WASD or the arrow keys, run with Shift, and jump
   with Space. VR has thumbstick movement. Double-click the floor to walk
@@ -1883,8 +1884,9 @@ a world with `"cycle": "realtime"`, `src/sky/` moves it:
   two stay together. The stars are one point cloud and the figures one set
   of lines, on a sphere a little inside the dome (so inside every view
   distance, a headset's included), hidden by day and under cloud as the
-  dome's stars are. The figures and names fade in only while you look up
-  at a night sky worth it; the names are made the first time anyone does.
+  dome's stars are. The figures show faintly whenever the stars do and
+  brighten, with the names, while you look up at a night sky worth it;
+  the names are made the first time anyone does.
   A name answers a press only when it's the nearest thing there (never
   through a roof) and opens a small card (`ConstellationCard.tsx`), or a
   headset's own panel.
