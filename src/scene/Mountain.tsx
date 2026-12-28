@@ -8,6 +8,9 @@ import { getGroundHoles, getGroundHolesVersion, onGroundHoles, getTreeClearingsV
 import { MountainGround } from "./mountainGround";
 import { MeadowTree } from "./Seasons";
 import { SeatPad } from "./SeatPad";
+import { swaying, unitTree } from "./trees";
+import { getWorldTheme } from "./materials";
+const UP = new THREE.Vector3(0, 1, 0);
 
 /**
  * Mt. Makiling, drawn for next to nothing: the ground one mesh (a 64 × 64
@@ -78,8 +81,10 @@ function buildGround() {
 }
 
 function buildForest() {
-  const cone = new THREE.ConeGeometry(1, 1, 6).translate(0, 0.5, 0);
-  const mesh = new THREE.InstancedMesh(cone, new THREE.MeshLambertMaterial({ color: "#2f5a2c", flatShading: true }), FOREST);
+  // The treeline's own trees (trees.ts), at a metre tall, swaying with them.
+  const material = new THREE.MeshLambertMaterial({ color: "#3d6a38", vertexColors: true });
+  swaying(material, 0, 1);
+  const mesh = new THREE.InstancedMesh(unitTree(getWorldTheme() === "filipino"), material, FOREST);
   const rand = random(1090);
   const m = new THREE.Matrix4();
   const q = new THREE.Quaternion();
@@ -90,7 +95,8 @@ function buildForest() {
     const h = mountainHeight(x, z);
     if (h < 0.6 || nearTrail(x, z, 2.6) || Math.hypot(x - SUMMIT[0], z - SUMMIT[1]) < CLEARING || inTreeClearing(x, z, 2)) continue;
     const size = 1.6 + rand() * 1.4;
-    m.compose(new THREE.Vector3(x, floorAt(x, z) - 0.1, z), q, new THREE.Vector3(size * 0.45, size * 1.6, size * 0.45));
+    q.setFromAxisAngle(UP, rand() * Math.PI * 2);
+    m.compose(new THREE.Vector3(x, floorAt(x, z) - 0.1, z), q, new THREE.Vector3(size * 0.6, size * 1.6, size * 0.6));
     mesh.setMatrixAt(n++, m);
   }
   mesh.count = n;

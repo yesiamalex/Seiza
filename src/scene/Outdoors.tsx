@@ -7,7 +7,8 @@ import { coastX, FIELD, getGroundHoles, getGroundHolesVersion, onGroundHoles, ge
 import { onMountain } from "./mountainShape";
 import { buildMeadowGeometry } from "./meadow";
 import { getWorldTheme } from "./materials";
-import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { broadleafTree, coniferTree, swaying, swayUniforms } from "./trees";
+import { Grass, type GrassHandle } from "./Grass";
 
 /**
  * What you see through the windows.
@@ -87,6 +88,92 @@ function makeGroundTexture(): THREE.Texture | null {
   return texture;
 }
 
+/**
+ * The lawn's fine detail, close up: blades and clumps, tileable, in two
+ * channels, red for the blades (a metre or two across) and green for
+ * clumps and bare patches (several metres). Multiplied over the ground's
+ * own colour near you and faded out with distance (groundDetail), so the
+ * ground reads as grass underfoot, not a smooth painted colour, for one
+ * more texture read.
+ */
+function makeDetailTexture(): THREE.Texture | null {
+  if (typeof document === "undefined") return null;
+  const size = 256;
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = size;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return null;
+  ctx.fillStyle = "rgb(128,128,0)";
+  ctx.fillRect(0, 0, size, size);
+  const random = mulberry32(5150);
+  // Drawn at each offset it wraps to, so the texture tiles without a seam.
+  const wrapped = (draw: (ox: number, oy: number) => void) => {
+    for (const ox of [-size, 0, size]) for (const oy of [-size, 0, size]) draw(ox, oy);
+  };
+  // Clumps and thin patches: big soft blotches in green.
+  for (let i = 0; i < 70; i++) {
+    const x = random() * size, y = random() * size, r = 10 + random() * 30;
+    const v = random() > 0.5 ? 255 : 0;
+    wrapped((ox, oy) => {
+      const g = ctx.createRadialGradient(x + ox, y + oy, 0, x + ox, y + oy, r);
+      g.addColorStop(0, `rgba(128,${v},0,0.35)`);
+      g.addColorStop(1, "rgba(128,128,0,0)");
+      ctx.fillStyle = g;
+      ctx.fillRect(x + ox - r, y + oy - r, r * 2, r * 2);
+    });
+  }
+  // Blades: short strokes, light and dark, leaning every which way a little, in red.
+  ctx.lineCap = "round";
+  for (let i = 0; i < 2600; i++) {
+    const x = random() * size, y = random() * size;
+    const lean = (random() - 0.5) * 1.2;
+    const length = 3 + random() * 6;
+    const v = random() > 0.45 ? 200 + random() * 55 : 30 + random() * 60;
+    ctx.strokeStyle = `rgba(${v | 0},128,0,0.55)`;
+    ctx.lineWidth = 0.8 + random() * 0.8;
+    wrapped((ox, oy) => {
+      ctx.beginPath();
+      ctx.moveTo(x + ox, y + oy);
+      ctx.lineTo(x + ox + Math.sin(lean) * length, y + oy - Math.cos(lean) * length);
+      ctx.stroke();
+    });
+  }
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+  texture.anisotropy = 4;
+  return texture;
+}
+
+/** How much of the detail shows (none under snow), shared by the lawn's materials. */
+const detailUniforms = { uDetail: { value: null as THREE.Texture | null }, uDetailAmount: { value: 1 } };
+
+/** Adds the detail texture to an unlit ground material (see makeDetailTexture). */
+function groundDetail(material: THREE.MeshBasicMaterial | null) {
+  if (!material || material.userData.detail) return;
+  material.userData.detail = true;
+  material.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, detailUniforms);
+    shader.vertexShader = shader.vertexShader
+      .replace("#include <common>", "#include <common>\nvarying vec3 vGroundWorld;")
+      .replace("#include <project_vertex>", "#include <project_vertex>\nvGroundWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;");
+    shader.fragmentShader = shader.fragmentShader
+      .replace("#include <common>", "#include <common>\nvarying vec3 vGroundWorld;\nuniform sampler2D uDetail;\nuniform float uDetailAmount;")
+      .replace(
+        "#include <map_fragment>",
+        `#include <map_fragment>
+        {
+          float far = distance(vGroundWorld.xz, cameraPosition.xz);
+          float blades = texture2D(uDetail, vGroundWorld.xz * 0.45).r;
+          float clumps = texture2D(uDetail, vGroundWorld.xz * 0.06).g;
+          float close = (1.0 - smoothstep(12.0, 55.0, far)) * uDetailAmount;
+          float wide = (1.0 - smoothstep(60.0, 140.0, far)) * uDetailAmount;
+          diffuseColor.rgb *= mix(1.0, 0.7 + 0.6 * blades, close * 0.85) * mix(1.0, 0.86 + 0.28 * clumps, wide);
+        }`
+      );
+  };
+  material.needsUpdate = true;
+}
+
 /** The ground under snow, painted the same way: white, with grass
  *  showing through in patches and blue-grey drifts. */
 function makeSnowTexture(): THREE.Texture | null {
@@ -138,36 +225,6 @@ const SNOW_DUST = new THREE.Color("#dfe6ee");
  *  out as itself rather than darkened to the pines' green. */
 const TREE_MATERIAL = "#54683a";
 
-/**
- * A tropical treeline's tree, for the Filipino theme (materials.ts): a
- * short trunk under a broad, lumpy crown, the shape of a mango or an
- * acacia, where the Japanese default is a cone. Built in the cone's own
- * frame (6 m tall, its origin at the middle) so the same instances fit.
- * The trunk is darkened with a vertex colour; the crown takes each
- * instance's tint as the cone does.
- */
-function broadleafTree(): THREE.BufferGeometry {
-  const trunk = new THREE.CylinderGeometry(0.18, 0.3, 3, 6, 1, true).translate(0, -1.5, 0);
-  const crown = [
-    new THREE.IcosahedronGeometry(2.1, 1).scale(1, 0.62, 1).translate(0, 0.9, 0),
-    new THREE.IcosahedronGeometry(1.35, 0).scale(1, 0.7, 1).translate(1.2, 0.45, 0.5),
-    new THREE.IcosahedronGeometry(1.25, 0).scale(1, 0.7, 1).translate(-1.0, 0.55, -0.6),
-    new THREE.IcosahedronGeometry(1.1, 0).scale(1, 0.75, 1).translate(0.2, 1.8, -0.2),
-  ];
-  const paint = (g: THREE.BufferGeometry, r: number, gr: number, b: number) => {
-    const plain = g.index ? g.toNonIndexed() : g;
-    plain.deleteAttribute("uv");
-    const count = plain.getAttribute("position").count;
-    const colors = new Float32Array(count * 3);
-    for (let i = 0; i < count; i++) colors.set([r, gr, b], i * 3);
-    plain.setAttribute("color", new THREE.BufferAttribute(colors, 3));
-    return plain;
-  };
-  const parts = [paint(trunk, 0.55, 0.42, 0.3), ...crown.map((g) => paint(g, 1, 1, 1))];
-  const merged = mergeGeometries(parts) ?? new THREE.BufferGeometry();
-  merged.computeVertexNormals();
-  return merged;
-}
 const treeMaterialColor = new THREE.Color(TREE_MATERIAL);
 const treeMaterialInverse = new THREE.Color(1 / treeMaterialColor.r, 1 / treeMaterialColor.g, 1 / treeMaterialColor.b);
 
@@ -226,13 +283,19 @@ function seasonalTreeColors(base: number[], season: Season | null): Float32Array
  *  tint they take on: moonlit rather than black. */
 const NIGHT_BRIGHTNESS = 0.22;
 const NIGHT_TINT = new THREE.Color(0.75, 0.82, 1.0);
+/** The blades against the ground texture's grass: its middle colour. */
+const BLADE_TINT = new THREE.Color("#8d9a5c").multiplyScalar(1.05);
 
 export function Outdoors() {
   const ground = useMemo(makeGroundTexture, []);
   // The treeline's trees: cones, or broadleaf trees in a Filipino world.
   const tropical = getWorldTheme() === "filipino";
-  const tropicalTree = useMemo(() => (tropical ? broadleafTree() : null), [tropical]);
-  useEffect(() => () => tropicalTree?.dispose(), [tropicalTree]);
+  const treeGeometry = useMemo(() => (tropical ? broadleafTree() : coniferTree()), [tropical]);
+  useEffect(() => () => treeGeometry.dispose(), [treeGeometry]);
+  const detail = useMemo(makeDetailTexture, []);
+  useEffect(() => () => detail?.dispose(), [detail]);
+  detailUniforms.uDetail.value = detail;
+  const grass = useMemo<GrassHandle>(() => ({ color: new THREE.Color("#8d9a5c"), snow: 0 }), []);
   const snow = useMemo(makeSnowTexture, []);
   const treeMesh = useRef<THREE.InstancedMesh | null>(null);
   /** The season blend the treeline's colours were last set for. */
@@ -242,13 +305,24 @@ export function Outdoors() {
   const groundMaterial = useRef<THREE.MeshBasicMaterial>(null);
   const meadowMaterial = useRef<THREE.MeshBasicMaterial>(null);
   const hillMaterial = useRef<THREE.MeshBasicMaterial>(null);
+  const groundMesh = useRef<THREE.Mesh>(null);
+  const meadowMesh = useRef<THREE.Mesh>(null);
   const tint = useMemo(() => new THREE.Color(), []);
 
   // The ground and hills are unlit, so with a moving sky (src/sky/) they
   // follow it by hand: dimmer and cooler after dusk, a little greyer under
   // cloud. With the fixed sunset skyState is inactive and their colours are
   // never touched.
-  useFrame(() => {
+  useFrame(({ clock }) => {
+    swayUniforms.uTime.value = clock.elapsedTime % 1000;
+    swayUniforms.uWind.value = THREE.MathUtils.clamp((skyState.weatherState?.windSpeed() ?? 4) / 8, 0.25, 1.6);
+    groundDetail(groundMaterial.current);
+    groundDetail(meadowMaterial.current);
+    // The blades take the lawn's own colour: a little greener, like the
+    // grass in the middle of the ground texture.
+    if (meadowMaterial.current) grass.color.copy(meadowMaterial.current.color).multiply(BLADE_TINT);
+    grass.snow = snow ? seasonWeight("winter") : 0;
+    detailUniforms.uDetailAmount.value = 1 - grass.snow;
     if (!skyState.active) return;
     const k = THREE.MathUtils.lerp(1, NIGHT_BRIGHTNESS, skyState.night) * (1 - 0.25 * skyState.cloud * (1 - skyState.night));
     tint.setRGB(1, 1, 1).lerp(NIGHT_TINT, skyState.night).multiplyScalar(k);
@@ -489,6 +563,7 @@ export function Outdoors() {
           so lighting it would only ever come out flat anyway, and this way
           it costs nothing. */}
       <mesh
+        ref={groundMesh}
         geometry={groundGeometry}
         rotation={[-Math.PI / 2, 0, 0]}
         position={[0, -0.06, 0]}
@@ -496,7 +571,7 @@ export function Outdoors() {
       >
         <meshBasicMaterial ref={groundMaterial} map={ground ?? undefined} color={ground ? "#ffffff" : "#8d9a5c"} fog />
       </mesh>
-      <mesh geometry={meadowGeometry} userData={{ navIgnore: true }}>
+      <mesh ref={meadowMesh} geometry={meadowGeometry} userData={{ navIgnore: true }}>
         <meshBasicMaterial ref={meadowMaterial} map={ground ?? undefined} color={ground ? "#ffffff" : "#8d9a5c"} fog />
       </mesh>
 
@@ -520,13 +595,10 @@ export function Outdoors() {
         args={[undefined, undefined, treeCount]}
         userData={{ navIgnore: true }}
       >
-        {tropicalTree ? (
-          <primitive object={tropicalTree} attach="geometry" />
-        ) : (
-          <coneGeometry args={[1.5, 6, 6, 1]} />
-        )}
-        <meshLambertMaterial color={tropical ? "#7f9a5a" : TREE_MATERIAL} vertexColors={tropical} fog />
+        <primitive object={treeGeometry} attach="geometry" />
+        <meshLambertMaterial ref={(m) => swaying(m)} color={tropical ? "#7f9a5a" : TREE_MATERIAL} vertexColors fog />
       </instancedMesh>
+      <Grass handle={grass} lawn={() => [groundMesh.current, meadowMesh.current].filter((m): m is THREE.Mesh => !!m)} />
     </group>
   );
 }

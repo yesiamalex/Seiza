@@ -43,6 +43,19 @@ export function nearestSolid(
   return best < far ? best : Infinity;
 }
 
+/**
+ * The same, against a list of meshes only (none of their children): for
+ * many short rays over the same few things, picked out once beforehand.
+ */
+export function nearestSolidIn(meshes: readonly THREE.Mesh[], origin: THREE.Vector3, direction: THREE.Vector3, near: number, far: number, stops: (material: THREE.Material) => boolean): number {
+  if (!(far > near)) return Infinity;
+  ray.set(origin, direction);
+  ray.near = near;
+  let best = far;
+  for (const mesh of meshes) best = meshHit(mesh, stops, near, best);
+  return best < far ? best : Infinity;
+}
+
 const ray = new THREE.Raycaster();
 const found: THREE.Intersection[] = [];
 const inverse = new THREE.Matrix4();
