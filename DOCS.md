@@ -410,6 +410,19 @@ guarantee yet.
   planters, and the pond's rocks all block movement, and the tatami platform
   is a real step up. The third-person camera stays inside the building
   instead of zooming out through a wall.
+- **Diving.** Swim out past the shallows and hold `Z` (or **Dive**) to go
+  down, Space (or **Up**) to come back up; you stay at the depth you let go
+  at, down to just above the seabed. In a headset, the menu has Down, Up,
+  and Surface. Your breath lasts about 75 seconds, shown as a ring; when
+  it runs out you rise on your own, and a few seconds at the surface fills
+  it again. Down there are coral heads, sea grass, giant clams that close
+  as you come near, clownfish in their anemones, schools of reef fish, a
+  sardine ball that parts round you, a turtle, a ray, a whale shark, and an
+  old balangay wreck with a chest you can open. The water closes in with
+  depth and goes dark at night, sound is muffled, and looking up you see
+  the sky through a round window in the surface. Everyone else sees you
+  under the water where you are (`src/scene/beach/dive.ts`,
+  `Underwater.tsx`, `SeaLife.tsx`, `Wreck.tsx`).
 - **Fishing.** At the end of the beach's pier, or in the bangka (at its
   helm, stopped, or sat in it), a Cast button appears. Cast, wait for the
   float to bob, and strike when it dips: you have a second and a half. The
@@ -737,11 +750,11 @@ The sky is set with `sky`:
 
 The sky dome follows the camera, so it's always all round you however big
 the world is. How far the camera sees is `viewDistance` in `world.json`,
-in metres (default 260, which suits Seiza's own rooms); the fog and the
-sky's size follow it. A big model world needs more, or its far buildings
+in metres (default 260, which suits Seiza's own rooms); the sky's size
+follows it. A big model world needs more, or its far buildings
 are cut off: SeiOU uses 700. Further costs more drawing.
 
-A world off Earth sets `"space": true`: none of the sky, haze, or daylight
+A world off Earth sets `"space": true`: none of the sky or daylight
 above, so its own code brings its sky and its lights (Seiza Moon's
 `worlds/moon/client/MoonScene.tsx`: stars, the Sun, the Earth). And
 `"gravity"`, as a share of Earth's: 0.165 on the Moon, where a jump goes
@@ -1227,6 +1240,7 @@ integrate with one. If you build a server-side integration later:
 | Run | Hold Shift | Double-tap forward and hold |
 | Crouch | Hold `Z` | Hold the D-pad's center button; slide onto an arrow to move |
 | Jump | Space | Jump button |
+| Dive, out of your depth at the beach | Hold `Z` to go down, hold Space to come up | Hold **Dive** or **Up** |
 | Look | Drag with any mouse button | Drag with one finger |
 | Orbit around yourself | Drag in third person | Drag in third person |
 | Look in Edit Mode | Drag anywhere except a gizmo | Drag with one or two fingers |
@@ -1318,7 +1332,7 @@ everyone in the room under **Room modes** in the edit panel. Each mode
 adds its own coloured button to the bar while it is on.
 
 - **Fantasy** (red): pick a sword, katana, naginata, scythe, light saber,
-  bow, or the Necromancer's rod, and an element for your special (Spectro,
+  bow, the Necromancer's rod, or the Mage's staff, and an element for your special (Spectro,
   Havoc, Aero, Electro, Fusion, or Glacio). Health bars show over everyone
   holding a weapon. Only people holding a weapon can be hit, so choosing
   None steps out. You hold a weapon or an instrument, not both: picking
@@ -1401,6 +1415,11 @@ adds its own coloured button to the bar while it is on.
     seconds later, or sooner if the necromancer puts the rod down or is
     knocked out. Its meter fills slowest of all, so the undead don't come
     often.
+  - The **Mage** fights from range too, with a staff: a click casts a spell
+    that bursts where it lands, up to 22 m off, for 9 to everyone within
+    2 m of it. Its special calls a star down where you're looking: a rune
+    circle marks the spot, and a moment later it lands for 30 across a
+    wide circle, so anyone who sees it coming can get clear.
   - Your record is kept on your device, the way the seiza best time is:
     for each weapon, knockouts (K), times knocked out (D), assists (A: a
     hit on someone in the 10 seconds before someone else knocked them out),
@@ -1880,7 +1899,7 @@ a world with `"cycle": "realtime"`, `src/sky/` moves it:
   degrees off the real moon.
 - **The clock** (`skyState.ts`) recomputes every frame, which is a few
   dozen arithmetic operations, so the sun moves smoothly even on a sped-up
-  clock. It writes the result to a module-level store. `SkyDriver.tsx` sets the lights and fog
+  clock. It writes the result to a module-level store. `SkyDriver.tsx` sets the lights
   from it each frame, the sky shader reads it, and `Outdoors.tsx` dims the
   unlit ground and hills after dusk.
 
@@ -2026,9 +2045,9 @@ Doors use the same obstacle list, but switch it on and off:
   window cuts a gap in the window band, the same way doorways do. The window
   frame is four bars around an open pane.
 - **Outdoors** (`src/scene/Outdoors.tsx`) is a ground disc painted onto a
-  canvas, an instanced tree line, instanced hills on the horizon, and
-  distance fog that starts well past the building, so nothing indoors is
-  tinted. It uses four draw calls, downloads nothing, and is generated from a
+  canvas, an instanced tree line, and instanced hills on the horizon. There's
+  no distance fog: the sky's own horizon colour does that job at every hour,
+  where a fog colour never quite matched it. It uses four draw calls, downloads nothing, and is generated from a
   seeded random number generator, so everyone sees the same landscape.
 - **Indoor lighting** uses one point light per visible fixture, rather than
   one bright light per room. A single bright light created a hot spot in the

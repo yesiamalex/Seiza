@@ -133,18 +133,26 @@ And any time:
 <table>
   <tr>
     <td width="50%"><img src="docs/media/fantasy.gif" alt="Fantasy mode at dusk on Seishore's beach, a train passing behind: a fighter in white trades katana cuts with a white-haired necromancer, who casts a glowing bolt, kneels in a magenta summoning circle and raises three small skeletons that walk into the fight; then the katana's fusion special bursts between them in a dome of flame."></td>
-    <td width="50%"><img src="docs/media/band.gif" alt="Band mode at dusk on Seishore's beach, a train passing behind: a taiko player, a drummer at a full kit, a keyboard player, and an acoustic, an electric and a bass guitarist play, while two fans in front wave a light stick in each hand, blue and pink, in time."></td>
+    <td width="50%"><img src="docs/media/mage.gif" alt="A mage on the beach at dusk, seen from behind, the pier's lamps and a pink glow far off: she swings her staff and sends glowing orbs out over the shallows, then a rune circle opens round her feet, a star falls from the sky, and crystals burst up from the sand where it lands."></td>
   </tr>
   <tr>
     <td align="center"><sub>Cross blades with a necromancer</sub></td>
-    <td align="center"><sub>Start a band on the beach</sub></td>
+    <td align="center"><sub>Or call a star down as a mage</sub></td>
   </tr>
   <tr>
+    <td width="50%"><img src="docs/media/dive.gif" alt="Under the sea on a sunny morning: a diver swims past along the sandy bottom, arms sweeping, light rippling over the sand, with a coral head, an old wrecked boat with clay jars, and a whale shark in the blue behind."></td>
     <td width="50%"><img src="docs/media/fishing.gif" alt="On a sunny afternoon an avatar stands at the end of the beach's pier beside a bangka and casts; the float lands out on the sea, bobs, dips, and with a strike a galunggong flies up on the line as a card comes up: New! Round scad, Galunggong, 22.8 cm, 130 g, common, the everyday fish of Filipino tables, fried crisp."></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>Dive down to the reef</sub></td>
+    <td align="center"><sub>Cast a line and see what bites</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/media/band.gif" alt="Band mode at dusk on Seishore's beach, a train passing behind: a taiko player, a drummer at a full kit, a keyboard player, and an acoustic, an electric and a bass guitarist play, while two fans in front wave a light stick in each hand, blue and pink, in time."></td>
     <td width="50%"><img src="docs/media/pets.gif" alt="At golden hour on the mountain, an avatar stands with a sitting dog, a sitting cat, and a capybara lying in the grass."></td>
   </tr>
   <tr>
-    <td align="center"><sub>Cast a line and see what bites</sub></td>
+    <td align="center"><sub>Start a band on the beach</sub></td>
     <td align="center"><sub>Bring a pet along</sub></td>
   </tr>
 </table>
