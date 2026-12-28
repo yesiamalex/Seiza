@@ -11,6 +11,7 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { Builder, noRaycast, paint } from "../kit";
 import { coastX, SHORE, shoreY } from "../layout";
+import { withCaustics } from "./caustics";
 
 const seeded = (seed: number) => () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
 /** The bed's height `d` metres seaward of the sand's top at `z`. */
@@ -97,7 +98,7 @@ const SCHOOLS = PATCHES.map((p, i) => ({ p, count: 10 + (i % 3) * 4, color: ["#f
 
 export function Reef() {
   const corals = useMemo(buildCorals, []);
-  const coralMaterial = useMemo(() => paint({ side: THREE.DoubleSide, emissive: new THREE.Color("#1a1210") }), []);
+  const coralMaterial = useMemo(() => withCaustics(paint({ side: THREE.DoubleSide, emissive: new THREE.Color("#1a1210") })), []);
   const fish = useMemo(() => {
     const total = SCHOOLS.reduce((t, s) => t + s.count, 0);
     const mesh = new THREE.InstancedMesh(fishGeometry(), new THREE.MeshLambertMaterial({ color: "#ffffff" }), total);

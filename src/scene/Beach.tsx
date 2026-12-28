@@ -23,6 +23,11 @@
  * bar, a pier with a bangka to take out (Exer's ride, afloat), a reef to
  * see through the clear water, gulls, Mang Isko's sorbetes cart, and
  * **Seisda**, fishing off the pier or the boat for Philippine fish.
+ *
+ * **Under the sea** (beach/dive.ts, Underwater.tsx): out of your depth,
+ * dive. The water closes in sea-green, light comes down in shafts and
+ * wanders over the sand, and past the reef there are coral heads, giant
+ * clams, a turtle, a ray, a whale shark, and an old wreck with its chest.
  */
 import { useEffect, useMemo } from "react";
 import { useFrame } from "@react-three/fiber";
@@ -41,6 +46,11 @@ import { sea as seaState } from "./beach/seaWaves";
 import { Sorbetes } from "./beach/SorbetesCart";
 import { viewerPosition } from "../xr/viewer";
 import { nearestSeaLamps, SEA_LAMPS } from "./beach/seaLamps";
+import { Underwater } from "./beach/Underwater";
+import { SeaLife } from "./beach/SeaLife";
+import { Wreck } from "./beach/Wreck";
+import { withCaustics } from "./beach/caustics";
+import { resetDive } from "./beach/dive";
 
 /** The sea's sky at night (lerped toward each frame; one, not one a frame). */
 const NIGHT_SEA_SKY = new THREE.Color(0.02, 0.025, 0.06);
@@ -54,9 +64,10 @@ const Z_TO = 280;
 const scratchEye = new THREE.Vector3();
 
 function buildSand(): THREE.BufferGeometry {
-  const ACROSS = 16;
-  // Down to the swimmers' depth and past it, so legs never show through.
-  const DEPTH = 45;
+  const ACROSS = 26;
+  // Down to the swimmers' depth and past it, so legs never show through,
+  // and on out under the deep water where you dive (beach/dive.ts).
+  const DEPTH = 72;
   const rows = Math.ceil((Z_TO - Z_FROM) / 4);
   const positions: number[] = [];
   const colors: number[] = [];
@@ -237,6 +248,28 @@ const fragmentShader = /* glsl */ `
     vec2 slope = waveSlope(vWorld.xz);
     vec3 n = normalize(vec3(-slope.x, 1.0, -slope.y));
     vec3 v = normalize(cameraPosition - vWorld);
+    if (!gl_FrontFacing) {
+      // From under the water (diving: beach/Underwater.tsx). Looking up
+      // steeply you see out, the sky bright through a round window (and
+      // the sun, if it's up); further over, the surface turns to a mirror
+      // of the deep. The window's edge shimmers with the ripples.
+      float r0 = vnoise(vWorld.xz * 1.3 + vec2(uTime * 0.25, uTime * 0.17));
+      float s0 = vnoise(vWorld.xz * 3.7 - vec2(uTime * 0.4, -uTime * 0.3));
+      float up = max(dot(-v, n), 0.0);
+      float window = smoothstep(0.62, 0.74, up + (r0 - 0.5) * 0.1);
+      vec3 deepWater = vec3(0.03, 0.2, 0.26) * mix(1.0, 0.1, uNight) * (0.85 + 0.3 * s0);
+      vec3 through = (uSky * 1.25 + vec3(0.1, 0.2, 0.22) * (1.0 - uNight)) * (0.85 + 0.3 * r0);
+      through += vec3(1.0, 0.95, 0.8) * pow(max(dot(-v, uSunDirection), 0.0), 50.0) * uSunVisible * 3.0;
+      through += vec3(0.8, 0.85, 1.0) * pow(max(dot(-v, uMoonDirection), 0.0), 80.0) * uMoonVisible * uNight;
+      through *= mix(1.0, 0.12, uNight);
+      float rim = (1.0 - abs(window * 2.0 - 1.0)) * 0.3 * mix(1.0, 0.2, uNight);
+      vec3 below = mix(deepWater, through, window) + vec3(0.55, 0.85, 0.85) * rim + vec3(0.75, 0.8, 1.0) * uFlash * 0.3;
+      gl_FragColor = vec4(below, mix(1.0, 0.55, window));
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+      #include <fog_fragment>
+      return;
+    }
     float calm = 1.0 - 0.7 * uRain;
     // Ripples on the swell, two sizes drifting different ways: what makes
     // the light break up into glitter. Faded with distance, where they'd shimmer.
@@ -347,7 +380,8 @@ const fragmentShader = /* glsl */ `
 export function Beach({ onSit, occupiedSeatId }: { onSit?: (seat: Seat) => void; occupiedSeatId?: string | null }) {
   const sand = useMemo(buildSand, []);
   const sea = useMemo(buildSea, []);
-  const sandMaterial = useMemo(() => new THREE.MeshLambertMaterial({ vertexColors: true }), []);
+  // The light the waves focus shimmers over the sand under them (caustics.ts).
+  const sandMaterial = useMemo(() => withCaustics(new THREE.MeshLambertMaterial({ vertexColors: true })), []);
   const seaMaterial = useMemo(
     () =>
       new THREE.ShaderMaterial({
@@ -355,6 +389,8 @@ export function Beach({ onSit, occupiedSeatId }: { onSit?: (seat: Seat) => void;
         fragmentShader,
         fog: true,
         transparent: true,
+        // Both faces: its underside is the surface seen from below, diving.
+        side: THREE.DoubleSide,
         uniforms: THREE.UniformsUtils.merge([
           THREE.UniformsLib.fog,
           {
@@ -387,6 +423,7 @@ export function Beach({ onSit, occupiedSeatId }: { onSit?: (seat: Seat) => void;
       setShore(false);
       setShoreVehicles([]);
       setAfloat(null);
+      resetDive();
     };
   }, []);
   useEffect(
@@ -438,6 +475,9 @@ export function Beach({ onSit, occupiedSeatId }: { onSit?: (seat: Seat) => void;
       <mesh geometry={sea} material={seaMaterial} frustumCulled={false} renderOrder={1} userData={{ navIgnore: true }} />
       <Resort onSit={onSit} occupiedSeatId={occupiedSeatId} />
       <Reef />
+      <SeaLife />
+      <Wreck />
+      <Underwater />
       <Sorbetes />
       <FishingRig />
       <RemoteFishing />

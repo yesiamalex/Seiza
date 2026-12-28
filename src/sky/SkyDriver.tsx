@@ -143,7 +143,8 @@ export function SkyDriver({ config, room = null }: { config: SkyConfig; room?: R
     }
 
     // Fog takes the horizon colour, so the treeline fades into the sky.
-    if (scene.fog instanceof THREE.Fog) {
+    // (Not under the sea, where the fog is the water's: beach/Underwater.tsx.)
+    if (scene.fog instanceof THREE.Fog && scene.fog.name !== "underwater") {
       scratch.a.copy(scratch.fogSunset).lerp(skyState.dayHorizon, dayness);
       scratch.b.copy(scratch.fogNight);
       scene.fog.color.copy(scratch.a.lerp(scratch.b, night));

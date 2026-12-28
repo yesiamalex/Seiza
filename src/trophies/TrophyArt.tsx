@@ -214,6 +214,44 @@ export const MOTIFS: Record<string, (hue: string) => ReactNode> = {
       <path d="M-18 -14 L-12 -18 M18 -14 L12 -18" strokeWidth="1.6" />
     </>
   ),
+  diver: () => (
+    <>
+      {/* A mask and snorkel, and bubbles rising. */}
+      <rect x="-15" y="-4" width="24" height="14" rx="5" fill={CREAM} fillOpacity="0.9" />
+      <path d="M-3 -4 L-3 10" strokeWidth="1.8" />
+      <path d="M12 6 L16 6 L16 -18 Q16 -21 19 -21" strokeWidth="2.6" />
+      <circle cx="-8" cy="-12" r="2.5" strokeWidth="1.5" />
+      <circle cx="-3" cy="-19" r="1.8" strokeWidth="1.4" />
+      <circle cx="-9" cy="-23" r="1.3" strokeWidth="1.2" />
+      <path d="M-20 18 Q-10 13 0 18 T20 18" strokeWidth="1.6" opacity="0.7" />
+    </>
+  ),
+  chest: () => (
+    <>
+      {/* A treasure chest, open, light coming off its gold. */}
+      <rect x="-15" y="0" width="30" height="16" rx="2" fill={CREAM} fillOpacity="0.88" />
+      <path d="M-15 0 Q-15 -14 0 -16 Q15 -14 15 0" />
+      <path d="M-8 0 L-8 16 M8 0 L8 16" strokeWidth="1.8" />
+      <rect x="-3" y="3" width="6" height="5" rx="1" strokeWidth="1.4" />
+      <path d="M-10 -4 Q0 -9 10 -4" strokeWidth="1.6" />
+      <path d="M-18 -14 L-14 -10 M0 -24 L0 -19 M18 -14 L14 -10" strokeWidth="1.8" />
+    </>
+  ),
+  whaleshark: () => (
+    <>
+      {/* A whale shark: broad head, spotted back, tall tail. */}
+      <path d="M-22 2 Q-20 -9 -4 -8 Q10 -7 16 -1 Q10 5 -4 6 Q-20 8 -22 2 Z" fill={CREAM} fillOpacity="0.9" />
+      <path d="M16 -1 L24 -12 L22 -1 L25 7 Z" fill={CREAM} fillOpacity="0.9" />
+      <path d="M-2 -8 L3 -15 L6 -7" />
+      <circle cx="-12" cy="-3" r="1.1" fill="#0b0b12" stroke="none" />
+      <circle cx="-4" cy="-3" r="1" fill="#0b0b12" stroke="none" />
+      <circle cx="3" cy="-2" r="1" fill="#0b0b12" stroke="none" />
+      <circle cx="-8" cy="1" r="0.9" fill="#0b0b12" stroke="none" />
+      <circle cx="8" cy="0" r="0.9" fill="#0b0b12" stroke="none" />
+      <path d="M-21 3 L-15 3" strokeWidth="1.4" />
+      <path d="M-20 16 Q-10 11 0 16 T20 16" strokeWidth="1.6" opacity="0.7" />
+    </>
+  ),
   marlin: () => (
     <>
       <path d="M-14 2 Q0 -8 14 0 Q0 8 -14 2 Z" fill={CREAM} />

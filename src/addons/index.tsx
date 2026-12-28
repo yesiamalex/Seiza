@@ -16,6 +16,7 @@ import { FILTER_KEYS } from "../moderation/profanity";
 import { ExerLayer } from "./exer/ExerLayer";
 import { ExerButton, ExerStatus, RideAlong } from "./exer/ExerHud";
 import { FishingHud } from "../scene/beach/FishingHud";
+import { DiveHud } from "../scene/beach/DiveHud";
 import { SorbetesMenu } from "../scene/beach/SorbetesMenu";
 import { Seinabi } from "../fx/seinabi/SeinabiSky";
 import { SeinabiNotice } from "../fx/seinabi/SeinabiHud";
@@ -135,6 +136,8 @@ export function AddonOverlay({ worldState, touch }: { worldState: WorldState; to
       {on(worldState, "pet") && <PetPrompt />}
       {/* Fishing, where there's somewhere to fish from (the beach's boat and pier). */}
       <FishingHud touch={touch} />
+      {/* Diving, out of your depth at the beach. */}
+      <DiveHud touch={touch} />
       <SorbetesMenu />
       <SeinabiNotice />
       {/* A guide added to this world (the beach's sorbetero), where the world has no guide chat of its own. */}

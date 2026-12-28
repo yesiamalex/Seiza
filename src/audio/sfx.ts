@@ -24,6 +24,9 @@
 
 let context: AudioContext | null = null;
 let master: GainNode | null = null;
+/** Between everything and the speakers: wide open, until you're under the
+ *  sea (setUnderwater), when it lets only the low end through. */
+let muffle: BiquadFilterNode | null = null;
 let muted = false;
 
 /** Global ceiling. These sit under voice chat, but the first pass set
@@ -39,7 +42,11 @@ function audio(): { ctx: AudioContext; out: GainNode } | null {
       context = new Ctor();
       master = context.createGain();
       master.gain.value = MASTER_VOLUME;
-      master.connect(context.destination);
+      muffle = context.createBiquadFilter();
+      muffle.type = "lowpass";
+      muffle.frequency.value = 20000;
+      muffle.Q.value = 0.4;
+      master.connect(muffle).connect(context.destination);
     }
     // Autoplay policy suspends a context created before the first
     // gesture. Resuming is a no-op once it is already running.
@@ -729,4 +736,55 @@ export function setSeaAmbience(level: number, wind: number) {
   const rough = Math.min(1, Math.max(0, wind / 20));
   surf.gain.gain.setTargetAtTime(level * (0.07 + 0.05 * rough), t, 0.5);
   surf.hiss.gain.setTargetAtTime(level * (0.012 + 0.03 * rough), t, 0.5);
+}
+
+let deep: { gain: GainNode } | null = null;
+let underNow = false;
+/**
+ * Under the sea (beach/Underwater.tsx): every world sound heard through
+ * water, its highs gone, and round you the water's own low hush, slowly
+ * swelling. `level` 0 above the water, 1 under it. Voice chat stays clear.
+ */
+export function setUnderwater(level: number) {
+  const a = audio();
+  if (!a || !muffle) return;
+  const t = a.ctx.currentTime;
+  const under = level > 0.5;
+  if (under !== underNow) {
+    underNow = under;
+    muffle.frequency.cancelScheduledValues(t);
+    muffle.frequency.setTargetAtTime(under ? 620 : 20000, t, under ? 0.06 : 0.12);
+  }
+  if (!deep) {
+    if (level <= 0) return;
+    const frames = a.ctx.sampleRate * 4;
+    const buffer = a.ctx.createBuffer(1, frames, a.ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    let last = 0;
+    for (let i = 0; i < frames; i++) {
+      last = (last + Math.random() * 2 - 1) * 0.5;
+      data[i] = last;
+    }
+    const source = a.ctx.createBufferSource();
+    source.buffer = buffer;
+    source.loop = true;
+    const low = a.ctx.createBiquadFilter();
+    low.type = "lowpass";
+    low.frequency.value = 240;
+    // A slow swell, as the water above heaves.
+    const swell = a.ctx.createGain();
+    swell.gain.value = 0.7;
+    const lfo = a.ctx.createOscillator();
+    lfo.frequency.value = 0.11;
+    const lfoDepth = a.ctx.createGain();
+    lfoDepth.gain.value = 0.3;
+    lfo.connect(lfoDepth).connect(swell.gain);
+    const gain = a.ctx.createGain();
+    gain.gain.value = 0;
+    source.connect(low).connect(swell).connect(gain).connect(a.out);
+    source.start();
+    lfo.start();
+    deep = { gain };
+  }
+  deep.gain.gain.setTargetAtTime(0.22 * level, t, 0.25);
 }

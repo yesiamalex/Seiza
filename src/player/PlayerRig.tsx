@@ -8,6 +8,7 @@ import { readXrHead } from "../xr/body/xrPose";
 import { turningOptions, useXrControls } from "../xr/controls";
 import { Teleport } from "../xr/Teleport";
 import { drive } from "./drive";
+import { diveFloor, diveInput, diveStep } from "../scene/beach/dive";
 import { selfViewStore } from "../xr/body/selfViewStore";
 import { selfLift, takeSelfPush } from "./selfPush";
 import {
@@ -490,6 +491,8 @@ export function PlayerRig({
           return;
         }
         if (rootedRef.current || drive.noJump) return;
+        // Swimming, Space is up (beach/dive.ts), not a jump.
+        if (diveInput.allowed) return;
         const vcam = virtualCameraRef.current!;
         if (vcam.position.y <= groundEyeYRef.current + GROUNDED_EPSILON) {
           verticalVelocityRef.current = JUMP_SPEED;
@@ -890,10 +893,11 @@ export function PlayerRig({
       // Stand on whatever is underfoot. Without this the whole playspace
       // stays at spawn height and the tatami platform's step up is a
       // surface you walk through rather than onto.
-      const xrFloorY = floorHeightAt(xrCorrected.x, xrCorrected.z, origin.position.y + 1.5);
       // How tall this player physically is, measured rather than assumed,
       // so sitting lands their eyes on the seat whoever they are.
       const standingEye = Math.max(0.4, xrHead.y - origin.position.y);
+      // Out of your depth, as deep as you've dived (the headset's menu).
+      const xrFloorY = diveFloor(floorHeightAt(xrCorrected.x, xrCorrected.z, origin.position.y + 1.5), xrCorrected.x, xrCorrected.z, standingEye, delta);
 
       const xrSeat = sitAnchorRef.current;
       if (xrSeat) {
@@ -951,6 +955,9 @@ export function PlayerRig({
 
     const vcam = virtualCameraRef.current!;
     const keys = keysRef.current;
+    // Swimming: Z down, Space up (beach/dive.ts).
+    diveInput.keyDown = !!keys.KeyZ;
+    diveInput.keyUp = !!keys.Space;
     const forward = SCRATCH.forward;
     vcam.getWorldDirection(forward);
     forward.y = 0;
@@ -977,7 +984,9 @@ export function PlayerRig({
       if (touch.jumpRequested) {
         touch.jumpRequested = false; // consume — one press, one jump
         jumpPressed = true;
-        if (!sitAnchorRef.current && !rootedRef.current && !drive.noJump && vcam.position.y <= groundEyeYRef.current + GROUNDED_EPSILON) {
+        // Swimming, it's a stroke up toward the surface instead.
+        if (diveInput.allowed) diveStep(-1);
+        else if (!sitAnchorRef.current && !rootedRef.current && !drive.noJump && vcam.position.y <= groundEyeYRef.current + GROUNDED_EPSILON) {
           verticalVelocityRef.current = JUMP_SPEED;
         }
       }
@@ -1396,7 +1405,7 @@ export function PlayerRig({
       vcam.position.x += pushStep.x;
       vcam.position.z += pushStep.z;
     }
-    const floorY = constrainWalker(vcam.position);
+    const floorY = diveFloor(constrainWalker(vcam.position), vcam.position.x, vcam.position.z, EYE_HEIGHT, delta);
     const postureTarget = postureHeldRef.current
       ? postureEyeHeightRef.current ?? SEIZA_EYE_HEIGHT
       : lastPostureEyeHeightRef.current;
@@ -1426,6 +1435,10 @@ export function PlayerRig({
       verticalVelocityRef.current = 0;
       vcam.position.y = THREE.MathUtils.damp(vcam.position.y, groundEyeY, POSTURE_CAMERA_EASE_RATE, delta);
       if (seatedExitRef.current && Math.abs(vcam.position.y - groundEyeY) < 0.01) seatedExitRef.current = false;
+    } else if (diveInput.allowed) {
+      // Swimming, diving or not: you hold your depth, never fall to it.
+      verticalVelocityRef.current = 0;
+      vcam.position.y = THREE.MathUtils.damp(vcam.position.y, groundEyeY, 12, delta);
     } else {
       verticalVelocityRef.current -= GRAVITY * gravityScale * delta;
       vcam.position.y += verticalVelocityRef.current * delta;

@@ -319,7 +319,14 @@ export const SHORE = {
 /** Deeper than this (metres of water), you swim. */
 export const SWIM_DEPTH = 1.25;
 /** A swimmer's floor below the sea's surface: eyes just above the water. */
-const SWIM_FLOOR = 1.32;
+export const SWIM_FLOOR = 1.32;
+
+/** While you're diving (beach/dive.ts), your camera may follow you under
+ *  the sea's surface, down to the seabed. */
+let divingView = false;
+export function setDivingView(on: boolean): void {
+  divingView = on;
+}
 
 /** Where the sand starts at `z`: a gently wandering line a little past the
  *  meadow's east edge. */
@@ -343,7 +350,7 @@ export function viewFloorAt(x: number, z: number, y?: number): number {
   let floor = floorHeightAt(x, z, y);
   const hill = mountainHeight(x, z);
   if (mountain && hill > 0) floor = Math.max(floor, MOUNTAIN.y + hill);
-  if (onShore(x, z) && x - coastX(z) > SHORE.toWater) floor = Math.max(floor, SHORE.seaY);
+  if (onShore(x, z) && x - coastX(z) > SHORE.toWater) floor = divingView && !onPier(x, z) ? shoreY(x - coastX(z)) : Math.max(floor, SHORE.seaY);
   return floor;
 }
 
@@ -402,7 +409,8 @@ function keepAfloat(position: THREE.Vector3): void {
   }
 }
 
-const onShore = (x: number, z: number) => shore && ((x > FIELD.maxX && contains(SHORE_WALK, x, z)) || (contains(COAST_WALK, x, z) && !inFieldRect(x, z)));
+/** On the beach or in the sea (while the beach is open to walking). */
+export const onShore = (x: number, z: number) => shore && ((x > FIELD.maxX && contains(SHORE_WALK, x, z)) || (contains(COAST_WALK, x, z) && !inFieldRect(x, z)));
 const inFieldRect = (x: number, z: number) => contains(FIELD, x, z);
 
 /** Mt. Makiling's ground (mountain.ts), walkable from the meadow's far end

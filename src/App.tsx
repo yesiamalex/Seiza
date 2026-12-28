@@ -115,6 +115,7 @@ import { saveProfile, type StoredAvatarChoice } from "./profile/profileStore";
 import { connectDrinks, currentHeatIndex, HEAT_LEVEL_LABELS, heatExpression, heatLevel, LOCAL_HEAT, setHeatReactions, useHeatReactions, useHeatStage } from "./avatar/heat";
 import { DrinkLayer, HeatLayer } from "./avatar/HeatLayer";
 import { SwimLayer } from "./avatar/SwimLayer";
+import { diveInput } from "./scene/beach/dive";
 import { FaintOverlay, HeatChip, WakeChoice, wakeSpot } from "./avatar/HeatChip";
 import { StatusDock } from "./ui/StatusDock";
 import { ActionDock } from "./ui/ActionDock";
@@ -129,6 +130,7 @@ import { useHeadsetVr } from "./xr/headsetVr";
 import { TrophiesPanel, TrophyButton, TrophyToast, useTrophyXrSections } from "./trophies/TrophiesPanel";
 import { ConstellationCard } from "./ui/ConstellationCard";
 import { useFishingXrSections } from "./scene/beach/FishingHud";
+import { useDiveXrSections } from "./scene/beach/DiveHud";
 import { useSorbetesXrSections } from "./scene/beach/SorbetesMenu";
 import { useSeinabiXrSections } from "./fx/seinabi/SeinabiHud";
 import { AddonBarButtons, AddonOverlay, AddonScene, addonHandsBusy, addonHoldsClicks, connectAddonBus, ridingNow, useAddonRideScale, LOCAL_AVATAR, RoomFilters, RoomModes, setAddonAvatar, useAddonRooted, useAddonXrSections } from "./addons";
@@ -974,7 +976,8 @@ export default function App() {
       // in every Chromium browser — a shortcut a page cannot intercept.
       // Shift is already run, and Minecraft's own Shift-to-sneak is
       // therefore taken; C and V are the avatar menu and the view toggle.
-      if (joined && crouchGestureRef.current && event.code === "KeyZ") {
+      // (Not while swimming: there Z dives, beach/dive.ts.)
+      if (joined && crouchGestureRef.current && event.code === "KeyZ" && !diveInput.allowed) {
         if (!event.repeat && !heldKeys.has(event.code)) {
           heldKeys.add(event.code);
           requestGesture(crouchGestureRef.current.name);
@@ -1612,6 +1615,7 @@ export default function App() {
   // Editors and admins also get the switches that turn the modes on.
   const addonXrSections = useAddonXrSections(worldState, { allowed: (canEditWorld || isAdmin) && connected, setWorldState }, xrSessionActive);
   const fishingXrSections = useFishingXrSections();
+  const diveXrSections = useDiveXrSections();
   const sorbetesXrSections = useSorbetesXrSections();
   const seinabiXrSections = useSeinabiXrSections(canEditWorld && connected);
   const trophyXrSections = useTrophyXrSections();
@@ -1747,6 +1751,7 @@ export default function App() {
         : []),
       ...sorbetesXrSections,
       ...fishingXrSections,
+      ...diveXrSections,
       ...addonXrSections,
       avatarSection,
       ...seinabiXrSections,

@@ -3,12 +3,13 @@ import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import type { VRM } from "@pixiv/three-vrm";
 import type { PlayerState } from "../multiplayer/types";
-import { swimmingAt } from "../scene/layout";
+import { SHORE, swimmingAt, SWIM_FLOOR } from "../scene/layout";
+import { diveInput } from "../scene/beach/dive";
 import { drive, SWIM_SPEED } from "../player/drive";
 import { getAddonAvatar, LOCAL_AVATAR } from "../addons/avatars";
 import { newBodyPose, poseBody } from "../addons/body";
 import { newTrackedHand, poseHands, rigFor, toTrackedHand, type HandTarget } from "../addons/rig";
-import { sharedOverlay, type PoseOverlay } from "../xr/body/bodyIk";
+import { setWorldQuaternion, sharedOverlay, type BodyRig, type PoseOverlay } from "../xr/body/bodyIk";
 import { LOCAL_TRACKING_SOURCE, trackingStore } from "../xr/body/trackingStore";
 import { TRACKING_STALE_MS } from "../xr/body/trackingWire";
 import { noiseHit, voice } from "../addons/sound";
@@ -22,6 +23,10 @@ import { trophyEvent } from "../trophies/trophies";
  * SWIM_SPEED, and your avatar leans into a breaststroke. Everyone else's
  * avatar does too, from where it is: nothing is sent, and nothing new is
  * drawn (the sea already is). In a headset your own arms are yours.
+ *
+ * Under the water (beach/dive.ts), a diver lies along the way they swim:
+ * the body tipped forward from the hips and lifted to float level, the
+ * legs in a slow flutter kick, the arms still sweeping.
  */
 const CYCLE_MOVING = 1.3;
 const CYCLE_TREADING = 2.6;
@@ -33,6 +38,67 @@ interface Swimmer {
   phase: number;
   last: THREE.Vector3 | null;
   speed: number;
+  /** How far into the diver's pose, 0 to 1. */
+  dive: number;
+}
+
+/** How far a diver tips forward from upright, radians. */
+const DIVE_PITCH = 1.25;
+/** Deeper than this below the surface swimmer's floor, you're diving. */
+const DIVING_BELOW = SHORE.seaY - SWIM_FLOOR - 0.35;
+const turnQ = new THREE.Quaternion();
+const rootQ = new THREE.Quaternion();
+const boneQ = new THREE.Quaternion();
+const axisRight = new THREE.Vector3();
+const axisUp = new THREE.Vector3();
+const hipsAt = new THREE.Vector3();
+const headAt = new THREE.Vector3();
+const eyeAt = new THREE.Vector3();
+const scale = new THREE.Vector3();
+
+/** The swimmers being posed now (the mounted layer's), for `eachDiver`. */
+let live: Map<string, Swimmer> | null = null;
+const head = new THREE.Vector3();
+
+/** Everyone under the water now, you included (LOCAL_AVATAR): where each
+ *  one's head is, for their bubbles (beach/Underwater.tsx). */
+export function eachDiver(visit: (key: string, at: THREE.Vector3) => void) {
+  if (!live) return;
+  for (const [key, s] of live) {
+    if (s.dive < 0.5) continue;
+    const rig = rigFor(s.vrm);
+    if (!rig) continue;
+    visit(key, rig.head.getWorldPosition(head));
+  }
+}
+
+/** The diver's lie and kick over whatever the swim pose made, `w` of it. */
+function diverPose(rig: BodyRig, overlay: PoseOverlay, w: number, t: number) {
+  if (!rig.hips.parent) return;
+  rig.root.getWorldQuaternion(rootQ);
+  axisRight.copy(rig.modelRight).applyQuaternion(rootQ);
+  axisUp.copy(rig.modelUp).applyQuaternion(rootQ);
+  const eye = rig.eyeHeight * rig.root.getWorldScale(scale).y;
+  // Tipped forward from the hips, the head would swing out ahead of the
+  // eyes (and the camera, in first person, would sit in the chest): the
+  // body floats back and up so the head stays where the eyes are.
+  rig.hips.getWorldPosition(hipsAt);
+  rig.head.getWorldPosition(headAt).sub(hipsAt).applyAxisAngle(axisRight, -DIVE_PITCH * w).add(hipsAt);
+  (rig.scene.parent ?? rig.scene).getWorldPosition(eyeAt).addScaledVector(axisUp, eye);
+  hipsAt.addScaledVector(eyeAt.sub(headAt), w);
+  rig.hips.parent.updateWorldMatrix(true, false);
+  overlay.setPosition(rig.hips, rig.hips.parent.worldToLocal(hipsAt));
+  rig.hips.getWorldQuaternion(boneQ).premultiply(turnQ.setFromAxisAngle(axisRight, -DIVE_PITCH * w));
+  setWorldQuaternion(overlay, rig.hips, boneQ, 1);
+  // The flutter kick: each leg from the hip, out of step, the knee soft.
+  for (const [side, sign] of [["left", 1], ["right", -1]] as const) {
+    const leg = rig.legs[side];
+    if (!leg) continue;
+    leg.upper.getWorldQuaternion(boneQ).premultiply(turnQ.setFromAxisAngle(axisRight, 0.32 * sign * Math.sin(t * 6.5) * w));
+    setWorldQuaternion(overlay, leg.upper, boneQ, 1);
+    leg.lower.getWorldQuaternion(boneQ).premultiply(turnQ.setFromAxisAngle(axisRight, -(0.2 + 0.15 * Math.sin(t * 6.5 + sign)) * w));
+    setWorldQuaternion(overlay, leg.lower, boneQ, 1);
+  }
 }
 
 const body = newBodyPose();
@@ -73,6 +139,7 @@ function inBoat(key: string, self: string | null): boolean {
 
 export function SwimLayer({ selfId, players }: { selfId: string | null; players: Record<string, PlayerState> }) {
   const swimmers = useRef(new Map<string, Swimmer>()).current;
+  live = swimmers;
   const playersRef = useRef(players);
   playersRef.current = players;
   const selfIdRef = useRef(selfId);
@@ -83,7 +150,9 @@ export function SwimLayer({ selfId, players }: { selfId: string | null; players:
     () => () => {
       for (const s of swimmers.values()) s.overlay.restore();
       swimmers.clear();
+      if (live === swimmers) live = null;
       drive.swim = 1;
+      diveInput.allowed = false;
     },
     [swimmers]
   );
@@ -105,7 +174,7 @@ export function SwimLayer({ selfId, players }: { selfId: string | null; players:
         s = undefined;
       }
       if (!s) {
-        s = { vrm, overlay: sharedOverlay(vrm, frame), weight: 0, phase: 0, last: null, speed: 0 };
+        s = { vrm, overlay: sharedOverlay(vrm, frame), weight: 0, phase: 0, last: null, speed: 0, dive: 0 };
         swimmers.set(key, s);
       }
       seen.add(key);
@@ -118,13 +187,15 @@ export function SwimLayer({ selfId, players }: { selfId: string | null; players:
       const sample = trackingStore.get(source);
       const inHeadset = sample !== null && performance.now() - sample.receivedAt < TRACKING_STALE_MS;
       s.weight += ((swimming && !inHeadset ? 1 : 0) - s.weight) * (1 - Math.exp(-5 * dt));
+      s.dive += ((swimming && p.y < DIVING_BELOW ? 1 : 0) - s.dive) * (1 - Math.exp(-3 * dt));
       const rig = rigFor(vrm);
       if (rig && s.weight > 0.01) {
-        body.lean = 0.35;
-        poseBody(rig, s.overlay, body, s.weight, s.weight);
+        body.lean = 0.35 * (1 - s.dive);
+        poseBody(rig, s.overlay, body, s.weight, s.weight * (1 - s.dive));
         stroke(s.phase, 1, right);
         stroke(s.phase, -1, left);
         poseHands(rig, s.overlay, toTrackedHand("right", right, trackedRight), toTrackedHand("left", left, trackedLeft), s.weight);
+        if (s.dive > 0.01) diverPose(rig, s.overlay, s.dive * s.weight, frame);
       } else if (!swimming) {
         s.overlay.restore();
         swimmers.delete(key);
@@ -134,6 +205,7 @@ export function SwimLayer({ selfId, players }: { selfId: string | null; players:
 
     const me = tend(LOCAL_AVATAR);
     drive.swim = me ? SWIM_SPEED : 1;
+    diveInput.allowed = me;
     if (me && !wasSwimming.current) {
       splash();
       trophyEvent("swim");
