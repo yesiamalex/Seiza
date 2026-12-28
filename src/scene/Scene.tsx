@@ -8,6 +8,7 @@ import type * as THREE from "three";
 import { Box3, PerspectiveCamera, Vector3 } from "three";
 import { BaseEnvironment } from "./BaseEnvironment";
 import { Outdoors } from "./Outdoors";
+import { GroundSeasons } from "./groundSeason";
 import { ImageSkybox, SunsetSky } from "./SunsetSky";
 import { Constellations } from "./Constellations";
 import { deriveObstaclesFromObject, OBSTACLES, setActiveObstacles } from "./layout";
@@ -315,6 +316,8 @@ export const Scene = memo(function Scene({
       {!space && !skyboxUrl && moving && <Constellations radius={skyRadius * 0.95} />}
       {/* Seiza's own grounds: the meadow, the treeline, and the beach and
           sea past the meadow's east side, in every world built on them. */}
+      {/* The seasons on every world's grass, built in or a model's own. */}
+      {!space && <GroundSeasons />}
       {builtin && <Outdoors />}
       {builtin && <Beach onSit={onSit} occupiedSeatId={occupiedSeatId} />}
       {builtin && treeAt && <MeadowTree at={treeAt} />}

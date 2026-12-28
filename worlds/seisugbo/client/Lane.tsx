@@ -12,6 +12,7 @@
 import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
+import { seasonalLeaves } from "../../../src/scene/groundSeason";
 import { PooledLight } from "../../../src/scene/LightPool";
 import { roomLights } from "../../../src/scene/roomLights";
 import type { Obstacle } from "../../../src/scene/layout";
@@ -56,6 +57,7 @@ interface LaneGeometry {
   roofs: THREE.BufferGeometry;
   glass: THREE.BufferGeometry;
   cloth: THREE.BufferGeometry;
+  leaves: THREE.BufferGeometry;
   wires: THREE.BufferGeometry;
 }
 
@@ -327,6 +329,7 @@ function buildLane(): LaneGeometry {
   const glass = new Builder();
   const cloth = new Builder();
   const wires = new Builder();
+  const leaves = new Builder();
   for (const h of HOUSES) addHouse(h, b, roofs, glass, cloth, rand);
   addStore(b, glass, cloth, rand);
   addArch(b);
@@ -334,7 +337,7 @@ function buildLane(): LaneGeometry {
   addBunting(cloth, wires);
   addRack(b);
   addPlacards(b, tourPlacements());
-  addPalms(b, cloth, rand);
+  addPalms(b, leaves, rand);
   // Blue water drums and a pair of monobloc chairs, the furniture of
   // every lane.
   for (const [x, z] of [
@@ -363,7 +366,7 @@ function buildLane(): LaneGeometry {
   }
   const bulbs = new Builder();
   for (const at of LAMPS) bulbs.box([0.26, 0.05, 0.14], at, "#ffffff");
-  return { bulbs: bulbs.build(), painted: b.build(), roofs: roofs.build(), glass: glass.build(), cloth: cloth.build(), wires: wires.build() };
+  return { bulbs: bulbs.build(), painted: b.build(), roofs: roofs.build(), glass: glass.build(), cloth: cloth.build(), leaves: leaves.build(), wires: wires.build() };
 }
 
 // --- textures ------------------------------------------------------------------------------------
@@ -491,6 +494,8 @@ export function Lane() {
       painted: paint(),
       roofs: paint({ map: corrugatedTexture() }),
       cloth: paint({ side: THREE.DoubleSide }),
+      // The palms' fronds, on their own to follow the seasons when a room picks one.
+      leaves: seasonalLeaves(paint({ side: THREE.DoubleSide })),
       wires: paint(),
       glass: new THREE.MeshLambertMaterial({ color: "#2a3036", emissive: new THREE.Color("#000"), ...ON_TOP }),
       bulbs: new THREE.MeshBasicMaterial({ color: "#333", toneMapped: false }),
@@ -559,6 +564,7 @@ export function Lane() {
         <PooledLight key={i} position={[at[0], at[1] - 0.2, at[2]]} color="#ffe2b0" intensityRef={lamp} distance={11} />
       ))}
       <mesh geometry={geometry.cloth} material={m.cloth} raycast={noRaycast} userData={{ navIgnore: true }} />
+      <mesh geometry={geometry.leaves} material={m.leaves} raycast={noRaycast} userData={{ navIgnore: true }} />
       <mesh geometry={geometry.wires} material={m.wires} raycast={noRaycast} userData={{ navIgnore: true }} />
       {/* Paving, just above the grass (and drawn over it: ON_TOP). */}
       <mesh position={[(LANE.x0 + LANE.x1) / 2, Y + 0.03, (LANE.z0 + LANE.z1) / 2]} rotation={[-Math.PI / 2, 0, 0]} material={m.lane} receiveShadow userData={{ navIgnore: true }}>

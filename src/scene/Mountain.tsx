@@ -10,6 +10,8 @@ import { MeadowTree } from "./Seasons";
 import { SeatPad } from "./SeatPad";
 import { swaying, unitTree } from "./trees";
 import { getWorldTheme } from "./materials";
+import { AUTUMN_COLORS, BLOSSOM, SEASON_GROUND, seasonalGround, SNOW_DUST } from "./groundSeason";
+import type { Season } from "../sky/seasons";
 const UP = new THREE.Vector3(0, 1, 0);
 
 /**
@@ -82,7 +84,7 @@ function buildGround() {
 
 function buildForest() {
   // The treeline's own trees (trees.ts), at a metre tall, swaying with them.
-  const material = new THREE.MeshLambertMaterial({ color: "#3d6a38", vertexColors: true });
+  const material = new THREE.MeshLambertMaterial({ color: FOREST_COLOR, vertexColors: true });
   swaying(material, 0, 1);
   const mesh = new THREE.InstancedMesh(unitTree(getWorldTheme() === "filipino"), material, FOREST);
   const rand = random(1090);
@@ -101,10 +103,45 @@ function buildForest() {
   }
   mesh.count = n;
   mesh.instanceMatrix.needsUpdate = true;
+  mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(FOREST * 3).fill(1), 3);
   mesh.userData.navIgnore = true;
   mesh.frustumCulled = false;
   return mesh;
 }
+
+/** The forest material's own colour, which each tree's is multiplied by. */
+const FOREST_COLOR = "#3d6a38";
+const forestColor = new THREE.Color(FOREST_COLOR);
+const forestInverse = new THREE.Color(1 / forestColor.r, 1 / forestColor.g, 1 / forestColor.b);
+
+/** Each tree's colour for a season, as the treeline's turn (Outdoors.tsx):
+ *  some red and gold in autumn, a few in blossom in spring, all dusted
+ *  with snow in winter, greener in summer. */
+function forestColors(season: Season | null): Float32Array {
+  const out = new Float32Array(FOREST * 3).fill(1);
+  if (!season) return out;
+  const rand = random(778);
+  const c = new THREE.Color();
+  for (let i = 0; i < FOREST; i++) {
+    const pick = rand();
+    const which = rand();
+    const shade = 0.7 + 0.25 * rand();
+    c.setRGB(1, 1, 1);
+    if (season === "summer") c.copy(SEASON_GROUND.summer);
+    else if (season === "autumn" && pick < 0.35) c.copy(AUTUMN_COLORS[Math.floor(which * AUTUMN_COLORS.length)]).multiplyScalar(shade).multiply(forestInverse);
+    else if (season === "spring" && pick < 0.1) c.copy(BLOSSOM).multiplyScalar(shade).multiply(forestInverse);
+    else if (season === "winter") c.copy(forestColor).lerp(SNOW_DUST, 0.45).multiply(forestInverse);
+    c.toArray(out, i * 3);
+  }
+  return out;
+}
+const forestBySeason = new Map<string, Float32Array>();
+const forestFor = (season: Season | null) => {
+  const key = season ?? "none";
+  let colors = forestBySeason.get(key);
+  if (!colors) forestBySeason.set(key, (colors = forestColors(season)));
+  return colors;
+};
 
 /** The Philippine flag, drawn once onto a small canvas. */
 function flagTexture() {
@@ -161,7 +198,9 @@ export function Mountain() {
   // Rebuilt when a world opens the ground.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const ground = useMemo(buildGround, [holes]);
-  const groundMaterial = useMemo(() => new THREE.MeshLambertMaterial({ vertexColors: true }), []);
+  // The same seasons as the meadow's ground: tinted, and snow lying in winter.
+  const groundMaterial = useMemo(() => seasonalGround(new THREE.MeshLambertMaterial({ vertexColors: true })), []);
+  const shownSeason = useRef("");
   const clearings = useSyncExternalStore(onTreeClearings, getTreeClearingsVersion, getTreeClearingsVersion);
   // Rebuilt when a world clears ground of trees (a temple's grounds).
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -197,6 +236,26 @@ export function Mountain() {
     const t = state.clock.elapsedTime;
     mesh.rotation.y = 0.35 * Math.sin(t * 0.6) + Math.min(0.4, wind / 40);
     mesh.scale.y = 1 - 0.04 * Math.sin(t * (2 + wind / 8));
+  });
+  // The forest turns with the seasons as the meadow's treeline does,
+  // its colours changing only while the season does.
+  useFrame(() => {
+    const colors = forest.instanceColor;
+    if (!colors) return;
+    const from = skyState.seasonFrom;
+    const to = skyState.season;
+    const mix = skyState.seasonMix;
+    const blend = `${from}|${to}|${mix.toFixed(3)}`;
+    if (blend === shownSeason.current) return;
+    shownSeason.current = blend;
+    const target = colors.array as Float32Array;
+    const end = forestFor(to);
+    if (mix >= 1) target.set(end);
+    else {
+      const start = forestFor(from);
+      for (let i = 0; i < target.length; i++) target[i] = start[i] + (end[i] - start[i]) * mix;
+    }
+    colors.needsUpdate = true;
   });
 
   return (

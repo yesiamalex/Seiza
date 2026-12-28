@@ -6,6 +6,7 @@ import { useEffect, useMemo } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { skyState } from "../../../src/sky/skyState";
+import { seasonalLeaves } from "../../../src/scene/groundSeason";
 import { mergeParts } from "./geometry";
 import { tulayMaterials } from "./materials";
 import { PALMS, type Palm } from "./plan";
@@ -189,7 +190,13 @@ export function Palms() {
     }),
     []
   );
-  const fronds = useMemo(() => swayingFronds(m.frond), [m]);
+  // The fronds follow the seasons when a room picks one: drier in autumn,
+  // dusted with snow in winter.
+  const fronds = useMemo(() => {
+    const swaying = swayingFronds(m.frond);
+    seasonalLeaves(swaying.material);
+    return swaying;
+  }, [m]);
   useEffect(
     () => () => {
       geometry.trunks.dispose();
