@@ -112,8 +112,8 @@ and you can turn requests off.
 
 A host can switch these on for a room:
 
-- **Fantasy mode:** swords, a bow, a light saber, or a necromancer's rod, each
-  with eight elemental specials.
+- **Fantasy mode:** swords, a bow, a light saber, a necromancer's rod, or a
+  mage's staff, each with eight elemental specials.
 - **Band mode:** drums, taiko, keys, a kulintang, guitars, a bass, and a
   violin, heard by the whole room, with light sticks for the crowd.
 - **Rides and pets:** a bike, a skateboard with tricks, or a moped, and a dog,
@@ -121,11 +121,13 @@ A host can switch these on for a room:
 
 And any time:
 
+- **Diving,** off the beach: coral, giant clams, turtles, a whale shark, and an
+  old wreck with a chest in it. Your breath lasts about a minute.
 - **Fishing,** off the pier or from a bangka: fifteen Philippine fish, from
   galunggong to blue marlin, each with its own card.
 - **Fireworks:** a Japanese summer festival's worth, over the sea, for everyone in
   the room to watch.
-- **Trophies:** 117 of them, earned all over Seiza's worlds. They're kept on
+- **Trophies:** 122 of them, earned all over Seiza's worlds. They're kept on
   your device, and nobody sees them unless you share one.
 
 <table>
