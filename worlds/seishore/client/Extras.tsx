@@ -79,18 +79,48 @@ function puff() {
 }
 
 /**
- * Steam (or incense smoke) rising from points: a few soft puffs each,
- * drifting up, spreading, fading. One draw call for all of them.
+ * Steam (or incense smoke) rising from points: soft puffs each, drifting up
+ * and curling, swelling as they go and fading in and out (never popping),
+ * leaning a little with the breeze. One draw call for all of them.
  */
 export function Steam({ at, rise = 0.5, size = 0.12, color = "#ffffff", opacity = 0.35, rate = 1 }: { at: [number, number, number][]; rise?: number; size?: number; color?: string; opacity?: number; rate?: number }) {
-  const PER = 5;
+  const PER = 7;
   const geometry = useMemo(() => {
     const g = new THREE.BufferGeometry();
     g.setAttribute("position", new THREE.BufferAttribute(new Float32Array(at.length * PER * 3), 3));
+    g.setAttribute("life", new THREE.BufferAttribute(new Float32Array(at.length * PER), 1));
     return g;
   }, [at.length]);
   const material = useMemo(
-    () => new THREE.PointsMaterial({ map: puff(), color, size: size * 2.2, transparent: true, opacity, depthWrite: false, sizeAttenuation: true }),
+    () =>
+      new THREE.ShaderMaterial({
+        uniforms: { uMap: { value: puff() }, uColor: { value: new THREE.Color(color) }, uOpacity: { value: opacity }, uSize: { value: size * 2.2 }, uScale: { value: 400 } },
+        vertexShader: /* glsl */ `
+          attribute float life;
+          varying float vLife;
+          uniform float uSize;
+          uniform float uScale;
+          void main() {
+            vLife = life;
+            vec4 mv = modelViewMatrix * vec4(position, 1.0);
+            gl_Position = projectionMatrix * mv;
+            // Swelling as it rises, as steam spreads.
+            gl_PointSize = uSize * (0.45 + 1.4 * life) * uScale / -mv.z;
+          }`,
+        fragmentShader: /* glsl */ `
+          uniform sampler2D uMap;
+          uniform vec3 uColor;
+          uniform float uOpacity;
+          varying float vLife;
+          void main() {
+            vec4 t = texture2D(uMap, gl_PointCoord);
+            // In softly, out slowly.
+            float fade = smoothstep(0.0, 0.18, vLife) * (1.0 - smoothstep(0.45, 1.0, vLife));
+            gl_FragColor = vec4(uColor, t.a * uOpacity * fade);
+          }`,
+        transparent: true,
+        depthWrite: false,
+      }),
     [color, size, opacity]
   );
   useEffect(
@@ -100,17 +130,25 @@ export function Steam({ at, rise = 0.5, size = 0.12, color = "#ffffff", opacity 
     },
     [geometry, material]
   );
-  useFrame(({ clock }) => {
+  useFrame(({ clock, size: screen, camera }) => {
     const t = clock.elapsedTime * rate;
+    // Points sized as the camera sees them: its height on the screen over the view's height.
+    const fov = (camera as THREE.PerspectiveCamera).fov ?? 60;
+    material.uniforms.uScale.value = screen.height / (2 * Math.tan((fov * Math.PI) / 360));
     const p = geometry.attributes.position as THREE.BufferAttribute;
+    const l = geometry.attributes.life as THREE.BufferAttribute;
     at.forEach(([x, y, z], i) => {
       for (let k = 0; k < PER; k++) {
-        const life = (t * 0.45 + k / PER + i * 0.37) % 1;
-        const sway = Math.sin(t * 1.3 + k * 2 + i) * 0.04 * life;
-        p.setXYZ(i * PER + k, x + sway, y + life * rise, z + sway * 0.6);
+        const life = (t * 0.4 + k / PER + i * 0.37) % 1;
+        // A slow curl, wider as it rises, and a lean downwind.
+        const a = t * 1.1 + k * 2.4 + i;
+        const curl = 0.035 * life;
+        p.setXYZ(i * PER + k, x + Math.sin(a) * curl + life * life * 0.05, y + life * rise, z + Math.cos(a * 0.8) * curl);
+        l.setX(i * PER + k, life);
       }
     });
     p.needsUpdate = true;
+    l.needsUpdate = true;
   });
   return <points geometry={geometry} material={material} raycast={noRaycast} userData={{ navIgnore: true }} frustumCulled={false} />;
 }

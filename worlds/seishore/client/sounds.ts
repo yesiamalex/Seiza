@@ -338,11 +338,46 @@ export function cardBeep(distance?: number) {
   toneHit(v, { frequency: 2900, duration: 0.12, gain: 0.05, type: "sine", attack: 0.004, delay: 0.11 });
 }
 
-/** The ATM: its keys, a whir, and the notes counted out. */
-export function atm(distance?: number) {
-  const v = voice(0.8, distance, 8, 2.4);
+/** An ATM key: a short two-tone beep; the confirm key's a little longer and higher. */
+export function atmKey(confirm: boolean, distance?: number) {
+  const v = voice(0.6, distance, 6, 0.4);
   if (!v) return;
-  for (let i = 0; i < 4; i++) toneHit(v, { frequency: 1500, duration: 0.05, gain: 0.03, type: "square", delay: i * 0.16 });
-  noiseHit(v, { frequency: 600, duration: 0.9, gain: 0.035, q: 1.1, delay: 0.75, attack: 0.08 });
-  for (let i = 0; i < 6; i++) noiseHit(v, { frequency: 3200, duration: 0.025, gain: 0.03, q: 2, delay: 0.9 + i * 0.09 });
+  toneHit(v, { frequency: confirm ? 1760 : 1320, duration: confirm ? 0.12 : 0.06, gain: 0.025, type: "square" });
+  toneHit(v, { frequency: confirm ? 2200 : 1650, duration: confirm ? 0.12 : 0.06, gain: 0.015, type: "sine" });
 }
+
+/** The card taken in or pushed back out: a motor's short whir, the rollers' tick. */
+export function atmCard(distance?: number) {
+  const v = voice(0.7, distance, 6, 0.8);
+  if (!v) return;
+  noiseHit(v, { frequency: 900, sweepTo: 1400, duration: 0.45, gain: 0.03, q: 3, attack: 0.03 });
+  toneHit(v, { frequency: 140, sweepTo: 180, duration: 0.45, gain: 0.02, type: "sawtooth", attack: 0.03 });
+  noiseHit(v, { frequency: 3000, duration: 0.02, gain: 0.03, q: 2, delay: 0.46 });
+}
+
+/** The notes counted out: a riffle of clicks over the counter's hum. */
+export function atmCount(distance?: number) {
+  const v = voice(0.8, distance, 6, 1.4);
+  if (!v) return;
+  toneHit(v, { frequency: 95, duration: 1.0, gain: 0.025, type: "sawtooth", attack: 0.08 });
+  noiseHit(v, { frequency: 700, duration: 1.0, gain: 0.02, q: 1.2, attack: 0.08 });
+  for (let i = 0; i < 14; i++) noiseHit(v, { frequency: 3600 + (i % 3) * 300, duration: 0.018, gain: 0.032, q: 2.5, delay: 0.12 + i * 0.058 });
+}
+
+/** The cash shutter: a motor's whir and the clack as it stops. */
+export function atmShutter(distance?: number) {
+  const v = voice(0.8, distance, 6, 0.6);
+  if (!v) return;
+  noiseHit(v, { frequency: 500, sweepTo: 800, duration: 0.25, gain: 0.03, q: 2, attack: 0.02 });
+  noiseHit(v, { frequency: 1800, duration: 0.04, gain: 0.05, q: 1.5, delay: 0.25 });
+  toneHit(v, { frequency: 220, duration: 0.05, gain: 0.025, type: "triangle", delay: 0.25 });
+}
+
+/** The ATM's chime: "pin-pon", as a transaction starts and ends. */
+export function atmChime(distance?: number) {
+  const v = voice(0.7, distance, 6, 1);
+  if (!v) return;
+  toneHit(v, { frequency: 988, duration: 0.35, gain: 0.03, type: "sine" });
+  toneHit(v, { frequency: 784, duration: 0.5, gain: 0.03, type: "sine", delay: 0.3 });
+}
+

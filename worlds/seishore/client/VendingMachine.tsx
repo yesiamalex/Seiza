@@ -33,9 +33,116 @@ const lum = (c: string) => {
   return 0.3 * k.r + 0.59 * k.g + 0.11 * k.b;
 };
 
+/** The canvas the face is drawn on, in pixels. */
+const CANVAS = { w: 512, h: 1024 };
+/** The window of drinks on the canvas: its top and bottom, in pixels. */
+const WINDOW_Y = [FACE.header * CANVAS.h + 10, FACE.display * CANVAS.h] as const;
+const PALETTE = ["#c8302b", "#2b5c9a", "#e8e2d2", "#2e7a4f", "#c8902f", "#5a3a2a", "#f2f4f6", "#d65f2b", "#7aa83a", "#1d1d1d", "#e0b8c8", "#3f8fb0"];
+
+/** One drink in the window: where it stands on the canvas (its middle,
+ *  its shelf), how big, its colours, its tag. */
+interface Slot {
+  row: number;
+  cx: number;
+  shelf: number;
+  colW: number;
+  rowH: number;
+  color: string;
+  label: string;
+  cap: string;
+  hot: boolean;
+  price: number;
+  soldOut: boolean;
+}
+
+/** The window's drinks, the same each time for a machine's seed: bottles
+ *  on the top two shelves, tall cans on the third, short coffee cans on the last. */
+function drinkSlots(seed: number): Slot[] {
+  const r = seeded(seed * 7 + 3);
+  const [wy0, wy1] = WINDOW_Y;
+  const rows = 4;
+  const rowH = (wy1 - wy0 - 10) / rows;
+  const per = 7;
+  const colW = (CANVAS.w - 48) / per;
+  const list: Slot[] = [];
+  for (let row = 0; row < rows; row++) {
+    const top = wy0 + 12 + row * rowH;
+    const shelf = top + rowH - 34;
+    for (let k = 0; k < per; k++) {
+      list.push({
+        row,
+        cx: 24 + colW * (k + 0.5),
+        shelf,
+        colW,
+        rowH,
+        color: PALETTE[Math.floor(r() * PALETTE.length)],
+        label: PALETTE[Math.floor(r() * PALETTE.length)],
+        cap: r() < 0.5 ? "#f2f4f6" : "#2a2a2a",
+        hot: row === 3 || (row === 2 && k > 4),
+        price: [110, 130, 150, 160, 180][Math.floor(r() * 5)],
+        soldOut: r() < 0.06,
+      });
+    }
+  }
+  return list;
+}
+
+/** How deep the window of drinks is set into the cabinet, metres. */
+const RECESS = 0.07;
+
+/**
+ * The drinks, in 3D, in front of the window's back (one mesh for all of
+ * them, unlit and vertex-coloured, its shading baked in: lit from inside,
+ * it costs a draw and a few thousand triangles). `toX` and `toY` take
+ * canvas pixels to the machine's metres; `z` is where they stand.
+ */
+function drinksGeometry(seed: number, toX: (px: number) => number, toY: (py: number) => number, scale: number, z: number) {
+  const b = new Builder();
+  for (const s of drinkSlots(seed)) {
+    const x = toX(s.cx);
+    const foot = toY(s.shelf);
+    if (s.row < 2) {
+      // A PET bottle: body, label, shoulder, neck, cap.
+      const r = s.colW * 0.25 * scale;
+      const tall = (s.rowH - 58) * scale;
+      b.cylinder(r, r, tall, [x, foot + tall / 2, z], s.color, undefined, 10);
+      b.cylinder(r * 1.03, r * 1.03, tall * 0.34, [x, foot + tall * 0.55, z], s.label, undefined, 10);
+      b.cylinder(r * 0.4, r, 0.02, [x, foot + tall + 0.01, z], s.color, undefined, 10);
+      b.cylinder(r * 0.36, r * 0.36, 0.014, [x, foot + tall + 0.027, z], s.cap, undefined, 8);
+    } else {
+      const r = s.colW * (s.row === 2 ? 0.26 : 0.23) * scale;
+      const tall = (s.row === 2 ? s.rowH - 62 : s.rowH - 76) * scale;
+      b.cylinder(r, r, tall, [x, foot + tall / 2, z], s.color, undefined, 12);
+      b.cylinder(r * 1.02, r * 1.02, tall * 0.22, [x, foot + tall * 0.5, z], s.label, undefined, 12);
+      b.cylinder(r * 0.92, r, 0.006, [x, foot + tall + 0.003, z], "#c9ced3", undefined, 12);
+    }
+  }
+  const g = b.build();
+  // Shading baked in: full toward the glass, darker round the sides, a
+  // little light from the strip above.
+  const normal = g.getAttribute("normal");
+  const color = g.getAttribute("color");
+  if (normal && color) {
+    for (let i = 0; i < color.count; i++) {
+      const front = Math.max(0, -normal.getZ(i));
+      const k = 0.55 + 0.4 * front + 0.12 * Math.max(0, normal.getY(i));
+      color.setXYZ(i, color.getX(i) * k, color.getY(i) * k, color.getZ(i) * k);
+    }
+  }
+  return g;
+}
+
+/** A plane showing a band of the face's canvas, from `v0` to `v1` (0 at the bottom), `u0` to `u1` across. */
+function facePart(width: number, height: number, u0: number, u1: number, v0: number, v1: number) {
+  const g = new THREE.PlaneGeometry(width, height);
+  const uv = g.getAttribute("uv");
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, u0 + uv.getX(i) * (u1 - u0), v0 + uv.getY(i) * (v1 - v0));
+  return g;
+}
+
 /** The lit face: header, the window of drinks, the money panel, the take-out slot. */
 function faceTexture(look: VendingLook) {
-  return canvasTexture(512, 1024, (ctx, w, h) => {
+  return canvasTexture(CANVAS.w, CANVAS.h, (ctx, w, h) => {
     const r = seeded(look.seed);
     ctx.fillStyle = look.body;
     ctx.fillRect(0, 0, w, h);
@@ -58,70 +165,28 @@ function faceTexture(look: VendingLook) {
     ctx.fillRect(16, wy0, w - 32, wy1 - wy0);
     ctx.fillStyle = "rgba(255,255,255,0.9)";
     ctx.fillRect(16, wy0, w - 32, 6);
-    const rows = 4;
-    const rowH = (wy1 - wy0 - 10) / rows;
-    const per = 7;
-    const colW = (w - 48) / per;
-    const palette = ["#c8302b", "#2b5c9a", "#e8e2d2", "#2e7a4f", "#c8902f", "#5a3a2a", "#f2f4f6", "#d65f2b", "#7aa83a", "#1d1d1d", "#e0b8c8", "#3f8fb0"];
-    for (let row = 0; row < rows; row++) {
-      const top = wy0 + 12 + row * rowH;
-      const shelf = top + rowH - 34;
-      for (let k = 0; k < per; k++) {
-        const cx = 24 + colW * (k + 0.5);
-        const color = palette[Math.floor(r() * palette.length)];
-        const label = palette[Math.floor(r() * palette.length)];
-        ctx.fillStyle = "rgba(0,0,0,0.12)";
-        ctx.fillRect(cx - colW * 0.36, shelf - 2, colW * 0.72, 4);
-        if (row < 2) {
-          // A PET bottle: body, shoulder, neck, cap, label.
-          const bw = colW * 0.5;
-          const bh = rowH - 58;
-          ctx.fillStyle = color;
-          ctx.fillRect(cx - bw / 2, shelf - bh, bw, bh);
-          ctx.beginPath();
-          ctx.moveTo(cx - bw / 2, shelf - bh);
-          ctx.lineTo(cx - bw / 5, shelf - bh - 12);
-          ctx.lineTo(cx + bw / 5, shelf - bh - 12);
-          ctx.lineTo(cx + bw / 2, shelf - bh);
-          ctx.fill();
-          ctx.fillStyle = r() < 0.5 ? "#f2f4f6" : "#2a2a2a";
-          ctx.fillRect(cx - bw / 6, shelf - bh - 20, bw / 3, 8);
-          ctx.fillStyle = label;
-          ctx.fillRect(cx - bw / 2, shelf - bh * 0.62, bw, bh * 0.34);
-        } else {
-          // A can: tall on the third shelf, the short coffee cans on the last.
-          const cw = colW * (row === 2 ? 0.52 : 0.46);
-          const ch = row === 2 ? rowH - 62 : rowH - 76;
-          ctx.fillStyle = color;
-          ctx.fillRect(cx - cw / 2, shelf - ch, cw, ch);
-          ctx.fillStyle = "#c9ced3";
-          ctx.fillRect(cx - cw / 2, shelf - ch, cw, 5);
-          ctx.fillStyle = label;
-          ctx.fillRect(cx - cw / 2, shelf - ch * 0.6, cw, ch * 0.22);
-        }
-        // The shine down its side.
-        ctx.fillStyle = "rgba(255,255,255,0.35)";
-        ctx.fillRect(cx - colW * 0.18, shelf - rowH + 64, 3, rowH - 74);
-        // Its tag: blue cold, red hot (the bottom shelf, in winter), the price; its button.
-        const hot = row === 3 || (row === 2 && k > 4);
-        ctx.fillStyle = hot ? "#c8302b" : "#2b5c9a";
-        ctx.fillRect(cx - colW * 0.46, shelf + 4, colW * 0.92, 13);
-        ctx.fillStyle = "#ffffff";
-        ctx.font = `700 9px ${FONT}`;
-        ctx.fillText(hot ? "あったか〜い" : "つめた〜い", cx, shelf + 11, colW * 0.88);
-        ctx.fillStyle = "#1d1d1d";
-        ctx.font = `700 13px ${FONT}`;
-        ctx.fillText(`¥${[110, 130, 150, 160, 180][Math.floor(r() * 5)]}`, cx, shelf + 25);
-        const soldOut = r() < 0.06;
-        ctx.fillStyle = soldOut ? "#e2372f" : "#7cff9e";
-        ctx.beginPath();
-        ctx.ellipse(cx, shelf + 30, 7, 3, 0, 0, Math.PI * 2);
-        ctx.fill();
-        if (soldOut) {
-          ctx.fillStyle = "#e2372f";
-          ctx.font = `800 9px ${FONT}`;
-          ctx.fillText("売切", cx, shelf - 6);
-        }
+    for (const slot of drinkSlots(look.seed)) {
+      const { cx, shelf, colW, hot, price, soldOut } = slot;
+      ctx.fillStyle = "rgba(0,0,0,0.12)";
+      ctx.fillRect(cx - colW * 0.36, shelf - 2, colW * 0.72, 4);
+      // Its tag: blue cold, red hot, the price; its button. (The drink itself
+      // stands in front, in 3D: drinksGeometry.)
+      ctx.fillStyle = hot ? "#c8302b" : "#2b5c9a";
+      ctx.fillRect(cx - colW * 0.46, shelf + 4, colW * 0.92, 13);
+      ctx.fillStyle = "#ffffff";
+      ctx.font = `700 9px ${FONT}`;
+      ctx.fillText(hot ? "あったか〜い" : "つめた〜い", cx, shelf + 11, colW * 0.88);
+      ctx.fillStyle = "#1d1d1d";
+      ctx.font = `700 13px ${FONT}`;
+      ctx.fillText(`¥${price}`, cx, shelf + 25);
+      ctx.fillStyle = soldOut ? "#e2372f" : "#7cff9e";
+      ctx.beginPath();
+      ctx.ellipse(cx, shelf + 30, 7, 3, 0, 0, Math.PI * 2);
+      ctx.fill();
+      if (soldOut) {
+        ctx.fillStyle = "#e2372f";
+        ctx.font = `800 9px ${FONT}`;
+        ctx.fillText("売切", cx, shelf - 6);
       }
     }
     // The money panel: a little darker, the display, the slots, the reader.
@@ -213,7 +278,16 @@ export function VendingMachine({ at, rotationY = 0, size = [0.92, 1.84, 0.72], l
     const b = new Builder();
     const cap = "#" + new THREE.Color(look.body).multiplyScalar(0.82).getHexString();
     b.box([w - 0.04, KICK, d - 0.04], [0, KICK / 2, 0.01], "#26282c");
-    b.box([w, h - KICK - CAP, d], [0, KICK + (h - KICK - CAP) / 2, 0], look.body);
+    // The cabinet, its window of drinks set RECESS deep into its front: the
+    // body behind the window, and the front's frame round it.
+    const [wy0, wy1] = [fy(FACE.display), fy(FACE.header)];
+    const open = w / 2 - 0.06;
+    const tall = h - KICK - CAP;
+    b.box([w, tall, d - RECESS], [0, KICK + tall / 2, RECESS / 2], look.body);
+    const fz = -d / 2 + RECESS / 2;
+    b.box([w, h - CAP - wy1, RECESS], [0, (wy1 + h - CAP) / 2, fz], look.body);
+    b.box([w, wy0 - KICK, RECESS], [0, (KICK + wy0) / 2, fz], look.body);
+    for (const s of [-1, 1]) b.box([w / 2 - open, wy1 - wy0, RECESS], [s * (open + w / 2) / 2, (wy0 + wy1) / 2, fz], look.body);
     b.box([w + 0.02, CAP, d + 0.02], [0, h - CAP / 2, 0], cap);
     // The maker's stripes down each side.
     for (const s of [-1, 1]) {
@@ -222,7 +296,6 @@ export function VendingMachine({ at, rotationY = 0, size = [0.92, 1.84, 0.72], l
     }
     // The bezel round the window of drinks, proud of the face.
     const bz = -d / 2 - 0.0125;
-    const [wy0, wy1] = [fy(FACE.display), fy(FACE.header)];
     const ww = w - 0.06;
     const BEZEL = "#2a2d33";
     b.box([ww, 0.03, 0.025], [0, wy1 + 0.015, bz], BEZEL);
@@ -233,19 +306,34 @@ export function VendingMachine({ at, rotationY = 0, size = [0.92, 1.84, 0.72], l
     b.box([w * 0.66, by1 - by0 - 0.02, 0.03], [0, (by0 + by1) / 2, -d / 2 - 0.015], "#1b1d21");
     b.box([w * 0.66, 0.02, 0.05], [0, by1 - 0.01, -d / 2 - 0.025], "#3a3d42");
     b.box([0.09, 0.05, 0.05], [-(w / 2 - 0.03) + (w - 0.06) * ((512 - 100) / 512), fy(0.81), -d / 2 - 0.025], "#3a3d42");
+    // The face's canvas in three parts: the header above the window, the
+    // window's back (set in), and the money panel and take-out below.
+    const fw = w - 0.06;
+    const vTop = 1 - FACE.header;
+    const vBottom = 1 - FACE.display;
+    const uOpen = open / fw;
+    // Canvas pixels to the machine's metres (the face is seen from -z, so its left is +x).
+    const toX = (px: number) => (0.5 - px / CANVAS.w) * fw;
+    const toY = (py: number) => faceY0 + faceH * (1 - py / CANVAS.h);
     return {
       body: b.build(),
-      face: new THREE.PlaneGeometry(w - 0.06, faceH),
+      header: facePart(fw, faceY0 + faceH - wy1, 0, 1, vTop, 1),
+      headerY: (wy1 + faceY0 + faceH) / 2,
+      lower: facePart(fw, wy0 - faceY0, 0, 1, 0, vBottom),
+      lowerY: (faceY0 + wy0) / 2,
+      back: facePart(open * 2, wy1 - wy0, 0.5 - uOpen, 0.5 + uOpen, vBottom, vTop),
+      drinks: drinksGeometry(seed, toX, toY, faceH / CANVAS.h, -d / 2 + RECESS - 0.035),
       glass: new THREE.PlaneGeometry(ww - 0.06, wy1 - wy0 - 0.02),
       halo: new THREE.PlaneGeometry(w * 1.9, 1.3).rotateX(-Math.PI / 2),
       glassY: (wy0 + wy1) / 2,
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [w, h, d, body, accent, faceH]);
+  }, [w, h, d, body, accent, seed, faceH]);
   const materials = useMemo(
     () => ({
       body: paint(),
       face: new THREE.MeshBasicMaterial({ map: faceTexture({ body, accent, brand, seed }), toneMapped: false }),
+      drinks: new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }),
       glass: new THREE.MeshPhongMaterial({ color: "#ffffff", transparent: true, opacity: 0.08, shininess: 140, specular: "#ffffff", depthWrite: false }),
       halo: new THREE.MeshBasicMaterial({ map: halo(), color: "#dcecff", transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }),
     }),
@@ -254,7 +342,10 @@ export function VendingMachine({ at, rotationY = 0, size = [0.92, 1.84, 0.72], l
   useEffect(
     () => () => {
       parts.body.dispose();
-      parts.face.dispose();
+      parts.header.dispose();
+      parts.lower.dispose();
+      parts.back.dispose();
+      parts.drinks.dispose();
       parts.glass.dispose();
       parts.halo.dispose();
       materials.face.map?.dispose();
@@ -266,15 +357,20 @@ export function VendingMachine({ at, rotationY = 0, size = [0.92, 1.84, 0.72], l
   useFrame(() => {
     const night = lampNeed();
     materials.halo.opacity = 0.4 * night;
-    glow.current = 1.4 * night;
+    // Soft: someone standing at it is lit, not lit up.
+    glow.current = 0.5 * night;
   });
-  // Its light, out in front of it, in the world.
-  const lightAt: Vec3 = [at[0] - Math.sin(rotationY) * (d / 2 + 0.6), at[1] + 1.3, at[2] - Math.cos(rotationY) * (d / 2 + 0.6)];
+  // Its light, from its window, a little out from it and up, so it falls
+  // on the pavement and on whoever's choosing rather than in their face.
+  const lightAt: Vec3 = [at[0] - Math.sin(rotationY) * (d / 2 + 0.25), at[1] + 1.6, at[2] - Math.cos(rotationY) * (d / 2 + 0.25)];
   return (
     <>
       <group position={at} rotation={[0, rotationY, 0]}>
         <mesh geometry={parts.body} material={materials.body} castShadow receiveShadow />
-        <mesh geometry={parts.face} material={materials.face} position={[0, faceY0 + faceH / 2, -d / 2 - 0.002]} rotation={[0, Math.PI, 0]} />
+        <mesh geometry={parts.header} material={materials.face} position={[0, parts.headerY, -d / 2 - 0.002]} rotation={[0, Math.PI, 0]} />
+        <mesh geometry={parts.lower} material={materials.face} position={[0, parts.lowerY, -d / 2 - 0.002]} rotation={[0, Math.PI, 0]} />
+        <mesh geometry={parts.back} material={materials.face} position={[0, parts.glassY, -d / 2 + RECESS - 0.002]} rotation={[0, Math.PI, 0]} raycast={noRaycast} />
+        <mesh geometry={parts.drinks} material={materials.drinks} raycast={noRaycast} userData={{ navIgnore: true }} />
         <mesh geometry={parts.glass} material={materials.glass} position={[0, parts.glassY, -d / 2 - 0.02]} rotation={[0, Math.PI, 0]} raycast={noRaycast} userData={{ navIgnore: true }} />
         <mesh geometry={parts.halo} material={materials.halo} position={[0, 0.045, -d / 2 - 0.62]} rotation={[0, Math.PI, 0]} raycast={noRaycast} userData={{ navIgnore: true }} />
       </group>
