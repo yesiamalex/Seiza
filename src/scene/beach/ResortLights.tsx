@@ -17,7 +17,7 @@ import { Builder, canvasTexture, lampNeed, noRaycast, paint, type Vec3 } from ".
 import { PIER } from "../layout";
 import { PooledLight } from "../LightPool";
 import { KUBO, LOUNGE_Z, loungeX, sandAt, TORCHES } from "./resortPlan";
-import { flameGeometry, flameMaterial, tickFlames, torchFlames, type Tongue } from "../flames";
+import { flameGeometry, flameMaterial, risingGeometry, risingMaterial, shadeSmoke, tickFlames, torchFlames, type Rising, type Tongue } from "../flames";
 
 /** Warm white, amber, and now and then a blush of pink: a resort's string lights. */
 const BULB_COLORS = ["#ffe2b0", "#ffc98a", "#ffd9a8", "#ffb47a", "#ffd0dc"];
@@ -42,6 +42,8 @@ function build() {
   const bulbs: [Vec3[], Vec3[]] = [[], []];
   const wire = new Builder();
   const flames: Tongue[] = [];
+  const sparks: Rising[] = [];
+  const smoke: Rising[] = [];
   const glass = new Builder();
   let n = 0;
   const bulb = (p: Vec3) => bulbs[n++ % 2].push(p);
@@ -126,6 +128,9 @@ function build() {
     wire.cylinder(0.09, 0.05, 0.2, [x, y + 1.62, z], "#6a5030", undefined, 8);
     // Its flame (flames.ts): a few tongues from the cup's rim, each torch out of step.
     flames.push(...torchFlames([x, y + 1.7, z], 1, x * 1.7 + z));
+    // A spark now and then, and a thin wisp off the sea breeze (inland, +x).
+    sparks.push({ at: [x, y + 1.82, z], count: 6, spread: 0.05, rise: 1.1, life: 1.3, size: 0.03, drift: [0.3, 0] });
+    smoke.push({ at: [x, y + 2.05, z], count: 6, spread: 0.03, rise: 1.8, life: 4.5, size: 0.28, drift: [0.9, 0.1] });
     bulb([x, y + 1.86, z]);
   }
 
@@ -142,7 +147,7 @@ function build() {
     g.computeBoundingSphere();
     return g;
   };
-  return { points: [cloud(bulbs[0], 0), cloud(bulbs[1], 3)], wire: wire.build(), flames: flameGeometry(flames), glass: glass.build() };
+  return { points: [cloud(bulbs[0], 0), cloud(bulbs[1], 3)], wire: wire.build(), flames: flameGeometry(flames), sparks: risingGeometry(sparks, 11), smoke: risingGeometry(smoke, 12), glass: glass.build() };
 }
 
 /** Where the shared lights go: inside the kubo, over the pier's end, and the loungers' middle. */
@@ -161,6 +166,8 @@ export function ResortLights() {
       bulbs: [0, 1].map(() => new THREE.PointsMaterial({ size: 0.3, map: halo, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false })),
       wire: paint(),
       flames: flameMaterial(),
+      sparks: risingMaterial("sparks"),
+      smoke: risingMaterial("smoke", "#8a8680"),
       // Lamp glass: lit after dark, a pale pane by day.
       glass: new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }),
     };
@@ -170,6 +177,10 @@ export function ResortLights() {
       parts.points.forEach((g) => g.dispose());
       parts.wire.dispose();
       parts.flames.dispose();
+      parts.sparks.dispose();
+      parts.smoke.dispose();
+      materials.sparks.dispose();
+      materials.smoke.dispose();
       parts.glass.dispose();
       materials.glass.dispose();
       materials.halo.dispose();
@@ -198,6 +209,10 @@ export function ResortLights() {
     const flicker = 0.82 + 0.1 * Math.sin(t * 11.3) + 0.08 * Math.sin(t * 17.9 + 1.7);
     materials.flames.color.setScalar((0.55 + 0.45 * night) * flicker);
     tickFlames(t);
+    // Sparks show only after dark; the wisp is there all day, fainter.
+    materials.sparks.userData.amount.value = night;
+    materials.smoke.userData.amount.value = 0.5 + 0.5 * night;
+    shadeSmoke(materials.smoke, 1 - night);
     torchLevel.current = (0.25 + 1.75 * night) * flicker;
     materials.glass.color.setScalar(0.45 + 0.55 * night);
   });
@@ -208,6 +223,8 @@ export function ResortLights() {
       ))}
       <mesh geometry={parts.wire} material={materials.wire} raycast={noRaycast} userData={{ navIgnore: true }} />
       <mesh geometry={parts.flames} material={materials.flames} raycast={noRaycast} userData={{ navIgnore: true }} />
+      <points geometry={parts.sparks} material={materials.sparks} raycast={noRaycast} userData={{ navIgnore: true }} />
+      <points geometry={parts.smoke} material={materials.smoke} raycast={noRaycast} userData={{ navIgnore: true }} />
       <mesh geometry={parts.glass} material={materials.glass} raycast={noRaycast} userData={{ navIgnore: true }} />
       {torchLights.map((p, i) => (
         <PooledLight key={`torch${i}`} position={p} color="#ff9a45" intensityRef={torchLevel} distance={5.5} />

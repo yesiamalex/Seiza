@@ -10,7 +10,7 @@ import { nightNeed } from "./roomLights";
 import { poolTexture } from "./UnderGlow";
 import { CAMP_CHAIRS, CAMP_SEAT_HEIGHT, CAMPFIRE, FIELD_Y, SLEEPING_BAG, TENT, TENT_YAW } from "./layout";
 import { viewerPosition } from "../xr/viewer";
-import { flameGeometry, flameMaterial, tickFlames, type Tongue } from "./flames";
+import { charredMaterial, coalMaterial, flameGeometry, flameMaterial, risingGeometry, risingMaterial, shadeSmoke, tickFlames, type Tongue } from "./flames";
 
 /** The viewer's eyes in the world (see viewerPosition). */
 const scratchEye = new THREE.Vector3();
@@ -59,7 +59,6 @@ export function Campsite({
       fabric: new THREE.MeshLambertMaterial({ color: "#2e5a4a", side: THREE.DoubleSide }),
       metal: new THREE.MeshLambertMaterial({ color: "#3a3d42" }),
       stone: new THREE.MeshLambertMaterial({ color: "#7d7a74", flatShading: true }),
-      wood: new THREE.MeshLambertMaterial({ color: "#5a3a22" }),
       ground: new THREE.MeshLambertMaterial({ map: makeCampGroundTexture(), transparent: true, depthWrite: false, ...DECAL }),
     }),
     []
@@ -113,7 +112,6 @@ export function Campsite({
         onPointerOut={toggle && (() => (document.body.style.cursor = ""))}
       >
         <mesh geometry={geometry.stone} material={m.stone} castShadow />
-        <mesh geometry={geometry.wood} material={m.wood} castShadow />
         <Fire lit={lit} />
       </group>
       <TentLantern lit={lit} metal={m.metal} windows={geometry.windows} />
@@ -264,6 +262,7 @@ function Fire({ lit }: { lit: boolean }) {
   const glow = useRef<THREE.Sprite>(null);
   const intensity = useRef(0);
   const level = useRef(lit ? 1 : 0);
+  const heat = useRef(lit ? 1 : 0);
   const litRef = useRef(lit);
   litRef.current = lit;
   const camera = useThree((state) => state.camera);
@@ -293,12 +292,21 @@ function Fire({ lit }: { lit: boolean }) {
       { at: [0, 0, 0], radius: 0.27, height: 0.95, base: "#c8380a", bright: "#ffa040", phase: 0.5 },
       { at: [0.02, 0.02, -0.02], radius: 0.14, height: 0.58, base: "#ffb04a", bright: "#fff4c8", phase: 2.4 },
     ];
+    const coals = coalMaterial();
     return {
       fire: flameGeometry(tongues),
       // Toned down a little: where its tongues overlap they add up to white.
       material: flameMaterial(0.78),
-      embers: new THREE.MeshBasicMaterial({ color: "#ff4a14", toneMapped: false }),
-      emberDisc: new THREE.CircleGeometry(0.34, 16).rotateX(-Math.PI / 2),
+      coals,
+      coalBed: new THREE.CircleGeometry(0.4, 20).rotateX(-Math.PI / 2),
+      logs: fireLogs(),
+      charred: charredMaterial(coals.userData.heat),
+      // Sparks from the heart of it; smoke from above the flames, leaning
+      // a little downwind.
+      sparks: risingGeometry([{ at: [0, 0.25, 0], count: 36, spread: 0.22, rise: 2.6, life: 1.6, size: 0.05, drift: [0.25, -0.15] }], 3),
+      sparkMaterial: risingMaterial("sparks"),
+      smoke: risingGeometry([{ at: [0, 0.9, 0], count: 44, spread: 0.12, rise: 4.5, life: 7, size: 0.5, drift: [1.4, -0.8] }], 5),
+      smokeMaterial: risingMaterial("smoke", "#a29d96"),
       glow: new THREE.SpriteMaterial({ map: makeGlowTexture(), color: "#ff8a3a", transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }),
     };
   }, []);
@@ -306,8 +314,15 @@ function Fire({ lit }: { lit: boolean }) {
     () => () => {
       parts.fire.dispose();
       parts.material.dispose();
-      parts.emberDisc.dispose();
-      parts.embers.dispose();
+      parts.coalBed.dispose();
+      parts.coals.map?.dispose();
+      parts.coals.dispose();
+      parts.logs.dispose();
+      parts.charred.dispose();
+      parts.sparks.dispose();
+      parts.sparkMaterial.dispose();
+      parts.smoke.dispose();
+      parts.smokeMaterial.dispose();
       parts.glow.map?.dispose();
       parts.glow.dispose();
     },
@@ -319,6 +334,9 @@ function Fire({ lit }: { lit: boolean }) {
     // Lighting and going out take a moment, as a real fire does.
     level.current += ((litRef.current ? 1 : 0) - level.current) * (1 - Math.exp(-delta * (litRef.current ? 1.5 : 3)));
     const on = level.current;
+    // The wood and coals hold their heat far longer than the flames last,
+    // and catch more slowly.
+    heat.current += (on - heat.current) * (1 - Math.exp(-delta * (litRef.current ? 0.5 : 0.06)));
     const flicker = 0.78 + 0.1 * Math.sin(t * 7.1) + 0.07 * Math.sin(t * 13.3 + 1.1) + 0.05 * Math.sin(t * 23.7 + 2.3);
     // The licking and swaying is the shader's (one clock for every flame);
     // here, only how big the whole fire is as it catches and dies down.
@@ -332,8 +350,13 @@ function Fire({ lit }: { lit: boolean }) {
       glow.current.material.opacity = 0.7 * on * flicker;
       glow.current.scale.setScalar(2.8 + 0.35 * flicker);
     }
-    // Embers glow brighter as the flames die down, then settle dim.
-    parts.embers.color.setRGB(1, 0.29, 0.08).multiplyScalar(0.25 + 0.75 * on);
+    // Coals and charred logs: alive with the fire, a dull glow for a good
+    // while after. Sparks only while it burns; smoke thickest just after
+    // it's put out, as the wet wood smoulders.
+    parts.coals.userData.heat.value = 0.15 + 0.85 * heat.current;
+    parts.sparkMaterial.userData.amount.value = on;
+    parts.smokeMaterial.userData.amount.value = Math.min(1, 0.45 * on + 2.5 * Math.max(0, heat.current - on));
+    shadeSmoke(parts.smokeMaterial, (1 - nightNeed()) / 0.8);
     intensity.current = FIRE_INTENSITY * on * flicker;
     const eye = viewerPosition(state.camera, scratchEye);
     setFireAmbience(Math.hypot(eye.x - CAMPFIRE[0], eye.z - CAMPFIRE[1]), on, delta);
@@ -342,7 +365,10 @@ function Fire({ lit }: { lit: boolean }) {
   const [x, z] = CAMPFIRE;
   return (
     <group position={[x, FIELD_Y, z]}>
-      <mesh geometry={parts.emberDisc} material={parts.embers} position={[0, 0.08, 0]} />
+      <mesh geometry={parts.coalBed} material={parts.coals} position={[0, 0.04, 0]} raycast={() => null} />
+      <mesh geometry={parts.logs} material={parts.charred} castShadow />
+      <points geometry={parts.sparks} material={parts.sparkMaterial} raycast={() => null} />
+      <points geometry={parts.smoke} material={parts.smokeMaterial} raycast={() => null} />
       <mesh ref={flames} geometry={parts.fire} material={parts.material} position={[0, 0.1, 0]} raycast={() => null} />
       <sprite ref={glow} material={parts.glow} position={[0, 0.55, 0]} raycast={() => null} />
       <PooledLight position={[0, 0.7, 0]} color={FIRE_COLOR} intensityRef={intensity} distance={FIRE_REACH} />
@@ -350,24 +376,78 @@ function Fire({ lit }: { lit: boolean }) {
   );
 }
 
+/**
+ * The fire's wood, about its middle: four logs leaning into a teepee over
+ * two laid crosswise beneath, a few sticks of kindling. Each blackened
+ * toward the heat, with glowing cracks where it's charred deepest
+ * (flames.ts: charredMaterial).
+ */
+function fireLogs(): THREE.BufferGeometry {
+  const random = mulberry32(77);
+  const logs: THREE.BufferGeometry[] = [];
+  const add = (log: THREE.BufferGeometry) => logs.push(log.index ? log.toNonIndexed() : log);
+  for (let i = 0; i < 4; i++) {
+    const a = (i / 4) * Math.PI * 2 + 0.3 + random() * 0.3;
+    const length = 0.6 + random() * 0.12;
+    const log = new THREE.CylinderGeometry(0.04 + random() * 0.01, 0.055 + random() * 0.012, length, 8, 4);
+    // Lean in toward the middle, foot out by the stones.
+    log.rotateZ(-0.6 - random() * 0.1).translate(0.18, 0.15, 0).rotateY(a);
+    add(log);
+  }
+  for (let i = 0; i < 2; i++) {
+    const log = new THREE.CylinderGeometry(0.05, 0.06, 0.78, 8, 4).rotateZ(Math.PI / 2);
+    log.translate(0, 0.06 + i * 0.07, (i - 0.5) * 0.16).rotateY(i * 1.4 + 0.5);
+    add(log);
+  }
+  for (let i = 0; i < 5; i++) {
+    const a = random() * Math.PI * 2;
+    const stick = new THREE.CylinderGeometry(0.012, 0.016, 0.3 + random() * 0.15, 5, 2);
+    stick.rotateZ(-0.9 - random() * 0.4).translate(0.12, 0.1, 0).rotateY(a);
+    add(stick);
+  }
+  const geometry = mergeGeometries(logs);
+  logs.forEach((log) => log.dispose());
+  // Bark to charcoal by how near each bit is to the heart of the fire, and
+  // the deepest char glowing, each crack in its own time.
+  const position = geometry.getAttribute("position");
+  const colors: number[] = [];
+  const ember: number[] = [];
+  const bark = new THREE.Color("#5a3a22");
+  const char = new THREE.Color("#141010");
+  const c = new THREE.Color();
+  for (let i = 0; i < position.count; i++) {
+    const x = position.getX(i);
+    const y = position.getY(i);
+    const z = position.getZ(i);
+    const near = 1 - THREE.MathUtils.smoothstep(Math.hypot(x, (y - 0.12) * 1.4, z), 0.08, 0.36);
+    const grain = random();
+    c.copy(bark).lerp(char, Math.min(1, near * 1.15 + grain * 0.1)).multiplyScalar(0.85 + 0.3 * grain);
+    colors.push(c.r, c.g, c.b);
+    ember.push(near > 0.55 && grain > 0.35 ? near * (0.4 + 0.6 * grain) : 0, random());
+  }
+  geometry.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
+  geometry.setAttribute("aEmber", new THREE.Float32BufferAttribute(ember, 2));
+  geometry.computeVertexNormals();
+  return geometry;
+}
+
 // --- static geometry -------------------------------------------------------------
 
 /** One geometry per material, everything placed in world space. */
 function buildCamp() {
   const windows: THREE.BufferGeometry[] = [];
-  const parts: Record<"tent" | "sheet" | "bag" | "fabric" | "metal" | "stone" | "wood", THREE.BufferGeometry[]> = {
+  const parts: Record<"tent" | "sheet" | "bag" | "fabric" | "metal" | "stone", THREE.BufferGeometry[]> = {
     tent: [],
     sheet: [],
     bag: [],
     fabric: [],
     metal: [],
     stone: [],
-    wood: [],
   };
   const random = mulberry32(4242);
   const [fx, fz] = CAMPFIRE;
 
-  // Fire ring: stones round the pit, and three logs leaning into a teepee.
+  // Fire ring: stones round the pit (the logs are the fire's: see fireLogs).
   for (let i = 0; i < 10; i++) {
     const a = (i / 10) * Math.PI * 2 + random() * 0.2;
     const s = 0.13 + random() * 0.06;
@@ -377,13 +457,6 @@ function buildCamp() {
         .rotateY(random() * Math.PI)
         .translate(fx + Math.cos(a) * 0.5, FIELD_Y + s * 0.4, fz + Math.sin(a) * 0.5)
     );
-  }
-  for (let i = 0; i < 3; i++) {
-    const a = (i / 3) * Math.PI * 2 + 0.3;
-    const log = new THREE.CylinderGeometry(0.045, 0.06, 0.62, 7);
-    // Lean in toward the middle, foot out by the stones.
-    log.rotateZ(-0.62).translate(0.17, 0.14, 0).rotateY(a).translate(fx, FIELD_Y, fz);
-    parts.wood.push(log);
   }
 
   // The tent: an A-frame (two sloped walls, a back, a ground sheet), its
@@ -485,7 +558,6 @@ function buildCamp() {
     fabric: merge(parts.fabric),
     metal: merge(parts.metal),
     stone: merge(parts.stone),
-    wood: merge(parts.wood),
     ground: new THREE.CircleGeometry(4.4, 40),
   };
 }
