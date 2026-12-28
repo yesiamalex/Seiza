@@ -192,8 +192,9 @@ onFx("fireworks", (_from, data) => {
 
 // --- its sounds -------------------------------------------------------------------------
 
-/** The climb: a thump from the tube, then a whistle rising (most shells)
- *  or the hiss of its fuse. */
+/** The climb: a thump from the tube, then a whistle falling away (most
+ *  shells) or the hiss of its fuse; both gone a moment before the burst,
+ *  so there's a breath of quiet before the boom. */
 export function launchSound(distance: number, rise: number, whistle: boolean) {
   const v = voice(0.7, distance, 300, rise + 1, 0.15);
   if (!v) return;
@@ -204,7 +205,7 @@ export function launchSound(distance: number, rise: number, whistle: boolean) {
     // The fuse burning as the shell climbs: a sputtering sizzle that dulls
     // as it goes up and away (the air takes the highs first), and fades,
     // spitting a few sparks on the way.
-    sizzle(v, { delay: 0.05, duration: rise * 0.85, from: 6800, to: 2400, gain: 0.06, attack: 0.06, sputter: 0.65 });
+    sizzle(v, { delay: 0.05, duration: rise * QUIET, from: 6800, to: 2400, gain: 0.06, attack: 0.06, sputter: 0.65 });
     const sparks = 3 + Math.floor(Math.random() * 4);
     for (let k = 0; k < sparks; k++) {
       const at = 0.1 + Math.random() * rise * 0.6;
@@ -259,22 +260,26 @@ function sizzle(v: Voice, o: { delay: number; duration: number; from: number; to
   lasts(v, end + 0.05);
 }
 
+/** How much of the climb is heard: the rest, up to the burst, is quiet. */
+const QUIET = 0.72;
+
 /** A whistling shell's climb: a thin, clean tone well above any voice,
- *  gliding up as the whistle burns down. It swells in as the shell leaves
- *  the tube and thins away as it climbs, with a faint airy hiss under it
+ *  starting high and falling as the shell climbs away (as a whistle does
+ *  heard from below). It swells in as the shell leaves the tube and thins
+ *  away to nothing before the burst, with a faint airy hiss under it
  *  (wide and high, so it never sounds like breath). A slow, shallow drift
  *  rather than a flutter keeps it from sounding like a voice. */
 function whistleUp(v: Voice, rise: number) {
   const { ctx } = v;
   const t = v.t + 0.06;
-  const end = t + rise * 0.9;
-  const from = 1900 + Math.random() * 500;
-  const to = from * (1.7 + Math.random() * 0.3);
+  const end = t + rise * QUIET;
+  const from = 3300 + Math.random() * 700;
+  const to = from * (0.42 + Math.random() * 0.1);
   const out = ctx.createGain();
   out.gain.setValueAtTime(0.0001, t);
-  out.gain.linearRampToValueAtTime(1, t + 0.25);
-  out.gain.setValueAtTime(1, t + rise * 0.35);
-  out.gain.exponentialRampToValueAtTime(0.12, end - 0.05);
+  out.gain.linearRampToValueAtTime(1, t + 0.2);
+  out.gain.setValueAtTime(1, t + rise * 0.3);
+  out.gain.exponentialRampToValueAtTime(0.03, end - 0.04);
   out.gain.linearRampToValueAtTime(0.0001, end);
   out.connect(v.out);
   const tone = ctx.createOscillator();
