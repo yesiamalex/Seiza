@@ -65,6 +65,7 @@ import { BookReader } from "./BookReader";
 import { LiveHouseScene } from "./LiveHouseScene";
 import { PERSONAL_TOPICS, TEMPERAMENTS } from "./backstories";
 import { registerCrewAvatar, SeilterNights, useCrewOrders } from "./SeilterBand";
+import { staffPlace, STAFF, useDeliveries } from "./serve";
 import { useLocalFirst } from "./localFirst";
 import { liveHouseCeilings, liveHouseClearings, liveHouseFloors, liveHouseHoles, liveHouseObstacles, liveHouseRoomAt, liveHouseSeats, liveHouseSoundWalls } from "./livehouse";
 import { track } from "../../../src/analytics/track";
@@ -232,6 +233,8 @@ const mayStep = (x0: number, z0: number, x1: number, z1: number) =>
  */
 function Townspeople({ shown, getSelfPosition }: { shown: (typeof PEOPLE)[number][]; getSelfPosition: () => [number, number, number] }) {
   const crew = useCrewOrders();
+  // The staff bringing orders out to the tables (serve.ts).
+  const errands = useDeliveries();
   return (
     <>
       {shown.map((p, i) => (
@@ -248,16 +251,22 @@ function Townspeople({ shown, getSelfPosition }: { shown: (typeof PEOPLE)[number
           temperament={TEMPERAMENTS[p.id]}
           voice={VOICES[p.id]}
           stance={STANCES[p.id]}
-          post={crew[p.id]?.post ?? null}
-          act={crew[p.id]?.act ?? null}
-          say={crew[p.id]?.say ?? null}
+          post={crew[p.id]?.post ?? errands[p.id]?.post ?? null}
+          act={crew[p.id]?.act ?? (errands[p.id]?.arrived ? "bow" : null)}
+          say={crew[p.id]?.say ?? errands[p.id]?.say ?? null}
           onAvatar={(vrm) => vrm && registerCrewAvatar(p.id, vrm)}
           speak
           pitch={[1.25, 1.15, 0.8, 1.0, 1.1, 1.05, 0.9][i] ?? 1}
           getSelfPosition={getSelfPosition}
           findPath={findWay}
           mayStep={mayStep}
-          onPlace={DOG_WALKERS.includes(p.id) ? (x, y, z, walking) => walkers.set(p.id, { x, y, z, walking }) : undefined}
+          onPlace={
+            DOG_WALKERS.includes(p.id)
+              ? (x, y, z, walking) => walkers.set(p.id, { x, y, z, walking })
+              : STAFF.has(p.id)
+                ? (x, _y, z) => staffPlace(p.id, x, z)
+                : undefined
+          }
         />
       ))}
     </>

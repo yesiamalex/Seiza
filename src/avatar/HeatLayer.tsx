@@ -15,7 +15,7 @@ import { newBodyPose, poseBody } from "../addons/body";
 import { disposeTree, feetAndEye, holdInHand, newTrackedHand, poseHands, rigFor, toTrackedHand, type HandTarget } from "../addons/rig";
 import { setFaceCue, type FaceCue } from "./useFacialExpressions";
 import { noiseHit, toneHit, voice } from "../addons/sound";
-import { CONSUME_SECONDS, consuming, isFood, type Consumable } from "./heat";
+import { CONSUME_SECONDS, consuming, isFood, looking, type Consumable, type Look } from "./heat";
 import { currentHeatIndex, drinkers, faintPhase, forgetHeat, heatLoad, heatReactionsOn, heatSpeed, heatStage, inDeclaredShade, LOCAL_HEAT, setFaint, setHeat, stepHeat, takeCool } from "./heat";
 
 /**
@@ -225,11 +225,174 @@ function propOf(name: string, parts: [THREE.BufferGeometry, string, number, numb
 /** A triangle of rice (or bread), its point up: a 3-sided cylinder on its side. */
 const triangle = (r: number, thick: number) => new THREE.CylinderGeometry(r, r, thick, 3).rotateX(-Math.PI / 2);
 
+type Part = [THREE.BufferGeometry, string, number, number?];
+
+/** A tall glass of something cold: the drink, its ice, the glass round it, a straw if it has one. */
+function glassOf(drink: string, opacity = 0.8, straw?: string, height = 0.14): Part[] {
+  const parts: Part[] = [
+    [new THREE.CylinderGeometry(0.03, 0.027, height, 14), drink, -0.008, opacity],
+    [new THREE.BoxGeometry(0.02, 0.02, 0.02).rotateY(0.5).translate(0.008, 0, 0.006), "#eaf6fa", height / 2 - 0.02, 0.7],
+    [new THREE.BoxGeometry(0.018, 0.018, 0.018).rotateY(-0.3).translate(-0.009, 0, -0.004), "#eaf6fa", height / 2 - 0.032, 0.7],
+    [new THREE.CylinderGeometry(0.034, 0.031, height + 0.02, 14, 1, true), "#f2f8fa", 0, 0.25],
+  ];
+  if (straw) parts.push([new THREE.CylinderGeometry(0.0035, 0.0035, height * 0.9, 6).rotateZ(0.18).translate(0.012, 0, 0), straw, height * 0.25]);
+  return parts;
+}
+
+/** A mug of something hot, its handle to the side, the top of the drink showing. */
+function mugOf(top: string): Part[] {
+  return [
+    [new THREE.CylinderGeometry(0.038, 0.034, 0.09, 16), "#f4f2ec", 0],
+    [new THREE.TorusGeometry(0.02, 0.006, 6, 12, Math.PI).rotateZ(-Math.PI / 2).translate(0.04, 0, 0), "#f4f2ec", 0],
+    [new THREE.CylinderGeometry(0.035, 0.035, 0.004, 16), top, 0.044],
+    [new THREE.SphereGeometry(0.008, 8, 6).scale(1.4, 0.3, 1), "#fbf6ea", 0.047],
+  ];
+}
+
+/** A fork or a spoon, a bite on it: the handle down into the hand. */
+function cutlery(spoon: boolean, bite: Part[]): Part[] {
+  return [
+    [new THREE.BoxGeometry(0.008, 0.13, 0.004), "#c9ccd0", -0.01],
+    spoon ? [new THREE.SphereGeometry(0.017, 10, 6).scale(1, 1.3, 0.4), "#c9ccd0", 0.066] : [new THREE.BoxGeometry(0.022, 0.03, 0.004), "#c9ccd0", 0.065],
+    ...bite,
+  ];
+}
+
+/** How each of LOOKS shows in the hand (the kind's own prop for any not here). */
+function lookProp(look: Look): { prop: THREE.Group; reach: number } | null {
+  switch (look) {
+    case "beer":
+      return {
+        reach: 0.07,
+        prop: propOf("seiza-beer", [
+          [new THREE.CylinderGeometry(0.036, 0.034, 0.11, 14), "#e3a23a", -0.012, 0.85],
+          [new THREE.CylinderGeometry(0.037, 0.036, 0.026, 14), "#fbf6e8", 0.054],
+          [new THREE.CylinderGeometry(0.04, 0.038, 0.14, 14, 1, true), "#f2f8fa", 0, 0.3],
+          [new THREE.TorusGeometry(0.03, 0.007, 6, 12, Math.PI).rotateZ(-Math.PI / 2).translate(0.04, 0, 0), "#e8f2f4", 0, 0.6],
+        ]),
+      };
+    case "highball":
+      return { reach: 0.08, prop: propOf("seiza-highball", glassOf("#e8c66a", 0.6, "#2b2d30")) };
+    case "sour":
+      return {
+        reach: 0.08,
+        prop: propOf("seiza-lemon-sour", [
+          ...glassOf("#f4efc0", 0.6),
+          [new THREE.CylinderGeometry(0.02, 0.02, 0.005, 12).rotateX(Math.PI / 2).translate(0.028, 0, 0), "#f2d64a", 0.07],
+        ]),
+      };
+    case "cola":
+      return { reach: 0.08, prop: propOf("seiza-cola", glassOf("#3a1a10", 0.92, "#d9362b")) };
+    case "ginger":
+      return { reach: 0.08, prop: propOf("seiza-ginger-ale", glassOf("#d9a650", 0.7, "#f2f0eb")) };
+    case "orange":
+      return { reach: 0.08, prop: propOf("seiza-orange", glassOf("#f29a2e", 0.9, "#f2f0eb")) };
+    case "oolong":
+      return { reach: 0.08, prop: propOf("seiza-oolong", glassOf("#8a4a1e", 0.8)) };
+    case "melon":
+      // SeaBurger's: a paper cup, its lid, a straw.
+      return {
+        reach: 0.09,
+        prop: propOf("seiza-melon-soda", [
+          [new THREE.CylinderGeometry(0.04, 0.031, 0.12, 14), "#f4f2ec", 0],
+          [new THREE.CylinderGeometry(0.0405, 0.036, 0.04, 14), "#4fbf4a", 0.01],
+          [new THREE.CylinderGeometry(0.042, 0.042, 0.01, 14), "#e94f3d", 0.064],
+          [new THREE.CylinderGeometry(0.0035, 0.0035, 0.07, 6).rotateZ(0.12), "#f2f0eb", 0.095],
+        ]),
+      };
+    case "creamsoda":
+      return {
+        reach: 0.08,
+        prop: propOf("seiza-cream-soda", [
+          ...glassOf("#43c46a", 0.85, "#d9362b", 0.12),
+          [new THREE.SphereGeometry(0.03, 12, 8), "#fbf6ea", 0.062],
+          [new THREE.SphereGeometry(0.009, 8, 6).translate(0.01, 0, 0), "#d9362b", 0.092],
+        ]),
+      };
+    case "coffee":
+      return { reach: 0.05, prop: propOf("seiza-coffee", mugOf("#4a2c18")) };
+    case "latte":
+      return { reach: 0.05, prop: propOf("seiza-latte", mugOf("#d9b48a")) };
+    case "matcha":
+      return { reach: 0.05, prop: propOf("seiza-matcha-latte", mugOf("#a8cf6a")) };
+    case "burger":
+      // Stood on its edge in the hand, the bite end up.
+      return {
+        reach: 0.05,
+        prop: propOf("seiza-burger", [
+          [new THREE.CylinderGeometry(0.048, 0.046, 0.018, 14).rotateX(Math.PI / 2).translate(0, 0, -0.022), "#d99a4a", 0],
+          [new THREE.CylinderGeometry(0.051, 0.051, 0.016, 14).rotateX(Math.PI / 2).translate(0, 0, -0.006), "#5a2e1a", 0],
+          [new THREE.BoxGeometry(0.08, 0.08, 0.004).rotateZ(0.4).translate(0, 0, 0.004), "#f2c94c", 0],
+          [new THREE.CylinderGeometry(0.053, 0.053, 0.005, 14).rotateX(Math.PI / 2).translate(0, 0, 0.009), "#7fc35a", 0],
+          [new THREE.SphereGeometry(0.05, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.6, 1).rotateX(Math.PI / 2).translate(0, 0, 0.012), "#d99a4a", 0],
+        ]),
+      };
+    case "hotsand":
+      return {
+        reach: 0.045,
+        prop: propOf("seiza-hot-sandwich", [
+          [triangle(0.055, 0.034), "#c98a3a", 0],
+          [triangle(0.05, 0.038), "#f2d58a", -0.004],
+          [new THREE.BoxGeometry(0.06, 0.004, 0.036).rotateZ(0.6).translate(0, 0, 0), "#7a4a22", -0.004],
+          [new THREE.BoxGeometry(0.06, 0.004, 0.036).rotateZ(0.6), "#7a4a22", 0.014],
+        ]),
+      };
+    case "fries":
+      return {
+        reach: 0.06,
+        prop: propOf("seiza-fries", [
+          [new THREE.BoxGeometry(0.06, 0.07, 0.034), "#c8302b", -0.02],
+          ...[-0.02, -0.01, 0, 0.01, 0.02].map((x, i): Part => [new THREE.BoxGeometry(0.008, 0.06, 0.008).rotateZ((i - 2) * 0.08).translate(x, 0, (i % 2) * 0.008 - 0.004), "#f2c94c", 0.03 + (i % 3) * 0.006]),
+        ]),
+      };
+    case "curry":
+      return {
+        reach: 0.075,
+        prop: propOf("seiza-curry-spoon", cutlery(true, [
+          [new THREE.SphereGeometry(0.014, 8, 6).scale(1, 0.8, 0.8).translate(-0.004, 0, 0.004), "#f6f4ee", 0.07],
+          [new THREE.SphereGeometry(0.013, 8, 6).scale(1, 0.7, 0.8).translate(0.006, 0, 0.006), "#a5651e", 0.068],
+          [new THREE.BoxGeometry(0.008, 0.008, 0.008).translate(0.004, 0, 0.012), "#e8742a", 0.07],
+        ])),
+      };
+    case "doria":
+      return {
+        reach: 0.075,
+        prop: propOf("seiza-doria-spoon", cutlery(true, [
+          [new THREE.SphereGeometry(0.015, 8, 6).scale(1, 0.8, 0.8).translate(0, 0, 0.005), "#e8b85a", 0.069],
+          [new THREE.SphereGeometry(0.006, 6, 4).translate(0.004, 0, 0.014), "#9a5a22", 0.072],
+        ])),
+      };
+    case "pudding":
+      return {
+        reach: 0.075,
+        prop: propOf("seiza-pudding-spoon", cutlery(true, [
+          [new THREE.BoxGeometry(0.02, 0.018, 0.012).translate(0, 0, 0.006), "#f2cf6a", 0.068],
+          [new THREE.BoxGeometry(0.02, 0.005, 0.0125).translate(0, 0.01, 0.006), "#7a3e1a", 0.068],
+        ])),
+      };
+    case "napolitan":
+      // A twirl of spaghetti in its ketchup sauce on the fork, a bit of green pepper.
+      return {
+        reach: 0.08,
+        prop: propOf("seiza-napolitan-fork", cutlery(false, [
+          [new THREE.TorusGeometry(0.011, 0.007, 6, 12).rotateX(Math.PI / 2), "#e0703a", 0.08],
+          [new THREE.TorusGeometry(0.008, 0.006, 6, 10).rotateX(Math.PI / 2), "#d9603a", 0.088],
+          [new THREE.BoxGeometry(0.008, 0.004, 0.008).translate(0.012, 0, 0.006), "#4f9a3a", 0.086],
+        ])),
+      };
+    default:
+      return null;
+  }
+}
+
 /**
  * What's in the hand for each thing you can have, and how far its drinking
- * (or biting) end is from the middle of the grip.
+ * (or biting) end is from the middle of the grip; a look (LOOKS) for the
+ * dish it is, where its kind has more than one.
  */
-export function makeProp(item: Consumable): { prop: THREE.Group; reach: number } {
+export function makeProp(item: Consumable, look?: Look): { prop: THREE.Group; reach: number } {
+  const shown = look ? lookProp(look) : null;
+  if (shown) return shown;
   switch (item) {
     case "tea":
       return {
@@ -372,6 +535,7 @@ interface Bottle {
   vrm: VRM;
   prop: THREE.Group;
   item: Consumable;
+  look: Look | undefined;
   reach: number;
   detach: () => void;
 }
@@ -453,6 +617,7 @@ export function DrinkLayer() {
       if (t > DRINK_TIME || !vrm) {
         drinkers.delete(key);
         consuming.delete(key);
+        looking.delete(key);
         gulped.delete(key);
         setFaceCue(vrm, "drink", null);
         putAway(key);
@@ -460,6 +625,7 @@ export function DrinkLayer() {
       }
       const { raise } = drinkPhases(t);
       const item = consuming.get(key) ?? "water";
+      const look = looking.get(key);
       const food = isFood(item);
       setFaceCue(vrm, "drink", t < 0.5 ? null : t < 2.6 ? (food ? EATING_FACE : DRINKING_FACE) : t < DRINK_TIME - 0.4 ? (food ? PLEASED_FACE : RELIEVED_FACE) : null);
       // A gulp with each swallow while it's tipped up, and the "ahh".
@@ -473,13 +639,13 @@ export function DrinkLayer() {
       }
 
       let b = bottles.get(key);
-      if (b && (b.vrm !== vrm || b.item !== item)) {
+      if (b && (b.vrm !== vrm || b.item !== item || b.look !== look)) {
         putAway(key);
         b = undefined;
       }
       if (raise > 0.02 && !b) {
-        const { prop, reach } = makeProp(item);
-        b = { vrm, prop, item, reach, detach: holdInHand(vrm, "right", prop) };
+        const { prop, reach } = makeProp(item, look);
+        b = { vrm, prop, item, look, reach, detach: holdInHand(vrm, "right", prop) };
         bottles.set(key, b);
       }
       if (b) b.prop.scale.setScalar(Math.max(0.001, Math.min(1, t / 0.25, (3.3 - t) / 0.25)));

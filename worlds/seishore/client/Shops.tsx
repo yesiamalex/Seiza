@@ -11,16 +11,18 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
-import { busyConsuming, consume, type Consumable } from "../../../src/avatar/heat";
+import { busyConsuming, consume, type Consumable, type Look } from "../../../src/avatar/heat";
 import { speak } from "../../../src/guides/speech";
 import { L, useLang } from "../../../src/i18n/lang";
 import { Builder, canvasTexture, noRaycast, paint, tapHandlers } from "../../../src/scene/kit";
 import { showCaption } from "./caption";
 import { ATM, CAFE_COUNTER, CAFE_TABLES, COUNTER, DINER_TABLES, DRINK_BAR, FRIDGES, GONDOLAS, Y } from "./plan";
 import { getBasket, getPayBy, onPayBy, setPayBy, getOpenShop, getWallet, konbiniWare, onBasket, onOpenShop, onWallet, openShop, pay, setBasket, setWallet, SHOPS, withdraw, yen, type ShopId, type Ware } from "./shop";
-import { clearServed, serveNearYou, setPlaces, setSelf, takeServed, useServed, type Dish } from "./serve";
-import { atm, cardBeep, coinClink, register, steamWand, vendingDrop } from "./sounds";
+import { clearServed, deliver, serveNearYou, SERVERS, setPlaces, setSelf, takeServed, useServed, type Dish } from "./serve";
+import { cardBeep, coinClink, register, steamWand, vendingDrop } from "./sounds";
+import { Atm, atmBusy } from "./Atm";
 import { Steam } from "./Extras";
+import { burgerTray, creamSoda, curryRice, doria, friesTray, hotSandwich, meal, napolitan, paperCup, pudding } from "./food";
 import { track } from "../../../src/analytics/track";
 import { trophyEvent } from "../../../src/trophies/trophies";
 import { chipButtonStyle, chipStyle } from "../../../src/ui/styles";
@@ -101,15 +103,21 @@ export function purchase(id: ShopId, ware: Ware): boolean {
   }
   window.setTimeout(() => {
     if (dish) {
+      // Brought out by the staff: to the table nearest you, or to you.
+      const staff = SERVERS[id];
+      if (staff && deliver(staff, ware.item, dish, [ware.ja, ware.en], ware.look)) {
+        showCaption("できあがりました", `${ware.en}: it's being brought out`);
+        return;
+      }
       speak("お待たせいたしました。", "ja-JP", { pitch: id === "cafe" ? 1.15 : 0.95, who: `clerk-${id}` });
       // To the table nearest you, in place of what was there; away from any table, into your hands.
-      if (serveNearYou(ware.item, dish, [ware.ja, ware.en])) {
+      if (serveNearYou(ware.item, dish, [ware.ja, ware.en], ware.look)) {
         showCaption("お待たせいたしました", `${ware.en}: it's on your table`);
         return;
       }
       showCaption("お待たせいたしました", `Here you are: ${ware.en}`);
     }
-    consume(ware.item);
+    consume(ware.item, ware.look);
   }, shop.wait * 1000);
   return true;
 }
@@ -411,24 +419,6 @@ export function Register({ position, facing = 0, sign = false }: { position: [nu
   );
 }
 
-/** The ATM's kiosk: its lit header, the screen in its hood, the keypad, the card and cash slots. Front +z. */
-function atmGeometry(w: number, d: number) {
-  const b = new Builder();
-  b.box([w, 1.44, d], [0, 0.72, 0], "#3a5f8a");
-  b.box([w + 0.02, 0.06, d + 0.02], [0, 0.03, 0], "#2b3a52");
-  // The hood round the screen.
-  for (const x of [-w / 2 + 0.03, w / 2 - 0.03]) b.box([0.04, 0.34, 0.14], [x, 1.1, d / 2 + 0.07], "#2b3a52");
-  b.box([w, 0.04, 0.16], [0, 1.29, d / 2 + 0.08], "#2b3a52");
-  // The keypad shelf, tilted, and its keys.
-  b.box([w - 0.06, 0.03, 0.18], [0, 0.84, d / 2 + 0.07], "#2b3a52", [0.5, 0, 0]);
-  for (let i = 0; i < 3; i++) for (let j = 0; j < 4; j++) b.box([0.05, 0.014, 0.03], [-0.07 + i * 0.07, 0.86 + j * 0.018, d / 2 + 0.03 + j * 0.032], j === 3 && i === 2 ? "#57b36a" : "#d9dde2", [0.5, 0, 0]);
-  // The card slot (its green light) and the cash slot.
-  b.box([0.12, 0.014, 0.02], [0.14, 0.96, d / 2 + 0.01], "#101214");
-  b.box([0.02, 0.02, 0.01], [0.22, 0.96, d / 2 + 0.015], "#57e07a");
-  b.box([0.3, 0.035, 0.02], [0, 0.66, d / 2 + 0.01], "#101214");
-  return b.build();
-}
-
 /** The family restaurant's order tablet's stand: a weighted foot. Front +x (along the table). */
 function tabletGeometry() {
   const b = new Builder();
@@ -564,34 +554,110 @@ function foodGeometry() {
   return b.build();
 }
 
-/** A cup on its saucer (the coffee's surface is its own mesh, so it can be drunk). */
+/** An order brought to the table that looks like itself (food.ts), built
+ *  at the table's surface; null for the plain cup of coffee. */
+function servedGeometry(look: Look | undefined, dish: Dish): THREE.BufferGeometry | null {
+  const b = new Builder();
+  switch (look) {
+    case "curry":
+      curryRice(b, 0, 0, 0);
+      break;
+    case "doria":
+      doria(b, 0, 0, 0);
+      break;
+    case "napolitan":
+      napolitan(b, 0, 0, 0);
+      break;
+    case "pudding":
+      pudding(b, 0, 0, 0);
+      break;
+    case "hotsand":
+      hotSandwich(b, 0, 0, 0);
+      break;
+    case "fries":
+      friesTray(b, 0, 0, 0);
+      break;
+    case "burger":
+      burgerTray(b, 0, 0, 0);
+      break;
+    case "creamsoda":
+      creamSoda(b, null, 0, 0, 0);
+      break;
+    case "melon":
+      paperCup(b, 0, 0, 0, "#4fbf4a");
+      break;
+    case "hamburg":
+      meal(b, 0, 0, 0, "hamburg");
+      break;
+    default:
+      if (dish === "cup") return null;
+      if (dish === "tray") burgerTray(b, 0, 0, 0);
+      else meal(b, 0, 0, 0, "hamburg");
+  }
+  return b.build();
+}
+
+
+/** A cup on its saucer (the coffee's surface is its own mesh, so it can be
+ *  drunk): a turned cup, its foot and lip, the handle's loop; a saucer with
+ *  its well; a spoon laid by it. */
 function cupGeometry() {
   const b = new Builder();
-  b.cylinder(0.065, 0.06, 0.008, [0, 0.004, 0], "#f4f2ec", undefined, 16);
-  b.cylinder(0.042, 0.034, 0.075, [0, 0.045, 0], "#f4f2ec", undefined, 14);
-  b.raw(new THREE.TorusGeometry(0.018, 0.005, 6, 10, Math.PI).rotateZ(-Math.PI / 2).translate(0.045, 0.045, 0), "#f4f2ec");
+  const CHINA = "#f4f2ec";
+  // The saucer: a shallow dish, raised at its rim.
+  b.raw(new THREE.LatheGeometry([new THREE.Vector2(0, 0), new THREE.Vector2(0.05, 0.001), new THREE.Vector2(0.066, 0.008), new THREE.Vector2(0.068, 0.011), new THREE.Vector2(0.064, 0.009), new THREE.Vector2(0.035, 0.004), new THREE.Vector2(0, 0.004)], 20), CHINA);
+  // The cup: a foot, a belly that swells and narrows, a lip that turns out.
+  const profile = [
+    [0, 0.004],
+    [0.022, 0.004],
+    [0.024, 0.008],
+    [0.03, 0.014],
+    [0.038, 0.035],
+    [0.041, 0.06],
+    [0.042, 0.078],
+    [0.0435, 0.081],
+    [0.04, 0.081],
+    [0.038, 0.06],
+    [0.034, 0.035],
+    [0.026, 0.016],
+    [0, 0.016],
+  ].map(([r, y]) => new THREE.Vector2(r, y));
+  b.raw(new THREE.LatheGeometry(profile, 20), CHINA);
+  b.raw(new THREE.TorusGeometry(0.016, 0.0045, 6, 12, Math.PI * 1.2).rotateZ(-Math.PI * 0.6).translate(0.045, 0.05, 0), CHINA);
+  // A teaspoon on the saucer, by the handle.
+  b.raw(new THREE.BoxGeometry(0.05, 0.002, 0.005).rotateY(0.5).translate(0.03, 0.012, 0.035), "#c9ccd0");
+  b.raw(new THREE.SphereGeometry(0.009, 8, 4).scale(1.4, 0.25, 1).rotateY(0.5).translate(0.005, 0.012, 0.05), "#c9ccd0");
   return b.build();
 }
 
-/** A plate brought to a table: the plate itself, with the meal on it. */
-function plateGeometry() {
-  const b = new Builder();
-  b.cylinder(0.13, 0.11, 0.02, [0, 0.01, 0], "#ffffff", undefined, 16);
-  return b.build();
-}
-
-/** SeaBurger's tray: the tray, its paper, a burger, fries in their box, a drink. */
-function trayGeometry() {
-  const b = new Builder();
-  b.box([0.34, 0.015, 0.26], [0, 0.008, 0], "#c8402f");
-  b.box([0.3, 0.002, 0.22], [0, 0.017, 0], "#f2e3c4");
-  b.cylinder(0.05, 0.055, 0.025, [-0.06, 0.03, 0.02], "#d9a05b", undefined, 14);
-  b.cylinder(0.052, 0.052, 0.016, [-0.06, 0.05, 0.02], "#6e3b22", undefined, 14);
-  b.raw(new THREE.SphereGeometry(0.055, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.6, 1).translate(-0.06, 0.058, 0.02), "#e0a454");
-  b.box([0.07, 0.07, 0.04], [0.07, 0.05, -0.05], "#c8302b");
-  for (let i = 0; i < 6; i++) b.box([0.008, 0.05, 0.008], [0.05 + i * 0.008, 0.1, -0.05 + (i % 2) * 0.01], "#f2c94c");
-  b.cylinder(0.03, 0.026, 0.1, [0.09, 0.066, 0.06], "#9fe07a", undefined, 12);
-  return b.build();
+/** A cup's top, seen from above: coffee with its crema, a latte's heart, matcha's leaf. */
+function cupTopTexture(kind: "coffee" | "latte" | "matcha") {
+  return canvasTexture(64, 64, (ctx, w, h) => {
+    const base = { coffee: ["#2a1709", "#7a4a26"], latte: ["#b98a5e", "#e9d6bc"], matcha: ["#6f9a3a", "#d9e8b8"] }[kind];
+    const g = ctx.createRadialGradient(w / 2, h / 2, 2, w / 2, h / 2, w / 2);
+    g.addColorStop(0, kind === "coffee" ? base[0] : base[0]);
+    g.addColorStop(0.78, kind === "coffee" ? "#4a2c16" : base[0]);
+    g.addColorStop(1, base[1]);
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, w, h);
+    if (kind === "coffee") {
+      // Crema: a few pale flecks.
+      ctx.fillStyle = "rgba(200,150,100,0.35)";
+      for (let i = 0; i < 18; i++) ctx.fillRect(16 + ((i * 37) % 32), 16 + ((i * 53) % 32), 2, 2);
+      return;
+    }
+    // Poured art: a heart for the latte, a leaf for the matcha.
+    ctx.fillStyle = base[1];
+    ctx.beginPath();
+    if (kind === "latte") {
+      ctx.moveTo(32, 46);
+      ctx.bezierCurveTo(14, 34, 18, 16, 32, 24);
+      ctx.bezierCurveTo(46, 16, 50, 34, 32, 46);
+    } else {
+      ctx.ellipse(32, 32, 9, 17, 0.3, 0, Math.PI * 2);
+    }
+    ctx.fill();
+  });
 }
 
 /**
@@ -615,7 +681,7 @@ export function ShopsScene() {
   const eye = useMemo(() => new THREE.Vector3(), []);
   useFrame(({ camera }) => {
     camera.getWorldPosition(eye);
-    setSelf(eye.x, eye.z);
+    setSelf(eye.x, eye.z, eye.y);
   });
   // When each empty one is brought again (Date.now), by id.
   const [empty, setEmpty] = useState<Record<string, number>>({});
@@ -631,7 +697,7 @@ export function ShopsScene() {
       showCaption(s.kind === "cup" ? "空です。おかわりはもうすぐ" : "お皿は空です。すぐに次が来ます", s.kind === "cup" ? "Empty: a refill's on its way" : "All gone: another's on its way");
       return;
     }
-    if (!consume(s.item)) {
+    if (!consume(s.item, s.kind === "plate" ? "hamburg" : "coffee")) {
       showCaption("まだ手がふさがっています", "Your hands are full: finish that first");
       return;
     }
@@ -643,20 +709,29 @@ export function ShopsScene() {
       shop("famiresu");
       return;
     }
-    if (consume("cup")) {
+    // Whichever the fountain pours this time.
+    if (consume("cup", (["cola", "melon", "orange", "ginger"] as const)[Math.floor(Math.random() * 4)])) {
       trophyEvent("drinkbar.refill");
       showCaption("ドリンクバー — おかわり自由", "Drink bar: help yourself");
     }
   };
+  // The ATM: a click starts a withdrawal (Atm.tsx plays it), and the
+  // money's yours as the notes are taken from the shutter.
+  const [atmUse, setAtmUse] = useState(0);
   const atATM = () => {
+    if (atmBusy()) return;
     const before = getWallet();
-    const after = withdraw(before);
-    if (after.yen === before.yen) {
+    if (withdraw(before).yen === before.yen) {
       showCaption("お財布はいっぱいです", "Your wallet's full enough");
       return;
     }
     track("atm", "ATM: took out cash");
-    atm();
+    setAtmUse((n) => n + 1);
+    showCaption("カードを入れてください", "The ATM: card in, PIN, and out comes the cash", 3);
+  };
+  const cashTaken = () => {
+    const before = getWallet();
+    const after = withdraw(before);
     setWallet(after);
     showCaption(`${yen(after.yen - before.yen)} を引き出しました`, `Took out ${yen(after.yen - before.yen)}: you have ${yen(after.yen)}`, 4);
   };
@@ -675,24 +750,40 @@ export function ShopsScene() {
     if (purchase("konbini", ware)) setBasket(null);
   };
 
-  const geo = useMemo(() => ({ food: foodGeometry(), cup: cupGeometry(), plate: plateGeometry(), tray: trayGeometry(), atm: atmGeometry(ATM.x1 - ATM.x0, ATM.z1 - ATM.z0), tablet: tabletGeometry(), slab: tabletSlab(), drinkBar: drinkBarGeometry() }), []);
+  const geo = useMemo(() => ({ food: foodGeometry(), cup: cupGeometry(), tablet: tabletGeometry(), slab: tabletSlab(), drinkBar: drinkBarGeometry() }), []);
   const m = useMemo(
     () => ({
-      coffee: new THREE.MeshLambertMaterial({ color: "#3b2416" }),
       food: paint(),
-      atm: paint(),
       header: new THREE.MeshBasicMaterial({ map: panelTexture([["ATM", 64], ["24時間 · 24 hours", 22]], "#1d3f7a", "#ffffff"), toneMapped: false }),
-      screen: new THREE.MeshBasicMaterial({ map: panelTexture([["お引出し", 40], ["Withdraw ¥5,000", 24], ["カードを入れてください", 18]], "#bfeaf5", "#0f3a5a"), toneMapped: false }),
       drinks: new THREE.MeshBasicMaterial({ map: drinkPanel(), toneMapped: false }),
       order: new THREE.MeshBasicMaterial({ map: panelTexture([["ご注文", 44], ["Order here", 26]], "#ffffff", "#c2523d", 192, 128), toneMapped: false }),
     }),
     []
   );
   const surface = useMemo(() => new THREE.CircleGeometry(0.036, 16).rotateX(-Math.PI / 2), []);
+  // Each order's own dish, made the first time it's brought, kept for the next.
+  const dishes = useMemo(() => new Map<string, THREE.BufferGeometry | null>(), []);
+  const dishOf = (look: Look | undefined, dish: Dish) => {
+    const key = `${look ?? ""}|${dish}`;
+    if (!dishes.has(key)) dishes.set(key, servedGeometry(look, dish));
+    return dishes.get(key) ?? null;
+  };
+  const tops = useMemo(() => new Map<string, THREE.MeshLambertMaterial>(), []);
+  const topOf = (look: Look | undefined) => {
+    const kind = look === "latte" || look === "matcha" ? look : "coffee";
+    let top = tops.get(kind);
+    if (!top) tops.set(kind, (top = new THREE.MeshLambertMaterial({ map: cupTopTexture(kind) })));
+    return top;
+  };
   useEffect(
     () => () => {
       for (const g of Object.values(geo)) g.dispose();
       surface.dispose();
+      for (const g of dishes.values()) g?.dispose();
+      for (const t of tops.values()) {
+        t.map?.dispose();
+        t.dispose();
+      }
       for (const mat of Object.values(m)) {
         (mat as THREE.MeshBasicMaterial).map?.dispose();
         mat.dispose();
@@ -745,16 +836,13 @@ export function ShopsScene() {
       <Spot at={[(DRINK_BAR.x0 + DRINK_BAR.x1) / 2, Y + 1.2, (DRINK_BAR.z0 + DRINK_BAR.z1) / 2]} size={[0.6, 0.45, 1.9]} onClick={drinkBar} label={["ドリンクバー", "Drink bar"]} />
       {/* The ATM, in the konbini's back corner, its screen to the room. */}
       <group position={atmAt}>
-        <mesh geometry={geo.atm} material={m.atm} castShadow />
+        <Atm w={ATM.x1 - ATM.x0} d={atmD} use={atmUse} onCash={cashTaken} />
         <mesh position={[0, 1.54, atmD / 2 + 0.006]} material={m.header}>
           <planeGeometry args={[ATM.x1 - ATM.x0, 0.2]} />
         </mesh>
         <mesh position={[0, 1.54, 0]}>
           <boxGeometry args={[ATM.x1 - ATM.x0, 0.2, atmD]} />
           <meshLambertMaterial color="#1d3f7a" />
-        </mesh>
-        <mesh position={[0, 1.1, atmD / 2 + 0.005]} material={m.screen}>
-          <planeGeometry args={[0.36, 0.26]} />
         </mesh>
       </group>
       <Spot at={[atmAt[0], Y + 1.0, atmAt[2] + 0.1]} size={[0.65, 0.8, 0.7]} onClick={atATM} label={["ATM", "Cash: ¥5,000 at a time"]} />
@@ -763,7 +851,7 @@ export function ShopsScene() {
         servedAt.has(s.id) ? null : s.kind === "cup" ? (
           <group key={s.id}>
             <mesh geometry={geo.cup} material={m.food} position={s.at} />
-            {!empty[s.id] && <mesh geometry={surface} material={m.coffee} position={[s.at[0], s.at[1] + 0.078, s.at[2]]} />}
+            {!empty[s.id] && <mesh geometry={surface} material={topOf("coffee")} position={[s.at[0], s.at[1] + 0.072, s.at[2]]} />}
             <Spot at={[s.at[0], s.at[1] + 0.04, s.at[2]]} size={[0.13, 0.14, 0.13]} onClick={() => have(s)} />
           </group>
         ) : (
@@ -775,17 +863,12 @@ export function ShopsScene() {
       )}
       {served.map((s) => (
         <group key={s.place}>
-          {s.dish === "cup" ? (
-            <>
-              <mesh geometry={geo.cup} material={m.food} position={s.at} />
-              <mesh geometry={surface} material={m.coffee} position={[s.at[0], s.at[1] + 0.078, s.at[2]]} />
-            </>
-          ) : s.dish === "tray" ? (
-            <mesh geometry={geo.tray} material={m.food} position={s.at} />
+          {dishOf(s.look, s.dish) ? (
+            <mesh geometry={dishOf(s.look, s.dish)!} material={m.food} position={s.at} />
           ) : (
             <>
-              <mesh geometry={geo.plate} material={m.food} position={s.at} />
-              <mesh geometry={geo.food} material={m.food} position={[s.at[0], s.at[1] + 0.02, s.at[2]]} />
+              <mesh geometry={geo.cup} material={m.food} position={s.at} />
+              <mesh geometry={surface} material={topOf(s.look)} position={[s.at[0], s.at[1] + 0.072, s.at[2]]} />
             </>
           )}
           <Spot
@@ -793,7 +876,7 @@ export function ShopsScene() {
             size={[0.3, 0.16, 0.26]}
             label={[s.name[0], "Yours: click to have it"]}
             onClick={() => {
-              if (!consume(s.item)) {
+              if (!consume(s.item, s.look)) {
                 showCaption("まだ手がふさがっています", "Your hands are full: finish that first");
                 return;
               }

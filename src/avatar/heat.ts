@@ -127,6 +127,7 @@ export function drinkWater(): boolean {
   // You're seen to drink, here and by the room (DrinkLayer).
   drinkers.set("local", now);
   consuming.set("local", "water");
+  looking.delete("local");
   tellRoom?.("water");
   trophyEvent("eat.water");
   return true;
@@ -140,6 +141,36 @@ export const isFood = (item: Consumable) => item === "onigiri" || item === "sand
 /** What it takes off your load: anything you have cools you (a sit-down
  *  and a bite is a rest too); a drink more than food, ice cream most of all. */
 export const coolingOf = (item: Consumable) => (item === "sorbetes" ? DRINK * 1.3 : isFood(item) ? DRINK * 0.7 : DRINK);
+/**
+ * What a dish looks like in the hand, where one kind has many (a beer and
+ * a latte are both a cup; curry and napolitan are both a meal). Each one
+ * counts as its kind, for the heat and the trophies; only the hand shows
+ * the difference. A room hears the look in place of the kind.
+ */
+export const LOOKS = {
+  coffee: "cup",
+  latte: "cup",
+  matcha: "cup",
+  beer: "cup",
+  highball: "cup",
+  sour: "cup",
+  cola: "cup",
+  ginger: "cup",
+  orange: "cup",
+  melon: "cup",
+  oolong: "tea",
+  creamsoda: "cup",
+  burger: "sandwich",
+  hotsand: "sandwich",
+  fries: "meal",
+  curry: "meal",
+  doria: "meal",
+  napolitan: "meal",
+  pudding: "meal",
+  hamburg: "meal",
+} as const satisfies Record<string, Consumable>;
+export type Look = keyof typeof LOOKS;
+export const isLook = (word: string | undefined): word is Look => word !== undefined && Object.prototype.hasOwnProperty.call(LOOKS, word);
 /** How long having one takes, from reaching for it to the last of the sigh. */
 export const CONSUME_SECONDS = 4.6;
 
@@ -148,7 +179,7 @@ export const CONSUME_SECONDS = 4.6;
  * water is. It cools you too (heat's coolingOf), if your last was long enough ago. False
  * if you're still busy with the last one.
  */
-export function consume(item: Consumable): boolean {
+export function consume(item: Consumable, look?: Look): boolean {
   const now = performance.now();
   const since = drinkers.get("local");
   if (since !== undefined && now - since < CONSUME_SECONDS * 1000) return false;
@@ -159,7 +190,9 @@ export function consume(item: Consumable): boolean {
   }
   drinkers.set("local", now);
   consuming.set("local", item);
-  tellRoom?.(item);
+  if (look && LOOKS[look] === item) looking.set("local", look);
+  else looking.delete("local");
+  tellRoom?.(look && LOOKS[look] === item ? look : item);
   trophyEvent(`eat.${item}`);
   return true;
 }
@@ -176,15 +209,23 @@ export function busyConsuming(): boolean {
 export const drinkers = new Map<string, number>();
 /** And what each is having (water, unless said). */
 export const consuming = new Map<string, Consumable>();
-let tellRoom: ((item: Consumable) => void) | null = null;
+/** And how it looks, where its kind has more than one (LOOKS). */
+export const looking = new Map<string, Look>();
+let tellRoom: ((item: string) => void) | null = null;
 /** App connects the room socket here, so the room sees you drink. */
-export const connectDrinks = (send: ((item: Consumable) => void) | null) => {
+export const connectDrinks = (send: ((item: string) => void) | null) => {
   tellRoom = send;
 };
 /** Someone else in the room had a drink (or something to eat). */
 export function seeDrink(id: string, item?: string) {
   drinkers.set(id, performance.now());
+  if (isLook(item)) {
+    consuming.set(id, LOOKS[item]);
+    looking.set(id, item);
+    return;
+  }
   consuming.set(id, CONSUMABLES.includes(item as Consumable) ? (item as Consumable) : "water");
+  looking.delete(id);
 }
 export const drinkReadyIn = () => Math.max(0, DRINK_COOLDOWN_MS - (performance.now() - lastDrink));
 /** Cools your load by this much on its next tick (fainting rests you most of the way). */

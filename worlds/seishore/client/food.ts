@@ -158,3 +158,88 @@ export function toast(b: Builder, x: number, y: number, z: number) {
   b.box([0.09, 0.002, 0.09], [x, y + 0.05, z], "#f2d58a");
   b.box([0.025, 0.008, 0.02], [x, y + 0.055, z], "#fff3b8");
 }
+
+/** Japanese curry rice on an oval plate: a mound of rice to one side, the
+ *  curry beside it with its carrot and potato, a few red fukujinzuke. */
+export function curryRice(b: Builder, x: number, y: number, z: number) {
+  b.cylinder(0.12, 0.1, 0.014, [x, y + 0.007, z], PLATE, undefined, 18);
+  const top = y + 0.014;
+  b.raw(new THREE.SphereGeometry(0.06, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2).scale(1.1, 0.6, 1).translate(x - 0.04, top, z), "#f6f4ee");
+  b.raw(new THREE.SphereGeometry(0.07, 14, 6, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.22, 1.05).translate(x + 0.035, top, z), "#a5651e");
+  for (const [dx, dz, c] of [
+    [0.03, -0.03, "#e8742a"],
+    [0.06, 0.02, "#e8742a"],
+    [0.02, 0.035, "#f0d9a0"],
+    [0.07, -0.015, "#f0d9a0"],
+  ] as [number, number, string][])
+    b.box([0.018, 0.014, 0.018], [x + dx, top + 0.014, z + dz], c, [0, dx * 20, 0]);
+  for (let i = 0; i < 3; i++) b.box([0.01, 0.006, 0.01], [x - 0.085 + i * 0.008, top + 0.006, z + 0.06 - i * 0.006], "#c4301f");
+}
+
+/** Doria: rice under white sauce and cheese, baked golden in an oval dish. */
+export function doria(b: Builder, x: number, y: number, z: number) {
+  plate(b, x, y, z, 0.11);
+  const top = y + 0.014;
+  b.cylinder(0.085, 0.07, 0.035, [x, top + 0.0175, z], "#f4f0e6", undefined, 18);
+  b.raw(new THREE.CylinderGeometry(0.075, 0.075, 0.006, 18).scale(1.25, 1, 0.8).translate(x, top + 0.034, z), "#e8b85a");
+  for (const [dx, dz] of [
+    [-0.03, 0.01],
+    [0.02, -0.02],
+    [0.04, 0.015],
+    [-0.01, -0.025],
+  ])
+    b.raw(new THREE.SphereGeometry(0.012, 8, 4).scale(1, 0.25, 1).translate(x + dx, top + 0.037, z + dz), "#9a5a22");
+  b.raw(new THREE.SphereGeometry(0.006, 6, 4).translate(x + 0.01, top + 0.04, z + 0.005), "#4f9a3a");
+}
+
+/** Napolitan: spaghetti in ketchup, a heap of it, with sausage, onion and green pepper. */
+export function napolitan(b: Builder, x: number, y: number, z: number) {
+  plate(b, x, y, z, 0.115);
+  const top = y + 0.014;
+  b.raw(new THREE.SphereGeometry(0.07, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2).scale(1.1, 0.5, 1).translate(x, top, z), "#e0703a");
+  // Strands round the heap.
+  for (let i = 0; i < 5; i++) {
+    const a = (i / 5) * Math.PI * 2;
+    b.raw(new THREE.TorusGeometry(0.035 + (i % 2) * 0.012, 0.004, 4, 14, Math.PI * 0.9).rotateX(-Math.PI / 2).rotateY(a).translate(x, top + 0.012 + i * 0.004, z), "#e88a4a");
+  }
+  for (const [dx, dz, c] of [
+    [0.02, 0.02, "#b5523a"],
+    [-0.025, 0.01, "#b5523a"],
+    [0.0, -0.03, "#4f9a3a"],
+    [0.035, -0.01, "#4f9a3a"],
+    [-0.01, 0.035, "#f2ecd8"],
+  ] as [number, number, string][])
+    b.cylinder(0.008, 0.008, 0.004, [x + dx, top + 0.036, z + dz], c, undefined, 8);
+  b.raw(new THREE.SphereGeometry(0.012, 6, 4).scale(1, 0.3, 1).translate(x + 0.005, top + 0.04, z), "#f2e6b8");
+}
+
+/** A hot sandwich, toasted in the press: two triangles, grill lines, cheese at the edge. */
+export function hotSandwich(b: Builder, x: number, y: number, z: number) {
+  plate(b, x, y, z, 0.09);
+  const top = y + 0.014;
+  for (const s of [-1, 1]) {
+    const g = new THREE.CylinderGeometry(0.06, 0.06, 0.03, 3).rotateY(s > 0 ? 0 : Math.PI).translate(x + s * 0.018, top + 0.015, z);
+    b.raw(g, "#c98a3a");
+    b.raw(new THREE.CylinderGeometry(0.055, 0.055, 0.008, 3).rotateY(s > 0 ? 0 : Math.PI).translate(x + s * 0.018, top + 0.015, z), "#f2d058");
+    for (let i = -1; i <= 1; i++) b.box([0.034 - Math.abs(i) * 0.012, 0.002, 0.004], [x + s * 0.024, top + 0.031, z + i * 0.012], "#8a5428", [0, 0.6 * s, 0]);
+  }
+}
+
+/** SeaBurger's fries on their own: the carton on a tray. */
+export function friesTray(b: Builder, x: number, y: number, z: number) {
+  b.box([0.26, 0.012, 0.2], [x, y + 0.006, z], "#c8402f");
+  b.box([0.22, 0.002, 0.16], [x, y + 0.013, z], "#f6efe2");
+  const top = y + 0.014;
+  b.box([0.08, 0.09, 0.045], [x, top + 0.045, z], "#c8302b");
+  for (let i = 0; i < 9; i++) b.box([0.008, 0.07, 0.008], [x - 0.032 + i * 0.008, top + 0.09 + (i % 3) * 0.007, z + ((i % 2) - 0.5) * 0.014], "#f2c94c", [0, 0, ((i % 3) - 1) * 0.12]);
+  // A few spilled on the paper.
+  for (let i = 0; i < 3; i++) b.box([0.007, 0.007, 0.05], [x + 0.06 + i * 0.012, top + 0.004, z + 0.03 - i * 0.01], "#f2c94c", [0, 0.4 * i, 0]);
+}
+
+/** A paper cup of something, its lid and straw (SeaBurger's melon soda). */
+export function paperCup(b: Builder, x: number, y: number, z: number, band: string) {
+  b.cylinder(0.04, 0.031, 0.12, [x, y + 0.06, z], "#f4f2ec", undefined, 14);
+  b.cylinder(0.0405, 0.036, 0.04, [x, y + 0.07, z], band, undefined, 14);
+  b.cylinder(0.042, 0.042, 0.01, [x, y + 0.125, z], "#e94f3d", undefined, 14);
+  b.bar([x, y + 0.12, z], [x + 0.008, y + 0.19, z + 0.004], 0.0035, "#f2f0eb");
+}

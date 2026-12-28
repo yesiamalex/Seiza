@@ -1,7 +1,7 @@
 // What Seishore sells, at what price, and the yen in your wallet. The
 // wallet is yours, in this browser (a visit's pocket money: it isn't real
 // money and nothing is sent anywhere); the konbini's ATM tops it up.
-import type { Consumable } from "../../../src/avatar/heat";
+import type { Consumable, Look } from "../../../src/avatar/heat";
 
 export type ShopId = "vending" | "konbini" | "cafe" | "famiresu" | "burger" | "kissa" | "seilter";
 
@@ -13,6 +13,8 @@ export interface Ware {
   price: number;
   /** What's in your hand for it. */
   item: Consumable;
+  /** Which of its kind it is, where the kind has more than one look (a beer, a latte). */
+  look?: Look;
 }
 
 export interface Shop {
@@ -29,10 +31,10 @@ export const SHOPS: Record<ShopId, Shop> = {
     en: "SeaBurger",
     wait: 3,
     wares: [
-      { id: "teri", ja: "てりやきバーガー", en: "Teriyaki burger", price: 390, item: "sandwich" },
-      { id: "shrimp", ja: "えびバーガー", en: "Shrimp burger", price: 420, item: "sandwich" },
-      { id: "fries", ja: "ポテト", en: "Fries", price: 260, item: "meal" },
-      { id: "melon", ja: "メロンソーダ", en: "Melon soda", price: 200, item: "cup" },
+      { id: "teri", ja: "てりやきバーガー", en: "Teriyaki burger", price: 390, item: "sandwich", look: "burger" },
+      { id: "shrimp", ja: "えびバーガー", en: "Shrimp burger", price: 420, item: "sandwich", look: "burger" },
+      { id: "fries", ja: "ポテト", en: "Fries", price: 260, item: "meal", look: "fries" },
+      { id: "melon", ja: "メロンソーダ", en: "Melon soda", price: 200, item: "cup", look: "melon" },
     ],
   },
   kissa: {
@@ -40,10 +42,10 @@ export const SHOPS: Record<ShopId, Shop> = {
     en: "Kissa Namioto",
     wait: 4,
     wares: [
-      { id: "blend", ja: "ブレンドコーヒー", en: "House blend", price: 480, item: "cup" },
-      { id: "cream", ja: "クリームソーダ", en: "Cream soda", price: 620, item: "cup" },
-      { id: "napolitan", ja: "ナポリタン", en: "Napolitan spaghetti", price: 850, item: "meal" },
-      { id: "pudding", ja: "プリン", en: "Custard pudding", price: 450, item: "meal" },
+      { id: "blend", ja: "ブレンドコーヒー", en: "House blend", price: 480, item: "cup", look: "coffee" },
+      { id: "cream", ja: "クリームソーダ", en: "Cream soda", price: 620, item: "cup", look: "creamsoda" },
+      { id: "napolitan", ja: "ナポリタン", en: "Napolitan spaghetti", price: 850, item: "meal", look: "napolitan" },
+      { id: "pudding", ja: "プリン", en: "Custard pudding", price: 450, item: "meal", look: "pudding" },
     ],
   },
   // Seilter's bar: a live house's drink, 600 yen whatever it is (the
@@ -53,12 +55,12 @@ export const SHOPS: Record<ShopId, Shop> = {
     en: "Seilter bar",
     wait: 2.5,
     wares: [
-      { id: "beer", ja: "生ビール", en: "Draft beer", price: 600, item: "cup" },
-      { id: "highball", ja: "ハイボール", en: "Highball", price: 600, item: "cup" },
-      { id: "lemonsour", ja: "レモンサワー", en: "Lemon sour", price: 600, item: "cup" },
-      { id: "ginger", ja: "ジンジャーエール", en: "Ginger ale", price: 600, item: "cup" },
-      { id: "cola", ja: "コーラ", en: "Cola", price: 600, item: "cup" },
-      { id: "oolong", ja: "ウーロン茶", en: "Oolong tea", price: 600, item: "tea" },
+      { id: "beer", ja: "生ビール", en: "Draft beer", price: 600, item: "cup", look: "beer" },
+      { id: "highball", ja: "ハイボール", en: "Highball", price: 600, item: "cup", look: "highball" },
+      { id: "lemonsour", ja: "レモンサワー", en: "Lemon sour", price: 600, item: "cup", look: "sour" },
+      { id: "ginger", ja: "ジンジャーエール", en: "Ginger ale", price: 600, item: "cup", look: "ginger" },
+      { id: "cola", ja: "コーラ", en: "Cola", price: 600, item: "cup", look: "cola" },
+      { id: "oolong", ja: "ウーロン茶", en: "Oolong tea", price: 600, item: "tea", look: "oolong" },
     ],
   },
   vending: {
@@ -88,10 +90,10 @@ export const SHOPS: Record<ShopId, Shop> = {
     en: "Shiosai café",
     wait: 4,
     wares: [
-      { id: "drip", ja: "ハンドドリップ", en: "Hand-drip coffee", price: 450, item: "cup" },
-      { id: "latte", ja: "カフェラテ", en: "Café latte", price: 520, item: "cup" },
-      { id: "matcha", ja: "抹茶ラテ", en: "Matcha latte", price: 550, item: "cup" },
-      { id: "toast", ja: "ホットサンド", en: "Toasted sandwich", price: 680, item: "sandwich" },
+      { id: "drip", ja: "ハンドドリップ", en: "Hand-drip coffee", price: 450, item: "cup", look: "coffee" },
+      { id: "latte", ja: "カフェラテ", en: "Café latte", price: 520, item: "cup", look: "latte" },
+      { id: "matcha", ja: "抹茶ラテ", en: "Matcha latte", price: 550, item: "cup", look: "matcha" },
+      { id: "toast", ja: "ホットサンド", en: "Toasted sandwich", price: 680, item: "sandwich", look: "hotsand" },
     ],
   },
   famiresu: {
@@ -99,9 +101,9 @@ export const SHOPS: Record<ShopId, Shop> = {
     en: "Hama Kitchen",
     wait: 7,
     wares: [
-      { id: "hamburg", ja: "ハンバーグセット", en: "Hamburg steak set", price: 990, item: "meal" },
-      { id: "curry", ja: "カレーライス", en: "Curry rice", price: 790, item: "meal" },
-      { id: "doria", ja: "ミラノ風ドリア", en: "Rice gratin (doria)", price: 390, item: "meal" },
+      { id: "hamburg", ja: "ハンバーグセット", en: "Hamburg steak set", price: 990, item: "meal", look: "hamburg" },
+      { id: "curry", ja: "カレーライス", en: "Curry rice", price: 790, item: "meal", look: "curry" },
+      { id: "doria", ja: "ミラノ風ドリア", en: "Rice gratin (doria)", price: 390, item: "meal", look: "doria" },
       { id: "drinkbar", ja: "ドリンクバー", en: "Drink bar (free refills)", price: 290, item: "cup" },
     ],
   },
